@@ -6,7 +6,6 @@ import type {
   StepOutcome,
 } from '../../core/StepTypes.js'
 import {
-  chosenGroupedCategoricalIndices,
   extractGroupedCategoricalValues,
   extractLeadingValues,
   groupedActionOutputCount,
@@ -14,6 +13,7 @@ import {
   sampleGroupedCategoricalAction,
 } from '../action-space/groupedCategorical.js'
 import { computeActionLogProbability } from '../policy-gradient/actionLogProbabilities.js'
+import { computePPOPolicyGradient } from '../policy-gradient/computePPOPolicyGradient.js'
 import {
   computeGeneralizedAdvantages,
   normalizeValues,
@@ -111,9 +111,9 @@ export function createPPOStepAgent(
   // transition.state and never reads rawOutput, so we avoid allocating a copy.
   const actRawOutputPlaceholder = new Float64Array(outputCount)
 
-  // Pre-allocated buffers for trainBatch inner loop — avoids ~19K Float64Array
-  // allocations per organism (transitions × epochs × 3 arrays).
+  // Pre-allocated buffers keep the trainBatch inner loop allocation-free.
   const trainProbabilities = new Float64Array(probCount)
+  const trainPolicyErrors = new Float64Array(probCount)
   const trainErrors = new Float64Array(outputCount)
 
   function computeValueEstimate(output: Float64Array): number {
@@ -169,53 +169,20 @@ export function createPPOStepAgent(
           const currentValueEstimate = computeValueEstimate(currentOutput)
           releaseOutput(currentOutput)
 
-          const currentLogProbability = computeActionLogProbability(
-            transition.action,
-            trainProbabilities
-          )
-          const ratio = Math.exp(
-            currentLogProbability - transition.actionLogProbability
-          )
           const advantage = advantages[index] as number
-          const clippedRatio = Math.min(
-            Math.max(ratio, 1 - config.clipEpsilon),
-            1 + config.clipEpsilon
-          )
-
-          const useClippedBranch =
-            (advantage >= 0 && ratio > clippedRatio) ||
-            (advantage < 0 && ratio < clippedRatio)
+          const policyGradient = computePPOPolicyGradient({
+            action: transition.action,
+            currentProbabilities: trainProbabilities,
+            oldActionLogProbability: transition.actionLogProbability,
+            advantage,
+            clipEpsilon: config.clipEpsilon,
+            errors: trainPolicyErrors,
+            ...(factorSizes === undefined ? {} : { factorSizes }),
+          })
 
           // Zero the reusable errors buffer
           trainErrors.fill(0)
-
-          if (!useClippedBranch) {
-            if (multiDiscrete) {
-              const chosenIndices = chosenGroupedCategoricalIndices(
-                transition.action,
-                factorSizes as number[],
-                'PPO step agent'
-              )
-              for (const chosenIdx of chosenIndices) {
-                const oldProb = Math.max(
-                  transition.actionProbabilities[chosenIdx] as number,
-                  1e-10
-                )
-                trainErrors[chosenIdx] = -advantage / oldProb
-              }
-            } else {
-              let chosenIndex = 0
-              for (let i = 0; i < transition.action.length; i++) {
-                if (transition.action[i] === 1) {
-                  chosenIndex = i
-                  break
-                }
-              }
-              const oldProbability = Math.exp(transition.actionLogProbability)
-              trainErrors[chosenIndex] =
-                -advantage / Math.max(oldProbability, 1e-10)
-            }
-          }
+          trainErrors.set(policyGradient.errors)
 
           if (config.entropyCoefficient !== 0) {
             for (let i = 0; i < probCount; i++) {

@@ -91,6 +91,51 @@ function createMultiDiscreteMockExecutor(): TrainableExecutor & {
   }
 }
 
+function createChangingMultiDiscreteMockExecutor(): TrainableExecutor & {
+  backwardCalls: Array<{ errors: number[]; learningRate: number }>
+} {
+  const backwardCalls: Array<{ errors: number[]; learningRate: number }> = []
+  const outputs = [
+    new Float64Array([0.5, 0.5, 0.5, 0.5, 0]),
+    new Float64Array([0.8, 0.2, 0.3, 0.7, 0]),
+  ]
+  let forwardCallCount = 0
+
+  return {
+    backwardCalls,
+    forward(): Float64Array {
+      const output = outputs[Math.min(forwardCallCount, outputs.length - 1)]
+      forwardCallCount += 1
+      if (output === undefined) {
+        throw new Error('Missing changing PPO test output')
+      }
+      return Float64Array.from(output)
+    },
+    forwardBatch(batch: Array<number[] | Float64Array>): Float64Array[] {
+      return batch.map(() => this.forward([]))
+    },
+    backward(outputErrors: Float64Array, learningRate: number): void {
+      backwardCalls.push({ errors: Array.from(outputErrors), learningRate })
+    },
+    createSnapshot() {
+      return {
+        forward: () => Float64Array.from(outputs[0] as Float64Array),
+        forwardBatch: (batch: Array<number[] | Float64Array>) =>
+          batch.map(() => Float64Array.from(outputs[0] as Float64Array)),
+      }
+    },
+    getUpdatedActions() {
+      return { actions: [] }
+    },
+    getWeightGradients() {
+      return new Float64Array(0)
+    },
+    accumulateBackward() {},
+    applyGradients() {},
+    zeroGradients() {},
+  }
+}
+
 describe('createPPOStepAgent', () => {
   it('uses raw GAE for value targets when policy advantages are normalized', () => {
     const executor = createMockTrainableExecutor()
@@ -240,5 +285,105 @@ describe('createPPOStepAgent', () => {
     for (const call of executor.backwardCalls) {
       expect(call.errors).toHaveLength(5)
     }
+  })
+
+  it('uses the current joint likelihood ratio for grouped policy errors', () => {
+    const executor = createChangingMultiDiscreteMockExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        multiDiscrete: true,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient: 0,
+        valueLossCoefficient: 0,
+        normalizeAdvantages: false,
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 1,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    expect(agent.act(new Float64Array([1, 0]))).toEqual(
+      new Float64Array([1, 0, 1, 0])
+    )
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([0, 1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+
+    expect(executor.backwardCalls).toHaveLength(1)
+    expect(executor.backwardCalls[0]?.errors[0]).toBeCloseTo(-1.2, 12)
+    expect(executor.backwardCalls[0]?.errors[1]).toBe(0)
+    expect(executor.backwardCalls[0]?.errors[2]).toBeCloseTo(-3.2, 12)
+    expect(executor.backwardCalls[0]?.errors[3]).toBe(0)
+    expect(executor.backwardCalls[0]?.errors[4]).toBeCloseTo(0, 12)
+  })
+
+  it('applies entropy to every categorical probability but not the value', () => {
+    const executor = createChangingMultiDiscreteMockExecutor()
+    const entropyCoefficient = 0.25
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        multiDiscrete: true,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient,
+        valueLossCoefficient: 0,
+        normalizeAdvantages: false,
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 1,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+    agent.completeStep({
+      reward: 0,
+      nextState: new Float64Array([0, 1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 0,
+      episodeReturn: 0,
+      totalSteps: 1,
+      terminated: true,
+    })
+
+    const currentProbabilities = [0.8, 0.2, 0.3, 0.7]
+    const errors = executor.backwardCalls[0]?.errors
+    expect(errors).toBeDefined()
+    for (let i = 0; i < currentProbabilities.length; i++) {
+      const probability = currentProbabilities[i] as number
+      expect(errors?.[i]).toBeCloseTo(
+        entropyCoefficient * (Math.log(probability) + 1),
+        12
+      )
+    }
+    expect(errors?.[4]).toBeCloseTo(0, 12)
   })
 })
