@@ -37,4 +37,51 @@ describe('Rust-compatible CPPN activations', () => {
     expect(toActivationFunction(Activation.Linear)(2)).toBe(2)
     expect(toActivationFunction(Activation.HardTanh)(2)).toBe(1)
   })
+
+  test.each([
+    [Activation.None, 0.37],
+    [Activation.Linear, -0.42],
+    [Activation.ReLU, 0.37],
+    [Activation.ReLU, -0.42],
+    [Activation.LeakyReLU, 0.37],
+    [Activation.LeakyReLU, -0.42],
+    [Activation.ELU, 0.37],
+    [Activation.ELU, -0.42],
+    [Activation.Sigmoid, 0.37],
+    [Activation.Swish, -0.42],
+    [Activation.HardSigmoid, 0.37],
+    [Activation.HardSigmoid, 3],
+    [Activation.Tanh, 0.37],
+    [Activation.HardTanh, 0.37],
+    [Activation.HardTanh, 1.5],
+    [Activation.Gaussian, 0.37],
+    [Activation.OffsetGaussian, 0.37],
+    [Activation.GELU, 0.37],
+    [Activation.Sine, 0.37],
+    [Activation.Cos, 0.37],
+    [Activation.Square, 0.37],
+    [Activation.Softsign, -0.42],
+    [Activation.Exp, 0.37],
+    [Activation.ClippedExp, 0.37],
+    [Activation.ClippedExp, 1.5],
+    [Activation.Softplus, -0.42],
+    [Activation.Mish, 0.37],
+  ] as const)('%s derivative matches finite differences at %f', (activation, x) => {
+    const epsilon = 1e-6
+    const fn = toActivationFunction(activation)
+    const numerical = (fn(x + epsilon) - fn(x - epsilon)) / (2 * epsilon)
+    const analytic = toActivationDerivative(activation)(x, fn(x))
+
+    expect(analytic).toBeCloseTo(numerical, 6)
+  })
+
+  test.each([
+    Activation.Step,
+    Activation.Abs,
+  ])('%s explicitly rejects scalar backpropagation', (activation) => {
+    const fn = toActivationFunction(activation)
+    expect(() => toActivationDerivative(activation)(0.37, fn(0.37))).toThrow(
+      new RegExp(activation)
+    )
+  })
 })
