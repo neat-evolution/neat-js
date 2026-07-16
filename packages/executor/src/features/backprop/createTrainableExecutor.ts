@@ -12,6 +12,10 @@ import type {
 } from '../../Executor.js'
 import { OutputPool } from '../../OutputPool.js'
 import {
+  createSoftmaxGroups,
+  normalizeSoftmaxGroups,
+} from '../../softmaxGroups.js'
+import {
   type ActivationFunction,
   toActivationFunction,
 } from '../../toActivationFunction.js'
@@ -86,24 +90,7 @@ export function createTrainableExecutor(
     }
   }
 
-  // Build softmax groups: contiguous ranges of outputs with Softmax activation
-  const softmaxGroups: Array<{ start: number; end: number }> = []
-  let groupStart = -1
-  for (let i = 0; i < outputsCount; i++) {
-    if (outputActivations[i] === Activation.Softmax) {
-      if (groupStart === -1) {
-        groupStart = i
-      }
-    } else {
-      if (groupStart !== -1) {
-        softmaxGroups.push({ start: groupStart, end: i })
-        groupStart = -1
-      }
-    }
-  }
-  if (groupStart !== -1) {
-    softmaxGroups.push({ start: groupStart, end: outputsCount })
-  }
+  const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
 
   // Whether to update biases during backward pass
   const trainableBiases = phenotype.trainableBiases !== false
@@ -159,25 +146,17 @@ export function createTrainableExecutor(
       const o = phenotypeOutputs[i]
       if (o !== undefined) {
         const value = postActivation[o]
-        output[i] = value !== undefined && Number.isFinite(value) ? value : 0
+        output[i] =
+          outputActivations[i] === Activation.Softmax ||
+          (value !== undefined && Number.isFinite(value))
+            ? (value as number)
+            : 0
       } else {
         output[i] = 0
       }
     }
 
-    // Normalize each softmax group independently
-    for (const group of softmaxGroups) {
-      let sum = 0
-      for (let i = group.start; i < group.end; i++) {
-        sum += output[i] as number
-      }
-      if (sum === 0) {
-        continue
-      }
-      for (let i = group.start; i < group.end; i++) {
-        output[i] = (output[i] as number) / sum
-      }
-    }
+    normalizeSoftmaxGroups(output, softmaxGroups)
 
     // Store softmax probabilities for backward Jacobian
     for (const group of softmaxGroups) {
@@ -226,25 +205,20 @@ export function createTrainableExecutor(
       }
     }
 
-    // Store softmax probabilities for backward Jacobian
+    softmaxProbs.fill(0)
     for (const group of softmaxGroups) {
-      let sum = 0
       for (let i = group.start; i < group.end; i++) {
         const o = phenotypeOutputs[i]
         if (o !== undefined) {
           const value = postActivation[o]
           softmaxProbs[i] =
-            value !== undefined && Number.isFinite(value) ? value : 0
+            value !== undefined && !Number.isNaN(value) ? value : 0
         } else {
           softmaxProbs[i] = 0
         }
-        sum += softmaxProbs[i] as number
-      }
-      if (sum === 0) continue
-      for (let i = group.start; i < group.end; i++) {
-        softmaxProbs[i] = (softmaxProbs[i] as number) / sum
       }
     }
+    normalizeSoftmaxGroups(softmaxProbs, softmaxGroups)
   }
 
   function createStaticExecutorSnapshot(
@@ -291,22 +265,15 @@ export function createTrainableExecutor(
         const o = phenotypeOutputs[i]
         if (o !== undefined) {
           const value = snapshotPostActivation[o]
-          output[i] = value !== undefined && Number.isFinite(value) ? value : 0
+          output[i] =
+            outputActivations[i] === Activation.Softmax ||
+            (value !== undefined && Number.isFinite(value))
+              ? (value as number)
+              : 0
         }
       }
 
-      for (const group of softmaxGroups) {
-        let sum = 0
-        for (let i = group.start; i < group.end; i++) {
-          sum += output[i] as number
-        }
-        if (sum === 0) {
-          continue
-        }
-        for (let i = group.start; i < group.end; i++) {
-          output[i] = (output[i] as number) / sum
-        }
-      }
+      normalizeSoftmaxGroups(output, softmaxGroups)
 
       return output
     }

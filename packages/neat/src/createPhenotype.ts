@@ -9,6 +9,7 @@ import {
   PhenotypeActionType,
   type PhenotypeFactory,
   resolveOutputActivation,
+  resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
 import type { NEATContext } from './NEATContext.js'
@@ -84,6 +85,14 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
     inputs,
     outputs,
     actions,
+    ...(typeof outputActivationSpec === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            outputActivationSpec,
+            outputs.length
+          ),
+        }),
     trainableBiases: genome.genomeOptions.useBias === true,
   }
 }

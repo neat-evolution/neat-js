@@ -1,5 +1,6 @@
 import {
   Activation,
+  type OutputActivationGroup,
   type Phenotype,
   PhenotypeActionType,
 } from '@neat-evolution/core'
@@ -496,9 +497,105 @@ describe('createTrainableExecutor', () => {
       expect(snapshotAfter[0]).toBeCloseTo(snapshotBefore[0] as number)
       expect(liveAfter[0]).not.toBeCloseTo(snapshotAfter[0] as number)
     })
+
+    it('preserves explicit softmax boundaries in snapshots', () => {
+      const phenotype = makePhenotype({
+        inputs: 1,
+        hiddenCount: 0,
+        outputs: 4,
+        links: [
+          [0, 1, 1],
+          [0, 2, 0],
+          [0, 3, -1],
+          [0, 4, -2],
+        ],
+        outputActivation: Activation.Softmax,
+      })
+      phenotype.outputActivationGroups = [
+        [2, Activation.Softmax],
+        [2, Activation.Softmax],
+      ]
+
+      const output = createTrainableExecutor(phenotype)
+        .createSnapshot()
+        .forward([1])
+
+      expect((output[0] as number) + (output[1] as number)).toBeCloseTo(1, 12)
+      expect((output[2] as number) + (output[3] as number)).toBeCloseTo(1, 12)
+    })
   })
 
   describe('softmax backward', () => {
+    it('normalizes adjacent explicit softmax groups independently', () => {
+      const phenotype = makePhenotype({
+        inputs: 1,
+        hiddenCount: 0,
+        outputs: 4,
+        links: [
+          [0, 1, 1],
+          [0, 2, 0],
+          [0, 3, -1],
+          [0, 4, -2],
+        ],
+        outputActivation: Activation.Softmax,
+      }) as Phenotype & {
+        outputActivationGroups: readonly OutputActivationGroup[]
+      }
+      phenotype.outputActivationGroups = [
+        [2, Activation.Softmax],
+        [2, Activation.Softmax],
+      ]
+
+      const output = createTrainableExecutor(phenotype).forward([1])
+
+      expect((output[0] as number) + (output[1] as number)).toBeCloseTo(1, 12)
+      expect((output[2] as number) + (output[3] as number)).toBeCloseTo(1, 12)
+      expect(output[0]).toBeCloseTo(0.7310585786, 9)
+      expect(output[2]).toBeCloseTo(0.7310585786, 9)
+    })
+
+    it('applies independent softmax Jacobians to adjacent groups', () => {
+      const phenotype = makePhenotype({
+        inputs: 1,
+        hiddenCount: 0,
+        outputs: 4,
+        links: [
+          [0, 1, 1],
+          [0, 2, 0],
+          [0, 3, -1],
+          [0, 4, -2],
+        ],
+        outputActivation: Activation.Softmax,
+      }) as Phenotype & {
+        outputActivationGroups: readonly OutputActivationGroup[]
+      }
+      phenotype.outputActivationGroups = [
+        [2, Activation.Softmax],
+        [2, Activation.Softmax],
+      ]
+      const executor = createTrainableExecutor(phenotype)
+      const output = executor.forward([1])
+      const errors = new Float64Array([
+        -1 / (output[0] as number),
+        0,
+        0,
+        -1 / (output[3] as number),
+      ])
+
+      executor.backward(errors, 1)
+      const updatedLinks = executor
+        .getUpdatedActions()
+        .actions.filter((action) => action[0] === PhenotypeActionType.Link)
+      const gradients = [1, 0, -1, -2].map(
+        (weight, index) => weight - (updatedLinks[index]?.[3] as number)
+      )
+
+      expect(gradients[0]).toBeCloseTo(-0.2689414214, 9)
+      expect(gradients[1]).toBeCloseTo(0.2689414214, 9)
+      expect(gradients[2]).toBeCloseTo(0.7310585786, 9)
+      expect(gradients[3]).toBeCloseTo(-0.7310585786, 9)
+    })
+
     it('should verify softmax gradient numerically (finite differences)', () => {
       // 2 inputs → 2 outputs (Softmax)
       // Cross-entropy loss: L = -sum(target_i * log(output_i))

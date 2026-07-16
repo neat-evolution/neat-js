@@ -56,6 +56,33 @@ const createBackpropCandidate = () => {
 }
 
 describe('ES-HyperNEAT production writeback', () => {
+  test('preserves adjacent output activation group boundaries', () => {
+    const fixture = testCases[0]
+    if (fixture == null) throw new Error('Expected an ES-HyperNEAT fixture')
+    const outputActivation = [
+      [2, Activation.Softmax],
+      [2, Activation.Softmax],
+      [3, Activation.Softmax],
+      [1, Activation.Linear],
+    ] as const
+    const options = {
+      ...defaultESHyperNEATGenomeOptions,
+      initConfig: { inputs: 1, outputs: 8 },
+      outputActivation,
+    }
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      options,
+      { inputs: 4, outputs: 2 },
+      fixture.factoryOptions
+    )
+
+    expect(createPhenotype(genome).outputActivationGroups).toEqual(
+      outputActivation
+    )
+  })
+
   test('does not apply the CPPN bias output to external input nodes', () => {
     const { inputActivation, rawInputBias } = createBackpropCandidate()
 

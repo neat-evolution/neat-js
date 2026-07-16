@@ -1,3 +1,5 @@
+import { normalizeSoftmaxGroups } from './softmaxGroups.js'
+
 export const softmax = (
   values: number[],
   isAlreadyExponentiated = false
@@ -9,13 +11,19 @@ export const softmax = (
     return []
   }
 
+  if (!isAlreadyExponentiated) {
+    const probabilities = Float64Array.from(values)
+    normalizeSoftmaxGroups(probabilities, [
+      { start: 0, end: probabilities.length },
+    ])
+    return Array.from(probabilities)
+  }
+
   const probabilities = new Array<number>(values.length)
   let sumOfExponents = 0
 
   for (let i = 0; i < values.length; i++) {
-    const exponentiatedValue = isAlreadyExponentiated
-      ? (values[i] ?? 0)
-      : Math.exp(values[i] ?? 0)
+    const exponentiatedValue = values[i] ?? 0
     probabilities[i] = exponentiatedValue
     sumOfExponents += exponentiatedValue
   }

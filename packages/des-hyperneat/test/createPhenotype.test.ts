@@ -208,6 +208,24 @@ describe('createPhenotype', () => {
     )
   })
 
+  test('preserves adjacent output activation group boundaries', () => {
+    const outputActivation = [
+      [2, Activation.Softmax],
+      [2, Activation.Softmax],
+      [3, Activation.Softmax],
+      [1, Activation.Linear],
+    ] as const
+    const genome = createTestGenome(
+      getFirstFactoryOptions(),
+      { inputs: 1, outputs: 8 },
+      { outputActivation }
+    )
+
+    expect(createPhenotype(genome).outputActivationGroups).toEqual(
+      outputActivation
+    )
+  })
+
   test('assigns every non-input substrate bias to its topology node CPPN', () => {
     const genome = createBiasOwnershipGenome()
     const phenotype = createPhenotype(genome)

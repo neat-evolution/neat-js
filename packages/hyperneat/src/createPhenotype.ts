@@ -7,6 +7,7 @@ import {
   PhenotypeActionType,
   type PhenotypeFactory,
   resolveOutputActivation,
+  resolveOutputActivationGroups,
   type WritebackPayload,
 } from '@neat-evolution/core'
 import {
@@ -95,6 +96,14 @@ export const createPhenotype: PhenotypeFactory<
     inputs: [...substrate.inputs],
     outputs: [...substrate.outputs],
     actions,
+    ...(typeof genome.genomeOptions.outputActivation === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            genome.genomeOptions.outputActivation,
+            substrate.outputs.length
+          ),
+        }),
   }
 
   // Backprop infrastructure — only when enableBackprop is true

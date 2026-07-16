@@ -96,6 +96,41 @@ const createSynchronizationGenome = (cppnLearningRate = 0.1) => {
 }
 
 describe('HyperNEAT production writeback', () => {
+  test('preserves and executes adjacent output activation groups', () => {
+    const outputActivation = [
+      [2, Activation.Softmax],
+      [2, Activation.Softmax],
+      [3, Activation.Softmax],
+      [1, Activation.Linear],
+    ] as const
+    const baseGenome = createBackpropGenome()
+    const options = {
+      ...baseGenome.genomeOptions,
+      initConfig: { inputs: 1, outputs: 8 },
+      outputConfig: Array.from(
+        { length: 8 },
+        (_, index) => [index - 3.5, 1] as [number, number]
+      ),
+      outputActivation,
+    }
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      options,
+      { inputs: 4, outputs: 2 },
+      baseGenome.toFactoryOptions()
+    )
+    const phenotype = createPhenotype(genome)
+    const output = createTrainableExecutor(phenotype).forward([0])
+
+    expect(phenotype.outputActivationGroups).toEqual(outputActivation)
+    expect((output[0] as number) + (output[1] as number)).toBeCloseTo(1, 12)
+    expect((output[2] as number) + (output[3] as number)).toBeCloseTo(1, 12)
+    expect(
+      (output[4] as number) + (output[5] as number) + (output[6] as number)
+    ).toBeCloseTo(1, 12)
+  })
+
   test('uses the CPPN bias output when developing substrate nodes', () => {
     const phenotype = createPhenotype(createBackpropGenome())
     const outputActivation = phenotype.actions.find(

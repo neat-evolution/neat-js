@@ -13,6 +13,7 @@ import type {
 } from './Executor.js'
 import type { ExecutorFactory } from './ExecutorFactory.js'
 import { OutputPool } from './OutputPool.js'
+import { createSoftmaxGroups, normalizeSoftmaxGroups } from './softmaxGroups.js'
 import {
   type ActivationFunction,
   toActivationFunction,
@@ -75,24 +76,7 @@ export const createExecutor: ExecutorFactory = (
     }
   }
 
-  // Build softmax groups: contiguous ranges of outputs with Softmax activation
-  const softmaxGroups: Array<{ start: number; end: number }> = []
-  let groupStart = -1
-  for (let i = 0; i < outputsCount; i++) {
-    if (outputActivations[i] === Activation.Softmax) {
-      if (groupStart === -1) {
-        groupStart = i
-      }
-    } else {
-      if (groupStart !== -1) {
-        softmaxGroups.push({ start: groupStart, end: i })
-        groupStart = -1
-      }
-    }
-  }
-  if (groupStart !== -1) {
-    softmaxGroups.push({ start: groupStart, end: outputsCount })
-  }
+  const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
 
   // Pool of output arrays — avoids allocation on every forward() call.
   // Callers must release() or readAndRelease() the returned output.
@@ -131,23 +115,14 @@ export const createExecutor: ExecutorFactory = (
       const o = phenotypeOutputs[i]
       if (o !== undefined) {
         const value = values[o] as number
-        output[i] = Number.isFinite(value) ? value : 0
+        output[i] =
+          outputActivations[i] === Activation.Softmax || Number.isFinite(value)
+            ? value
+            : 0
       }
     }
 
-    // Normalize each softmax group independently
-    for (const group of softmaxGroups) {
-      let sum = 0
-      for (let i = group.start; i < group.end; i++) {
-        sum += output[i] as number
-      }
-      if (sum === 0) {
-        continue
-      }
-      for (let i = group.start; i < group.end; i++) {
-        output[i] = (output[i] as number) / sum
-      }
-    }
+    normalizeSoftmaxGroups(output, softmaxGroups)
 
     return output
   }

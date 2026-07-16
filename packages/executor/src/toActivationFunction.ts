@@ -18,7 +18,9 @@ const functions: Record<string, ActivationFunction> = {
   },
   [Activation.Tanh]: (x) => Math.tanh(x),
   [Activation.HardTanh]: (x) => Math.min(Math.max(x, -1), 1),
-  [Activation.Softmax]: (x) => Math.exp(x),
+  // Softmax is a group activation. Executors retain each logit here and apply
+  // stable exponentiation/normalization after collecting the output group.
+  [Activation.Softmax]: (x) => x,
   // Rust squares the scaled input: exp(-(2.5x)^2) = exp(-6.25x^2).
   [Activation.Gaussian]: (x) => Math.exp(-6.25 * x * x),
   [Activation.OffsetGaussian]: (x) => 2 * Math.exp(-6.25 * x * x) - 1,

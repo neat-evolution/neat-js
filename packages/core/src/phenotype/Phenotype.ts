@@ -1,3 +1,4 @@
+import type { OutputActivationGroup } from '../OutputActivation.js'
 import type { WritebackPayload } from '../WritebackPayload.js'
 import type { PhenotypeAction } from './PhenotypeAction.js'
 import type { PhenotypeCoordinateMap } from './PhenotypeCoordinateMap.js'
@@ -7,6 +8,13 @@ export interface Phenotype {
   inputs: number[]
   outputs: number[]
   actions: PhenotypeAction[]
+
+  /**
+   * Consecutive output groups from the genome configuration. This preserves
+   * boundaries between adjacent groups using the same activation, notably
+   * independent factors in a multi-discrete softmax policy.
+   */
+  outputActivationGroups?: readonly OutputActivationGroup[]
   /**
    * Whether biases are trainable during backprop. When false,
    * `TrainableExecutor.backward()` skips bias updates.

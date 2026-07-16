@@ -14,6 +14,7 @@ import {
   PhenotypeActionType,
   type PhenotypeFactory,
   resolveOutputActivation,
+  resolveOutputActivationGroups,
   toLinkKey,
   toNodeKey,
   type WritebackPayload,
@@ -598,6 +599,14 @@ export const createPhenotype: PhenotypeFactory<
     inputs,
     outputs,
     actions,
+    ...(typeof genome.genomeOptions.outputActivation === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            genome.genomeOptions.outputActivation,
+            outputs.length
+          ),
+        }),
     trainableBiases: useBias,
   }
 
