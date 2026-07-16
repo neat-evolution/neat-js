@@ -280,8 +280,10 @@ export const createPhenotype: PhenotypeFactory<
               }
             }
           }
-          for (const node of layersReverse[1] as Point[]) {
-            mergedLayers1.push(node)
+          if (layersReverse.length > 1) {
+            for (const node of layersReverse[1] as Point[]) {
+              mergedLayers1.push(node)
+            }
           }
           const mergedConnections: Array<Connection<number, number>> = []
           for (const connection of connectionsForward) {

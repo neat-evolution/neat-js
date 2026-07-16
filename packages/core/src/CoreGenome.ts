@@ -270,6 +270,12 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       this.genomeOptions,
       this.initConfig
     )
+    // Crossover is assembled from parent genes. Factories initialize required
+    // I/O nodes for fresh genomes, so clear those defaults before copying the
+    // fitter parent's possibly sparse or generalized node layout.
+    genome.inputs.clear()
+    genome.hiddenNodes.clear()
+    genome.outputs.clear()
 
     const parent2Links = parent2.links
     for (const [linkKey, link] of parent1.links) {

@@ -2,16 +2,19 @@ import {
   Activation,
   defaultNEATConfigOptions,
   NodeType,
+  type OutputActivationSpec,
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
 import type { CPPNGenomeFactoryOptions } from '@neat-evolution/cppn'
+import { createTrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 
 import {
   createConfig,
   createGenome,
+  createPhenotype,
   createState,
   type DESHyperNEATGenome,
   defaultDESHyperNEATGenomeOptions,
@@ -39,15 +42,20 @@ const createCPPNFactoryOptions = (
 const createLifecycleGenome = (
   topologyBias: number,
   cppnBias: number,
-  topologyLinkWeight: number
+  topologyLinkWeight: number,
+  environmentOutputs = 1,
+  outputActivation: OutputActivationSpec = Activation.None
 ): DESHyperNEATGenome => {
-  const initConfig = { inputs: 2, outputs: 1 }
+  const initConfig = { inputs: 2, outputs: environmentOutputs }
   const options = {
     ...defaultDESHyperNEATGenomeOptions,
     initConfig,
     useBias: true,
     maxInputSubstrateDepth: 1,
     maxOutputSubstrateDepth: 1,
+    outputActivation,
+    enableBackprop: true,
+    cppnLearningRate: 0.0123,
   }
   const cppn = createCPPNFactoryOptions(cppnBias)
 
@@ -111,5 +119,64 @@ describe('DES-HyperNEAT genome lifecycle', () => {
     expect(inputNode.cppn.getBias(cppnOutput)).toBeCloseTo(-0.2, 14)
     expect(link.weight).toBeCloseTo(0.4, 14)
     expect(link.cppn.getBias(cppnOutput)).toBeCloseTo(-0.2, 14)
+  })
+
+  test('preserves grouped output layout and inference through clone and crossover', () => {
+    const groupedOutputActivation = [
+      [2, Activation.Softmax],
+      [2, Activation.Softmax],
+    ] as const
+    const genome = createLifecycleGenome(
+      -0.75,
+      0.375,
+      0.5,
+      4,
+      groupedOutputActivation
+    )
+    const cloned = genome.clone()
+    const crossed = genome.crossover(
+      createLifecycleGenome(-0.75, 0.375, 0.5, 4, groupedOutputActivation),
+      2,
+      1,
+      createRNG('grouped-lifecycle')
+    )
+    const referencePhenotype = createPhenotype(genome)
+    const referenceOutput = createTrainableExecutor(referencePhenotype).forward(
+      [0.25, 0.5]
+    )
+
+    for (const candidate of [cloned, crossed]) {
+      expect(candidate.toFactoryOptions()).toEqual(genome.toFactoryOptions())
+      expect(candidate.genomeOptions.enableBackprop).toBe(true)
+      expect(candidate.genomeOptions.cppnLearningRate).toBe(0.0123)
+      const phenotype = createPhenotype(candidate)
+      expect(phenotype.actions).toEqual(referencePhenotype.actions)
+      expect(phenotype.outputActivationGroups).toEqual(groupedOutputActivation)
+      expect(phenotype.coordinateMap?.linkCoords).toEqual(
+        referencePhenotype.coordinateMap?.linkCoords
+      )
+      expect(phenotype.coordinateMap?.nodeCoords).toEqual(
+        referencePhenotype.coordinateMap?.nodeCoords
+      )
+      const candidateOutput = createTrainableExecutor(phenotype).forward([
+        0.25, 0.5,
+      ])
+      expect(Array.from(candidateOutput)).toEqual(Array.from(referenceOutput))
+    }
+  })
+
+  test('removes a topology link without leaving a dangling substrate path', () => {
+    const genome = createLifecycleGenome(-0.75, 0.375, 0.5)
+
+    genome.mutationRemoveLink(createRNG('remove-link'))
+
+    expect(genome.links.size).toBe(0)
+    expect(genome.connections.sortTopologically()).toEqual([])
+    expect(genome.toFactoryOptions().links).toEqual([])
+    const phenotype = createPhenotype(genome)
+    expect(phenotype.inputs).toEqual([0, 1])
+    expect(phenotype.outputs).toEqual([2])
+    expect(phenotype.actions).toEqual([])
+    expect(createTrainableExecutor(phenotype).forward([0.25, 0.5])[0]).toBe(0)
   })
 })
