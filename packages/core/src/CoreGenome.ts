@@ -284,18 +284,16 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       }
     }
 
-    if (parent1.initConfig.inputs !== parent2.initConfig.inputs) {
-      const parent2Inputs = parent2.inputs
-      for (const [nodeKey, node] of parent1.inputs) {
-        const node2 = parent2Inputs.get(nodeKey)
-        if (node2 !== undefined) {
-          genome.inputs.set(
-            nodeKey,
-            node.crossover(node2, fitness, otherFitness, rng)
-          )
-        } else {
-          genome.inputs.set(nodeKey, node.clone())
-        }
+    const parent2Inputs = parent2.inputs
+    for (const [nodeKey, node] of parent1.inputs) {
+      const node2 = parent2Inputs.get(nodeKey)
+      if (node2 !== undefined) {
+        genome.inputs.set(
+          nodeKey,
+          node.crossover(node2, fitness, otherFitness, rng)
+        )
+      } else {
+        genome.inputs.set(nodeKey, node.clone())
       }
     }
 
@@ -312,18 +310,16 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       }
     }
 
-    if (parent1.initConfig.outputs !== parent2.initConfig.outputs) {
-      const parent2Outputs = parent2.outputs
-      for (const [nodeKey, node] of parent1.outputs) {
-        const node2 = parent2Outputs.get(nodeKey)
-        if (node2 !== undefined) {
-          genome.outputs.set(
-            nodeKey,
-            node.crossover(node2, fitness, otherFitness, rng)
-          )
-        } else {
-          genome.outputs.set(nodeKey, node.clone())
-        }
+    const parent2Outputs = parent2.outputs
+    for (const [nodeKey, node] of parent1.outputs) {
+      const node2 = parent2Outputs.get(nodeKey)
+      if (node2 !== undefined) {
+        genome.outputs.set(
+          nodeKey,
+          node.crossover(node2, fitness, otherFitness, rng)
+        )
+      } else {
+        genome.outputs.set(nodeKey, node.clone())
       }
     }
 

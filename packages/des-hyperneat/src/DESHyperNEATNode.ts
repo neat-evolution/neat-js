@@ -76,6 +76,7 @@ export class DESHyperNEATNode extends CoreNode<DESHyperNEATContext> {
     }
     const factoryOptions = {
       ...super.toFactoryOptions(),
+      bias: (this.bias + other.bias) / 2,
       cppn: this.cppn.crossover(other.cppn, fitness, otherFitness, rng),
       depth: rng.genBool() ? this.depth : other.depth,
     }
