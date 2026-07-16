@@ -1,4 +1,5 @@
 import {
+  Activation,
   defaultNEATConfigOptions,
   type InitConfig,
   isActionEdge,
@@ -8,6 +9,7 @@ import {
   PhenotypeActionType,
   toLinkKey,
 } from '@neat-evolution/core'
+import { createTrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vitest'
 import {
@@ -213,5 +215,96 @@ describe('NEATAlgorithm.writeBackWeights', () => {
     expect(updatedWeights).toContain(newWeight1)
     expect(updatedWeights).not.toContain(weight0)
     expect(updatedWeights).not.toContain(weight1)
+  })
+
+  test('round-trips accumulated link and bias training through the genome', () => {
+    const inputNode = nodeTupleToKey([NodeType.Input, 0])
+    const outputNode = nodeTupleToKey([NodeType.Output, 0])
+    const options: NEATGenomeOptions = {
+      ...defaultNEATGenomeOptions,
+      hiddenActivation: Activation.Linear,
+      outputActivation: Activation.Linear,
+      useBias: true,
+    }
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      options,
+      { inputs: 1, outputs: 1 },
+      {
+        hiddenNodes: [],
+        links: [[inputNode, outputNode, 0.5, toLinkKey(inputNode, outputNode)]],
+      }
+    )
+    const output = genome.getNodeByKey(outputNode)
+    if (output == null) throw new Error('Expected output node')
+    output.bias = 0.25
+
+    const phenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(phenotype)
+    const originalBias = output.bias
+
+    for (const input of [1, 2]) {
+      executor.forward([input])
+      executor.backward(new Float64Array([1]), 0.1)
+    }
+
+    const payload = executor.getUpdatedActions()
+    const trainedBias = payload.actions.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.outputs[0]
+    )?.[2]
+    expect(trainedBias).toBeCloseTo(originalBias - 0.2, 12)
+
+    NEATAlgorithm.writeBackWeights(genome, payload)
+    expect(output.bias).toBeCloseTo(trainedBias as number, 12)
+
+    const probe = [0.75]
+    const trainedOutput = executor.forward(probe)[0]
+    const rebuiltOutput = createTrainableExecutor(
+      createPhenotype(genome)
+    ).forward(probe)[0]
+    expect(rebuiltOutput).toBeCloseTo(trainedOutput as number, 12)
+  })
+
+  test('develops but does not train genome biases when useBias is false', () => {
+    const inputNode = nodeTupleToKey([NodeType.Input, 0])
+    const outputNode = nodeTupleToKey([NodeType.Output, 0])
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      {
+        ...defaultNEATGenomeOptions,
+        hiddenActivation: Activation.Linear,
+        outputActivation: Activation.Linear,
+        useBias: false,
+      },
+      { inputs: 1, outputs: 1 },
+      {
+        hiddenNodes: [],
+        links: [[inputNode, outputNode, 0.5, toLinkKey(inputNode, outputNode)]],
+      }
+    )
+    const output = genome.getNodeByKey(outputNode)
+    if (output == null) throw new Error('Expected output node')
+    output.bias = 0.25
+
+    const phenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(phenotype)
+
+    expect(executor.forward([1])[0]).toBeCloseTo(0.75, 12)
+    executor.backward(new Float64Array([1]), 0.1)
+
+    const payload = executor.getUpdatedActions()
+    const trainedBias = payload.actions.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.outputs[0]
+    )?.[2]
+    expect(trainedBias).toBe(0.25)
+
+    NEATAlgorithm.writeBackWeights(genome, payload)
+    expect(output.bias).toBe(0.25)
   })
 })

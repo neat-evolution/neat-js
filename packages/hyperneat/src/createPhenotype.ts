@@ -64,12 +64,10 @@ export const createPhenotype: PhenotypeFactory<
       }
     } else {
       const { node, x, y } = action
-      const [, bias] = cppn.forward([0.0, 0.0, x, y]) as [
-        weight: number,
-        bias: number,
-      ]
+      const isInput = substrate.inputs.includes(node)
+      const bias = isInput ? 0 : (cppn.forward([0.0, 0.0, x, y])[1] as number)
       let activation: Activation
-      if (substrate.inputs.includes(node)) {
+      if (isInput) {
         activation = Activation.None
       } else {
         const outputIndex = substrate.outputs.indexOf(node)
@@ -82,7 +80,7 @@ export const createPhenotype: PhenotypeFactory<
           activation = genome.genomeOptions.hiddenActivation
         }
       }
-      if (nodeCoords != null) {
+      if (nodeCoords != null && !isInput) {
         nodeCoords.push({ actionIndex, x, y })
       }
       actions.push([PhenotypeActionType.Activation, node, bias, activation])
@@ -147,9 +145,12 @@ export const createPhenotype: PhenotypeFactory<
       cppnTrainableExecutor.applyGradients((baseCppnLr ?? lr) * cppnLrScale)
     }
 
-    result.transformWriteback = (): WritebackPayload | undefined => {
-      if (cppnTrainableExecutor === undefined) return undefined
-      return cppnTrainableExecutor.getUpdatedActions()
+    result.transformWriteback = (): WritebackPayload => {
+      return (
+        cppnTrainableExecutor?.getUpdatedActions() ?? {
+          actions: cppnPhenotype.actions,
+        }
+      )
     }
   }
 

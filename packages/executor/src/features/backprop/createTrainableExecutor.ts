@@ -37,6 +37,7 @@ export function createTrainableExecutor(
   const actionTo = new Int32Array(actionCount)
   const actionWeights = new Float64Array(actionCount)
   const actionBiases = new Float64Array(actionCount)
+  const trainableActionBiases = new Uint8Array(actionCount)
   const activationFns: Array<ActivationFunction | undefined> = new Array(
     actionCount
   )
@@ -56,6 +57,7 @@ export function createTrainableExecutor(
 
   // Scan output activations per output index to build softmax groups
   const outputActivations = new Array<Activation>(outputsCount)
+  const inputNodes = new Set(phenotype.inputs)
 
   for (let i = 0; i < actionCount; i++) {
     const action = phenotype.actions[i]
@@ -71,6 +73,7 @@ export function createTrainableExecutor(
 
     if (action[0] === PhenotypeActionType.Activation) {
       actionBiases[i] = action[2]
+      trainableActionBiases[i] = inputNodes.has(action[1]) ? 0 : 1
       activationFns[i] = toActivationFunction(action[3])
       derivativeFns[i] = toActivationDerivative(action[3])
       const outputIdx = outputIndexByNode.get(action[1])
@@ -362,7 +365,7 @@ export function createTrainableExecutor(
         const a = postActivation[node] as number
         const preError = (errors[node] as number) * dfn(z, a)
         errors[node] = preError
-        if (trainableBiases) {
+        if (trainableBiases && trainableActionBiases[i] === 1) {
           weightGradients[i] = (weightGradients[i] as number) + preError
         }
       } else {
@@ -383,7 +386,7 @@ export function createTrainableExecutor(
       const grad = weightGradients[i] as number
       if (grad === 0) continue
       if (actionTypes[i] === ACTIVATION_ACTION) {
-        if (trainableBiases) {
+        if (trainableBiases && trainableActionBiases[i] === 1) {
           actionBiases[i] = (actionBiases[i] as number) - learningRate * grad
         }
       } else {
@@ -416,7 +419,7 @@ export function createTrainableExecutor(
       const grad = weightGradients[i] as number
       if (grad === 0) continue
       if (actionTypes[i] === ACTIVATION_ACTION) {
-        if (trainableBiases) {
+        if (trainableBiases && trainableActionBiases[i] === 1) {
           actionBiases[i] = (actionBiases[i] as number) - learningRate * grad
         }
       } else {

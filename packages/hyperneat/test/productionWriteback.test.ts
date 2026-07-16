@@ -1,0 +1,107 @@
+import {
+  Activation,
+  defaultNEATConfigOptions,
+  NodeType,
+  PhenotypeActionType,
+  toLinkKey,
+  toNodeKey,
+} from '@neat-evolution/core'
+import { createTrainableExecutor } from '@neat-evolution/executor'
+import { describe, expect, test } from 'vitest'
+
+import {
+  createConfig,
+  createGenome,
+  createPhenotype,
+  createState,
+  defaultHyperNEATGenomeOptions,
+  HyperNEATAlgorithm,
+} from '../src/index.js'
+
+const createBackpropGenome = () => {
+  const input3 = toNodeKey(NodeType.Input, 3)
+  const weightOutput = toNodeKey(NodeType.Output, 0)
+  const biasOutput = toNodeKey(NodeType.Output, 1)
+  const options = {
+    ...defaultHyperNEATGenomeOptions,
+    initConfig: { inputs: 1, outputs: 1 },
+    inputConfig: [[0, -1]] as [number, number][],
+    outputConfig: [[0, 1]] as [number, number][],
+    hiddenLayerSizes: [],
+    hiddenLayers: [],
+    hiddenActivation: Activation.Linear,
+    outputActivation: Activation.Linear,
+    weightThreshold: 0.1,
+    enableBackprop: true,
+    cppnLearningRate: 0.1,
+  }
+
+  return createGenome(
+    createConfig({ neat: defaultNEATConfigOptions }),
+    createState(),
+    options,
+    { inputs: 4, outputs: 2 },
+    {
+      hiddenNodes: [],
+      outputs: [
+        [0, 0.5, Activation.Linear],
+        [1, 0.25, Activation.Linear],
+      ],
+      links: [
+        [input3, weightOutput, 0, toLinkKey(input3, weightOutput)],
+        [input3, biasOutput, 0, toLinkKey(input3, biasOutput)],
+      ],
+    }
+  )
+}
+
+describe('HyperNEAT production writeback', () => {
+  test('uses the CPPN bias output when developing substrate nodes', () => {
+    const phenotype = createPhenotype(createBackpropGenome())
+    const outputActivation = phenotype.actions.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.outputs[0]
+    )
+
+    expect(outputActivation?.[2]).toBeCloseTo(0.25, 12)
+    expect(createTrainableExecutor(phenotype).forward([0])[0]).toBeCloseTo(
+      0.25,
+      12
+    )
+  })
+
+  test('returns an identity CPPN payload before any backward call', () => {
+    const genome = createBackpropGenome()
+    const phenotype = createPhenotype(genome)
+    const payload = createTrainableExecutor(phenotype).getUpdatedActions()
+
+    expect(payload.actions).toEqual(
+      phenotype.coordinateMap?.cppnPhenotype?.actions
+    )
+    expect(payload.actions).not.toEqual(phenotype.actions)
+
+    const before = genome.toFactoryOptions()
+    HyperNEATAlgorithm.writeBackWeights(genome, payload)
+    expect(genome.toFactoryOptions()).toEqual(before)
+  })
+
+  test('trains through the production substrate and writes back CPPN actions', () => {
+    const genome = createBackpropGenome()
+    const phenotype = createPhenotype(genome)
+    const originalCPPN = phenotype.coordinateMap?.cppnPhenotype
+    if (originalCPPN == null) throw new Error('Expected CPPN metadata')
+    const executor = createTrainableExecutor(phenotype)
+
+    executor.forward([1])
+    executor.backward(new Float64Array([1]), 0.1)
+    const payload = executor.getUpdatedActions()
+
+    expect(payload.actions).toHaveLength(originalCPPN.actions.length)
+    expect(payload.actions).not.toEqual(originalCPPN.actions)
+
+    HyperNEATAlgorithm.writeBackWeights(genome, payload)
+    const rebuiltCPPN = createPhenotype(genome).coordinateMap?.cppnPhenotype
+    expect(rebuiltCPPN?.actions).toEqual(payload.actions)
+  })
+})

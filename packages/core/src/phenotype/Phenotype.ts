@@ -11,9 +11,9 @@ export interface Phenotype {
    * Whether biases are trainable during backprop. When false,
    * `TrainableExecutor.backward()` skips bias updates.
    *
-   * Algorithms that cannot write back biases (e.g. NEAT, DES-HyperNEAT)
-   * set this to false so training does not learn biases that would be
-   * discarded on writeback.
+   * Input-node biases are never trained because input activations represent
+   * externally supplied values. Algorithms may set this to false when all
+   * developed biases are fixed for the lifetime of the phenotype.
    *
    * @default true
    */
@@ -29,8 +29,9 @@ export interface Phenotype {
   /**
    * Called by `TrainableExecutor.getUpdatedActions()` to transform the writeback.
    * For HyperNEAT: returns the CPPN's updated actions instead of the substrate's.
-   * Returns `undefined` if no backward was ever called (CPPN executor never created),
-   * signaling fallback to normal substrate action extraction.
+   * Indirect phenotypes must return an identity genome-shaped payload before
+   * the first backward call so substrate actions can never be mistaken for
+   * genome actions.
    */
   transformWriteback?: () => WritebackPayload | undefined
 

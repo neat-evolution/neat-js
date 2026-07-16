@@ -36,7 +36,13 @@ export const createPhenotype: PhenotypeFactory<
     }
   }
 
-  const outputLength = genome.outputs.size
+  let outputLength = genome.outputs.size
+  if (genome.genomeOptions.padMissingOutputs) {
+    outputLength = 0
+    for (const node of genome.outputs.values()) {
+      outputLength = Math.max(outputLength, node.id + 1)
+    }
+  }
   const outputs: number[] = new Array(outputLength)
   const offset = inputLength + hiddenCount
   if (genome.genomeOptions.padMissingOutputs) {

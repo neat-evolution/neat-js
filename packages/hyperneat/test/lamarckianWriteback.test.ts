@@ -212,9 +212,12 @@ function buildSubstrateWithClosures(
     cppnTrainableExecutor.applyGradients(lr * cppnLrScale)
   }
 
-  result.transformWriteback = (): WritebackPayload | undefined => {
-    if (cppnTrainableExecutor === undefined) return undefined
-    return cppnTrainableExecutor.getUpdatedActions()
+  result.transformWriteback = (): WritebackPayload => {
+    return (
+      cppnTrainableExecutor?.getUpdatedActions() ?? {
+        actions: cppnPhenotype.actions,
+      }
+    )
   }
 
   return result
@@ -296,7 +299,7 @@ describe('HyperNEAT Lamarckian writeback', () => {
     expect(phenotype.transformWriteback).toBeTypeOf('function')
   })
 
-  it('should return undefined from transformWriteback when no backward called', () => {
+  it('should return identity CPPN actions when no backward called', () => {
     const phenotype = buildSubstrateWithClosures(
       cppnPhenotype,
       linkCoords,
@@ -306,7 +309,9 @@ describe('HyperNEAT Lamarckian writeback', () => {
 
     if (phenotype.transformWriteback === undefined)
       throw new Error('unreachable')
-    expect(phenotype.transformWriteback()).toBeUndefined()
+    expect(phenotype.transformWriteback()).toEqual({
+      actions: cppnPhenotype.actions,
+    })
   })
 
   it('should return CPPN actions from getUpdatedActions after training', () => {

@@ -28,9 +28,10 @@ export interface Algorithm<Ctx extends AlgorithmContext> {
    * (Lamarckian writeback). Called after training to update the genome
    * in-place.
    *
-   * `payload.actions` contains the primary CPPN actions (Link weights and
-   * Activation biases). `payload.auxiliary` carries per-sub-CPPN writebacks
-   * for multi-CPPN algorithms like DES-HyperNEAT.
+   * `payload.actions` contains primary phenotype or CPPN actions (Link weights
+   * and Activation biases). `payload.auxiliary` carries per-sub-CPPN
+   * writebacks, while explicit keyed deltas carry DES-HyperNEAT topology
+   * parameters.
    */
   writeBackWeights: (
     genome: GenomeTypeOf<Ctx>,

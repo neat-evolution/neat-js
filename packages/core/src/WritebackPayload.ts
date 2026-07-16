@@ -13,4 +13,11 @@ export interface WritebackPayload {
   auxiliary?: Array<[key: number, actions: PhenotypeAction[]]>
   /** Per-node bias deltas. Applied directly to node.bias. DES-HyperNEAT only. */
   nodeBiasDeltas?: Array<[nodeKey: number, delta: number]>
+  /**
+   * Keyed top-level link-weight deltas. DES-HyperNEAT uses these for the
+   * scalar topology link that multiplies a sub-CPPN output.
+   */
+  topologyLinkWeightDeltas?: Array<
+    [fromNodeKey: number, toNodeKey: number, delta: number]
+  >
 }

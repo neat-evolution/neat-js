@@ -1,7 +1,25 @@
-import { createExecutor } from '@neat-evolution/executor'
+import {
+  Activation,
+  defaultNEATConfigOptions,
+  NodeType,
+  PhenotypeActionType,
+  toLinkKey,
+  toNodeKey,
+} from '@neat-evolution/core'
+import {
+  createExecutor,
+  createTrainableExecutor,
+} from '@neat-evolution/executor'
 import { describe, expect, test } from 'vitest'
 
-import { createPhenotype } from '../src/index.js'
+import {
+  CPPNAlgorithm,
+  createConfig,
+  createGenome,
+  createPhenotype,
+  createState,
+  defaultCPPNGenomeOptions,
+} from '../src/index.js'
 
 import { type TestCase, testCases } from './fixtures/cppn_phenotype/index.js'
 
@@ -72,5 +90,75 @@ describe('createPhenotype', () => {
     expect(result.inputs).toEqual(phenotype.inputs)
     expect(result.outputs).toEqual(phenotype.outputs)
     expect(result.actions.length).toEqual(phenotype.actions.length)
+  })
+
+  test('pads sparse output IDs through the highest output index', () => {
+    const input = toNodeKey(NodeType.Input, 0)
+    const output0 = toNodeKey(NodeType.Output, 0)
+    const output2 = toNodeKey(NodeType.Output, 2)
+    const options = { ...defaultCPPNGenomeOptions, padMissingOutputs: true }
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      options,
+      { inputs: 1, outputs: 3 },
+      {
+        hiddenNodes: [],
+        outputs: [
+          [0, 0, Activation.Linear],
+          [2, 0, Activation.Linear],
+        ],
+        links: [
+          [input, output0, 1, toLinkKey(input, output0)],
+          [input, output2, 2, toLinkKey(input, output2)],
+        ],
+      }
+    )
+
+    const phenotype = createPhenotype(genome)
+    expect(phenotype.length).toBe(4)
+    expect(phenotype.outputs).toEqual([1, 2, 3])
+    expect(Array.from(createExecutor(phenotype).forward([3]))).toEqual([
+      3, 0, 6,
+    ])
+  })
+
+  test('round-trips accumulated CPPN bias training through writeback', () => {
+    const input = toNodeKey(NodeType.Input, 0)
+    const output = toNodeKey(NodeType.Output, 0)
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      { ...defaultCPPNGenomeOptions },
+      { inputs: 1, outputs: 1 },
+      {
+        hiddenNodes: [],
+        outputs: [[0, 0.3, Activation.Linear]],
+        links: [[input, output, 0.5, toLinkKey(input, output)]],
+      }
+    )
+    const phenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(phenotype)
+
+    for (const value of [1, 2]) {
+      executor.forward([value])
+      executor.backward(new Float64Array([1]), 0.1)
+    }
+
+    const payload = executor.getUpdatedActions()
+    const trainedBias = payload.actions.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.outputs[0]
+    )?.[2]
+    expect(trainedBias).toBeCloseTo(0.1, 12)
+
+    CPPNAlgorithm.writeBackWeights(genome, payload)
+    expect(genome.getBias(output)).toBeCloseTo(trainedBias as number, 12)
+
+    const probe = [0.75]
+    expect(
+      createExecutor(createPhenotype(genome)).forward(probe)[0]
+    ).toBeCloseTo(executor.forward(probe)[0] as number, 12)
   })
 })

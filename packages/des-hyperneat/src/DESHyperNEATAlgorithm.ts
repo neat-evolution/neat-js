@@ -4,6 +4,7 @@ import {
   isActionNode,
   NodeType,
   nodeKeyToType,
+  toLinkKey,
 } from '@neat-evolution/core'
 import type { CPPNGenome, CPPNGenomeOptions } from '@neat-evolution/cppn'
 import { writeBackWeights as writeCPPNWeights } from '@neat-evolution/cppn'
@@ -31,12 +32,6 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   createState,
 
   writeBackWeights(genome, payload) {
-    // Top-level DES genome writeback (link weights + node biases)
-    writeCPPNWeights(
-      genome as unknown as CPPNGenome<CPPNGenomeOptions>,
-      payload.actions
-    )
-
     // Per-sub-CPPN writeback via auxiliary data
     if (payload.auxiliary != null && payload.auxiliary.length > 0) {
       // Build key → sub-CPPN genome mapping by walking the same topological
@@ -87,6 +82,23 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
         const node = genome.getNodeByKey(nodeKey)
         if (node != null) {
           node.bias += delta
+        }
+      }
+    }
+
+    // A DES topology link is a scalar multiplier on its owning sub-CPPN
+    // output, so it receives an explicit product-rule delta rather than a
+    // CPPN-shaped action.
+    if (payload.topologyLinkWeightDeltas != null) {
+      for (const [
+        fromNodeKey,
+        toNodeKey,
+        delta,
+      ] of payload.topologyLinkWeightDeltas) {
+        const link = genome.links.get(toLinkKey(fromNodeKey, toNodeKey))
+        if (link != null) {
+          link.weight += delta
+          genome.connections.setEdge(fromNodeKey, toNodeKey, link.weight)
         }
       }
     }

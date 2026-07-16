@@ -14,6 +14,10 @@ export interface LinkCoord {
   subCPPNOutput?: number
   /** Genome link weight that scaled the sub-CPPN output (link CPPNs only). */
   linkWeight?: number
+  /** Source node of the owning DES-HyperNEAT topology link. */
+  topologyFromNodeKey?: number
+  /** Target node of the owning DES-HyperNEAT topology link. */
+  topologyToNodeKey?: number
 }
 
 export interface NodeCoord {
@@ -36,6 +40,9 @@ export interface NodeCoord {
 export interface PhenotypeCoordinateMap {
   linkCoords: LinkCoord[]
   nodeCoords: NodeCoord[]
-  /** The CPPN phenotype used to generate this substrate. */
-  cppnPhenotype: Phenotype
+  /**
+   * The single CPPN phenotype used to generate this substrate. DES-HyperNEAT
+   * omits this because its topology nodes and links own separate CPPNs.
+   */
+  cppnPhenotype?: Phenotype
 }

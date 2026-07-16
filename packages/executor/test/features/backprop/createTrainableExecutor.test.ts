@@ -306,6 +306,32 @@ describe('createTrainableExecutor', () => {
   })
 
   describe('trainableBiases', () => {
+    it('does not train activation biases on input nodes', () => {
+      const phenotype: Phenotype = {
+        length: 2,
+        inputs: [0],
+        outputs: [1],
+        actions: [
+          [PhenotypeActionType.Activation, 0, 0.5, Activation.Linear],
+          [PhenotypeActionType.Link, 0, 1, 1],
+          [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
+        ],
+        trainableBiases: true,
+      }
+      const executor = createTrainableExecutor(phenotype)
+
+      executor.forward([1])
+      executor.backward(new Float64Array([1]), 0.1)
+
+      const inputActivation = executor
+        .getUpdatedActions()
+        .actions.find(
+          (action) =>
+            action[0] === PhenotypeActionType.Activation && action[1] === 0
+        )
+      expect(inputActivation?.[2]).toBe(0.5)
+    })
+
     it('should not update biases when trainableBiases is false', () => {
       const phenotype = makePhenotype({
         inputs: 1,

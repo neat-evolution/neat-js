@@ -184,11 +184,11 @@ export const createPhenotype: PhenotypeFactory<
       const point = pointById.get(action[0]) as Point
       const normalizedX = point[0] / resolution
       const normalizedY = point[1] / resolution
-      const [, bias] = cppn.forward([0.0, 0.0, normalizedX, normalizedY]) as [
-        weight: number,
-        bias: number,
-      ]
-      if (nodeCoords != null) {
+      const isInput = inputNodeKeys.has(action[0])
+      const bias = isInput
+        ? 0
+        : (cppn.forward([0.0, 0.0, normalizedX, normalizedY])[1] as number)
+      if (nodeCoords != null && !isInput) {
         nodeCoords.push({ actionIndex, x: normalizedX, y: normalizedY })
       }
       actions.push([
@@ -253,9 +253,12 @@ export const createPhenotype: PhenotypeFactory<
       cppnTrainableExecutor.applyGradients((baseCppnLr ?? lr) * cppnLrScale)
     }
 
-    result.transformWriteback = (): WritebackPayload | undefined => {
-      if (cppnTrainableExecutor === undefined) return undefined
-      return cppnTrainableExecutor.getUpdatedActions()
+    result.transformWriteback = (): WritebackPayload => {
+      return (
+        cppnTrainableExecutor?.getUpdatedActions() ?? {
+          actions: cppnPhenotype.actions,
+        }
+      )
     }
   }
 
