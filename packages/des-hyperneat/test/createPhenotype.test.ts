@@ -170,9 +170,28 @@ describe('createPhenotype', () => {
     expect(result.actions.length).toEqual(phenotype.actions.length)
   })
 
-  test.todo(
-    'matches Rust forward outputs for genome_actions_11_23 and related deep fixtures'
-  )
+  test.each([
+    ...testCases.entries(),
+  ])('matches Rust forward outputs for test case #%d', (_index, testCase: TestCase) => {
+    const actual = createExecutor(createPhenotype(testCase.genome))
+    const reference = createExecutor(testCase.phenotype)
+    const inputCount = testCase.phenotype.inputs.length
+    const probes = [
+      new Array<number>(inputCount).fill(0),
+      Array.from({ length: inputCount }, (_, i) => (i + 1) / (inputCount + 1)),
+      Array.from(
+        { length: inputCount },
+        (_, i) => (i % 2 === 0 ? -1 : 1) * (i + 1) * 0.2
+      ),
+    ]
+    for (const probe of probes) {
+      const result = actual.forward(probe)
+      const expected = reference.forward(probe)
+      for (let i = 0; i < expected.length; i++) {
+        expect(result[i]).toBeCloseTo(expected[i] as number, 12)
+      }
+    }
+  })
 
   test('places outputs at the end of the phenotype for non-historical I/O counts', () => {
     const initConfig = { inputs: 1, outputs: 2 }

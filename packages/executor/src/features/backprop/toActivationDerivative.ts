@@ -33,8 +33,9 @@ const derivatives: Record<string, ActivationDerivative> = {
   [Activation.Tanh]: (_z, a) => 1 - a * a,
   [Activation.HardTanh]: (z) => (z < -1 || z > 1 ? 0 : 1),
   [Activation.Softmax]: () => 1,
-  [Activation.Gaussian]: (z) => -5 * z * Math.exp(-2.5 * z * z),
-  [Activation.OffsetGaussian]: (z) => -10 * z * Math.exp(-2.5 * z * z),
+  // Derivatives of the Rust-compatible exp(-6.25z^2) definitions.
+  [Activation.Gaussian]: (z) => -12.5 * z * Math.exp(-6.25 * z * z),
+  [Activation.OffsetGaussian]: (z) => -25 * z * Math.exp(-6.25 * z * z),
   [Activation.GELU]: (z) => {
     const k = Math.sqrt(2 / Math.PI)
     const inner = k * (z + 0.044715 * z ** 3)

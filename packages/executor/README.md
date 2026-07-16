@@ -114,6 +114,11 @@ The `executor` package exposes the following key types and functions:
   `@neat-evolution/core`) into its corresponding JavaScript activation function
   (e.g., `Activation.Sigmoid` becomes `(x) => 1 / (1 + Math.exp(-x))`).
 
+  CPPN Gaussian activations retain the original Rust definitions:
+  `Gaussian(x) = exp(-(2.5x)^2)` and
+  `OffsetGaussian(x) = 2 exp(-(2.5x)^2) - 1`. `Linear` is intentionally
+  unbounded; use `HardTanh` for the legacy `[-1, 1]` clamp.
+
 - **`softmax(arr: number[], inPlace?: boolean): number[]` function**:
 
   Implements the softmax activation function, typically used for the output

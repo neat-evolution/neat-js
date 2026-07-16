@@ -19,8 +19,9 @@ const functions: Record<string, ActivationFunction> = {
   [Activation.Tanh]: (x) => Math.tanh(x),
   [Activation.HardTanh]: (x) => Math.min(Math.max(x, -1), 1),
   [Activation.Softmax]: (x) => Math.exp(x),
-  [Activation.Gaussian]: (x) => Math.exp(-2.5 * x * x),
-  [Activation.OffsetGaussian]: (x) => 2 * (Math.expm1(-2.5 * x * x) + 0.5),
+  // Rust squares the scaled input: exp(-(2.5x)^2) = exp(-6.25x^2).
+  [Activation.Gaussian]: (x) => Math.exp(-6.25 * x * x),
+  [Activation.OffsetGaussian]: (x) => 2 * Math.exp(-6.25 * x * x) - 1,
   [Activation.GELU]: (x) =>
     0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3))),
   [Activation.Sine]: (x) => Math.sin(2 * x),
