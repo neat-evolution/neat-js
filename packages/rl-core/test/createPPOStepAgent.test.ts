@@ -2,9 +2,14 @@ import type { TrainableExecutor } from '@neat-evolution/executor'
 import { describe, expect, it } from 'vitest'
 import { createPPOStepAgent } from '../src/features/actor-critic/createPPOStepAgent.js'
 
-function createMockTrainableExecutor(): TrainableExecutor & {
+interface RecordingTrainableExecutor extends TrainableExecutor {
   backwardCalls: Array<{ errors: number[]; learningRate: number }>
-} {
+  accumulatedErrors: number[][]
+  appliedLearningRates: number[]
+  zeroGradientCalls: number
+}
+
+function createMockTrainableExecutor(): RecordingTrainableExecutor {
   const backwardCalls: Array<{ errors: number[]; learningRate: number }> = []
   const outputs = new Map<string, Float64Array>([
     ['1,0', new Float64Array([0.6, 0.4, 0.2])],
@@ -13,6 +18,9 @@ function createMockTrainableExecutor(): TrainableExecutor & {
 
   return {
     backwardCalls,
+    accumulatedErrors: [],
+    appliedLearningRates: [],
+    zeroGradientCalls: 0,
     forward(inputs: number[] | Float64Array): Float64Array {
       const key = Array.from(inputs).join(',')
       const output = outputs.get(key)
@@ -40,15 +48,19 @@ function createMockTrainableExecutor(): TrainableExecutor & {
     getWeightGradients() {
       return new Float64Array(0)
     },
-    accumulateBackward() {},
-    applyGradients() {},
-    zeroGradients() {},
+    accumulateBackward(outputErrors: Float64Array) {
+      this.accumulatedErrors.push(Array.from(outputErrors))
+    },
+    applyGradients(learningRate: number) {
+      this.appliedLearningRates.push(learningRate)
+    },
+    zeroGradients() {
+      this.zeroGradientCalls += 1
+    },
   }
 }
 
-function createMultiDiscreteMockExecutor(): TrainableExecutor & {
-  backwardCalls: Array<{ errors: number[]; learningRate: number }>
-} {
+function createMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
   const backwardCalls: Array<{ errors: number[]; learningRate: number }> = []
   // 2 binary factors → 4 action probs (paired softmax) + 1 value = 5 outputs
   const outputs = new Map<string, Float64Array>([
@@ -58,6 +70,9 @@ function createMultiDiscreteMockExecutor(): TrainableExecutor & {
 
   return {
     backwardCalls,
+    accumulatedErrors: [],
+    appliedLearningRates: [],
+    zeroGradientCalls: 0,
     forward(inputs: number[] | Float64Array): Float64Array {
       const key = Array.from(inputs).join(',')
       const output = outputs.get(key)
@@ -85,26 +100,39 @@ function createMultiDiscreteMockExecutor(): TrainableExecutor & {
     getWeightGradients() {
       return new Float64Array(0)
     },
-    accumulateBackward() {},
-    applyGradients() {},
-    zeroGradients() {},
+    accumulateBackward(outputErrors: Float64Array) {
+      this.accumulatedErrors.push(Array.from(outputErrors))
+    },
+    applyGradients(learningRate: number) {
+      this.appliedLearningRates.push(learningRate)
+    },
+    zeroGradients() {
+      this.zeroGradientCalls += 1
+    },
   }
 }
 
-function createChangingMultiDiscreteMockExecutor(): TrainableExecutor & {
-  backwardCalls: Array<{ errors: number[]; learningRate: number }>
-} {
+function createChangingMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
   const backwardCalls: Array<{ errors: number[]; learningRate: number }> = []
   const outputs = [
     new Float64Array([0.5, 0.5, 0.5, 0.5, 0]),
     new Float64Array([0.8, 0.2, 0.3, 0.7, 0]),
+    new Float64Array([0.6, 0.4, 0.4, 0.6, 0]),
   ]
   let forwardCallCount = 0
 
   return {
     backwardCalls,
+    accumulatedErrors: [],
+    appliedLearningRates: [],
+    zeroGradientCalls: 0,
     forward(): Float64Array {
-      const output = outputs[Math.min(forwardCallCount, outputs.length - 1)]
+      const output =
+        forwardCallCount === 0
+          ? outputs[0]
+          : outputs[
+              Math.min(this.appliedLearningRates.length + 1, outputs.length - 1)
+            ]
       forwardCallCount += 1
       if (output === undefined) {
         throw new Error('Missing changing PPO test output')
@@ -130,9 +158,15 @@ function createChangingMultiDiscreteMockExecutor(): TrainableExecutor & {
     getWeightGradients() {
       return new Float64Array(0)
     },
-    accumulateBackward() {},
-    applyGradients() {},
-    zeroGradients() {},
+    accumulateBackward(outputErrors: Float64Array) {
+      this.accumulatedErrors.push(Array.from(outputErrors))
+    },
+    applyGradients(learningRate: number) {
+      this.appliedLearningRates.push(learningRate)
+    },
+    zeroGradients() {
+      this.zeroGradientCalls += 1
+    },
   }
 }
 
@@ -181,8 +215,8 @@ describe('createPPOStepAgent', () => {
       terminated: true,
     })
 
-    const valueErrors = executor.backwardCalls
-      .map((call) => call.errors[2] as number)
+    const valueErrors = executor.accumulatedErrors
+      .map((errors) => errors[2] as number)
       .sort((a, b) => a - b)
     expect(valueErrors[0]).toBeCloseTo(-1.6, 12)
     expect(valueErrors[1]).toBeCloseTo(0.2, 12)
@@ -231,7 +265,9 @@ describe('createPPOStepAgent', () => {
       truncated: true,
     })
 
-    expect(executor.backwardCalls).toHaveLength(4)
+    expect(executor.backwardCalls).toHaveLength(0)
+    expect(executor.accumulatedErrors).toHaveLength(4)
+    expect(executor.appliedLearningRates).toEqual([0.1, 0.1, 0.1, 0.1])
   })
 
   it('supports multi-discrete actions with grouped binary outputs', () => {
@@ -278,12 +314,14 @@ describe('createPPOStepAgent', () => {
       truncated: true,
     })
 
-    // 2 epochs × 2 transitions = 4 backward calls
-    expect(executor.backwardCalls).toHaveLength(4)
+    // 2 epochs × 2 transitions = 4 accumulated samples and 4 size-1 updates
+    expect(executor.backwardCalls).toHaveLength(0)
+    expect(executor.accumulatedErrors).toHaveLength(4)
+    expect(executor.appliedLearningRates).toEqual([0.1, 0.1, 0.1, 0.1])
 
     // Each error array should have 5 elements (2*2 action probs + 1 value)
-    for (const call of executor.backwardCalls) {
-      expect(call.errors).toHaveLength(5)
+    for (const errors of executor.accumulatedErrors) {
+      expect(errors).toHaveLength(5)
     }
   })
 
@@ -327,12 +365,12 @@ describe('createPPOStepAgent', () => {
       terminated: true,
     })
 
-    expect(executor.backwardCalls).toHaveLength(1)
-    expect(executor.backwardCalls[0]?.errors[0]).toBeCloseTo(-1.2, 12)
-    expect(executor.backwardCalls[0]?.errors[1]).toBe(0)
-    expect(executor.backwardCalls[0]?.errors[2]).toBeCloseTo(-3.2, 12)
-    expect(executor.backwardCalls[0]?.errors[3]).toBe(0)
-    expect(executor.backwardCalls[0]?.errors[4]).toBeCloseTo(0, 12)
+    expect(executor.accumulatedErrors).toHaveLength(1)
+    expect(executor.accumulatedErrors[0]?.[0]).toBeCloseTo(-1.2, 12)
+    expect(executor.accumulatedErrors[0]?.[1]).toBe(0)
+    expect(executor.accumulatedErrors[0]?.[2]).toBeCloseTo(-3.2, 12)
+    expect(executor.accumulatedErrors[0]?.[3]).toBe(0)
+    expect(executor.accumulatedErrors[0]?.[4]).toBeCloseTo(0, 12)
   })
 
   it('applies entropy to every categorical probability but not the value', () => {
@@ -375,7 +413,7 @@ describe('createPPOStepAgent', () => {
     })
 
     const currentProbabilities = [0.8, 0.2, 0.3, 0.7]
-    const errors = executor.backwardCalls[0]?.errors
+    const errors = executor.accumulatedErrors[0]
     expect(errors).toBeDefined()
     for (let i = 0; i < currentProbabilities.length; i++) {
       const probability = currentProbabilities[i] as number
@@ -385,5 +423,103 @@ describe('createPPOStepAgent', () => {
       )
     }
     expect(errors?.[4]).toBeCloseTo(0, 12)
+  })
+
+  it('re-evaluates the current policy while preserving old rollout odds', () => {
+    const executor = createChangingMultiDiscreteMockExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        multiDiscrete: true,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient: 0,
+        valueLossCoefficient: 0,
+        normalizeAdvantages: false,
+        minibatchSize: 1,
+        epochs: 2,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 1,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([0, 1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+
+    expect(executor.appliedLearningRates).toEqual([0.1, 0.1])
+    expect(executor.accumulatedErrors).toHaveLength(2)
+    expect(executor.accumulatedErrors[0]?.[0]).toBeCloseTo(-1.2, 12)
+    expect(executor.accumulatedErrors[0]?.[2]).toBeCloseTo(-3.2, 12)
+    expect(executor.accumulatedErrors[1]?.[0]).toBeCloseTo(-1.6, 12)
+    expect(executor.accumulatedErrors[1]?.[2]).toBeCloseTo(-2.4, 12)
+  })
+
+  it('applies one averaged update per actual minibatch size', () => {
+    const executor = createMockTrainableExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient: 0,
+        valueLossCoefficient: 0,
+        normalizeAdvantages: false,
+        minibatchSize: 2,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 3,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    for (let step = 0; step < 3; step++) {
+      const state =
+        step % 2 === 0 ? new Float64Array([1, 0]) : new Float64Array([0, 1])
+      const nextState =
+        step % 2 === 0 ? new Float64Array([0, 1]) : new Float64Array([1, 0])
+      agent.act(state)
+      agent.completeStep({
+        reward: 1,
+        nextState,
+        terminated: step === 2,
+        truncated: false,
+      })
+    }
+    agent.endEpisode({
+      fitness: 3,
+      episodeReturn: 3,
+      totalSteps: 3,
+      terminated: true,
+    })
+
+    expect(executor.backwardCalls).toHaveLength(0)
+    expect(executor.accumulatedErrors).toHaveLength(3)
+    expect(executor.zeroGradientCalls).toBe(2)
+    expect(executor.appliedLearningRates).toEqual([0.1, 0.1])
+    expect(executor.accumulatedErrors[0]?.[0]).toBeCloseTo(-1, 12)
+    expect(executor.accumulatedErrors[1]?.[0]).toBeCloseTo(-2 / 3, 12)
+    expect(executor.accumulatedErrors[2]?.[0]).toBeCloseTo(-4 / 3, 12)
   })
 })

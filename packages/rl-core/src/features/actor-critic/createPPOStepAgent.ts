@@ -153,6 +153,8 @@ export function createPPOStepAgent(
         start += config.minibatchSize
       ) {
         const batchIndices = indices.slice(start, start + config.minibatchSize)
+        const inverseBatchSize = 1 / batchIndices.length
+        trainable.zeroGradients()
         for (const index of batchIndices) {
           const transition = transitions[index]
           if (transition === undefined) {
@@ -198,8 +200,12 @@ export function createPPOStepAgent(
             (currentValueEstimate - (returnTargets[index] as number)) *
             (config.valueLossCoefficient ?? 0.5)
 
-          trainable.backward(trainErrors, config.learningRate)
+          for (let i = 0; i < trainErrors.length; i++) {
+            trainErrors[i] = (trainErrors[i] as number) * inverseBatchSize
+          }
+          trainable.accumulateBackward(trainErrors)
         }
+        trainable.applyGradients(config.learningRate)
       }
     }
   }
