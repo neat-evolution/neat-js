@@ -3,11 +3,16 @@ import {
   defaultNEATConfigOptions,
   type InitConfig,
   type LinkKey,
+  NodeType,
   PhenotypeActionType,
   toLinkKey,
+  toNodeKey,
 } from '@neat-evolution/core'
 import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
-import { createTrainableExecutor } from '@neat-evolution/executor'
+import {
+  createExecutor,
+  createTrainableExecutor,
+} from '@neat-evolution/executor'
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -72,6 +77,59 @@ const getFirstFactoryOptions = (): DESHyperNEATGenomeFactoryOptions => {
   return testCase.factoryOptions
 }
 
+const getConnectedFactoryOptions = (): DESHyperNEATGenomeFactoryOptions => {
+  const testCase = testCases.find(({ phenotype }) =>
+    phenotype.actions.some(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        phenotype.outputs.includes(action[1])
+    )
+  )
+  if (testCase == null) throw new Error('Expected a connected DES fixture')
+  return testCase.factoryOptions
+}
+
+const setConstantCPPNBiasOutput = (
+  cppn: NonNullable<ReturnType<DESHyperNEATGenome['getNodeCPPN']>>,
+  bias: number
+): void => {
+  const biasOutputKey = toNodeKey(NodeType.Output, 1)
+  const biasOutput = cppn.getNodeByKey(biasOutputKey)
+  if (biasOutput == null) throw new Error('Expected CPPN bias output')
+  biasOutput.bias = bias
+  biasOutput.activation = Activation.Linear
+  for (const link of cppn.links.values()) {
+    if (link.to === biasOutputKey) {
+      link.weight = 0
+      cppn.connections.setEdge(link.from, link.to, 0)
+    }
+  }
+}
+
+const createBiasOwnershipGenome = (): DESHyperNEATGenome => {
+  const genome = createTestGenome(
+    structuredClone(getConnectedFactoryOptions()),
+    { inputs: 4, outputs: 3 },
+    {
+      enableBackprop: true,
+      useBias: true,
+      hiddenActivation: Activation.Linear,
+      outputActivation: Activation.Linear,
+      cppnLearningRate: 0.2,
+    }
+  )
+  for (const nodeMap of [genome.inputs, genome.hiddenNodes, genome.outputs]) {
+    for (const node of nodeMap.values()) {
+      node.bias = 0.3
+      setConstantCPPNBiasOutput(node.cppn, 0.2)
+    }
+  }
+  for (const link of genome.links.values()) {
+    setConstantCPPNBiasOutput(link.cppn, 0.8)
+  }
+  return genome
+}
+
 describe('createPhenotype', () => {
   test.each([
     ...testCases.entries(),
@@ -112,6 +170,10 @@ describe('createPhenotype', () => {
     expect(result.actions.length).toEqual(phenotype.actions.length)
   })
 
+  test.todo(
+    'matches Rust forward outputs for genome_actions_11_23 and related deep fixtures'
+  )
+
   test('places outputs at the end of the phenotype for non-historical I/O counts', () => {
     const initConfig = { inputs: 1, outputs: 2 }
     const genome = createTestGenome(getFirstFactoryOptions(), initConfig)
@@ -125,6 +187,211 @@ describe('createPhenotype', () => {
     expect(phenotype.outputs.every((index) => index < phenotype.length)).toBe(
       true
     )
+  })
+
+  test('assigns every non-input substrate bias to its topology node CPPN', () => {
+    const genome = createBiasOwnershipGenome()
+    const phenotype = createPhenotype(genome)
+    const inputNodes = new Set(phenotype.inputs)
+    const nodeCoordsByAction = new Map(
+      phenotype.coordinateMap?.nodeCoords.map((coord) => [
+        coord.actionIndex,
+        coord,
+      ])
+    )
+    const activations = phenotype.actions
+      .map((action, actionIndex) => ({ action, actionIndex }))
+      .filter(
+        ({ action }) =>
+          action[0] === PhenotypeActionType.Activation &&
+          !inputNodes.has(action[1])
+      )
+
+    expect(activations.length).toBeGreaterThan(0)
+    const mismatches: Array<{
+      bias: number
+      expectedBias: number
+      sourceType: string | undefined
+      targetNodeKey: number | undefined
+    }> = []
+    for (const { action, actionIndex } of activations) {
+      const coord = nodeCoordsByAction.get(actionIndex)
+      const owner =
+        coord?.targetNodeKey === undefined
+          ? undefined
+          : genome.getNodeByKey(coord.targetNodeKey)
+      const expectedBias =
+        owner == null || coord == null
+          ? Number.NaN
+          : (createExecutor(createCPPNPhenotype(owner.cppn)).forward([
+              0,
+              0,
+              coord.x,
+              coord.y,
+            ])[1] as number) + owner.bias
+      if (
+        Math.abs(action[2] - expectedBias) > 1e-12 ||
+        coord?.sourceType !== 'node' ||
+        coord.targetNodeKey === undefined
+      ) {
+        mismatches.push({
+          bias: action[2],
+          expectedBias,
+          sourceType: coord?.sourceType,
+          targetNodeKey: coord?.targetNodeKey,
+        })
+      }
+    }
+    expect(mismatches).toEqual([])
+  })
+
+  test('keeps external inputs unbiased and develops external output biases', () => {
+    const genome = createBiasOwnershipGenome()
+    const phenotype = createPhenotype(genome)
+    const inputActivation = phenotype.actions.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.inputs[0]
+    )
+    const outputActivation = phenotype.actions.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.outputs[0]
+    )
+
+    expect(inputActivation?.[2] ?? 0).toBe(0)
+    expect(outputActivation?.[2]).toBeCloseTo(0.5, 12)
+  })
+
+  test('preserves topology-node biases through factory options', () => {
+    const genome = createBiasOwnershipGenome()
+    const outputKey = toNodeKey(NodeType.Output, 0)
+    const output = genome.getNodeByKey(outputKey)
+    if (output == null) throw new Error('Expected DES output node')
+    output.bias = 0.75
+
+    const factoryOptions = genome.toFactoryOptions()
+    const outputData = factoryOptions.outputs.find(([id]) => id === 0)
+    expect(outputData?.[3]).toBe(0.75)
+
+    const rebuilt = createTestGenome(
+      factoryOptions,
+      { inputs: 4, outputs: 3 },
+      {
+        enableBackprop: true,
+        useBias: true,
+      }
+    )
+    expect(rebuilt.getNodeByKey(outputKey)?.bias).toBe(0.75)
+  })
+
+  test('matches finite differences and rebuilds an external output bias update', () => {
+    const genome = createBiasOwnershipGenome()
+    const outputTopologyKey = toNodeKey(NodeType.Output, 0)
+    const cppnBiasOutputKey = toNodeKey(NodeType.Output, 1)
+    const outputNode = genome.getNodeByKey(outputTopologyKey)
+    const nodeCPPN = genome.getNodeCPPN(outputTopologyKey)
+    const cppnBiasOutput = nodeCPPN?.getNodeByKey(cppnBiasOutputKey)
+    if (outputNode == null || nodeCPPN == null || cppnBiasOutput == null) {
+      throw new Error('Expected the DES output bias owners')
+    }
+    const readDevelopedBias = (): number => {
+      const developed = createPhenotype(genome)
+      const activation = developed.actions.find(
+        (action) =>
+          action[0] === PhenotypeActionType.Activation &&
+          action[1] === developed.outputs[0]
+      )
+      if (activation == null) throw new Error('Expected output activation')
+      return activation[2]
+    }
+    const centralDifference = (
+      get: () => number,
+      set: (value: number) => void
+    ): number => {
+      const epsilon = 1e-6
+      const original = get()
+      set(original + epsilon)
+      const plus = readDevelopedBias()
+      set(original - epsilon)
+      const minus = readDevelopedBias()
+      set(original)
+      return (plus - minus) / (2 * epsilon)
+    }
+
+    const topologyDerivative = centralDifference(
+      () => outputNode.bias,
+      (value) => {
+        outputNode.bias = value
+      }
+    )
+    const cppnDerivative = centralDifference(
+      () => cppnBiasOutput.bias,
+      (value) => {
+        cppnBiasOutput.bias = value
+      }
+    )
+    expect(topologyDerivative).toBeCloseTo(1, 8)
+    expect(cppnDerivative).toBeCloseTo(1, 8)
+
+    const phenotype = createPhenotype(genome)
+    const coordinateMap = phenotype.coordinateMap
+    const outputActionIndex = phenotype.actions.findIndex(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.outputs[0]
+    )
+    const outputCoord = coordinateMap?.nodeCoords.find(
+      (coord) => coord.actionIndex === outputActionIndex
+    )
+    if (
+      phenotype.chainBackward == null ||
+      phenotype.transformWriteback == null ||
+      coordinateMap == null ||
+      outputCoord?.sourceKey == null
+    ) {
+      throw new Error('Expected external-output bias provenance')
+    }
+    const originalDevelopedBias = readDevelopedBias()
+    const originalCPPNBias = cppnBiasOutput.bias
+    const gradient = 1.25
+    const gradients = new Float64Array(phenotype.actions.length)
+    gradients[outputActionIndex] = gradient
+    phenotype.chainBackward(gradients, 1)
+
+    const payload = phenotype.transformWriteback()
+    if (payload == null) throw new Error('Expected DES writeback payload')
+    const coordinateCount =
+      coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
+    const expectedDelta = (-0.2 * gradient) / coordinateCount
+    const topologyDelta = payload.nodeBiasDeltas?.find(
+      ([nodeKey]) => nodeKey === outputTopologyKey
+    )?.[1]
+    const nodeCPPNActions = payload.auxiliary?.find(
+      ([sourceKey]) => sourceKey === outputCoord.sourceKey
+    )?.[1]
+    const trainedCPPNBias = nodeCPPNActions?.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === createCPPNPhenotype(nodeCPPN).outputs[1]
+    )?.[2]
+
+    expect(topologyDelta).toBeCloseTo(expectedDelta, 12)
+    expect(trainedCPPNBias).toBeCloseTo(originalCPPNBias + expectedDelta, 12)
+
+    if (nodeCPPNActions == null || topologyDelta == null) {
+      throw new Error('Expected both external-output bias writebacks')
+    }
+    const originalNodeCPPNPhenotype = createCPPNPhenotype(nodeCPPN)
+    const projectedCPPNBias = createExecutor({
+      ...originalNodeCPPNPhenotype,
+      actions: nodeCPPNActions,
+    }).forward([0, 0, outputCoord.x, outputCoord.y])[1] as number
+    const expectedRebuiltBias =
+      outputNode.bias + topologyDelta + projectedCPPNBias
+    DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
+    expect(readDevelopedBias()).not.toBe(originalDevelopedBias)
+    expect(readDevelopedBias()).toBeCloseTo(expectedRebuiltBias, 12)
   })
 
   test('accumulates topology-node bias deltas across backward calls', () => {

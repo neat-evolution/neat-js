@@ -56,25 +56,43 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     factoryOptions?: DESHyperNEATGenomeFactoryOptions
   ): void {
     if (factoryOptions != null) {
-      for (const [id, cppn, depth] of factoryOptions.inputs) {
+      for (const [id, cppn, depth, bias] of factoryOptions.inputs) {
         const node = this.createNode(
-          { type: NodeType.Input, id, cppn, depth },
+          {
+            type: NodeType.Input,
+            id,
+            cppn,
+            depth,
+            ...(bias === undefined ? {} : { bias }),
+          },
           this.config.node(),
           this.state.node()
         )
         this.inputs.set(nodeRefToKey(node), node)
       }
-      for (const [id, cppn, depth] of factoryOptions.hiddenNodes) {
+      for (const [id, cppn, depth, bias] of factoryOptions.hiddenNodes) {
         const node = this.createNode(
-          { type: NodeType.Hidden, id, cppn, depth },
+          {
+            type: NodeType.Hidden,
+            id,
+            cppn,
+            depth,
+            ...(bias === undefined ? {} : { bias }),
+          },
           this.config.node(),
           this.state.node()
         )
         this.hiddenNodes.set(nodeRefToKey(node), node)
       }
-      for (const [id, cppn, depth] of factoryOptions.outputs) {
+      for (const [id, cppn, depth, bias] of factoryOptions.outputs) {
         const node = this.createNode(
-          { type: NodeType.Output, id, cppn, depth },
+          {
+            type: NodeType.Output,
+            id,
+            cppn,
+            depth,
+            ...(bias === undefined ? {} : { bias }),
+          },
           this.config.node(),
           this.state.node()
         )
@@ -261,18 +279,29 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     const hiddenNodes: DESHyperNEATNodeData[] = new Array(this.hiddenNodes.size)
     const outputs: DESHyperNEATNodeData[] = new Array(this.outputs.size)
     const links: DESHyperNEATLinkData[] = new Array(this.links.size)
+    const toNodeData = (node: DESHyperNEATNode): DESHyperNEATNodeData => {
+      const data: DESHyperNEATNodeData = [
+        node.id,
+        node.cppn.toFactoryOptions(),
+        node.depth,
+      ]
+      // Preserve the three-field Rust-compatible shape for the default zero
+      // bias while retaining learned/evolved JavaScript topology biases.
+      if (node.bias !== 0) data.push(node.bias)
+      return data
+    }
 
     let i = 0
     for (const node of this.inputs.values()) {
-      inputs[i++] = [node.id, node.cppn.toFactoryOptions(), node.depth]
+      inputs[i++] = toNodeData(node)
     }
     i = 0
     for (const node of this.hiddenNodes.values()) {
-      hiddenNodes[i++] = [node.id, node.cppn.toFactoryOptions(), node.depth]
+      hiddenNodes[i++] = toNodeData(node)
     }
     i = 0
     for (const node of this.outputs.values()) {
-      outputs[i++] = [node.id, node.cppn.toFactoryOptions(), node.depth]
+      outputs[i++] = toNodeData(node)
     }
     i = 0
     for (const link of this.links.values()) {

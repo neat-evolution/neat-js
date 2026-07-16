@@ -10,6 +10,7 @@ export type DESHyperNEATNodeData = [
   id: NodeId,
   cppn: CPPNGenomeFactoryOptions,
   depth: number,
+  bias?: number,
 ]
 export type DESHyperNEATLinkData = [
   from: NodeKey,

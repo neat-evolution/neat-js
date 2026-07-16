@@ -31,9 +31,10 @@ export interface DESHyperNEATGenomeOptions
   /**
    * Whether the substrate phenotype should include biases from the CPPN
    * bias output channel. DES-HyperNEAT defaults to false (matching the
-   * original paper). When true, the owning sub-CPPN is queried for generated
-   * substrate-node biases and the phenotype is marked as bias-trainable for
-   * backprop. External input nodes remain unbiased.
+   * original paper). When true, every non-external substrate point gets its
+   * topology node's scalar bias plus the bias output from that topology node's
+   * CPPN. Incoming topology-link CPPNs only own inter-substrate weights and
+   * never own node biases. External input nodes remain unbiased.
    *
    * @default false
    */

@@ -69,7 +69,6 @@ export const createPhenotype: PhenotypeFactory<
 
   const useBias = genome.genomeOptions.useBias === true
   const enableBackprop = genome.genomeOptions.enableBackprop === true
-  const biasByNodePointId = useBias ? new Map<NodePointId, number>() : undefined
 
   const pointIdByX = new Map<number, Map<number, number>>()
   const pointById = new Map<number, Point>()
@@ -94,6 +93,7 @@ export const createPhenotype: PhenotypeFactory<
 
   const nodePointIndexByNode = new Map<NodeKey, Map<number, number>>()
   const pointIdByNodePointId = new Map<NodePointId, number>()
+  const topologyNodeKeyByNodePointId = new Map<NodePointId, NodeKey>()
   let nextNodePointId = 0
   const getOrCreateNodePointId = (
     nodeKey: NodeKey,
@@ -110,6 +110,7 @@ export const createPhenotype: PhenotypeFactory<
     nextNodePointId++
     pointIndex.set(pointId, id)
     pointIdByNodePointId.set(id, pointId)
+    topologyNodeKeyByNodePointId.set(id, nodeKey)
     return id
   }
   const getNodePointIdFromPoint = (
@@ -163,13 +164,12 @@ export const createPhenotype: PhenotypeFactory<
   const connectionProvenance = enableBackprop
     ? new Map<string, ConnectionProv>()
     : undefined
-  const nodeProvenance = enableBackprop
+  const nodeBiasSources = useBias
     ? new Map<
-        NodePointId,
+        NodeKey,
         {
           subCPPNKey: number
-          sourceType: 'link' | 'node'
-          targetNodeKey?: NodeKey
+          executor: ReturnType<typeof createExecutor>
         }
       >()
     : undefined
@@ -302,31 +302,12 @@ export const createPhenotype: PhenotypeFactory<
       const linkKey = toLinkKey(sourceKey, targetKey)
       const desLink = genome.links.get(linkKey) as DESHyperNEATLink
       const weight = desLink.weight
-      const targetGenomeNode = genome.getNodeByKey(targetKey)
-      const targetNodeBias =
-        useBias && targetGenomeNode != null ? targetGenomeNode.bias : 0
 
       const nodes = substrateNodes.get(targetKey) as SubstratePointBucket
       if (layers[1] != null) {
         for (const node of layers[1]) {
           const ptId = addPointToBucket(nodes, node)
-          const npId = getOrCreateNodePointId(targetKey, ptId)
-          if (nodeProvenance != null) {
-            nodeProvenance.set(npId, {
-              subCPPNKey: subKey,
-              sourceType: 'link',
-              targetNodeKey: targetKey,
-            })
-          }
-          if (biasByNodePointId != null) {
-            const [, subCppnBias] = cppn.forward([
-              0.0,
-              0.0,
-              node[0] / r,
-              node[1] / r,
-            ]) as [weight: number, bias: number]
-            biasByNodePointId.set(npId, subCppnBias + targetNodeBias)
-          }
+          getOrCreateNodePointId(targetKey, ptId)
         }
       }
       for (const connection of connections) {
@@ -351,7 +332,10 @@ export const createPhenotype: PhenotypeFactory<
       const nodeId = nodeKeyToId(nodeKey)
 
       const depth = genome.getDepth(nodeKey) as number
-      if (depth > 0) {
+      const developsStructure = depth > 0
+      const ownsDevelopedBias =
+        useBias && (nodeType !== NodeType.Input || developsStructure)
+      if (developsStructure || ownsDevelopedBias) {
         const nodeCPPNPhenotype = createCPPNPhenotype(
           genome.getNodeCPPN(nodeKey) as CPPNGenome<CPPNGenomeOptions>
         )
@@ -360,74 +344,63 @@ export const createPhenotype: PhenotypeFactory<
           subCPPNPhenotypes.set(nodeSubKey, nodeCPPNPhenotype)
         }
         const cppn = createExecutor(nodeCPPNPhenotype)
-
-        let layers: Point[][]
-        let connections: Array<Connection<number, number>>
-        if (nodeType === NodeType.Input || nodeType === NodeType.Hidden) {
-          const points = substrateNodes.get(nodeKey) as SubstratePointBucket
-          ;[layers, connections] = exploreSubstrate(
-            points.points,
-            [],
-            cppn,
-            depth,
-            false,
-            false,
-            genome.genomeOptions as ESHyperNEATGenomeOptions,
-            getOrCreatePointIdFromPoint
-          )
-        } else if (nodeType === NodeType.Output) {
-          ;[layers, connections] = exploreSubstrate(
-            outputNodes[nodeId] as Point[],
-            [],
-            cppn,
-            depth,
-            true,
-            false,
-            genome.genomeOptions as ESHyperNEATGenomeOptions,
-            getOrCreatePointIdFromPoint
-          )
-        } else {
-          throw new Error('Unknown node type')
+        if (ownsDevelopedBias && nodeBiasSources != null) {
+          nodeBiasSources.set(nodeKey, {
+            subCPPNKey: nodeSubKey,
+            executor: cppn,
+          })
         }
 
-        const nodes = substrateNodes.get(nodeKey) as SubstratePointBucket
-        const nodeGenomeBias = useBias
-          ? (genome.getNodeByKey(nodeKey)?.bias ?? 0)
-          : 0
-        for (let i = 1; i < layers.length; i++) {
-          const layer = layers[i] as Point[]
-          for (const node of layer) {
-            const ptId = addPointToBucket(nodes, node)
-            const npId = getOrCreateNodePointId(nodeKey, ptId)
-            if (nodeProvenance != null) {
-              nodeProvenance.set(npId, {
-                subCPPNKey: nodeSubKey,
-                sourceType: 'node',
-                targetNodeKey: nodeKey,
-              })
-            }
-            if (biasByNodePointId != null) {
-              const [, bias] = cppn.forward([
-                0.0,
-                0.0,
-                node[0] / r,
-                node[1] / r,
-              ]) as [weight: number, bias: number]
-              biasByNodePointId.set(npId, bias + nodeGenomeBias)
+        if (developsStructure) {
+          let layers: Point[][]
+          let connections: Array<Connection<number, number>>
+          if (nodeType === NodeType.Input || nodeType === NodeType.Hidden) {
+            const points = substrateNodes.get(nodeKey) as SubstratePointBucket
+            ;[layers, connections] = exploreSubstrate(
+              points.points,
+              [],
+              cppn,
+              depth,
+              false,
+              false,
+              genome.genomeOptions as ESHyperNEATGenomeOptions,
+              getOrCreatePointIdFromPoint
+            )
+          } else if (nodeType === NodeType.Output) {
+            ;[layers, connections] = exploreSubstrate(
+              outputNodes[nodeId] as Point[],
+              [],
+              cppn,
+              depth,
+              true,
+              false,
+              genome.genomeOptions as ESHyperNEATGenomeOptions,
+              getOrCreatePointIdFromPoint
+            )
+          } else {
+            throw new Error('Unknown node type')
+          }
+
+          const nodes = substrateNodes.get(nodeKey) as SubstratePointBucket
+          for (let i = 1; i < layers.length; i++) {
+            const layer = layers[i] as Point[]
+            for (const node of layer) {
+              const ptId = addPointToBucket(nodes, node)
+              getOrCreateNodePointId(nodeKey, ptId)
             }
           }
-        }
-        for (const connection of connections) {
-          const [fromPointId, toPointId, edge] = connection
-          const fromId = getOrCreateNodePointId(nodeKey, fromPointId)
-          const toId = getOrCreateNodePointId(nodeKey, toPointId)
-          assembledConnections.add(fromId, toId, edge, true)
-          if (connectionProvenance != null) {
-            connectionProvenance.set(`${fromId}:${toId}`, {
-              subCPPNKey: nodeSubKey,
-              sourceType: 'node',
-              rawOutput: edge,
-            })
+          for (const connection of connections) {
+            const [fromPointId, toPointId, edge] = connection
+            const fromId = getOrCreateNodePointId(nodeKey, fromPointId)
+            const toId = getOrCreateNodePointId(nodeKey, toPointId)
+            assembledConnections.add(fromId, toId, edge, true)
+            if (connectionProvenance != null) {
+              connectionProvenance.set(`${fromId}:${toId}`, {
+                subCPPNKey: nodeSubKey,
+                sourceType: 'node',
+                rawOutput: edge,
+              })
+            }
           }
         }
       }
@@ -563,36 +536,50 @@ export const createPhenotype: PhenotypeFactory<
       ])
       actionIndex++
     } else {
-      const [nodeKey] = action
-      const index = nodeMapping.get(nodeKey) as number
-      // Coordinate tracking (backprop only)
-      if (nodeCoords != null) {
-        const pointId = pointIdByNodePointId.get(nodeKey)
-        if (pointId !== undefined) {
-          const point = pointById.get(pointId)
-          if (point !== undefined) {
-            const nodeProv = nodeProvenance?.get(nodeKey)
-            const coord: NodeCoord = {
-              actionIndex,
-              x: point[0] * inverseR,
-              y: point[1] * inverseR,
-            }
-            if (nodeProv != null) {
-              coord.sourceKey = nodeProv.subCPPNKey
-              coord.sourceType = nodeProv.sourceType
-              if (nodeProv.targetNodeKey !== undefined) {
-                coord.targetNodeKey = nodeProv.targetNodeKey
-              }
-            }
-            nodeCoords.push(coord)
-          }
+      const [nodePointId] = action
+      const index = nodeMapping.get(nodePointId) as number
+      let bias = 0
+      if (useBias && !flattenedInputIds.has(nodePointId)) {
+        const topologyNodeKey = topologyNodeKeyByNodePointId.get(nodePointId)
+        const pointId = pointIdByNodePointId.get(nodePointId)
+        const point = pointId === undefined ? undefined : pointById.get(pointId)
+        const biasSource =
+          topologyNodeKey === undefined
+            ? undefined
+            : nodeBiasSources?.get(topologyNodeKey)
+        if (
+          topologyNodeKey === undefined ||
+          point === undefined ||
+          biasSource === undefined
+        ) {
+          throw new Error(
+            `Missing DES node-bias owner for substrate node ${nodePointId}`
+          )
+        }
+        const normalizedX = point[0] * inverseR
+        const normalizedY = point[1] * inverseR
+        const cppnBias = biasSource.executor.forward([
+          0.0,
+          0.0,
+          normalizedX,
+          normalizedY,
+        ])[1] as number
+        bias = cppnBias + (genome.getNodeByKey(topologyNodeKey)?.bias ?? 0)
+        if (nodeCoords != null) {
+          nodeCoords.push({
+            actionIndex,
+            x: normalizedX,
+            y: normalizedY,
+            sourceKey: biasSource.subCPPNKey,
+            sourceType: 'node',
+            targetNodeKey: topologyNodeKey,
+          })
         }
       }
-      // Bias comes from sub-CPPN + node.bias (composed during assembly)
       actions.push([
         PhenotypeActionType.Activation,
         index,
-        biasByNodePointId?.get(nodeKey) ?? 0.0,
+        bias,
         index < firstOutputId
           ? genome.genomeOptions.hiddenActivation
           : resolveOutputActivation(

@@ -38,6 +38,7 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
       // order used during createPhenotype assembly
       const auxiliaryMap = new Map(payload.auxiliary)
       const order = genome.connections.sortTopologically()
+      const useBias = genome.genomeOptions.useBias === true
       let subKey = 0
       for (const action of order) {
         if (isActionEdge(action)) {
@@ -56,18 +57,19 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
         } else if (isActionNode(action)) {
           const [nodeKey] = action
           const depth = genome.getDepth(nodeKey)
-          if (depth != null && depth > 0) {
+          const nodeType = nodeKeyToType(nodeKey)
+          const ownsDevelopedBias =
+            useBias &&
+            (nodeType !== NodeType.Input || (depth != null && depth > 0))
+          if ((depth != null && depth > 0) || ownsDevelopedBias) {
             const subActions = auxiliaryMap.get(subKey)
             if (subActions != null) {
-              const nodeType = nodeKeyToType(nodeKey)
-              if (nodeType !== NodeType.Input) {
-                const subCPPN = genome.getNodeCPPN(nodeKey)
-                if (subCPPN != null) {
-                  writeCPPNWeights(
-                    subCPPN as CPPNGenome<CPPNGenomeOptions>,
-                    subActions
-                  )
-                }
+              const subCPPN = genome.getNodeCPPN(nodeKey)
+              if (subCPPN != null) {
+                writeCPPNWeights(
+                  subCPPN as CPPNGenome<CPPNGenomeOptions>,
+                  subActions
+                )
               }
             }
             subKey++
