@@ -44,6 +44,41 @@ Factory functions that create step agents from an `Executor` (or `TrainableExecu
 
 - `actionLogProbabilities` — log-probability computation for discrete action spaces
 - `computeActorCriticGradients` — gradient computation for actor-critic architectures
+- `computePPOPolicyGradient` — clipped joint-ratio PPO policy derivatives
+
+### PPO contract
+
+PPO supports one-hot categorical actions and factored multi-discrete actions.
+Policy outputs must be Softmax probabilities followed by one Linear value
+output. For multi-discrete policies, preserve every categorical boundary in
+the phenotype's explicit output activation groups.
+
+- For a single categorical policy, `actionCount` is the number of choices.
+- For a multi-discrete policy, set `multiDiscrete: true`; `actionCount` is the
+  number of factors, and `actionFactorSizes` must contain one positive size per
+  factor. For example, `[2, 2, 3]` produces seven policy outputs plus the value
+  output.
+- `discountFactor` and `gaeLambda` must be in `[0, 1]`.
+- `learningRate`, `clipEpsilon`, `entropyCoefficient`, and
+  `valueLossCoefficient` must be finite and non-negative.
+- `minibatchSize`, `epochs`, fixed `rolloutLength`, `batchTransitions`, and
+  `minRolloutLength` must be positive integers. A fixed `minRolloutLength`
+  cannot exceed `rolloutLength`.
+
+PPO keeps rollout action probabilities immutable across epochs, evaluates the
+current policy for each update, uses one joint likelihood ratio for a factored
+action, and applies one averaged gradient update per actual minibatch size.
+Terminated transitions do not bootstrap. Time-limit truncations bootstrap from
+their final next state but stop GAE recursion at the episode boundary.
+
+Environments must call `StepAgent.finalize()` after their last episode. Worker
+plugins also schedule finalization as an evaluation safety net, before
+Lamarckian writeback. Repeated finalization is safe; finalizing with an open
+step throws.
+
+The current PPO implementation does not provide continuous/Gaussian policies,
+KL-target early stopping, clipped value loss, Adam optimizer state, or
+observation/reward normalization.
 
 ## Learner Matrix
 
@@ -70,7 +105,8 @@ Each learner is available as a subpath export that provides a `StepAgentFactory`
 
 - `rl-core` owns RL math, trajectory/replay state, and step-agent algorithms.
 - `executor` owns trainable execution and frozen snapshots via `TrainableExecutor.createSnapshot()`.
-- Apps remain vanilla-only even though advanced RL exists below them.
+- Applications own environment-specific observations, rewards, action
+  decoding, and evaluation lifecycles.
 
 ## Installation
 

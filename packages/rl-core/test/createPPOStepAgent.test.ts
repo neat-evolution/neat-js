@@ -635,4 +635,50 @@ describe('createPPOStepAgent', () => {
     expect(executor.accumulatedErrors).toHaveLength(0)
     expect(executor.appliedLearningRates).toHaveLength(0)
   })
+
+  it('rejects a zero minibatch size before training', () => {
+    expect(() =>
+      createPPOStepAgent(
+        createMockTrainableExecutor(),
+        {
+          learningRate: 0.1,
+          actionCount: 2,
+          discountFactor: 0.99,
+          clipEpsilon: 0.2,
+          entropyCoefficient: 0,
+          minibatchSize: 0,
+          epochs: 1,
+          trajectoryConfig: {
+            rolloutLength: 'episode',
+            batchTransitions: 1,
+          },
+        },
+        () => 0
+      )
+    ).toThrow('PPO minibatch size must be a positive integer')
+  })
+
+  it('rejects grouped factor sizes that do not match actionCount', () => {
+    expect(() =>
+      createPPOStepAgent(
+        createMockTrainableExecutor(),
+        {
+          learningRate: 0.1,
+          actionCount: 3,
+          actionFactorSizes: [2, 2],
+          multiDiscrete: true,
+          discountFactor: 0.99,
+          clipEpsilon: 0.2,
+          entropyCoefficient: 0,
+          minibatchSize: 1,
+          epochs: 1,
+          trajectoryConfig: {
+            rolloutLength: 'episode',
+            batchTransitions: 1,
+          },
+        },
+        () => 0
+      )
+    ).toThrow('expected 3 action factor sizes, received 2')
+  })
 })

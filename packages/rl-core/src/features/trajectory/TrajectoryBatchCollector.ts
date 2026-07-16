@@ -26,6 +26,36 @@ export class TrajectoryBatchCollector<
   private currentEpisodeIndex = 0
 
   constructor(config: TrajectoryBatchCollectorConfig) {
+    if (
+      config.rolloutLength !== 'episode' &&
+      (!Number.isInteger(config.rolloutLength) || config.rolloutLength <= 0)
+    ) {
+      throw new Error('Trajectory rollout length must be a positive integer')
+    }
+    if (
+      !Number.isInteger(config.batchTransitions) ||
+      config.batchTransitions <= 0
+    ) {
+      throw new Error('Trajectory batch transitions must be a positive integer')
+    }
+    if (
+      config.minRolloutLength !== undefined &&
+      (!Number.isInteger(config.minRolloutLength) ||
+        config.minRolloutLength <= 0)
+    ) {
+      throw new Error(
+        'Trajectory minimum rollout length must be a positive integer'
+      )
+    }
+    if (
+      config.rolloutLength !== 'episode' &&
+      config.minRolloutLength !== undefined &&
+      config.minRolloutLength > config.rolloutLength
+    ) {
+      throw new Error(
+        'Trajectory minimum rollout length cannot exceed rollout length'
+      )
+    }
     this.rolloutLength = config.rolloutLength
     this.targetBatchTransitions = config.batchTransitions
     this.minRolloutLength = config.minRolloutLength ?? 1

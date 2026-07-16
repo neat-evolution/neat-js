@@ -89,6 +89,7 @@ export function createPPOStepAgent(
   config: PPOStepAgentConfig,
   rng: () => number
 ): StepAgent {
+  validateConfig(config)
   const multiDiscrete = config.multiDiscrete ?? false
   const factorSizes = multiDiscrete
     ? resolveGroupedActionFactorSizes(
@@ -316,5 +317,53 @@ export function createPPOStepAgent(
         trainBatch(batch.transitions)
       }
     },
+  }
+}
+
+function validateConfig(config: PPOStepAgentConfig): void {
+  if (!Number.isInteger(config.actionCount) || config.actionCount <= 0) {
+    throw new Error('PPO action count must be a positive integer')
+  }
+  if (!Number.isFinite(config.learningRate) || config.learningRate < 0) {
+    throw new Error('PPO learning rate must be finite and non-negative')
+  }
+  if (
+    !Number.isFinite(config.discountFactor) ||
+    config.discountFactor < 0 ||
+    config.discountFactor > 1
+  ) {
+    throw new Error('PPO discount factor must be between 0 and 1')
+  }
+  if (!Number.isFinite(config.clipEpsilon) || config.clipEpsilon < 0) {
+    throw new Error('PPO clip epsilon must be finite and non-negative')
+  }
+  if (
+    !Number.isFinite(config.entropyCoefficient) ||
+    config.entropyCoefficient < 0
+  ) {
+    throw new Error('PPO entropy coefficient must be finite and non-negative')
+  }
+  if (
+    config.valueLossCoefficient !== undefined &&
+    (!Number.isFinite(config.valueLossCoefficient) ||
+      config.valueLossCoefficient < 0)
+  ) {
+    throw new Error(
+      'PPO value loss coefficient must be finite and non-negative'
+    )
+  }
+  if (
+    config.gaeLambda !== undefined &&
+    (!Number.isFinite(config.gaeLambda) ||
+      config.gaeLambda < 0 ||
+      config.gaeLambda > 1)
+  ) {
+    throw new Error('PPO GAE lambda must be between 0 and 1')
+  }
+  if (!Number.isInteger(config.minibatchSize) || config.minibatchSize <= 0) {
+    throw new Error('PPO minibatch size must be a positive integer')
+  }
+  if (!Number.isInteger(config.epochs) || config.epochs <= 0) {
+    throw new Error('PPO epochs must be a positive integer')
   }
 }

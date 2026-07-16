@@ -2,7 +2,25 @@ export function resolveGroupedActionFactorSizes(
   actionCount: number,
   actionFactorSizes?: readonly number[]
 ): number[] {
+  if (!Number.isInteger(actionCount) || actionCount <= 0) {
+    throw new Error(
+      'Grouped categorical actionCount must be a positive integer'
+    )
+  }
   if (actionFactorSizes != null && actionFactorSizes.length > 0) {
+    if (actionFactorSizes.length !== actionCount) {
+      throw new Error(
+        `Grouped categorical expected ${actionCount} action factor sizes, received ${actionFactorSizes.length}`
+      )
+    }
+    for (let i = 0; i < actionFactorSizes.length; i++) {
+      const size = actionFactorSizes[i]
+      if (!Number.isInteger(size) || (size as number) <= 0) {
+        throw new Error(
+          `Grouped categorical factor size at index ${i} must be a positive integer`
+        )
+      }
+    }
     return [...actionFactorSizes]
   }
   return Array.from({ length: actionCount }, () => 2)

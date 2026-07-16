@@ -21,6 +21,24 @@ const transition = (
 })
 
 describe('computeGeneralizedAdvantages', () => {
+  test('never bootstraps a terminated transition', () => {
+    const advantages = computeGeneralizedAdvantages(
+      [transition(2, 3, 10, true, false)],
+      { discountFactor: 0.9, lambda: 0.95 }
+    )
+
+    expect(advantages[0]).toBeCloseTo(-1, 12)
+  })
+
+  test('bootstraps a truncated transition at its final next state', () => {
+    const advantages = computeGeneralizedAdvantages(
+      [transition(2, 3, 10, false, true)],
+      { discountFactor: 0.9, lambda: 0.95 }
+    )
+
+    expect(advantages[0]).toBeCloseTo(8, 12)
+  })
+
   test('bootstraps truncations without carrying GAE into the next episode', () => {
     const firstEpisode = [
       transition(1, 0, 0, false, false),
