@@ -248,5 +248,17 @@ export function createA2CStepAgent(
         trainBatch(batch.transitions)
       }
     },
+
+    finalize(): void {
+      if (openStep !== null) {
+        throw new Error(
+          'finalize() called with an open step. Each act() must be followed by completeStep() before finalize()'
+        )
+      }
+      const batch = collector.flush()
+      if (batch !== null) {
+        trainBatch(batch.transitions)
+      }
+    },
   }
 }

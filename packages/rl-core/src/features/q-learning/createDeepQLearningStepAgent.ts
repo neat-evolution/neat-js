@@ -272,5 +272,13 @@ export function createDeepQLearningStepAgent(
         )
       }
     },
+
+    finalize(): void {
+      if (openStep !== null) {
+        throw new Error(
+          'finalize() called with an open step. Each act() must be followed by completeStep() before finalize()'
+        )
+      }
+    },
   }
 }

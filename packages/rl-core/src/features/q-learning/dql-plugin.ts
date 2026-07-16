@@ -47,7 +47,9 @@ export const createStepAgent: StepAgentFactory = (
   }
 
   const agentRng = context.rng.derive('dql-agent')
-  return createDeepQLearningStepAgent(executor, config, agentRng.gen)
+  const agent = createDeepQLearningStepAgent(executor, config, agentRng.gen)
+  context.scheduleEvaluationFinalizer?.(() => agent.finalize())
+  return agent
 }
 
 export default createStepAgent

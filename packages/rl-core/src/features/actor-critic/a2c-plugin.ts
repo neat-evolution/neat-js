@@ -46,7 +46,9 @@ export const createStepAgent: StepAgentFactory = (
   }
 
   const agentRng = context.rng.derive('a2c-agent')
-  return createA2CStepAgent(executor, config, agentRng.gen)
+  const agent = createA2CStepAgent(executor, config, agentRng.gen)
+  context.scheduleEvaluationFinalizer?.(() => agent.finalize())
+  return agent
 }
 
 export default createStepAgent

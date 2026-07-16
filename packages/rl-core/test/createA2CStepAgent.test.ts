@@ -93,4 +93,46 @@ describe('createA2CStepAgent', () => {
 
     expect(executor.backwardCalls).toHaveLength(2)
   })
+
+  it('finalizes an eligible partial rollout exactly once', () => {
+    const executor = createMockTrainableExecutor()
+    const agent = createA2CStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        discountFactor: 0.5,
+        gradientConfig: {
+          entropyCoefficient: 0,
+          clipGradients: false,
+          gradientClipValue: 1,
+        },
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 2,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([0, 1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+
+    expect(executor.backwardCalls).toHaveLength(0)
+    agent.finalize()
+    agent.finalize()
+    expect(executor.backwardCalls).toHaveLength(1)
+  })
 })

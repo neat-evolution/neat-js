@@ -54,7 +54,7 @@ export const handleEvaluateGenome: HandleEvaluateGenomeFn = async (
     fitness = environment.evaluate(executor, boundContext)
   }
 
-  // Flush writebacks and fire onFitness callbacks
+  // Finalize evaluation, flush writebacks, then fire onFitness callbacks
   const writebacks = boundContext.flush()
   boundContext.fireFitnessCallbacks(fitness)
 

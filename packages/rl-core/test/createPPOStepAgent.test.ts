@@ -522,4 +522,117 @@ describe('createPPOStepAgent', () => {
     expect(executor.accumulatedErrors[1]?.[0]).toBeCloseTo(-2 / 3, 12)
     expect(executor.accumulatedErrors[2]?.[0]).toBeCloseTo(-4 / 3, 12)
   })
+
+  it('finalizes an eligible partial trajectory exactly once', () => {
+    const executor = createMockTrainableExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient: 0,
+        normalizeAdvantages: false,
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 2,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([0, 1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+
+    expect(executor.accumulatedErrors).toHaveLength(0)
+    agent.finalize()
+    expect(executor.accumulatedErrors).toHaveLength(1)
+    expect(executor.appliedLearningRates).toEqual([0.1])
+    agent.finalize()
+    expect(executor.accumulatedErrors).toHaveLength(1)
+  })
+
+  it('refuses to finalize an open step', () => {
+    const executor = createMockTrainableExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient: 0,
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 2,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+
+    expect(() => agent.finalize()).toThrow(
+      'finalize() called with an open step'
+    )
+  })
+
+  it('does not train a rollout shorter than the configured minimum', () => {
+    const executor = createMockTrainableExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient: 0,
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 2,
+          minRolloutLength: 2,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([0, 1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+    agent.finalize()
+
+    expect(executor.accumulatedErrors).toHaveLength(0)
+    expect(executor.appliedLearningRates).toHaveLength(0)
+  })
 })

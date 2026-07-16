@@ -282,5 +282,17 @@ export function createActorCriticStepAgent(
         trainSegment(segment)
       }
     },
+
+    finalize(): void {
+      if (openStep !== null) {
+        throw new Error(
+          'finalize() called with an open step. Each act() must be followed by completeStep() before finalize()'
+        )
+      }
+      const segment = rolloutBuffer.flush()
+      if (segment !== null) {
+        trainSegment(segment)
+      }
+    },
   }
 }

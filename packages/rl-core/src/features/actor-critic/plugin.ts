@@ -63,7 +63,7 @@ export const createStepAgent: StepAgentFactory = (
 
   const agentRng = context.rng.derive('ac-agent')
 
-  return createActorCriticStepAgent(
+  const agent = createActorCriticStepAgent(
     executor,
     {
       ...config,
@@ -71,6 +71,8 @@ export const createStepAgent: StepAgentFactory = (
     },
     agentRng.gen
   )
+  context.scheduleEvaluationFinalizer?.(() => agent.finalize())
+  return agent
 }
 
 export default createStepAgent

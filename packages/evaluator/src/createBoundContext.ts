@@ -12,6 +12,7 @@ import type { WorkerMessage } from '@neat-evolution/worker-actions'
 export interface BoundContext extends WorkerEvaluationContext {
   /** Mutable executor map for registration during evaluation setup. */
   executorMap: Map<StaticExecutor, unknown>
+  /** Run evaluation finalizers, then collect scheduled writebacks. */
   flush(): Map<number, WritebackPayload> | undefined
   fireFitnessCallbacks(fitness: number): void
 }
@@ -35,6 +36,7 @@ export function createBoundContext(
 ): BoundContext {
   const executorMap = new Map<StaticExecutor, unknown>()
   const scheduledWritebacks = new Set<TrainableExecutor>()
+  const evaluationFinalizers = new Set<() => void>()
   const fitnessCallbacks: Array<(fitness: number) => void> = []
 
   return {
@@ -54,11 +56,20 @@ export function createBoundContext(
       }
     },
 
+    scheduleEvaluationFinalizer(callback: () => void) {
+      evaluationFinalizers.add(callback)
+    },
+
     onFitness(callback: (fitness: number) => void) {
       fitnessCallbacks.push(callback)
     },
 
     flush() {
+      const finalizers = [...evaluationFinalizers]
+      evaluationFinalizers.clear()
+      for (const finalize of finalizers) {
+        finalize()
+      }
       if (scheduledWritebacks.size === 0) return undefined
       const results = new Map<number, WritebackPayload>()
       for (const executor of scheduledWritebacks) {

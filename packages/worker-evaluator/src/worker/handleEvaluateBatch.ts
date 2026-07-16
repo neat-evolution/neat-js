@@ -62,7 +62,7 @@ export const handleEvaluateBatch: HandleEvaluateBatchFn = async (
     fitnessScores = environment.evaluateBatch(executors, boundContext)
   }
 
-  // Flush writebacks and fire onFitness callbacks for each fitness score
+  // Finalize evaluation, flush writebacks, then fire fitness callbacks
   const writebacks = boundContext.flush()
   for (const fitness of fitnessScores) {
     boundContext.fireFitnessCallbacks(fitness)

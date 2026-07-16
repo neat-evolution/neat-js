@@ -121,6 +121,7 @@ export class StepBanditEnvironment
       })
     }
 
+    agent.finalize()
     return totalReward / (this.episodes.length * this.stepsPerEpisode)
   }
 

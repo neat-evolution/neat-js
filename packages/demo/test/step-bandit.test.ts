@@ -13,6 +13,7 @@ function makeMockStepAgent(chosenArm: number): {
     startEpisode: number
     endEpisode: number
     act: number
+    finalize: number
     completeStep: StepOutcome[]
     episodeResults: StepEpisodeResult[]
   }
@@ -23,6 +24,7 @@ function makeMockStepAgent(chosenArm: number): {
     startEpisode: 0,
     endEpisode: 0,
     act: 0,
+    finalize: 0,
     completeStep: [] as StepOutcome[],
     episodeResults: [] as StepEpisodeResult[],
   }
@@ -44,6 +46,9 @@ function makeMockStepAgent(chosenArm: number): {
         calls.endEpisode++
         calls.episodeResults.push(result)
       },
+      finalize(): void {
+        calls.finalize++
+      },
     },
   }
 }
@@ -60,6 +65,7 @@ describe('StepBanditEnvironment', () => {
     expect(calls.endEpisode).toBe(3)
     expect(calls.act).toBe(60)
     expect(calls.completeStep).toHaveLength(60)
+    expect(calls.finalize).toBe(1)
 
     const truncatedIndices = calls.completeStep
       .map((outcome, index) => (outcome.truncated ? index : -1))

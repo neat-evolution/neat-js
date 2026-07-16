@@ -12,12 +12,15 @@ export interface StepAgent {
   completeStep(outcome: StepOutcome): void
   startEpisode(info: StepEpisodeInfo): void
   endEpisode(result: StepEpisodeResult): void
+  /** Flush any eligible partial training data at the end of evaluation. */
+  finalize(): void
 }
 
 export interface StepAgentContext {
   rng: RNG
   stats?: StatsRecorder
   scheduleWriteback?(executor: StaticExecutor): void
+  scheduleEvaluationFinalizer?(callback: () => void): void
   onFitness?(callback: (fitness: number) => void): void
   executorMap?: ReadonlyMap<StaticExecutor, unknown>
 }

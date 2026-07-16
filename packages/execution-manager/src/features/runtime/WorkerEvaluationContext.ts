@@ -16,6 +16,9 @@ export interface WorkerEvaluationContext extends BaseEvaluationContext {
    *  Engine calls executor.getUpdatedActions() lazily at flush time. */
   scheduleWriteback(executor: StaticExecutor): void
 
+  /** Register end-of-evaluation work that must run before Lamarckian writeback. */
+  scheduleEvaluationFinalizer(callback: () => void): void
+
   /** Register cleanup callback. Fires after fitness is decided, after writeback flush. */
   onFitness(callback: (fitness: number) => void): void
 

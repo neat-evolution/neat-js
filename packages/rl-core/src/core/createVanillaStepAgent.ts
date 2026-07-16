@@ -11,4 +11,5 @@ export const createVanillaStepAgent = (
   completeStep(): void {},
   startEpisode(): void {},
   endEpisode(): void {},
+  finalize(): void {},
 })

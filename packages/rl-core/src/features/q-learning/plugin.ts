@@ -63,7 +63,7 @@ export const createStepAgent: StepAgentFactory = (
 
   const agentRng = context.rng.derive('ql-agent')
 
-  return createQLearningStepAgent(
+  const agent = createQLearningStepAgent(
     executor,
     {
       ...config,
@@ -71,6 +71,8 @@ export const createStepAgent: StepAgentFactory = (
     },
     agentRng.gen
   )
+  context.scheduleEvaluationFinalizer?.(() => agent.finalize())
+  return agent
 }
 
 export default createStepAgent

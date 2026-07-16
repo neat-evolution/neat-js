@@ -122,6 +122,7 @@ export class StepControlEnvironment
       totalFitness += episodeReward
     }
 
+    agent.finalize()
     return totalFitness / episodes
   }
 

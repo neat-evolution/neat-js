@@ -103,7 +103,7 @@ export class UnsafeTestEvaluator<EFO> implements Evaluator<EFO> {
       fitness = this.environment.evaluate(executor, boundContext)
     }
 
-    // Flush writebacks and fire onFitness callbacks
+    // Finalize evaluation, flush writebacks, then fire onFitness callbacks
     const writebackResults = boundContext.flush()
     boundContext.fireFitnessCallbacks(fitness)
 
