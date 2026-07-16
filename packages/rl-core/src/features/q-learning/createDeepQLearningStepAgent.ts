@@ -145,7 +145,11 @@ export function createDeepQLearningStepAgent(
             factorSizes as number[],
             'DQL step agent'
           )
-          for (let factorIndex = 0; factorIndex < chosenIndices.length; factorIndex++) {
+          for (
+            let factorIndex = 0;
+            factorIndex < chosenIndices.length;
+            factorIndex++
+          ) {
             const chosenIndex = chosenIndices[factorIndex] as number
             const target =
               transition.reward +

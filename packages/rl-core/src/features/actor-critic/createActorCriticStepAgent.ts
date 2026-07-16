@@ -140,9 +140,7 @@ export function createActorCriticStepAgent(
 
   function computeValueEstimate(state: Float64Array): number {
     const output = trainable.forward(state)
-    const valueIndex = multiDiscrete
-      ? groupedOutputCount
-      : config.actionCount
+    const valueIndex = multiDiscrete ? groupedOutputCount : config.actionCount
     return output[valueIndex] as number
   }
 
@@ -221,9 +219,7 @@ export function createActorCriticStepAgent(
             rng
           )
         : sampleAction(actionProbabilities, rng)
-      const valueIndex = multiDiscrete
-        ? groupedOutputCount
-        : config.actionCount
+      const valueIndex = multiDiscrete ? groupedOutputCount : config.actionCount
 
       openStep = {
         state: Float64Array.from(observation),

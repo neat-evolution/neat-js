@@ -174,7 +174,7 @@ describe('createQLearningStepAgent', () => {
 
     agent.startEpisode({ episodeIndex: 0 })
     const action = agent.act(new Float64Array([1, 0, 0]))
-    expect(Array.from(action)).toEqual([1, 0])
+    expect(Array.from(action)).toEqual([1, 0, 0, 1])
 
     agent.completeStep({
       reward: 1,

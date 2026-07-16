@@ -145,7 +145,11 @@ export function createQLearningStepAgent(
 
         const errors = new Float64Array(transition.rawOutput.length)
         const chosenIndices = chosenIndicesForTransition(transition)
-        for (let factorIndex = 0; factorIndex < chosenIndices.length; factorIndex++) {
+        for (
+          let factorIndex = 0;
+          factorIndex < chosenIndices.length;
+          factorIndex++
+        ) {
           returns[factorIndex] =
             transition.reward +
             config.discountFactor * (returns[factorIndex] as number)

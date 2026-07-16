@@ -187,7 +187,7 @@ describe('createActorCriticStepAgent', () => {
 
     agent.startEpisode({ episodeIndex: 0 })
     const action = agent.act(new Float64Array([1, 0, 0]))
-    expect(Array.from(action)).toEqual([1, 1])
+    expect(Array.from(action)).toEqual([1, 0, 1, 0])
 
     agent.completeStep({
       reward: 1,

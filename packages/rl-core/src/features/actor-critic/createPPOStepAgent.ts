@@ -105,9 +105,7 @@ export function createPPOStepAgent(
     ? groupedActionOutputCount(config.actionCount, factorSizes)
     : config.actionCount
   const valueIndex = multiDiscrete ? probCount : config.actionCount
-  const outputCount = multiDiscrete
-    ? probCount + 1
-    : config.actionCount + 1
+  const outputCount = multiDiscrete ? probCount + 1 : config.actionCount + 1
 
   // Placeholder for rawOutput in transitions — PPO's trainBatch re-forwards
   // transition.state and never reads rawOutput, so we avoid allocating a copy.
