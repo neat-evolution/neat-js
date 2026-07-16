@@ -140,7 +140,9 @@ export function createPPOStepAgent(
       if (transition === undefined) {
         throw new Error(`Missing transition at index ${i}`)
       }
-      returnTargets[i] = (advantages[i] as number) + transition.valueEstimate
+      // Critic targets are returns derived from raw GAE. Advantage
+      // normalization stabilizes the policy update only.
+      returnTargets[i] = (rawAdvantages[i] as number) + transition.valueEstimate
     }
 
     for (let epoch = 0; epoch < config.epochs; epoch++) {

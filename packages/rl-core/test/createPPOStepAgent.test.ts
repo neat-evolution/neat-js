@@ -92,6 +92,57 @@ function createMultiDiscreteMockExecutor(): TrainableExecutor & {
 }
 
 describe('createPPOStepAgent', () => {
+  it('uses raw GAE for value targets when policy advantages are normalized', () => {
+    const executor = createMockTrainableExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        learningRate: 0.1,
+        actionCount: 2,
+        discountFactor: 0,
+        clipEpsilon: 0.2,
+        entropyCoefficient: 0,
+        valueLossCoefficient: 1,
+        normalizeAdvantages: true,
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 2,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+    agent.completeStep({
+      reward: 0,
+      nextState: new Float64Array([0, 1]),
+      terminated: false,
+      truncated: false,
+    })
+    agent.act(new Float64Array([0, 1]))
+    agent.completeStep({
+      reward: 2,
+      nextState: new Float64Array([0, 1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 2,
+      episodeReturn: 2,
+      totalSteps: 2,
+      terminated: true,
+    })
+
+    const valueErrors = executor.backwardCalls
+      .map((call) => call.errors[2] as number)
+      .sort((a, b) => a - b)
+    expect(valueErrors[0]).toBeCloseTo(-1.6, 12)
+    expect(valueErrors[1]).toBeCloseTo(0.2, 12)
+  })
+
   it('reuses collected rollout data across PPO epochs', () => {
     const executor = createMockTrainableExecutor()
     const agent = createPPOStepAgent(

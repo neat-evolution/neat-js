@@ -56,9 +56,12 @@ export function computeGeneralizedAdvantages<
       transition.reward +
       config.discountFactor * bootstrapMask(transition) * nextValueEstimate -
       valueEstimate
-    gae =
-      delta +
-      config.discountFactor * config.lambda * bootstrapMask(transition) * gae
+    // A time-limit truncation may bootstrap from its final next state, but it
+    // is still an episode boundary: later-episode advantages must not leak
+    // backward through this transition.
+    const continuationMask =
+      transition.terminated || transition.truncated ? 0 : 1
+    gae = delta + config.discountFactor * config.lambda * continuationMask * gae
     advantages[i] = gae
   }
 
