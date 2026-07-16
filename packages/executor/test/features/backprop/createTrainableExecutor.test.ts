@@ -770,6 +770,63 @@ describe('createTrainableExecutor', () => {
       executor.backward(new Float64Array([1.0]), 0.1)
     })
 
+    it('uses generator-synchronized actions instead of a local substrate update', () => {
+      const phenotype = makePhenotype({
+        inputs: 1,
+        hiddenCount: 0,
+        outputs: 1,
+        links: [[0, 1, 0.5]],
+        outputActivation: Activation.Linear,
+      })
+      const synchronizingPhenotype = phenotype as Phenotype & {
+        synchronizeBackward: (
+          gradients: Float64Array,
+          learningRate: number
+        ) => Phenotype['actions']
+      }
+      synchronizingPhenotype.synchronizeBackward = (gradients) => {
+        expect(gradients[0]).toBeCloseTo(2)
+        return [
+          [PhenotypeActionType.Link, 0, 1, 0.25],
+          [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
+        ]
+      }
+
+      const executor = createTrainableExecutor(phenotype)
+      executor.forward([2])
+      executor.backward(new Float64Array([1]), 0.1)
+
+      // A direct substrate update would produce 0.3; the generator owns 0.25.
+      expect(executor.forward([2])[0]).toBeCloseTo(0.5, 12)
+      expect(executor.getUpdatedActions().actions[0]?.[3]).toBeCloseTo(0.25, 12)
+    })
+
+    it('synchronizes accumulated gradients when they are applied', () => {
+      const phenotype = makePhenotype({
+        inputs: 1,
+        hiddenCount: 0,
+        outputs: 1,
+        links: [[0, 1, 0.5]],
+        outputActivation: Activation.Linear,
+      })
+      phenotype.synchronizeBackward = (gradients) => {
+        expect(gradients[0]).toBeCloseTo(3)
+        return [
+          [PhenotypeActionType.Link, 0, 1, 0.2],
+          [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
+        ]
+      }
+
+      const executor = createTrainableExecutor(phenotype)
+      executor.forward([1])
+      executor.accumulateBackward(new Float64Array([1]))
+      executor.forward([2])
+      executor.accumulateBackward(new Float64Array([1]))
+      executor.applyGradients(0.1)
+
+      expect(executor.forward([2])[0]).toBeCloseTo(0.4, 12)
+    })
+
     it('should use transformWriteback in getUpdatedActions when set', () => {
       const phenotype = makePhenotype({
         inputs: 1,

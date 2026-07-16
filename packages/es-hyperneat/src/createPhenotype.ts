@@ -15,8 +15,16 @@ import type {
   CPPNGenome,
   CPPNGenomeOptions,
 } from '@neat-evolution/cppn'
-import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
-import { createExecutor, projectCPPN } from '@neat-evolution/executor'
+import {
+  createPhenotype as createCPPNPhenotype,
+  writeBackWeights as writeCPPNWeights,
+} from '@neat-evolution/cppn'
+import {
+  assertSynchronizedPhenotype,
+  type CPPNTrainingController,
+  createCPPNTrainingController,
+  createExecutor,
+} from '@neat-evolution/executor'
 import { type Point, parseNodes } from '@neat-evolution/hyperneat'
 
 import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
@@ -212,34 +220,46 @@ export const createPhenotype: PhenotypeFactory<
   // Backprop infrastructure — only when enableBackprop is true
   if (enableBackprop && linkCoords != null && nodeCoords != null) {
     result.coordinateMap = { linkCoords, nodeCoords, cppnPhenotype }
-    let backwardVersion = 0
-    let projectedVersion = -1
-    let substrateLearningRate = 0
-    let projectedPayload: WritebackPayload | undefined
-
-    result.chainBackward = (_gradients, learningRate): void => {
-      backwardVersion++
-      substrateLearningRate = learningRate
+    let controller: CPPNTrainingController | undefined
+    let synchronizedActions: PhenotypeAction[] | undefined
+    const getController = (): CPPNTrainingController => {
+      controller ??= createCPPNTrainingController(
+        cppnPhenotype,
+        actions,
+        linkCoords,
+        nodeCoords
+      )
+      return controller
     }
 
-    result.transformWriteback = (trainedActions): WritebackPayload => {
-      if (backwardVersion === 0) return { actions: cppnPhenotype.actions }
-      if (projectedVersion !== backwardVersion || projectedPayload == null) {
-        projectedPayload = projectCPPN(
-          cppnPhenotype,
-          linkCoords,
-          nodeCoords,
-          trainedActions,
-          {
-            learningRate:
-              genome.genomeOptions.cppnLearningRate ?? substrateLearningRate,
-            epochs: genome.genomeOptions.cppnProjectionEpochs ?? 100,
-            tolerance: genome.genomeOptions.cppnProjectionTolerance ?? 1e-6,
-          }
-        )
-        projectedVersion = backwardVersion
+    result.synchronizeBackward = (
+      gradients,
+      learningRate
+    ): PhenotypeAction[] => {
+      synchronizedActions = getController().synchronize(
+        gradients,
+        genome.genomeOptions.cppnLearningRate ?? learningRate
+      )
+      return synchronizedActions
+    }
+
+    result.transformWriteback = (): WritebackPayload => {
+      const payload = controller?.getUpdatedActions() ?? {
+        actions: cppnPhenotype.actions,
       }
-      return projectedPayload
+      if (synchronizedActions != null) {
+        const candidate = genome.clone()
+        writeCPPNWeights(
+          candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
+          payload.actions
+        )
+        assertSynchronizedPhenotype(
+          synchronizedActions,
+          createPhenotype(candidate),
+          'ES-HyperNEAT'
+        )
+      }
+      return payload
     }
   }
 

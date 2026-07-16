@@ -380,17 +380,48 @@ export function createTrainableExecutor(
     }
   }
 
+  const applySynchronizedActions = (actions: PhenotypeAction[]): void => {
+    if (actions.length !== actionCount) {
+      throw new Error(
+        `Expected ${actionCount} synchronized actions, received ${actions.length}`
+      )
+    }
+    for (let i = 0; i < actionCount; i++) {
+      const action = actions[i]
+      if (action == null) {
+        throw new Error(`Missing synchronized action at index ${i}`)
+      }
+      if (actionTypes[i] === ACTIVATION_ACTION) {
+        if (action[0] !== PhenotypeActionType.Activation) {
+          throw new Error(`Expected synchronized activation at index ${i}`)
+        }
+        actionBiases[i] = action[2]
+      } else {
+        if (action[0] !== PhenotypeActionType.Link) {
+          throw new Error(`Expected synchronized link at index ${i}`)
+        }
+        actionWeights[i] = action[3]
+      }
+    }
+  }
+
   /** Apply accumulated gradients to weights/biases and zero the accumulator. */
   const applyGradients = (learningRate: number): void => {
-    for (let i = 0; i < actionCount; i++) {
-      const grad = weightGradients[i] as number
-      if (grad === 0) continue
-      if (actionTypes[i] === ACTIVATION_ACTION) {
-        if (trainableBiases && trainableActionBiases[i] === 1) {
-          actionBiases[i] = (actionBiases[i] as number) - learningRate * grad
+    if (phenotype.synchronizeBackward != null) {
+      applySynchronizedActions(
+        phenotype.synchronizeBackward(weightGradients, learningRate)
+      )
+    } else {
+      for (let i = 0; i < actionCount; i++) {
+        const grad = weightGradients[i] as number
+        if (grad === 0) continue
+        if (actionTypes[i] === ACTIVATION_ACTION) {
+          if (trainableBiases && trainableActionBiases[i] === 1) {
+            actionBiases[i] = (actionBiases[i] as number) - learningRate * grad
+          }
+        } else {
+          actionWeights[i] = (actionWeights[i] as number) - learningRate * grad
         }
-      } else {
-        actionWeights[i] = (actionWeights[i] as number) - learningRate * grad
       }
     }
     weightGradients.fill(0)
@@ -406,29 +437,34 @@ export function createTrainableExecutor(
   }
 
   /**
-   * Standard backward: zero gradients, compute, apply, then chain to CPPN.
-   * The gradient array is passed to chainBackward BEFORE being zeroed,
-   * so the CPPN closure sees the substrate gradients.
+   * Standard backward. Direct phenotypes update local parameters. Indirect
+   * phenotypes update their generators and return exactly regenerated
+   * substrate parameters through synchronizeBackward.
    */
   const backward = (outputErrors: Float64Array, learningRate: number): void => {
     weightGradients.fill(0)
     computeGradients(outputErrors)
 
-    // Apply weight updates
-    for (let i = 0; i < actionCount; i++) {
-      const grad = weightGradients[i] as number
-      if (grad === 0) continue
-      if (actionTypes[i] === ACTIVATION_ACTION) {
-        if (trainableBiases && trainableActionBiases[i] === 1) {
-          actionBiases[i] = (actionBiases[i] as number) - learningRate * grad
+    if (phenotype.synchronizeBackward != null) {
+      applySynchronizedActions(
+        phenotype.synchronizeBackward(weightGradients, learningRate)
+      )
+    } else {
+      for (let i = 0; i < actionCount; i++) {
+        const grad = weightGradients[i] as number
+        if (grad === 0) continue
+        if (actionTypes[i] === ACTIVATION_ACTION) {
+          if (trainableBiases && trainableActionBiases[i] === 1) {
+            actionBiases[i] = (actionBiases[i] as number) - learningRate * grad
+          }
+        } else {
+          actionWeights[i] = (actionWeights[i] as number) - learningRate * grad
         }
-      } else {
-        actionWeights[i] = (actionWeights[i] as number) - learningRate * grad
       }
-    }
 
-    // Chain gradients to the CPPN BEFORE zeroing (closure needs the values)
-    phenotype.chainBackward?.(weightGradients, learningRate)
+      // Legacy direct chaining observes gradients after the local update.
+      phenotype.chainBackward?.(weightGradients, learningRate)
+    }
   }
 
   const getRawUpdatedActions = (): PhenotypeAction[] => {

@@ -55,7 +55,7 @@ const createBackpropGenome = () => {
   )
 }
 
-const createProjectionGenome = () => {
+const createSynchronizationGenome = (cppnLearningRate = 0.1) => {
   const input0 = toNodeKey(NodeType.Input, 0)
   const weightOutput = toNodeKey(NodeType.Output, 0)
   const biasOutput = toNodeKey(NodeType.Output, 1)
@@ -73,7 +73,7 @@ const createProjectionGenome = () => {
     outputActivation: Activation.Linear,
     weightThreshold: 0.1,
     enableBackprop: true,
-    cppnLearningRate: 0.1,
+    cppnLearningRate,
   }
 
   return createGenome(
@@ -145,8 +145,8 @@ describe('HyperNEAT production writeback', () => {
     expect(rebuiltCPPN?.actions).toEqual(payload.actions)
   })
 
-  test('projects the trained substrate into the CPPN before rebuilding', () => {
-    const genome = createProjectionGenome()
+  test('synchronizes the live substrate from the CPPN before rebuilding', () => {
+    const genome = createSynchronizationGenome()
     const phenotype = createPhenotype(genome)
     const executor = createTrainableExecutor(phenotype)
     const probe = [1, 0]
@@ -160,6 +160,18 @@ describe('HyperNEAT production writeback', () => {
       createPhenotype(genome)
     ).forward(probe)[0] as number
 
-    expect(rebuiltOutput).toBeCloseTo(trainedOutput, 3)
+    expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
+  })
+
+  test('rejects a writeback when CPPN training crosses an expression boundary', () => {
+    const genome = createSynchronizationGenome(0.525)
+    const executor = createTrainableExecutor(createPhenotype(genome))
+
+    executor.forward([1, 0])
+    executor.backward(new Float64Array([1]), 0.1)
+
+    expect(() => executor.getUpdatedActions()).toThrow(
+      /changed substrate topology/
+    )
   })
 })

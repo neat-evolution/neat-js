@@ -83,7 +83,7 @@ describe('ES-HyperNEAT production writeback', () => {
     if (originalCPPN == null) throw new Error('Expected CPPN metadata')
     const executor = createTrainableExecutor(phenotype)
 
-    const initialOutput = executor.forward([0.5])[0] as number
+    executor.forward([0.5])
     executor.backward(new Float64Array([1]), 0.1)
     const trainedOutput = executor.forward([0.5])[0] as number
     const payload = executor.getUpdatedActions()
@@ -99,8 +99,6 @@ describe('ES-HyperNEAT production writeback', () => {
     ])[0] as number
     expect(rebuiltCPPN?.actions).toEqual(payload.actions)
     expect(rebuiltPhenotype.actions).toHaveLength(phenotype.actions.length)
-    expect(Math.abs(rebuiltOutput - trainedOutput)).toBeLessThan(
-      Math.abs(initialOutput - trainedOutput) * 0.5
-    )
+    expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
   })
 })

@@ -4,7 +4,6 @@ import {
   type InitConfig,
   type LinkKey,
   NodeType,
-  type PhenotypeAction,
   PhenotypeActionType,
   toLinkKey,
   toNodeKey,
@@ -89,9 +88,6 @@ const getConnectedFactoryOptions = (): DESHyperNEATGenomeFactoryOptions => {
   if (testCase == null) throw new Error('Expected a connected DES fixture')
   return testCase.factoryOptions
 }
-
-const cloneActions = (actions: PhenotypeAction[]): PhenotypeAction[] =>
-  actions.map((action) => [...action] as PhenotypeAction)
 
 const setConstantCPPNBiasOutput = (
   cppn: NonNullable<ReturnType<DESHyperNEATGenome['getNodeCPPN']>>,
@@ -368,39 +364,42 @@ describe('createPhenotype', () => {
       (coord) => coord.actionIndex === outputActionIndex
     )
     if (
-      phenotype.chainBackward == null ||
+      phenotype.synchronizeBackward == null ||
       phenotype.transformWriteback == null ||
       coordinateMap == null ||
       outputCoord?.sourceKey == null
     ) {
       throw new Error('Expected external-output bias provenance')
     }
-    const originalDevelopedBias = readDevelopedBias()
-    const targetBias = originalDevelopedBias - 0.25
-    const trainedActions = cloneActions(phenotype.actions)
-    const outputAction = trainedActions[outputActionIndex]
-    if (outputAction?.[0] !== PhenotypeActionType.Activation) {
-      throw new Error('Expected trained output activation')
-    }
-    outputAction[2] = targetBias
+    const originalCPPNBias = cppnBiasOutput.bias
+    const gradient = 1.25
     const gradients = new Float64Array(phenotype.actions.length)
-    gradients[outputActionIndex] = 1
-    phenotype.chainBackward(gradients, 1)
+    gradients[outputActionIndex] = gradient
+    const synchronized = phenotype.synchronizeBackward(gradients, 1)
 
-    const payload = phenotype.transformWriteback(trainedActions)
+    const payload = phenotype.transformWriteback(synchronized)
     if (payload == null) throw new Error('Expected DES writeback payload')
+    const coordinateCount =
+      coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
+    const expectedDelta = (-0.2 * gradient) / coordinateCount
+    const topologyDelta = payload.nodeBiasDeltas?.find(
+      ([nodeKey]) => nodeKey === outputTopologyKey
+    )?.[1]
     const nodeCPPNActions = payload.auxiliary?.find(
       ([sourceKey]) => sourceKey === outputCoord.sourceKey
     )?.[1]
-    expect(nodeCPPNActions).toBeDefined()
+    const trainedCPPNBias = nodeCPPNActions?.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === createCPPNPhenotype(nodeCPPN).outputs[1]
+    )?.[2]
 
+    expect(topologyDelta).toBeCloseTo(expectedDelta, 12)
+    expect(trainedCPPNBias).toBeCloseTo(originalCPPNBias + expectedDelta, 12)
     DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
-    const ownerCoordinateCount = coordinateMap.nodeCoords.filter(
-      (coord) => coord.sourceKey === outputCoord.sourceKey
-    ).length
     expect(readDevelopedBias()).toBeCloseTo(
-      originalDevelopedBias - 0.25 / ownerCoordinateCount,
-      3
+      synchronized[outputActionIndex]?.[2] as number,
+      12
     )
   })
 
@@ -418,7 +417,7 @@ describe('createPhenotype', () => {
     )
 
     if (
-      phenotype.chainBackward == null ||
+      phenotype.synchronizeBackward == null ||
       phenotype.transformWriteback == null ||
       coordinateMap == null ||
       nodeCoord?.targetNodeKey == null
@@ -428,30 +427,26 @@ describe('createPhenotype', () => {
 
     const gradients = new Float64Array(phenotype.actions.length)
     gradients[nodeCoord.actionIndex] = 1
-    const trainedActions = cloneActions(phenotype.actions)
-    const trainedNode = trainedActions[nodeCoord.actionIndex]
-    if (trainedNode?.[0] !== PhenotypeActionType.Activation) {
-      throw new Error('Expected trained node action')
-    }
-    const originalBias = trainedNode[2]
-    trainedNode[2] -= 0.1
-    phenotype.chainBackward(gradients, 1)
-    trainedNode[2] -= 0.1
-    phenotype.chainBackward(gradients, 1)
+    phenotype.synchronizeBackward(gradients, 1)
+    const synchronized = phenotype.synchronizeBackward(gradients, 1)
 
-    const payload = phenotype.transformWriteback(trainedActions)
+    const payload = phenotype.transformWriteback(synchronized)
     if (payload == null) {
       throw new Error('Expected DES-HyperNEAT writeback payload')
     }
+    const coordinateCount =
+      coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
+    const nodeBiasDelta = payload.nodeBiasDeltas?.find(
+      ([nodeKey]) => nodeKey === nodeCoord.targetNodeKey
+    )?.[1]
+    expect(nodeBiasDelta).toBeCloseTo((-2 * 0.2) / coordinateCount, 12)
+
     DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
     const rebuilt = createPhenotype(genome).actions[nodeCoord.actionIndex]
     expect(rebuilt?.[0]).toBe(PhenotypeActionType.Activation)
-    const ownerCoordinateCount = coordinateMap.nodeCoords.filter(
-      (coord) => coord.sourceKey === nodeCoord.sourceKey
-    ).length
     expect(rebuilt?.[2]).toBeCloseTo(
-      originalBias - 0.2 / ownerCoordinateCount,
-      3
+      synchronized[nodeCoord.actionIndex]?.[2] as number,
+      12
     )
   })
 
@@ -494,7 +489,7 @@ describe('createPhenotype', () => {
         coord.topologyToNodeKey !== undefined
     )
     if (
-      phenotype.chainBackward == null ||
+      phenotype.synchronizeBackward == null ||
       phenotype.transformWriteback == null ||
       coordinateMap == null ||
       linkCoord?.subCPPNOutput == null ||
@@ -564,29 +559,55 @@ describe('createPhenotype', () => {
     expect(topologyDerivative).toBeCloseTo(linkCoord.subCPPNOutput, 6)
     expect(cppnDerivative).toBeCloseTo(linkCoord.linkWeight, 6)
 
-    const originalWeight = readDevelopedWeight()
-    const targetWeight = originalWeight - 0.2
-    const trainedActions = cloneActions(phenotype.actions)
-    const trainedLink = trainedActions[linkCoord.actionIndex]
-    if (trainedLink?.[0] !== PhenotypeActionType.Link) {
-      throw new Error('Expected trained substrate link')
+    const originalSubCPPN = createCPPNPhenotype(subCPPN)
+    const originalOutputBias = originalSubCPPN.actions.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === originalSubCPPN.outputs[0]
+    )?.[2]
+    if (originalOutputBias == null) {
+      throw new Error('Expected link CPPN output bias')
     }
-    trainedLink[3] = targetWeight
     const gradients = new Float64Array(phenotype.actions.length)
-    gradients[linkCoord.actionIndex] = 1
-    phenotype.chainBackward(gradients, 1)
+    const gradient = 1.25
+    gradients[linkCoord.actionIndex] = gradient
+    const synchronized = phenotype.synchronizeBackward(gradients, 1)
 
-    const payload = phenotype.transformWriteback(trainedActions)
+    const payload = phenotype.transformWriteback(synchronized)
     if (payload == null) {
       throw new Error('Expected DES-HyperNEAT writeback payload')
     }
-    expect(
-      payload.auxiliary?.some(([key]) => key === linkCoord.sourceKey)
-    ).toBe(true)
+    const coordinateCount =
+      coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
+    const topologyDelta = payload.topologyLinkWeightDeltas?.find(
+      ([from, to]) =>
+        from === linkCoord.topologyFromNodeKey &&
+        to === linkCoord.topologyToNodeKey
+    )?.[2]
+    expect(topologyDelta).toBeCloseTo(
+      (-cppnLearningRate * gradient * linkCoord.subCPPNOutput) /
+        coordinateCount,
+      12
+    )
+    const subCPPNActions = payload.auxiliary?.find(
+      ([key]) => key === linkCoord.sourceKey
+    )?.[1]
+    const trainedOutputBias = subCPPNActions?.find(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === originalSubCPPN.outputs[0]
+    )?.[2]
+    expect(trainedOutputBias).toBeCloseTo(
+      originalOutputBias +
+        (-cppnLearningRate * gradient * linkCoord.linkWeight) / coordinateCount,
+      12
+    )
+
     DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
     const rebuiltWeight = readDevelopedWeight()
-    expect(Math.abs(rebuiltWeight - targetWeight)).toBeLessThan(
-      Math.abs(originalWeight - targetWeight)
+    expect(rebuiltWeight).toBeCloseTo(
+      synchronized[linkCoord.actionIndex]?.[3] as number,
+      12
     )
   })
 
@@ -636,7 +657,7 @@ describe('createPhenotype', () => {
     errors[0] = 1
     const probe = new Float64Array(phenotype.inputs.length).fill(0.5)
 
-    const initialOutput = executor.forward(probe)[0] as number
+    executor.forward(probe)
     executor.backward(errors, 0.1)
     const trainedOutput = executor.forward(probe)[0] as number
     const payload = executor.getUpdatedActions()
@@ -650,8 +671,6 @@ describe('createPhenotype', () => {
     const rebuiltOutput = createTrainableExecutor(
       createPhenotype(genome)
     ).forward(probe)[0] as number
-    expect(Math.abs(rebuiltOutput - trainedOutput)).toBeLessThan(
-      Math.abs(initialOutput - trainedOutput)
-    )
+    expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
   })
 })
