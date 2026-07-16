@@ -40,17 +40,24 @@ export interface DESHyperNEATGenomeOptions
    */
   useBias?: boolean
   /**
-   * Override learning rate for CPPN training during Lamarckian writeback.
-   * When set, `chainBackward` uses this as the base rate instead of the
-   * substrate learning rate (gradient averaging still applies).
+   * Override the learning rate used to project a trained substrate into its
+   * owning CPPNs. Defaults to the most recent substrate learning rate.
    */
   cppnLearningRate?: number
+  /** Maximum full-batch sub-CPPN projection epochs per writeback. @default 100 */
+  cppnProjectionEpochs?: number
+  /** Stop sub-CPPN projection once coordinate MSE reaches this. @default 1e-6 */
+  cppnProjectionTolerance?: number
 }
 
 export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
   ...defaultCPPNGenomeOptions,
   ...defaultESHyperNEATGenomeOptions,
+  cppnProjectionEpochs:
+    defaultESHyperNEATGenomeOptions.cppnProjectionEpochs ?? 100,
+  cppnProjectionTolerance:
+    defaultESHyperNEATGenomeOptions.cppnProjectionTolerance ?? 1e-6,
   useBias: false,
   mutateHiddenBiasProbability: 0,
   mutateOutputBiasProbability: 0,

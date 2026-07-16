@@ -458,11 +458,12 @@ export function createTrainableExecutor(
   }
 
   const getUpdatedActions = (): WritebackPayload => {
+    const trainedActions = getRawUpdatedActions()
     if (phenotype.transformWriteback != null) {
-      const transformed = phenotype.transformWriteback()
+      const transformed = phenotype.transformWriteback(trainedActions)
       if (transformed != null) return transformed
     }
-    return { actions: getRawUpdatedActions() }
+    return { actions: trainedActions }
   }
 
   const getWeightGradients = (): Float64Array => weightGradients

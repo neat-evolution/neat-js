@@ -3,7 +3,6 @@ import {
   Connections,
   isActionEdge,
   type LinkCoord,
-  type LinkKey,
   type NodeCoord,
   type NodeKey,
   NodeType,
@@ -27,16 +26,13 @@ import {
   type ESHyperNEATGenomeOptions,
   exploreSubstrate,
 } from '@neat-evolution/es-hyperneat'
-import {
-  createExecutor,
-  createTrainableExecutor,
-  type TrainableExecutor,
-} from '@neat-evolution/executor'
+import { createExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
 import type { DESHyperNEATGenome } from './DESHyperNEATGenome.js'
 import type { DESHyperNEATLink } from './DESHyperNEATLink.js'
 import { parseNodes } from './developer/parseNodes.js'
+import { projectDESSubstrate } from './projectDESSubstrate.js'
 
 /** type NodePoint = [type: NodeType, id: number, x: number, y: number] */
 type NodePointId = number
@@ -607,181 +603,35 @@ export const createPhenotype: PhenotypeFactory<
     subCPPNPhenotypes != null
   ) {
     result.coordinateMap = { linkCoords, nodeCoords }
+    let backwardVersion = 0
+    let projectedVersion = -1
+    let substrateLearningRate = 0
+    let projectedPayload: WritebackPayload | undefined
 
-    // Per-sub-CPPN trainable executors, lazily created on first backward call
-    const subCPPNExecutors = new Map<number, TrainableExecutor>()
-    const getSubCPPNExecutor = (key: number): TrainableExecutor => {
-      let exec = subCPPNExecutors.get(key)
-      if (exec === undefined) {
-        const phenotype = subCPPNPhenotypes.get(key)
-        if (phenotype === undefined) {
-          throw new Error(`Sub-CPPN phenotype not found for key ${key}`)
-        }
-        exec = createTrainableExecutor(phenotype)
-        subCPPNExecutors.set(key, exec)
-      }
-      return exec
+    result.chainBackward = (_gradients, learningRate): void => {
+      backwardVersion++
+      substrateLearningRate = learningRate
     }
 
-    // Gradient averaging: divide lr by total coordinate count (all sub-CPPNs combined)
-    const coordinateCount = linkCoords.length + nodeCoords.length
-    const cppnLrScale = coordinateCount > 0 ? 1 / coordinateCount : 1
-    const baseCppnLr = genome.genomeOptions.cppnLearningRate
-
-    // Pre-allocate error buffers for CPPN backward (avoid per-coordinate allocation)
-    const linkError = new Float64Array(2) // [grad, 0] for weight output
-    const nodeError = new Float64Array(2) // [0, grad] for bias output
-
-    // Direct top-level parameter updates are represented as keyed deltas because
-    // the DES topology genome is NEAT, not a CPPN. These persist across every
-    // backward call in the writeback window, matching the sub-CPPN executors.
-    const accumulatedNodeBiasDeltas = new Map<NodeKey, number>()
-    const accumulatedTopologyLinkDeltas = new Map<
-      LinkKey,
-      {
-        fromNodeKey: NodeKey
-        toNodeKey: NodeKey
-        delta: number
-      }
-    >()
-
-    result.chainBackward = (gradients: Float64Array, lr: number): void => {
-      // Zero all active sub-CPPN executors
-      for (const exec of subCPPNExecutors.values()) {
-        exec.zeroGradients()
-      }
-
-      // Track which sub-CPPNs received gradients this step
-      const activeSubCPPNs = new Set<number>()
-      const topologyLinkGradients = new Map<
-        LinkKey,
-        {
-          fromNodeKey: NodeKey
-          toNodeKey: NodeKey
-          gradient: number
-        }
-      >()
-
-      // Route link gradients to the appropriate sub-CPPN
-      for (const lc of linkCoords) {
-        const grad = gradients[lc.actionIndex]
-        if (grad === undefined || grad === 0) continue
-
-        // Route to sub-CPPN if provenance is available
-        if (lc.sourceKey !== undefined && lc.sourceType !== undefined) {
-          const subExec = getSubCPPNExecutor(lc.sourceKey)
-          activeSubCPPNs.add(lc.sourceKey)
-          if (subExec.forwardInPlace != null) {
-            subExec.forwardInPlace([lc.x0, lc.y0, lc.x1, lc.y1])
-          } else {
-            subExec.forward([lc.x0, lc.y0, lc.x1, lc.y1])
-          }
-          // Chain rule: link CPPNs get grad * linkWeight
-          const subGrad =
-            lc.linkWeight !== undefined ? grad * lc.linkWeight : grad
-          linkError[0] = subGrad
-          subExec.accumulateBackward(linkError)
-        }
-
-        // Product rule for link-owned sub-CPPNs:
-        // substrateWeight = subCPPNOutput * topologyLinkWeight.
-        if (
-          lc.sourceType === 'link' &&
-          lc.subCPPNOutput !== undefined &&
-          lc.topologyFromNodeKey !== undefined &&
-          lc.topologyToNodeKey !== undefined
-        ) {
-          const linkKey = toLinkKey(
-            lc.topologyFromNodeKey,
-            lc.topologyToNodeKey
-          )
-          const previous = topologyLinkGradients.get(linkKey)
-          topologyLinkGradients.set(linkKey, {
-            fromNodeKey: lc.topologyFromNodeKey,
-            toNodeKey: lc.topologyToNodeKey,
-            gradient: (previous?.gradient ?? 0) + grad * lc.subCPPNOutput,
-          })
-        }
-      }
-
-      // Route node/bias gradients to sub-CPPNs and accumulate node bias deltas.
-      // The top-level topology CPPN has no bias output channel — bias gradients
-      // go to sub-CPPNs (fine-grained) and node.bias (per-node).
-      const nodeBiasGradients = new Map<NodeKey, number>()
-
-      for (const nc of nodeCoords) {
-        const grad = gradients[nc.actionIndex]
-        if (grad === undefined || grad === 0) continue
-
-        // Sub-CPPN receives bias gradient (additive composition → passes through)
-        if (nc.sourceKey !== undefined) {
-          const subExec = getSubCPPNExecutor(nc.sourceKey)
-          activeSubCPPNs.add(nc.sourceKey)
-          if (subExec.forwardInPlace != null) {
-            subExec.forwardInPlace([0.0, 0.0, nc.x, nc.y])
-          } else {
-            subExec.forward([0.0, 0.0, nc.x, nc.y])
-          }
-          nodeError[1] = grad
-          subExec.accumulateBackward(nodeError)
-        }
-
-        // Accumulate node bias gradient for the target genome node
-        if (nc.targetNodeKey !== undefined) {
-          const prev = nodeBiasGradients.get(nc.targetNodeKey) ?? 0
-          nodeBiasGradients.set(nc.targetNodeKey, prev + grad)
-        }
-      }
-
-      // Apply gradients to all active sub-CPPNs and accumulate explicit
-      // top-level topology deltas for the eventual writeback.
-      const scaledLr = (baseCppnLr ?? lr) * cppnLrScale
-      for (const key of activeSubCPPNs) {
-        const exec = subCPPNExecutors.get(key)
-        if (exec !== undefined) {
-          exec.applyGradients(scaledLr)
-        }
-      }
-
-      for (const [linkKey, update] of topologyLinkGradients) {
-        const previous = accumulatedTopologyLinkDeltas.get(linkKey)
-        accumulatedTopologyLinkDeltas.set(linkKey, {
-          fromNodeKey: update.fromNodeKey,
-          toNodeKey: update.toNodeKey,
-          delta: (previous?.delta ?? 0) - scaledLr * update.gradient,
+    result.transformWriteback = (trainedActions): WritebackPayload => {
+      if (backwardVersion === 0) return { actions: [] }
+      if (projectedVersion !== backwardVersion || projectedPayload == null) {
+        projectedPayload = projectDESSubstrate({
+          learningRate:
+            genome.genomeOptions.cppnLearningRate ?? substrateLearningRate,
+          epochs: genome.genomeOptions.cppnProjectionEpochs ?? 100,
+          tolerance: genome.genomeOptions.cppnProjectionTolerance ?? 1e-6,
+          originalActions: actions,
+          trainedActions,
+          linkCoords,
+          nodeCoords,
+          subCPPNPhenotypes,
+          getTopologyNodeBias: (nodeKey) =>
+            genome.getNodeByKey(nodeKey)?.bias ?? 0,
         })
+        projectedVersion = backwardVersion
       }
-
-      // Gradient-descent deltas accumulate over the complete writeback window.
-      for (const [nodeKey, grad] of nodeBiasGradients) {
-        const previous = accumulatedNodeBiasDeltas.get(nodeKey) ?? 0
-        accumulatedNodeBiasDeltas.set(nodeKey, previous - scaledLr * grad)
-      }
-    }
-
-    result.transformWriteback = (): WritebackPayload => {
-      // Collect per-sub-CPPN writebacks
-      const auxiliary: Array<[key: number, actions: PhenotypeAction[]]> = []
-      for (const [key, exec] of subCPPNExecutors) {
-        auxiliary.push([key, exec.getUpdatedActions().actions])
-      }
-
-      // An explicit empty primary action list prevents the executor from
-      // falling back to substrate-shaped actions before the first backward.
-      const payload: WritebackPayload = { actions: [] }
-      if (auxiliary.length > 0) {
-        payload.auxiliary = auxiliary
-      }
-      if (accumulatedNodeBiasDeltas.size > 0) {
-        payload.nodeBiasDeltas = Array.from(accumulatedNodeBiasDeltas.entries())
-      }
-      if (accumulatedTopologyLinkDeltas.size > 0) {
-        payload.topologyLinkWeightDeltas = Array.from(
-          accumulatedTopologyLinkDeltas.values(),
-          ({ fromNodeKey, toNodeKey, delta }) => [fromNodeKey, toNodeKey, delta]
-        )
-      }
-      return payload
+      return projectedPayload
     }
   }
 

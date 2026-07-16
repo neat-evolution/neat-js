@@ -309,7 +309,7 @@ describe('HyperNEAT Lamarckian writeback', () => {
 
     if (phenotype.transformWriteback === undefined)
       throw new Error('unreachable')
-    expect(phenotype.transformWriteback()).toEqual({
+    expect(phenotype.transformWriteback(phenotype.actions)).toEqual({
       actions: cppnPhenotype.actions,
     })
   })

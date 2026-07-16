@@ -83,15 +83,24 @@ describe('ES-HyperNEAT production writeback', () => {
     if (originalCPPN == null) throw new Error('Expected CPPN metadata')
     const executor = createTrainableExecutor(phenotype)
 
-    executor.forward([0.5])
+    const initialOutput = executor.forward([0.5])[0] as number
     executor.backward(new Float64Array([1]), 0.1)
+    const trainedOutput = executor.forward([0.5])[0] as number
     const payload = executor.getUpdatedActions()
 
     expect(payload.actions).toHaveLength(originalCPPN.actions.length)
     expect(payload.actions).not.toEqual(originalCPPN.actions)
 
     ESHyperNEATAlgorithm.writeBackWeights(genome, payload)
-    const rebuiltCPPN = createPhenotype(genome).coordinateMap?.cppnPhenotype
+    const rebuiltPhenotype = createPhenotype(genome)
+    const rebuiltCPPN = rebuiltPhenotype.coordinateMap?.cppnPhenotype
+    const rebuiltOutput = createTrainableExecutor(rebuiltPhenotype).forward([
+      0.5,
+    ])[0] as number
     expect(rebuiltCPPN?.actions).toEqual(payload.actions)
+    expect(rebuiltPhenotype.actions).toHaveLength(phenotype.actions.length)
+    expect(Math.abs(rebuiltOutput - trainedOutput)).toBeLessThan(
+      Math.abs(initialOutput - trainedOutput) * 0.5
+    )
   })
 })

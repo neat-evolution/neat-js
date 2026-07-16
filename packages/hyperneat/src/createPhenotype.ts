@@ -15,11 +15,7 @@ import {
   type CPPNGenomeOptions,
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
-import {
-  createExecutor,
-  createTrainableExecutor,
-  type TrainableExecutor,
-} from '@neat-evolution/executor'
+import { createExecutor, projectCPPN } from '@neat-evolution/executor'
 
 import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.js'
 import { isSubstrateLinkAction } from './SubstrateAction.js'
@@ -98,59 +94,36 @@ export const createPhenotype: PhenotypeFactory<
   // Backprop infrastructure — only when enableBackprop is true
   if (enableBackprop && linkCoords != null && nodeCoords != null) {
     result.coordinateMap = { linkCoords, nodeCoords, cppnPhenotype }
+    let backwardVersion = 0
+    let projectedVersion = -1
+    let substrateLearningRate = 0
+    let projectedPayload: WritebackPayload | undefined
 
-    // Lazy CPPN TrainableExecutor — only created on first backward call, cached for reuse
-    let cppnTrainableExecutor: TrainableExecutor | undefined
-
-    // Gradient averaging: divide lr by coordinate count so CPPN training rate
-    // is independent of substrate size
-    const coordinateCount = linkCoords.length + nodeCoords.length
-    const cppnLrScale = coordinateCount > 0 ? 1 / coordinateCount : 1
-    const baseCppnLr = genome.genomeOptions.cppnLearningRate
-
-    // Pre-allocate error buffers for CPPN backward (avoid per-coordinate allocation)
-    const linkError = new Float64Array(2) // [grad, 0] for weight output
-    const nodeError = new Float64Array(2) // [0, grad] for bias output
-
-    result.chainBackward = (gradients: Float64Array, lr: number): void => {
-      if (cppnTrainableExecutor === undefined) {
-        cppnTrainableExecutor = createTrainableExecutor(cppnPhenotype)
-      }
-      // Accumulate gradients across all coordinates, then apply one coherent update.
-      // Use forwardInPlace when available — skips output allocation since only
-      // internal state is needed for the subsequent accumulateBackward.
-      const fwd =
-        cppnTrainableExecutor.forwardInPlace != null
-          ? (inputs: number[]) => {
-              cppnTrainableExecutor?.forwardInPlace?.(inputs)
-            }
-          : (inputs: number[]) => {
-              cppnTrainableExecutor?.forward(inputs)
-            }
-      cppnTrainableExecutor.zeroGradients()
-      for (const lc of linkCoords) {
-        const grad = gradients[lc.actionIndex]
-        if (grad === undefined || grad === 0) continue
-        fwd([lc.x0, lc.y0, lc.x1, lc.y1])
-        linkError[0] = grad
-        cppnTrainableExecutor.accumulateBackward(linkError)
-      }
-      for (const nc of nodeCoords) {
-        const grad = gradients[nc.actionIndex]
-        if (grad === undefined || grad === 0) continue
-        fwd([0.0, 0.0, nc.x, nc.y])
-        nodeError[1] = grad
-        cppnTrainableExecutor.accumulateBackward(nodeError)
-      }
-      cppnTrainableExecutor.applyGradients((baseCppnLr ?? lr) * cppnLrScale)
+    // Substrate parameters train locally during evaluation. The callback only
+    // records the projection version and fallback learning rate.
+    result.chainBackward = (_gradients, learningRate): void => {
+      backwardVersion++
+      substrateLearningRate = learningRate
     }
 
-    result.transformWriteback = (): WritebackPayload => {
-      return (
-        cppnTrainableExecutor?.getUpdatedActions() ?? {
-          actions: cppnPhenotype.actions,
-        }
-      )
+    result.transformWriteback = (trainedActions): WritebackPayload => {
+      if (backwardVersion === 0) return { actions: cppnPhenotype.actions }
+      if (projectedVersion !== backwardVersion || projectedPayload == null) {
+        projectedPayload = projectCPPN(
+          cppnPhenotype,
+          linkCoords,
+          nodeCoords,
+          trainedActions,
+          {
+            learningRate:
+              genome.genomeOptions.cppnLearningRate ?? substrateLearningRate,
+            epochs: genome.genomeOptions.cppnProjectionEpochs ?? 100,
+            tolerance: genome.genomeOptions.cppnProjectionTolerance ?? 1e-6,
+          }
+        )
+        projectedVersion = backwardVersion
+      }
+      return projectedPayload
     }
   }
 

@@ -55,6 +55,46 @@ const createBackpropGenome = () => {
   )
 }
 
+const createProjectionGenome = () => {
+  const input0 = toNodeKey(NodeType.Input, 0)
+  const weightOutput = toNodeKey(NodeType.Output, 0)
+  const biasOutput = toNodeKey(NodeType.Output, 1)
+  const options = {
+    ...defaultHyperNEATGenomeOptions,
+    initConfig: { inputs: 2, outputs: 1 },
+    inputConfig: [
+      [-1, -1],
+      [1, -1],
+    ] as [number, number][],
+    outputConfig: [[0, 1]] as [number, number][],
+    hiddenLayerSizes: [],
+    hiddenLayers: [],
+    hiddenActivation: Activation.Linear,
+    outputActivation: Activation.Linear,
+    weightThreshold: 0.1,
+    enableBackprop: true,
+    cppnLearningRate: 0.1,
+  }
+
+  return createGenome(
+    createConfig({ neat: defaultNEATConfigOptions }),
+    createState(),
+    options,
+    { inputs: 4, outputs: 2 },
+    {
+      hiddenNodes: [],
+      outputs: [
+        [0, 0.5, Activation.Linear],
+        [1, 0, Activation.Linear],
+      ],
+      links: [
+        [input0, weightOutput, 0.1, toLinkKey(input0, weightOutput)],
+        [input0, biasOutput, 0, toLinkKey(input0, biasOutput)],
+      ],
+    }
+  )
+}
+
 describe('HyperNEAT production writeback', () => {
   test('uses the CPPN bias output when developing substrate nodes', () => {
     const phenotype = createPhenotype(createBackpropGenome())
@@ -103,5 +143,23 @@ describe('HyperNEAT production writeback', () => {
     HyperNEATAlgorithm.writeBackWeights(genome, payload)
     const rebuiltCPPN = createPhenotype(genome).coordinateMap?.cppnPhenotype
     expect(rebuiltCPPN?.actions).toEqual(payload.actions)
+  })
+
+  test('projects the trained substrate into the CPPN before rebuilding', () => {
+    const genome = createProjectionGenome()
+    const phenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(phenotype)
+    const probe = [1, 0]
+
+    executor.forward(probe)
+    executor.backward(new Float64Array([1]), 0.1)
+    const trainedOutput = executor.forward(probe)[0] as number
+
+    HyperNEATAlgorithm.writeBackWeights(genome, executor.getUpdatedActions())
+    const rebuiltOutput = createTrainableExecutor(
+      createPhenotype(genome)
+    ).forward(probe)[0] as number
+
+    expect(rebuiltOutput).toBeCloseTo(trainedOutput, 3)
   })
 })

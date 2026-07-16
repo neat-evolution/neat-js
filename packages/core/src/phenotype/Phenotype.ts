@@ -21,19 +21,22 @@ export interface Phenotype {
 
   /**
    * Called after `TrainableExecutor.backward()` computes substrate gradients.
-   * Chains the gradient signal through to the underlying CPPN.
-   * Set by HyperNEAT `createPhenotype` when Lamarckian training is enabled.
+   * Indirect phenotypes may chain the signal immediately or use this callback
+   * to track that local substrate training occurred before projection.
    */
   chainBackward?: (gradients: Float64Array, learningRate: number) => void
 
   /**
    * Called by `TrainableExecutor.getUpdatedActions()` to transform the writeback.
-   * For HyperNEAT: returns the CPPN's updated actions instead of the substrate's.
+   * Receives the trained substrate actions. HyperNEAT variants project those
+   * targets into their CPPNs and return genome-shaped actions instead.
    * Indirect phenotypes must return an identity genome-shaped payload before
    * the first backward call so substrate actions can never be mistaken for
    * genome actions.
    */
-  transformWriteback?: () => WritebackPayload | undefined
+  transformWriteback?: (
+    trainedActions: PhenotypeAction[]
+  ) => WritebackPayload | undefined
 
   /**
    * Coordinate metadata mapping substrate actions to CPPN query coordinates.
