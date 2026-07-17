@@ -5,6 +5,18 @@ export const CART_POLE_ACTION_COUNT = 2
 export const CART_POLE_V1_MAX_EPISODE_STEPS = 500
 /** Historical Gym/Gymnasium v1 solve threshold retained as a stable oracle. */
 export const CART_POLE_V1_SOLVED_RETURN = 475
+export const CART_POLE_POSITION_LIMIT = 2.4
+export const CART_POLE_ANGLE_LIMIT_RADIANS = (12 * 2 * Math.PI) / 360
+
+export const CART_POLE_FITNESS_PROFILES = ['v1', 'stability'] as const
+export type CartPoleFitnessProfile = (typeof CART_POLE_FITNESS_PROFILES)[number]
+
+export const CART_POLE_STABILITY_TRAINING_FITNESS = 0.925
+export const CART_POLE_STABILITY_TEST_FITNESS = 0.9
+export const CART_POLE_STRESS_SURVIVAL_FITNESS = 0.985
+
+export const CART_POLE_START_PROFILES = ['v1', 'wide'] as const
+export type CartPoleStartProfile = (typeof CART_POLE_START_PROFILES)[number]
 
 export interface CartPoleStepResult {
   observation: Float64Array
@@ -25,8 +37,8 @@ export class CartPole {
   private static readonly poleMassLength = 0.05
   private static readonly forceMagnitude = 10
   private static readonly tau = 0.02
-  private static readonly thetaThresholdRadians = (12 * 2 * Math.PI) / 360
-  private static readonly xThreshold = 2.4
+  private static readonly thetaThresholdRadians = CART_POLE_ANGLE_LIMIT_RADIANS
+  private static readonly xThreshold = CART_POLE_POSITION_LIMIT
 
   private readonly state = new Float64Array(CART_POLE_INPUT_COUNT)
   private readonly stepResult: CartPoleStepResult = {
@@ -46,9 +58,16 @@ export class CartPole {
     }
   }
 
-  reset(rng: RNG): Float64Array {
-    for (let i = 0; i < this.state.length; i++) {
-      this.state[i] = rng.gen() * 0.1 - 0.05
+  reset(rng: RNG, profile: CartPoleStartProfile = 'v1'): Float64Array {
+    if (profile === 'v1') {
+      for (let i = 0; i < this.state.length; i++) {
+        this.state[i] = rng.gen() * 0.1 - 0.05
+      }
+    } else {
+      this.state[0] = randomSymmetric(rng, CART_POLE_POSITION_LIMIT / 2)
+      this.state[1] = randomSymmetric(rng, 1)
+      this.state[2] = randomSymmetric(rng, CART_POLE_ANGLE_LIMIT_RADIANS / 2)
+      this.state[3] = randomSymmetric(rng, 1)
     }
     this.elapsedSteps = 0
     this.done = false
@@ -104,6 +123,42 @@ export class CartPole {
     this.stepResult.truncated = truncated
     return this.stepResult
   }
+}
+
+function randomSymmetric(rng: RNG, magnitude: number): number {
+  return (rng.gen() * 2 - 1) * magnitude
+}
+
+/**
+ * Dense training feedback for stable, centered control. Each surviving step is
+ * worth at most one point. Angle dominates the cost; position and both
+ * velocities prevent a barely surviving, oscillatory policy from receiving a
+ * perfect score. The bounded velocity terms avoid inventing hard limits for
+ * Gymnasium's unbounded velocity observations.
+ */
+export function cartPoleFitnessReward(
+  observation: Float64Array,
+  profile: CartPoleFitnessProfile
+): number {
+  if (profile === 'v1') return 1
+
+  const positionCost =
+    0.2 *
+    Math.min(1, Math.abs(observation[0] as number) / CART_POLE_POSITION_LIMIT)
+  const cartVelocityCost =
+    0.1 * Math.tanh(Math.abs(observation[1] as number) / 2)
+  const angleCost =
+    0.6 *
+    Math.min(
+      1,
+      Math.abs(observation[2] as number) / CART_POLE_ANGLE_LIMIT_RADIANS
+    )
+  const angularVelocityCost =
+    0.1 * Math.tanh(Math.abs(observation[3] as number) / 2)
+  return Math.max(
+    0,
+    1 - positionCost - cartVelocityCost - angleCost - angularVelocityCost
+  )
 }
 
 /** Small deterministic expert used only by the supervised backprop baseline. */

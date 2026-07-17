@@ -1,16 +1,22 @@
 import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import type { StepAgent } from '@neat-evolution/rl-core'
-import type { RNG } from '@neat-evolution/utils'
+import { createRNG, type RNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import {
   CART_POLE_V1_MAX_EPISODE_STEPS,
   CartPole,
+  cartPoleFitnessReward,
   cartPoleTeacherAction,
 } from '../src/features/cartpole/CartPole.js'
 import { CartPoleEnvironment } from '../src/features/cartpole/CartPoleEnvironment.js'
+import {
+  CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN,
+  summarizeCartPoleAcceptance,
+} from '../src/features/cartpole/cartPoleAcceptance.js'
 import { runCartPoleBaselines } from '../src/features/cartpole/cartPoleBaselines.js'
 import {
+  type CartPoleOracleCompletedResult,
   getCartPoleOracleSupport,
   listCartPoleOracleCases,
 } from '../src/features/cartpole/cartPoleOracle.js'
@@ -61,6 +67,45 @@ describe('CartPole-v1 oracle environment', () => {
       truncated: true,
     })
     expect(() => cartPole.step(0)).toThrow('reset')
+  })
+
+  test('keeps v1 reward unmodified and gives dense stability attribution', () => {
+    const centered = new Float64Array([0, 0, 0, 0])
+    const unstable = new Float64Array([2.4, 2, (12 * 2 * Math.PI) / 360, 2])
+
+    expect(cartPoleFitnessReward(centered, 'v1')).toBe(1)
+    expect(cartPoleFitnessReward(unstable, 'v1')).toBe(1)
+    expect(cartPoleFitnessReward(centered, 'stability')).toBe(1)
+    expect(cartPoleFitnessReward(unstable, 'stability')).toBeLessThan(0.1)
+  })
+
+  test('derives one reproducible start minibatch from the evaluation seed', () => {
+    const environment = new CartPoleEnvironment({
+      episodes: 8,
+      maxEpisodeSteps: 64,
+      outputCount: 2,
+      seed: 'unused-when-evaluation-seeded',
+      fitnessProfile: 'stability',
+      startProfile: 'wide',
+      startSource: 'evaluation',
+    })
+    const executor = {
+      forward: () => new Float64Array([1, 0]),
+      forwardBatch: () => [],
+    } as StaticExecutor
+
+    const first = environment.evaluate(executor, {
+      rng: createRNG('generation-1'),
+    })
+    const repeated = environment.evaluate(executor, {
+      rng: createRNG('generation-1'),
+    })
+    const nextGeneration = environment.evaluate(executor, {
+      rng: createRNG('generation-2'),
+    })
+
+    expect(repeated).toBe(first)
+    expect(nextGeneration).not.toBe(first)
   })
 
   test('runs the full StepAgent lifecycle and exposes teacher targets', () => {
@@ -127,6 +172,76 @@ describe('CartPole-v1 oracle environment', () => {
     expect(telemetry.get('cartpole.terminationRate')).toBe(0)
   })
 
+  test('scores the frozen final learner instead of its adaptation trajectory', () => {
+    const environment = new CartPoleEnvironment({
+      episodes: 3,
+      maxEpisodeSteps: 32,
+      outputCount: 2,
+      seed: 'cartpole-post-learning-score-test',
+      startSource: 'evaluation',
+      scoreAfterLearning: true,
+    })
+    const telemetry = new Map<string, unknown>()
+    const startDerivations: string[] = []
+    const zeroRng = createZeroRNG()
+    const context: PartialEvaluationContext = {
+      rng: {
+        ...zeroRng,
+        derive(label) {
+          startDerivations.push(label)
+          return zeroRng
+        },
+      },
+      recordTelemetry: (_executor, metric, value) => {
+        telemetry.set(metric, value)
+      },
+    }
+    const frozenExecutor: StaticExecutor = {
+      forward(observation) {
+        const action = cartPoleTeacherAction(Float64Array.from(observation))
+        return action === 0
+          ? new Float64Array([1, 0])
+          : new Float64Array([0, 1])
+      },
+      forwardBatch: () => [],
+    }
+    const trainableExecutor = {
+      forward: () => new Float64Array([1, 0]),
+      forwardBatch: () => [],
+      backward() {},
+      getParameterActions: () => [],
+      getWeightGradients: () => new Float64Array(0),
+      getOwnedGradients: () => [],
+      applyOwnedGradients() {},
+      accumulateBackward() {},
+      applyGradients() {},
+      zeroGradients() {},
+      createSnapshot: () => frozenExecutor,
+    } as StaticExecutor
+    const adaptingAgent: StepAgent = {
+      act: () => new Float64Array([1, 0]),
+      completeStep() {},
+      startEpisode() {},
+      endEpisode() {},
+      finalize() {},
+    }
+
+    expect(
+      environment.evaluateStepAgent(adaptingAgent, context, trainableExecutor)
+    ).toBe(32)
+    expect(telemetry.get('cartpole.adaptationMeanReturn')).toBeLessThan(32)
+    expect(telemetry.get('cartpole.meanReturn')).toBe(32)
+    expect(telemetry.get('cartpole.episodeReturns')).toEqual([32, 32, 32])
+    expect(startDerivations).toEqual([
+      'cartpole-start:0',
+      'cartpole-start:1',
+      'cartpole-start:2',
+      'cartpole-score-start:0',
+      'cartpole-score-start:1',
+      'cartpole-score-start:2',
+    ])
+  })
+
   test('pins useful random and teacher baselines', () => {
     const baselines = runCartPoleBaselines({
       episodes: 32,
@@ -148,4 +263,78 @@ describe('CartPole-v1 oracle environment', () => {
       { algorithm: 'CPPN', mode: 'ppo-lamarckian' },
     ])
   })
+
+  test('requires reliable multi-seed CartPole results above the random control', () => {
+    const passing = Array.from({ length: 6 }, (_, index) =>
+      createCompletedOracleResult(`passing-${index}`, index === 5 ? 0.7 : 0.95)
+    )
+    const passingSummary = summarizeCartPoleAcceptance(passing)
+    expect(passingSummary.passed).toBe(true)
+    expect(passingSummary.solvedRuns).toBe(5)
+    expect(passingSummary.meanTestFitness).toBeCloseTo(0.9083, 3)
+    expect(passingSummary.meanTestV1Return).toBe(1)
+
+    const unreliable = passing.map((result, index) =>
+      index === 0
+        ? createCompletedOracleResult(
+            'near-random',
+            result.testRandomBaselineFitness +
+              CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN -
+              0.001
+          )
+        : result
+    )
+    expect(summarizeCartPoleAcceptance(unreliable).passed).toBe(false)
+  })
 })
+
+function createCompletedOracleResult(
+  seed: string,
+  testFitness: number
+): CartPoleOracleCompletedResult {
+  const randomBaselineFitness = 0.02
+  const testPolicySolved = testFitness >= 0.9
+  return {
+    algorithm: 'NEAT',
+    mode: 'vanilla',
+    seed,
+    status: 'completed',
+    populationSize: 100,
+    initialMutations: 100,
+    trainingEpisodes: 100,
+    testEpisodes: 1_000,
+    fitnessProfile: 'stability',
+    startProfile: 'wide',
+    objectiveTarget: 0.925,
+    maxEpisodeSteps: 500,
+    maxGenerations: 100,
+    evaluatedGenerations: 1,
+    evolvedGenerations: 0,
+    firstSolvedGeneration: 0,
+    stopReason: 'target-reached',
+    generations: [
+      {
+        generation: 0,
+        selectionFitness: 0.95,
+        targetReached: true,
+        learnerUpdates: 0,
+        learnerSamples: 0,
+        elapsedMs: 1,
+      },
+    ],
+    selectionFitness: 0.95,
+    testFitness,
+    testSurvivalReturn: 1,
+    testV1Return: 1,
+    testRandomBaselineFitness: randomBaselineFitness,
+    testSurvivalRandomBaselineReturn: randomBaselineFitness,
+    testV1RandomBaselineReturn: randomBaselineFitness,
+    testTeacherBaselineFitness: 0.96,
+    testSurvivalTeacherBaselineReturn: 1,
+    testV1TeacherBaselineReturn: 1,
+    testPolicySolved,
+    meetsModeObjective: true,
+    timeToSolveMs: 1,
+    elapsedMs: 1,
+  }
+}

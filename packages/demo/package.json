@@ -7,7 +7,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/neat-evolution/neat-evolution.git"
+    "url": "https://github.com/neat-evolution/neat-js.git",
+    "directory": "packages/demo"
   },
   "publishConfig": {
     "access": "public",
@@ -56,6 +57,9 @@
     "compare-hyperneat": "node ./dist/esm/features/compare-hyperneat/index.js",
     "iris-backprop": "node ./dist/esm/features/iris-backprop/index.js",
     "cartpole": "node ./dist/esm/features/cartpole/index.js",
+    "cartpole:audit": "node ./dist/esm/features/cartpole/index.js --algorithm indirect --mode all --preset audit --seed indirect-profile --strict",
+    "cartpole:hyperneat-audit": "node ./dist/esm/features/cartpole/index.js --algorithm HyperNEAT --mode all --preset audit --seed hyperneat-learning --fixed-work --population 16 --initial-mutations 100 --episodes 10 --test-episodes 100 --generations 5 --strict",
+    "cartpole:acceptance": "node ./dist/esm/features/cartpole/acceptance.js",
     "diagnose-des": "node ./dist/esm/features/compare-hyperneat/diagnose-des.js",
     "step": "node ./dist/esm/features/step/index.js",
     "profile:des": "node ./dist/esm/features/profile/index.js",

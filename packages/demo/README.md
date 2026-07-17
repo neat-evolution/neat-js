@@ -1,11 +1,9 @@
 # @neat-evolution/demo
 
-This package provides a comprehensive demonstration of the various NEAT
-(NeuroEvolution of Augmenting Topologies) algorithms implemented within the
-`neat-js` monorepo. It showcases how different NEAT variations (NEAT, CPPN,
-HyperNEAT, ES-HyperNEAT, DES-HyperNEAT) can be applied to a dataset environment,
-specifically using the Iris dataset. The demo illustrates both vanilla
-(single-threaded) and worker-based (multi-threaded) evaluation strategies.
+This private workspace contains the maintained examples, integration oracles,
+benchmarks, and profiling tools for the `neat-js` monorepo. It is not a public
+library package. Canonical NEAT on CartPole-v1 is the primary end-to-end demo;
+Iris and the algorithm/learner matrices provide narrower integration evidence.
 
 ## Project 05a Integration Oracles
 
@@ -19,18 +17,75 @@ yarn workspace @neat-evolution/demo iris-backprop \
   --epochs 5 --lr 0.01 --iterations 50
 ```
 
-CartPole-v1 is the portable control standard candle. The default smoke preset
-runs the five-family matrix across vanilla evolution, teacher-assisted
-backpropagation B/L, and PPO B/L. It reports both lifetime selection fitness and
-the rebuilt inherited policy's no-learning return.
+CartPole-v1 is the portable control standard candle. The smoke preset checks
+basic wiring, the audit preset runs a bounded indirect-learning diagnostic, and
+the benchmark preset measures efficacy for one selected case. Audit and
+benchmark are intentionally harder than ordinary v1: they combine wide initial
+states with dense stability fitness while reporting the unmodified v1 return
+separately.
 
 ```sh
+yarn workspace @neat-evolution/demo cartpole:acceptance
+
 yarn workspace @neat-evolution/demo cartpole \
   --algorithm all --mode all --preset smoke --strict
 
+yarn workspace @neat-evolution/demo cartpole:audit
+
+yarn workspace @neat-evolution/demo cartpole:hyperneat-audit
+
 yarn workspace @neat-evolution/demo cartpole \
-  --algorithm NEAT --mode ppo-lamarckian --preset benchmark --strict
+  --algorithm NEAT --mode vanilla --preset benchmark --strict
 ```
+
+Each benchmark generation evaluates every genome on the same 100 procedurally
+generated starts; the shared minibatch changes on the next generation. The
+normalized generation fitness is the evolutionary objective and the early-stop
+signal; stability training stops at `0.925`. A fixed, disjoint 1,000-start test
+set is evaluated once after training and never influences selection or
+stopping. Final robust solving requires at least `0.900` stability fitness,
+`0.985` wide-start survival, and `1.000` ordinary v1 survival.
+
+Learner modes separate adaptation from selection scoring. Each phenotype first
+learns on the generation's shared adaptation minibatch, then its final executor
+is frozen and evaluated on a second, disjoint shared minibatch. That frozen
+post-adaptation score is the fitness used by evolution. Baldwinian evaluation
+then discards the learned parameters; Lamarckian evaluation writes back the
+same parameters that were scored. This prevents the reward accumulated while a
+policy is still changing from being mistaken for the quality of its final
+phenotype. Vanilla mode needs only the selection minibatch.
+
+Stability fitness retains a one-point maximum per surviving step and subtracts
+normalized costs for pole angle (60%), cart position (20%), angular velocity
+(10%), and cart velocity (10%). This gives PPO and evolution dense attribution
+without relabeling the result as Gymnasium reward. There is no official
+CartPole-v2; the ordinary v1 physics and score remain visible as the
+compatibility result.
+
+The six-seed acceptance gate requires at least five robust test solves, mean
+test stability of at least `0.900`, and at least `0.200` over every matched
+random-action control. It accepts `--json` for a machine-readable report. The
+benchmark can be adjusted with `--episodes`, `--test-episodes`, `--fitness`,
+`--starts`, `--steps`, `--threads`, `--tasks`, and the population/generation
+options.
+
+The audit preset is deliberately small: `cartpole:audit` selects HyperNEAT,
+ES-HyperNEAT, and DES-HyperNEAT and runs eight organisms, 50 priming passes,
+eight shared starts, two evolved generations, and 100 final starts. It is a
+route, synchronization, and rough-cost diagnostic—not an efficacy claim. It is
+the appropriate first command for indirect learners because it exposes unsafe
+CPPN topology-boundary crossings without launching the full 100-by-100
+benchmark matrix. It is strict and currently exits nonzero for the documented
+DES-HyperNEAT synchronization failures.
+
+`cartpole:hyperneat-audit` is the focused green lane. It runs all five
+HyperNEAT modes for five fixed generations and reports learner update/sample
+counts, frozen post-adaptation fitness, inherited-policy test fitness, and wall
+time. A Baldwinian inherited test intentionally removes lifetime learning; it
+is a retention diagnostic, while its generation fitness measures the final
+adapted policy. The bounded workload distinguishes Baldwinian lifetime learning
+from Lamarckian inheritance without pretending to be a full multi-seed efficacy
+claim.
 
 The `backprop-*` CartPole modes are explicitly supervised behavior-cloning
 controls using an environment-provided teacher action. PPO is the reward-driven
@@ -48,7 +103,7 @@ The maintained RL demo surface now includes two step environments:
   assignment
 
 - Vanilla NEAT acts as the control path via `evaluate(executor, context)`.
-- Step AC/QL/DQL/A2C/PPO agents are injected through the task's `createAgent`
+- Experimental AC/QL/DQN/A2C and beta PPO agents are injected through the task's `createAgent`
   runtime option.
 - The CLI compares vanilla, Lamarckian, and Darwinian variants on one runtime
   seam.
@@ -57,7 +112,7 @@ The maintained RL demo surface now includes two step environments:
 
 ```sh
 yarn workspace @neat-evolution/demo step \\
-  [--algorithm actor-critic|n-step-actor-critic|q-learning|dql|a2c|ppo] \\
+  [--algorithm actor-critic|n-step-actor-critic|q-learning|dqn|a2c|ppo] \\
   [--environment bandit|control] \\
   [--iterations N] [--seconds N] [--lr N] [--threads N] \\
   [--seed phase11-step-demo|--no-seed] [--entropy 0.01]
@@ -120,44 +175,15 @@ packages from the `neat-js` monorepo:
 - **`@neat-evolution/worker-runtime`**: Provides worker concurrency and hardware
   concurrency detection.
 
-## Installation
+## Workspace setup
 
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
+Install and build from the repository root. The demo workspace is private and
+is intentionally excluded from the public-package distribution gate.
 
 ```sh
-yarn add @neat-evolution/demo
+yarn install --immutable
+yarn build --filter=@neat-evolution/demo...
 ```
-
-### npm
-
-Create a `.npmrc` file in your project root:
-
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-Then install:
-
-```sh
-npm install @neat-evolution/demo
-```
-
-This package also requires several peer dependencies to function correctly.
-Ensure you have installed the necessary `@neat-evolution` packages as described
-in the main repository `README.md`.
 
 ## Usage
 
