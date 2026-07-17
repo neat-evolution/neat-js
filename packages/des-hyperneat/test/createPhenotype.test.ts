@@ -14,7 +14,7 @@ import {
   createExecutor,
   createTrainableExecutor,
 } from '@neat-evolution/executor'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import {
   createConfig,
@@ -846,8 +846,8 @@ describe('createPhenotype', () => {
     expect(genome.toFactoryOptions()).toEqual(committed)
   })
 
-  test('rolls back a DES proposal that crosses a discovery boundary', () => {
-    let verifiedBoundaryRollback = false
+  test('backtracks a DES proposal that crosses a discovery boundary', () => {
+    let verifiedBoundaryBacktrack = false
 
     for (const { factoryOptions } of testCases) {
       for (const learningRate of [1, 10, 100, 1000]) {
@@ -859,7 +859,7 @@ describe('createPhenotype', () => {
             useBias: true,
             hiddenActivation: Activation.Linear,
             outputActivation: Activation.Linear,
-            cppnLearningRate: learningRate,
+            cppnLearningRate: 1,
           }
         )
         const phenotype = createPhenotype(genome)
@@ -871,31 +871,30 @@ describe('createPhenotype', () => {
         const errors = new Float64Array(phenotype.outputs.length)
         errors[0] = 1
         const genomeBefore = genome.toFactoryOptions()
-        const updateBefore = executor.getGenomeUpdate?.()
-        const outputBefore = executor.forward(probe)
+        const clone = vi.spyOn(genome, 'clone')
 
-        try {
-          executor.backward(errors, learningRate)
-        } catch (error) {
-          if (
-            !(error instanceof Error) ||
-            !/changed substrate topology/.test(error.message)
-          ) {
-            throw error
-          }
-          expect(executor.getGenomeUpdate?.()).toEqual(updateBefore)
-          expect(executor.forward(probe)).toEqual(outputBefore)
-          expect(genome.toFactoryOptions()).toEqual(genomeBefore)
-          expect(Array.from(executor.getWeightGradients())).toEqual(
-            Array.from(new Float64Array(executor.getWeightGradients().length))
-          )
-          verifiedBoundaryRollback = true
-          break
+        executor.forward(probe)
+        executor.backward(errors, learningRate)
+        if (clone.mock.calls.length <= 1) continue
+
+        const update = executor.getGenomeUpdate?.()
+        if (update == null) {
+          throw new Error('Expected a DES-HyperNEAT genome update')
         }
+        const trainedOutput = executor.forward(probe)
+        expect(genome.toFactoryOptions()).toEqual(genomeBefore)
+        DESHyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+        const rebuilt = createTrainableExecutor(createPhenotype(genome))
+        expect(rebuilt.forward(probe)).toEqual(trainedOutput)
+        expect(rebuilt.getParameterActions()).toEqual(
+          executor.getParameterActions()
+        )
+        verifiedBoundaryBacktrack = true
+        break
       }
-      if (verifiedBoundaryRollback) break
+      if (verifiedBoundaryBacktrack) break
     }
 
-    expect(verifiedBoundaryRollback).toBe(true)
+    expect(verifiedBoundaryBacktrack).toBe(true)
   })
 })

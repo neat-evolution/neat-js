@@ -40,8 +40,8 @@ export interface DESHyperNEATGenomeOptions
    */
   useBias?: boolean
   /**
-   * Override the learning rate used to train owning CPPNs and topology
-   * parameters from substrate gradients. Defaults to the substrate rate.
+   * Multiplier applied to the optimizer/executor learning rate when training
+   * owning CPPNs and topology parameters. Defaults to 1.
    */
   cppnLearningRate?: number
 }

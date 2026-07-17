@@ -143,7 +143,7 @@ fields and their defaults:
 | `enableIdentityMapping` | `true` | Allow identity mapping in substrate connections |
 | `staticSubstrateDepth` | `-1` | Fixed substrate depth (-1 for dynamic) |
 | `useBias` | `false` | Enable substrate biases from CPPN bias output channel |
-| `cppnLearningRate` | `undefined` | Override learning rate for CPPN training during Lamarckian writeback |
+| `cppnLearningRate` | `undefined` | Multiplier applied to the optimizer/executor learning rate during generator training |
 | `mutateHiddenBiasProbability` | `0` | Probability of mutating hidden node biases (overrides CPPN default of 0.8) |
 | `mutateOutputBiasProbability` | `0` | Probability of mutating output node biases (overrides CPPN default of 0.8) |
 
@@ -169,7 +169,7 @@ import { defaultBackpropDESHyperNEATGenomeOptions } from "@neat-evolution/des-hy
 
 const genomeOptions = {
   ...defaultBackpropDESHyperNEATGenomeOptions,
-  cppnLearningRate: 0.001,
+  cppnLearningRate: 0.1,
 };
 ```
 
@@ -183,10 +183,12 @@ traversal ordinal crosses the adapter boundary.
 
 The indirect adapter snapshots active generator parameters, proposes one
 multi-owner update, rebuilds the developed network, and commits only if the
-topology and regenerated values match the live proposal. A discovery boundary
-crossing restores CPPNs, topology scalars, live actions, and the previous owned
-gradient set. `getGenomeUpdate()` returns all link CPPN, node CPPN, topology
-link, and topology node values for `DESHyperNEATAlgorithm.applyGenomeUpdate()`.
+topology and regenerated values match the live proposal. A discovery-boundary
+crossing backtracks the coordinated CPPN and topology-scalar step to the
+largest topology-preserving update it can validate. If none is valid, the
+transaction restores CPPNs, topology scalars, and live actions completely.
+`getGenomeUpdate()` returns all link CPPN, node CPPN, topology-link, and
+topology-node values for `DESHyperNEATAlgorithm.applyGenomeUpdate()`.
 
 ### Enabling Lamarckian training
 
@@ -204,16 +206,16 @@ import {
 
 const genomeOptions = {
   ...defaultBackpropDESHyperNEATGenomeOptions,
-  cppnLearningRate: 0.001, // optional: fixed CPPN learning rate
+  cppnLearningRate: 0.1, // optional: one-tenth of the optimizer learning rate
 };
 ```
 
 ### `cppnLearningRate`
 
-By default, the adapter uses the substrate learning rate passed to it. Set
-`cppnLearningRate` to override this with a fixed rate for all sub-CPPN and
-topology-scalar training. This is useful when the substrate learning rate is
-tuned for the task but the CPPNs benefit from a different rate.
+By default, the adapter uses the optimizer/executor learning rate passed to it.
+Set `cppnLearningRate` to scale all sub-CPPN and topology-scalar training. This
+is useful when the substrate learning rate is tuned for the task but the CPPNs
+benefit from a smaller or larger rate.
 
 ## Usage
 
