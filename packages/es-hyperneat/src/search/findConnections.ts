@@ -42,6 +42,7 @@ export function reportCacheStats(): {
  */
 const COORD_SCALE = 1048576 // 2^20
 const COORD_RANGE = 2097153 // 2 * COORD_SCALE + 1
+const QUERY_CACHE_MIN_QUERIES = 128
 
 function coordToKey(x: number, y: number): number {
   return (
@@ -71,7 +72,7 @@ export function findConnectionsPoints(
   // Cache CPPN results within this findConnectionsPoints call.
   // Phase 2 band pruning queries neighbor coordinates that overlap with
   // phase 1 quadtree nodes — ~35% hit rate measured empirically.
-  const queryCache = new Map<number, number>()
+  let queryCache: Map<number, number> | undefined
   let totalQueries = 0
   let cacheHits = 0
   const cppnOutput = new Float64Array(2)
@@ -82,11 +83,14 @@ export function findConnectionsPoints(
 
   const f: WeightFn = (x2: number, y2: number): number => {
     totalQueries++
-    const key = coordToKey(x2, y2)
-    const cached = queryCache.get(key)
-    if (cached !== undefined) {
-      cacheHits++
-      return cached
+    let key: number | undefined
+    if (queryCache != null) {
+      key = coordToKey(x2, y2)
+      const cached = queryCache.get(key)
+      if (cached !== undefined) {
+        cacheHits++
+        return cached
+      }
     }
 
     if (reverse) {
@@ -97,7 +101,9 @@ export function findConnectionsPoints(
       cppnInput[3] = y2
     }
     const weight = runCPPN(cppnInput)?.[0] ?? 0
-    queryCache.set(key, weight)
+    if (queryCache != null && key != null) {
+      queryCache.set(key, weight)
+    }
     return weight
   }
 
@@ -136,6 +142,26 @@ export function findConnectionsPoints(
   if (minWeight === maxWeight) {
     QuadPoint.release(root)
     return connections
+  }
+
+  // Small/shallow searches do not repeat enough coordinates to amortize a
+  // Map lookup on every CPPN query. Seed the phase-two cache from the finished
+  // quadtree only for larger searches, where band pruning has substantial
+  // overlap with the phase-one nodes.
+  if (totalQueries >= QUERY_CACHE_MIN_QUERIES) {
+    queryCache = new Map<number, number>()
+    const stack = [root]
+    while (stack.length > 0) {
+      const point = stack.pop()
+      if (point == null) continue
+      queryCache.set(coordToKey(point.x, point.y), point.weight)
+      if (point.children != null) {
+        for (let i = 0; i < point.children.length; i++) {
+          const child = point.children[i]
+          if (child != null) stack.push(child)
+        }
+      }
+    }
   }
 
   // Clear cached variance from Phase 1 so Phase 2 computes fresh values
