@@ -7,6 +7,10 @@ import {
 } from '@neat-evolution/optimizer'
 import type { PartialEvaluationContext } from '../runtime/EnvironmentRuntimeOptions.js'
 import {
+  type LearningInheritance,
+  resolveLearningInheritance,
+} from '../runtime/LearningInheritance.js'
+import {
   LEARNER_UPDATE_METRIC,
   LEARNER_UPDATE_METRICS_VERSION,
   type LearnerUpdateMetrics,
@@ -21,7 +25,7 @@ import type { TrainingData } from '../trainer/TrainingData.js'
 export interface BackpropTrainerFactoryOptions extends TrainerFactoryOptions {
   optimizer: OptimizerConfig
   epochs: number
-  isLamarckian?: boolean
+  inheritance?: LearningInheritance
 }
 
 function isBackpropTrainerFactoryOptions(
@@ -56,7 +60,8 @@ export const createAgent: TrainerFactory = (
     throw new Error('Backprop trainer factory requires { optimizer, epochs }')
   }
 
-  const { optimizer: optimizerConfig, epochs, isLamarckian } = trainerOptions
+  const { optimizer: optimizerConfig, epochs } = trainerOptions
+  const inheritance = resolveLearningInheritance(trainerOptions.inheritance)
   if (!Number.isSafeInteger(epochs) || epochs <= 0) {
     throw new Error('Backprop trainer epochs must be a positive integer')
   }
@@ -83,7 +88,7 @@ export const createAgent: TrainerFactory = (
     pendingLoss = 0
   }
 
-  if (isLamarckian !== false && context != null) {
+  if (inheritance === 'lamarckian' && context != null) {
     context.scheduleWriteback?.(executor)
   }
 

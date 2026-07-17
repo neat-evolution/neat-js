@@ -10,6 +10,8 @@ The package owns:
   and its `agentOptions` into an evaluation task;
 - `EvaluationAgentFactory`, `TrainerFactory`, and supervised training data
   contracts;
+- the shared `LearningInheritance` runtime discriminant used by trainers and
+  step agents;
 - the simple supervised backprop trainer at
   `@neat-evolution/evaluation-runtime/backprop`.
 
@@ -20,8 +22,9 @@ worker.
 The supervised backprop agent requires an explicit optimizer:
 
 ```ts
-const learner = {
-  kind: 'module',
+import { createModuleLearnerConfig } from '@neat-evolution/evolution-session'
+
+const learner = createModuleLearnerConfig({
   moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
   inheritance: 'lamarckian',
   options: {
@@ -32,12 +35,14 @@ const learner = {
     },
     epochs: 5,
   },
-}
+})
 ```
 
 One optimizer persists through the evaluation lifetime and emits typed
 `LearnerUpdateMetrics`. Its moments reset for the next organism; Lamarckian
-writeback commits parameters only.
+writeback commits parameters only. `EvolutionSession` derives runtime
+inheritance and the default trainable executor from this learner contract;
+environment code does not schedule writeback itself.
 
 ```ts
 import type {
