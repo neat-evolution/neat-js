@@ -79,6 +79,7 @@ export type LearnerConfig = ModuleLearnerConfig
 export interface IndependentScheduleConfig {
   kind: 'independent'
   pageSize?: number
+  seedMode?: 'per-organism' | 'shared'
 }
 
 export interface CustomScheduleConfig {
@@ -253,7 +254,12 @@ function normalizeSchedule(
 ): EvaluationSchedule {
   if (config == null || config.kind === 'independent') {
     return new IndependentEvaluationSchedule(
-      config?.pageSize == null ? {} : { pageSize: config.pageSize }
+      config == null
+        ? {}
+        : {
+            ...(config.pageSize == null ? {} : { pageSize: config.pageSize }),
+            ...(config.seedMode == null ? {} : { seedMode: config.seedMode }),
+          }
     )
   }
   if (config.kind === 'custom') {
@@ -364,7 +370,17 @@ export function createEvolutionSessionConfig<
     assertCheckpointCompatibility(checkpoint, {
       algorithmId: algorithm.id,
       taskModuleSpecifier: config.task.moduleSpecifier,
-      ...(config.learner == null ? {} : { learner: config.learner }),
+      ...(config.learner == null
+        ? {}
+        : {
+            learner: {
+              moduleSpecifier: config.learner.moduleSpecifier,
+              inheritance: config.learner.inheritance,
+              ...(config.learner.options == null
+                ? {}
+                : { options: config.learner.options }),
+            },
+          }),
     })
   }
 

@@ -162,7 +162,7 @@ describe('EvolutionSession', () => {
         },
         learner: {
           kind: 'module',
-          moduleSpecifier: '@neat-evolution/rl-core/actor-critic',
+          moduleSpecifier: '@neat-evolution/rl-core/experimental/actor-critic',
           inheritance: 'lamarckian',
           options: {
             learningRate: 0.1,
@@ -177,7 +177,7 @@ describe('EvolutionSession', () => {
       })
       expect(config.learner).toEqual({
         kind: 'module',
-        moduleSpecifier: '@neat-evolution/rl-core/actor-critic',
+        moduleSpecifier: '@neat-evolution/rl-core/experimental/actor-critic',
         inheritance: 'lamarckian',
         options: { learningRate: 0.1 },
       })
@@ -653,6 +653,70 @@ describe('EvolutionSession', () => {
         await uninterrupted.terminate()
       }
     }, 30_000)
+
+    test('resumes with the same learner configuration', async () => {
+      const learner = {
+        kind: 'module' as const,
+        moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+        inheritance: 'lamarckian' as const,
+        options: {
+          optimizer: { kind: 'sgd' as const, learningRate: 0.001 },
+          epochs: 1,
+        },
+      }
+      const task = createEnvironment({
+        training: 'lamarckian',
+        learningRate: 0.001,
+      })
+      const source = new EvolutionSession({
+        algorithm: { name: 'NEAT' },
+        task: {
+          kind: 'module',
+          descriptor: task,
+          moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
+        },
+        learner,
+        evaluation: {
+          backend: {
+            kind: 'workers',
+            executorModuleSpecifier: '@neat-evolution/executor/backprop',
+            threadCount: 1,
+          },
+        },
+        population: { options: { populationSize: 2 } },
+        evolution: { iterations: 1, initialMutations: 0, quiet: true },
+      })
+
+      try {
+        await source.evolve()
+        const checkpoint = source.createCheckpoint()
+        const resumed = new EvolutionSession({
+          algorithm: { name: 'NEAT' },
+          task: {
+            kind: 'module',
+            descriptor: task,
+            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
+          },
+          learner,
+          evaluation: {
+            backend: {
+              kind: 'workers',
+              executorModuleSpecifier: '@neat-evolution/executor/backprop',
+              threadCount: 1,
+            },
+          },
+          evolution: { iterations: 1, initialMutations: 0, quiet: true },
+          checkpoint,
+        })
+        try {
+          await resumed.evolve({ iterations: 1 })
+        } finally {
+          await resumed.terminate()
+        }
+      } finally {
+        await source.terminate()
+      }
+    })
 
     test('rejects incompatible checkpoint identities before initialization', async () => {
       const source = createManager({
