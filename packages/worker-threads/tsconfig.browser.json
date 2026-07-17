@@ -9,12 +9,5 @@
     "rootDir": "./src",
     "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker"]
   },
-  "include": [
-    "src/browser",
-    "src/browser.ts",
-    "src/EventTypes.ts",
-    "src/MessageEvent.ts",
-    "src/MessageListenerFn.ts",
-    "src/WorkerOptions.ts"
-  ]
+  "include": ["src/browser.ts"]
 }

@@ -57,10 +57,8 @@
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "@neat-evolution/worker-actions": "workspace:^",
-    "@neat-evolution/worker-pool": "workspace:^",
-    "@neat-evolution/worker-threads": "workspace:^",
-    "@swc/helpers": "^0.5.19",
-    "quick-lru": "^7.3.0"
+    "@neat-evolution/worker-runtime": "workspace:^",
+    "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",

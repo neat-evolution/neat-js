@@ -1,5 +1,3 @@
-import { setThreadRNGSeed } from '@neat-evolution/utils'
-import QuickLRU from 'quick-lru'
 import { type InitReproducerPayload, StateType } from '../actions.js'
 import { WorkerState } from '../WorkerState.js'
 
@@ -18,13 +16,6 @@ export const initThread = async (
   payload: InitReproducerPayload,
   context: ReproducerHandlerContext
 ) => {
-  // Seed threadRNG for legacy callers (e.g. CPPNNode.determineActivation).
-  // context.rng is NOT seeded here — each handler (reproduceBatch,
-  // breedOrganism) scopes it per-request from the payload's rngSeed.
-  if (payload.reproducerOptions.randomSeed != null) {
-    setThreadRNGSeed(payload.reproducerOptions.randomSeed)
-  }
-
   const stateProvider = new WorkerState(
     setCPPNStateRedirect,
     context,
@@ -52,11 +43,7 @@ export const initThread = async (
       createGenome,
     },
   }
-  context.speciesSelectionCache = new QuickLRU({ maxSize: 32 })
-  context.populationSelectionCache = []
-  context.localSpeciesOrganisms = undefined
-  context.localPopulationOrganisms = undefined
-  context.allowLazyPopulationSnapshot = false
+  context.pendingStateOperations.length = 0
 
   // Return null to signal success - Handler will automatically send response
   return null

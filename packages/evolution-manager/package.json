@@ -66,7 +66,7 @@
     "@neat-evolution/stats": "workspace:*",
     "@neat-evolution/worker-evaluator": "workspace:*",
     "@neat-evolution/worker-reproducer": "workspace:*",
-    "@neat-evolution/worker-threads": "workspace:*",
+    "@neat-evolution/worker-runtime": "workspace:*",
     "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {

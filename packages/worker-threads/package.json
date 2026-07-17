@@ -64,6 +64,7 @@
     "check": "tsgo --noEmit"
   },
   "dependencies": {
+    "@neat-evolution/worker-runtime": "workspace:^",
     "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {

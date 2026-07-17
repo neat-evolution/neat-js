@@ -24,9 +24,8 @@ export interface WorkerEvaluatorOptions {
   strategy?: EvaluationStrategy
 
   /**
-   * Max number of hydrated executors to retain per worker for batch evaluation.
-   * Disabled by default because individual-style evaluation does not usually
-   * reuse executors enough to offset the additional memory cost.
+   * @deprecated Mutable executor reuse is disabled until executors expose an
+   * explicit lifecycle reset contract. This option is currently ignored.
    */
   executorCacheMaxSize?: number
 
@@ -53,4 +52,16 @@ export interface WorkerEvaluatorOptions {
 
   /** Enable verbose logging */
   verbose?: boolean
+
+  /** Finite deadline applied to worker RPC. Defaults to 60 seconds. */
+  callTimeoutMs?: number
+
+  /** Deadline for every worker to report ready. Defaults to 30 seconds. */
+  startupTimeoutMs?: number
+
+  /** Deadline for graceful shutdown before cancellation. Defaults to 30 seconds. */
+  shutdownTimeoutMs?: number
+
+  /** Cancels active evaluation and quarantines its worker. */
+  signal?: AbortSignal
 }

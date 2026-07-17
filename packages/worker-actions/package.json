@@ -46,11 +46,8 @@
     "check": "tsgo --noEmit"
   },
   "dependencies": {
-    "@neat-evolution/logger": "workspace:^",
-    "@neat-evolution/worker-pool": "workspace:^",
-    "@neat-evolution/worker-threads": "workspace:^",
-    "@swc/helpers": "^0.5.19",
-    "p-defer": "^4.0.1"
+    "@neat-evolution/worker-runtime": "workspace:^",
+    "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",

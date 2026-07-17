@@ -1,5 +1,4 @@
 import type { WorkerContext } from '@neat-evolution/worker-actions'
-import QuickLRU from 'quick-lru'
 
 import type { InitGenomeFactoryPayload } from '../actions.js'
 
@@ -27,8 +26,7 @@ export const handleInitGenomeFactory: HandleInitGenomeFn = async (
     genomeOptions,
     initConfig,
   }
-  const maxSize = context.threadInfo.executorCacheMaxSize ?? 0
-  context.executorCache = maxSize > 0 ? new QuickLRU({ maxSize }) : undefined
+  context.executorCache = undefined
 
   if (context.send == null) {
     throw new Error('send not properly added to context')

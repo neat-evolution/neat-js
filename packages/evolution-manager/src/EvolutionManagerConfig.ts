@@ -32,6 +32,9 @@ export interface EvaluatorConfig extends RuntimeConfig {
   taskCount?: number
   evaluatorWorkerScriptUrl?: URL | string
   reproducerWorkerScriptUrl?: URL | string
+  callTimeoutMs?: number
+  startupTimeoutMs?: number
+  shutdownTimeoutMs?: number
   verbose?: boolean
 }
 

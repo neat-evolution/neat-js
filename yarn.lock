@@ -1225,7 +1225,7 @@ __metadata:
     "@neat-evolution/stats": "workspace:*"
     "@neat-evolution/worker-evaluator": "workspace:*"
     "@neat-evolution/worker-reproducer": "workspace:*"
-    "@neat-evolution/worker-threads": "workspace:*"
+    "@neat-evolution/worker-runtime": "workspace:*"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1466,9 +1466,7 @@ __metadata:
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
-    "@neat-evolution/logger": "workspace:^"
-    "@neat-evolution/worker-pool": "workspace:^"
-    "@neat-evolution/worker-threads": "workspace:^"
+    "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1477,7 +1475,6 @@ __metadata:
     concurrently: "npm:^9.2.1"
     lint-staged: "npm:^16.2.7"
     nodemon: "npm:^3.1.11"
-    p-defer: "npm:^4.0.1"
     rimraf: "npm:^6.1.2"
     typescript: "npm:^5.9.3"
     vitest: "npm:^4.0.14"
@@ -1502,8 +1499,7 @@ __metadata:
     "@neat-evolution/stats": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-actions": "workspace:^"
-    "@neat-evolution/worker-pool": "workspace:^"
-    "@neat-evolution/worker-threads": "workspace:^"
+    "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1521,20 +1517,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-pool@workspace:^, @neat-evolution/worker-pool@workspace:packages/worker-pool":
+"@neat-evolution/worker-pool@workspace:packages/worker-pool":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-pool@workspace:packages/worker-pool"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
-    "@neat-evolution/logger": "workspace:^"
-    "@neat-evolution/worker-threads": "workspace:^"
+    "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
     "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
     "@vitest/coverage-v8": "npm:^4.0.14"
-    async-sema: "npm:^3.1.1"
     concurrently: "npm:^9.2.1"
     lint-staged: "npm:^16.2.7"
     nodemon: "npm:^3.1.11"
@@ -1556,8 +1550,7 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-actions": "workspace:^"
-    "@neat-evolution/worker-pool": "workspace:^"
-    "@neat-evolution/worker-threads": "workspace:^"
+    "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1567,19 +1560,37 @@ __metadata:
     concurrently: "npm:^9.2.1"
     lint-staged: "npm:^16.2.7"
     nodemon: "npm:^3.1.11"
-    quick-lru: "npm:^7.3.0"
     rimraf: "npm:^6.1.2"
     typescript: "npm:^5.9.3"
     vitest: "npm:^4.0.14"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-threads@workspace:*, @neat-evolution/worker-threads@workspace:^, @neat-evolution/worker-threads@workspace:packages/worker-threads":
+"@neat-evolution/worker-runtime@workspace:*, @neat-evolution/worker-runtime@workspace:^, @neat-evolution/worker-runtime@workspace:packages/worker-runtime":
+  version: 0.0.0-use.local
+  resolution: "@neat-evolution/worker-runtime@workspace:packages/worker-runtime"
+  dependencies:
+    "@biomejs/biome": "npm:2.4.4"
+    "@heygrady/tsconfig-bases": "npm:^1.0.7"
+    "@swc/cli": "npm:^0.7.9"
+    "@swc/core": "npm:^1.15.3"
+    "@swc/helpers": "npm:^0.5.19"
+    "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
+    "@vitest/coverage-v8": "npm:^4.0.14"
+    concurrently: "npm:^9.2.1"
+    rimraf: "npm:^6.1.2"
+    typescript: "npm:^5.9.3"
+    vitest: "npm:^4.0.14"
+  languageName: unknown
+  linkType: soft
+
+"@neat-evolution/worker-threads@workspace:^, @neat-evolution/worker-threads@workspace:packages/worker-threads":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-threads@workspace:packages/worker-threads"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
+    "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -2636,13 +2647,6 @@ __metadata:
     estree-walker: "npm:^3.0.3"
     js-tokens: "npm:^9.0.1"
   checksum: 10/11c35ad06eb6932dd0a0697b0b9d1b97228e20f0edaca3de9b462613cc74f2725942f2fb55e77a3ad0465aa6bccb88cc503a4cddb2810e3af4618b914a874bbd
-  languageName: node
-  linkType: hard
-
-"async-sema@npm:^3.1.1":
-  version: 3.1.1
-  resolution: "async-sema@npm:3.1.1"
-  checksum: 10/ee0225c2e7b72ae76d66157499f61a881a050824019edc54fa6ec789313076790729557556fbbe237af0083173c66fb2edf1c9cc45c522c5f846b66c0a94ddb3
   languageName: node
   linkType: hard
 
@@ -5230,13 +5234,6 @@ __metadata:
   version: 3.0.0
   resolution: "p-cancelable@npm:3.0.0"
   checksum: 10/a5eab7cf5ac5de83222a014eccdbfde65ecfb22005ee9bc242041f0b4441e07fac7629432c82f48868aa0f8413fe0df6c6067c16f76bf9217cd8dc651923c93d
-  languageName: node
-  linkType: hard
-
-"p-defer@npm:^4.0.1":
-  version: 4.0.1
-  resolution: "p-defer@npm:4.0.1"
-  checksum: 10/a561e7b581b76e6dce8ae763b4980004dbc795781de327d0b760e5341f035b0fa2c14e892a66d6d8122e2e114815a26f5ad154061374df84f88e75405ea4b0bb
   languageName: node
   linkType: hard
 

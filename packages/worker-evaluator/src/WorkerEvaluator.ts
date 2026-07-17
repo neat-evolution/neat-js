@@ -24,8 +24,11 @@ import {
 } from '@neat-evolution/evaluator'
 import type { StatsRecorder } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
-import { Dispatcher } from '@neat-evolution/worker-actions'
-import { WorkerPool } from '@neat-evolution/worker-pool'
+import {
+  type CallOptions,
+  Dispatcher,
+  WorkerPool,
+} from '@neat-evolution/worker-runtime'
 
 import {
   type EvaluateGenomeResult,
@@ -60,6 +63,11 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
 
   private readonly pool: WorkerPool
   private readonly dispatcher: Dispatcher
+  private readonly callOptions: CallOptions
+  private readonly shutdownTimeoutMs: number | undefined
+  private readonly signal: AbortSignal | undefined
+  private readonly abortHandler: (() => void) | undefined
+  private terminatePromise: Promise<void> | undefined
 
   private readonly telemetryByGenome = new WeakMap<
     AnyGenome,
@@ -103,6 +111,14 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     this.hydrateEnvironmentOptions = options.hydrateEnvironmentOptions
     this.environmentRuntimeData = options.environmentRuntimeData
     this.stats = options.stats
+    this.callOptions = {
+      ...(options.callTimeoutMs != null
+        ? { timeout: options.callTimeoutMs }
+        : {}),
+      ...(options.signal != null ? { signal: options.signal } : {}),
+    }
+    this.shutdownTimeoutMs = options.shutdownTimeoutMs
+    this.signal = options.signal
 
     // Use provided workerScriptUrl or fall back to default (works in Node.js, not Vite)
     const workerScriptUrl =
@@ -117,21 +133,62 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         name: 'WorkerEvaluator',
         type: 'module',
       },
+      ...(options.startupTimeoutMs != null
+        ? { startupTimeoutMs: options.startupTimeoutMs }
+        : {}),
+      ...(options.shutdownTimeoutMs != null
+        ? { shutdownTimeoutMs: options.shutdownTimeoutMs }
+        : {}),
     })
 
-    this.dispatcher = new Dispatcher(this.pool)
+    this.dispatcher = new Dispatcher(this.pool, {
+      ...(options.callTimeoutMs != null
+        ? { callTimeoutMs: options.callTimeoutMs }
+        : {}),
+    })
 
     this.initPromise = this.initWorkers()
+    this.abortHandler =
+      this.signal == null
+        ? undefined
+        : () => {
+            this.terminatePromise ??= this.dispatcher
+              .terminate({
+                mode: 'cancel',
+                reason: this.signal?.reason,
+                ...(this.shutdownTimeoutMs != null
+                  ? { timeout: this.shutdownTimeoutMs }
+                  : {}),
+              })
+              .catch(() => undefined)
+          }
+    if (this.signal?.aborted === true) {
+      this.abortHandler?.()
+    } else if (this.abortHandler != null) {
+      this.signal?.addEventListener('abort', this.abortHandler, { once: true })
+    }
 
     // Create base evaluation context — rng is merged per-evaluate call
     this.dispatcherEvaluationContext = {
       send: (
         message: import('@neat-evolution/worker-actions').WorkerMessage
       ) => {
-        void this.dispatcher.send(message)
+        void this.dispatcher
+          .send(message, this.callOptions)
+          .catch(() => undefined)
       },
-      call: this.dispatcher.call.bind(this.dispatcher),
-      broadcast: this.dispatcher.broadcast.bind(this.dispatcher),
+      call: async (message, callOptions) => {
+        return await this.dispatcher.call(message, {
+          ...this.callOptions,
+          ...callOptions,
+        })
+      },
+      broadcast: async (message, callOptions) => {
+        return await this.dispatcher.broadcast(message, {
+          ...this.callOptions,
+          ...callOptions,
+        })
+      },
       addMessageHandler: this.dispatcher.addMessageHandler.bind(
         this.dispatcher
       ),
@@ -176,7 +233,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       }
     }
 
-    await this.dispatcher.broadcast(initEvaluator(data))
+    await this.dispatcher.broadcast(initEvaluator(data), this.callOptions)
   }
 
   async initGenomeFactory<CD extends ConfigData>(
@@ -190,14 +247,39 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         configData,
         genomeOptions,
         initConfig,
-      })
+      }),
+      this.callOptions
     )
   }
 
   async terminate() {
-    await this.initPromise
-    await this.dispatcher.broadcast(terminateAction(null))
-    await this.pool.terminate()
+    this.terminatePromise ??= this.terminateWorkers()
+    await this.terminatePromise
+  }
+
+  private async terminateWorkers(): Promise<void> {
+    if (this.abortHandler != null) {
+      this.signal?.removeEventListener('abort', this.abortHandler)
+    }
+    const initialized = await this.initPromise.then(
+      () => true,
+      () => false
+    )
+    if (initialized) {
+      await this.dispatcher
+        .broadcast(terminateAction(null), {
+          ...(this.callOptions.timeout != null
+            ? { timeout: this.callOptions.timeout }
+            : {}),
+        })
+        .catch(() => undefined)
+    }
+    await this.dispatcher.terminate({
+      mode: 'cancel',
+      ...(this.shutdownTimeoutMs != null
+        ? { timeout: this.shutdownTimeoutMs }
+        : {}),
+    })
   }
 
   evaluate(genomeEntries: GenomeEntries, rng: RNG) {
@@ -247,7 +329,8 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
                 genome.toFactoryOptions()
               ),
               seed,
-            })
+            }),
+            this.callOptions
           )
         return accumulator.stage(entries, result.outcomes, evaluationIndex)
       },
@@ -259,7 +342,8 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
               genome.toFactoryOptions()
             ),
             seed,
-          })
+          }),
+          this.callOptions
         )
         return accumulator.stage(entries, result.outcomes, evaluationIndex)
       },
@@ -290,7 +374,8 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       requestEvaluateGenome({
         genomeOptions: genome.toFactoryOptions(),
         seed,
-      })
+      }),
+      this.callOptions
     )
 
     return result.outcome

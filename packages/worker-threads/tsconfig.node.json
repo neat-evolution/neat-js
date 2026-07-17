@@ -9,13 +9,5 @@
     "rootDir": "./src",
     "lib": ["ESNext", "DOM"]
   },
-  "include": [
-    "src/node",
-    "src/index.ts",
-    "src/node.ts",
-    "src/EventTypes.ts",
-    "src/MessageEvent.ts",
-    "src/MessageListenerFn.ts",
-    "src/WorkerOptions.ts"
-  ]
+  "include": ["src/index.ts", "src/node.ts"]
 }

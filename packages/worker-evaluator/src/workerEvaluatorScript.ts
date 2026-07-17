@@ -1,4 +1,4 @@
-import { Handler, type WorkerContext } from '@neat-evolution/worker-actions'
+import { Handler, type WorkerContext } from '@neat-evolution/worker-runtime'
 
 import {
   ActionType,

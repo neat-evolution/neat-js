@@ -1,11 +1,7 @@
 export class CompatMessageEvent<T = unknown> {
-  readonly data: T
-  readonly type: 'message'
+  public readonly type = 'message'
 
-  constructor(data: T) {
-    this.data = data
-    this.type = 'message'
-  }
+  constructor(public readonly data: T) {}
 }
 
 export type WorkerMessageEvent<T = unknown> =

@@ -47,7 +47,7 @@ import {
   type Terminable,
   type WorkerReproducerOptions,
 } from '@neat-evolution/worker-reproducer'
-import { hardwareConcurrency } from '@neat-evolution/worker-threads'
+import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 import type {
   EvaluatorConfig,
@@ -312,8 +312,17 @@ export class EvolutionManager<Ctx extends AlgorithmContext = AlgorithmContext> {
     const reproducerOptions: WorkerReproducerOptions = {
       algorithmPathname,
       threadCount,
-      randomSeed: this.rng.derive('reproducer').toSeed(),
       enableCustomState: this.algorithm.enableCustomState,
+    }
+    if (this.signal != null) reproducerOptions.signal = this.signal
+    if (evaluatorConfig?.callTimeoutMs != null) {
+      reproducerOptions.callTimeoutMs = evaluatorConfig.callTimeoutMs
+    }
+    if (evaluatorConfig?.startupTimeoutMs != null) {
+      reproducerOptions.startupTimeoutMs = evaluatorConfig.startupTimeoutMs
+    }
+    if (evaluatorConfig?.shutdownTimeoutMs != null) {
+      reproducerOptions.shutdownTimeoutMs = evaluatorConfig.shutdownTimeoutMs
     }
     if (evaluatorConfig?.reproducerWorkerScriptUrl != null) {
       reproducerOptions.workerScriptUrl =
@@ -323,7 +332,7 @@ export class EvolutionManager<Ctx extends AlgorithmContext = AlgorithmContext> {
       reproducerOptions.verbose = evaluatorConfig.verbose
     }
 
-    const reproducerFactory = createWorkerReproducerFactory(
+    const reproducerFactory = createWorkerReproducerFactory<Population<Ctx>>(
       reproducerOptions,
       this.terminables
     )
@@ -334,6 +343,16 @@ export class EvolutionManager<Ctx extends AlgorithmContext = AlgorithmContext> {
       createExecutorPathname,
       taskCount,
       threadCount,
+    }
+    if (this.signal != null) evaluatorOptions.signal = this.signal
+    if (evaluatorConfig?.callTimeoutMs != null) {
+      evaluatorOptions.callTimeoutMs = evaluatorConfig.callTimeoutMs
+    }
+    if (evaluatorConfig?.startupTimeoutMs != null) {
+      evaluatorOptions.startupTimeoutMs = evaluatorConfig.startupTimeoutMs
+    }
+    if (evaluatorConfig?.shutdownTimeoutMs != null) {
+      evaluatorOptions.shutdownTimeoutMs = evaluatorConfig.shutdownTimeoutMs
     }
     if (effectiveStrategy != null) {
       evaluatorOptions.strategy = effectiveStrategy

@@ -7,10 +7,6 @@ export interface CachedExecutorEntry {
   executor: Executor
 }
 
-function toCacheKey(genomeFactoryOptions: GenomeFactoryOptions): string {
-  return JSON.stringify(genomeFactoryOptions)
-}
-
 export const createCachedExecutorEntry = (
   genomeFactoryOptions: GenomeFactoryOptions,
   context: ThreadContext,
@@ -25,10 +21,10 @@ export const createCachedExecutorEntry = (
     throw new Error('genomeFactoryConfig not initialized')
   }
 
-  const key = toCacheKey(genomeFactoryOptions)
-  const cached = options.cache ? context.executorCache?.get(key) : undefined
-  if (cached != null) {
-    return cached
+  if (options.cache) {
+    throw new Error(
+      'Executor reuse requires an explicit reset contract and is not supported'
+    )
   }
 
   const { configProvider, stateProvider, genomeOptions, initConfig } =
@@ -46,9 +42,6 @@ export const createCachedExecutorEntry = (
   const executor = createExecutor(phenotype)
   const created = {
     executor,
-  }
-  if (options.cache) {
-    context.executorCache?.set(key, created)
   }
   return created
 }
