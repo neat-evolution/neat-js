@@ -26,6 +26,7 @@ import {
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
+  createModuleLearnerConfig,
   EvolutionSession,
   type LearnerConfig,
   type WorkerEvaluationBackendConfig,
@@ -103,30 +104,23 @@ interface RunResult {
   bestFitness: number
   bestGenome: NEATGenome | undefined
   elapsedMs: number
-  backendConfig: Partial<WorkerEvaluationBackendConfig>
   learner?: LearnerConfig
 }
 
 const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
 
-function backpropEvaluatorConfig(trainerOptions: Record<string, unknown>): {
-  backend: WorkerEvaluationBackendConfig
+function backpropEvaluatorConfig(
+  inheritance: 'baldwinian' | 'lamarckian',
+  trainerOptions: Record<string, unknown>
+): {
   learner: LearnerConfig
 } {
   return {
-    backend: {
-      kind: 'workers',
-      executorModuleSpecifier: '@neat-evolution/executor/backprop',
-    },
-    learner: {
-      kind: 'module',
+    learner: createModuleLearnerConfig({
       moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
-      inheritance:
-        trainerOptions.isLamarckian === false ? 'baldwinian' : 'lamarckian',
-      options: Object.fromEntries(
-        Object.entries(trainerOptions).filter(([key]) => key !== 'isLamarckian')
-      ),
-    },
+      inheritance,
+      options: trainerOptions,
+    }),
   }
 }
 
@@ -189,7 +183,6 @@ async function runVariant(
       bestFitness: best?.fitness ?? 0,
       bestGenome: best?.genome as NEATGenome | undefined,
       elapsedMs,
-      backendConfig: configOverrides.backend ?? {},
       ...(configOverrides.learner != null
         ? { learner: configOverrides.learner }
         : {}),
@@ -210,10 +203,9 @@ console.log(
 console.log('Running: Baldwinian (backprop, discard weights)...')
 const baldwinian = await runVariant(
   'Baldwinian',
-  backpropEvaluatorConfig({
+  backpropEvaluatorConfig('baldwinian', {
     optimizer: { kind: 'sgd', learningRate: args.learningRate },
     epochs: args.trainingEpochs,
-    isLamarckian: false,
   })
 )
 console.log(
@@ -224,10 +216,9 @@ console.log(
 console.log('Running: Lamarckian (backprop + writeback)...')
 const lamarckian = await runVariant(
   'Lamarckian',
-  backpropEvaluatorConfig({
+  backpropEvaluatorConfig('lamarckian', {
     optimizer: { kind: 'sgd', learningRate: args.learningRate },
     epochs: args.trainingEpochs,
-    isLamarckian: true,
   })
 )
 console.log(
@@ -327,12 +318,14 @@ for (const result of results) {
     continue
   }
 
-  const { backendConfig, learner } = result
+  const { learner } = result
   const phenotype = createPhenotype(result.bestGenome)
 
   // Hydrate the executor factory from its module specifier.
   const executorModuleSpecifier =
-    backendConfig.executorModuleSpecifier ?? '@neat-evolution/executor'
+    learner == null
+      ? '@neat-evolution/executor'
+      : '@neat-evolution/executor/backprop'
   const executorMod = await import(executorModuleSpecifier)
   const executorFactory = executorMod.createExecutor as ExecutorFactory
   const executor = executorFactory(phenotype)

@@ -19,6 +19,7 @@ import {
 } from '@neat-evolution/evolution'
 import {
   type BuiltInEvolutionAlgorithmName,
+  createModuleLearnerConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
   SUPPORTED_EVOLUTION_ALGORITHMS,
@@ -255,9 +256,6 @@ export async function runCartPoleOracleCase(
           ? {}
           : { threadCount: options.threadCount }),
         ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
-        ...(options.mode === 'vanilla'
-          ? {}
-          : { executorModuleSpecifier: '@neat-evolution/executor/backprop' }),
       },
     },
     ...createLearnerOptions(options),
@@ -595,12 +593,11 @@ function createLearnerOptions(
       },
     }
     return {
-      learner: {
-        kind: 'module',
+      learner: createModuleLearnerConfig({
         moduleSpecifier: '@neat-evolution/rl-core/ppo',
         inheritance,
         options: { config },
-      },
+      }),
     }
   }
 
@@ -613,12 +610,11 @@ function createLearnerOptions(
     targetActionKey: 'targetAction',
   }
   return {
-    learner: {
-      kind: 'module',
+    learner: createModuleLearnerConfig({
       moduleSpecifier: '@neat-evolution/rl-core/behavior-cloning',
       inheritance,
       options: { config },
-    },
+    }),
   }
 }
 

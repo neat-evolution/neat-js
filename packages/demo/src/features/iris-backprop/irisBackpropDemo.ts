@@ -7,7 +7,10 @@ import {
 import { defaultBackpropDESHyperNEATGenomeOptions } from '@neat-evolution/des-hyperneat'
 import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
 import type { Organism } from '@neat-evolution/evolution'
-import type { EvolutionSessionOptions } from '@neat-evolution/evolution-session'
+import {
+  createModuleLearnerConfig,
+  type EvolutionSessionOptions,
+} from '@neat-evolution/evolution-session'
 import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
 import { defaultBackpropNEATGenomeOptions } from '@neat-evolution/neat'
 import type { OptimizerConfig } from '@neat-evolution/optimizer'
@@ -75,15 +78,14 @@ export function createIrisBackpropLearner(options: {
   optimizer: OptimizerConfig
   epochs: number
 }): NonNullable<EvolutionSessionOptions['learner']> {
-  return {
-    kind: 'module',
+  return createModuleLearnerConfig({
     moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
     inheritance: options.inheritance,
     options: {
       optimizer: options.optimizer,
       epochs: options.epochs,
     },
-  }
+  })
 }
 
 /** Iris supervised-learning integration demo for every built-in algorithm. */
@@ -106,14 +108,7 @@ export async function irisBackpropDemo(
       ...createIrisBackpropAlgorithmOptions(method),
       ...(algorithm ?? {}),
     },
-    evaluation: {
-      ...options.evaluation,
-      backend: {
-        kind: 'workers',
-        ...options.evaluation?.backend,
-        executorModuleSpecifier: '@neat-evolution/executor/backprop',
-      },
-    },
+    ...(options.evaluation == null ? {} : { evaluation: options.evaluation }),
     learner: createIrisBackpropLearner({
       inheritance,
       optimizer,

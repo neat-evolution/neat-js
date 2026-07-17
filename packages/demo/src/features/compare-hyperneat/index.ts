@@ -33,6 +33,7 @@ import {
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
+  createModuleLearnerConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
 } from '@neat-evolution/evolution-session'
@@ -122,26 +123,18 @@ const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
 
 // --- Backprop config ---
 
-function backpropConfig(trainerOptions: Record<string, unknown>): {
-  evaluation: EvolutionSessionOptions['evaluation']
+function backpropConfig(
+  inheritance: 'baldwinian' | 'lamarckian',
+  trainerOptions: Record<string, unknown>
+): {
   learner: NonNullable<EvolutionSessionOptions['learner']>
 } {
   return {
-    evaluation: {
-      backend: {
-        kind: 'workers',
-        executorModuleSpecifier: '@neat-evolution/executor/backprop',
-      },
-    },
-    learner: {
-      kind: 'module',
+    learner: createModuleLearnerConfig({
       moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
-      inheritance:
-        trainerOptions.isLamarckian === false ? 'baldwinian' : 'lamarckian',
-      options: Object.fromEntries(
-        Object.entries(trainerOptions).filter(([key]) => key !== 'isLamarckian')
-      ),
-    },
+      inheritance,
+      options: trainerOptions,
+    }),
   }
 }
 
@@ -203,10 +196,9 @@ async function runVariant(
   const trainerConfig =
     mode === 'darwinian'
       ? {}
-      : backpropConfig({
+      : backpropConfig(mode, {
           optimizer: { kind: 'sgd', learningRate: args.learningRate },
           epochs: args.trainingEpochs,
-          isLamarckian: mode === 'lamarckian',
         })
 
   const sessionOptions: EvolutionSessionOptions = {

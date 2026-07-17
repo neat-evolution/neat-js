@@ -36,6 +36,7 @@ import {
   evolve,
 } from '@neat-evolution/evolution'
 import {
+  createModuleLearnerConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
 } from '@neat-evolution/evolution-session'
@@ -244,21 +245,14 @@ async function runWithWorkers(): Promise<{
 }> {
   const lamarckianConfig = args.lamarckian
     ? {
-        evaluation: {
-          backend: {
-            kind: 'workers' as const,
-            executorModuleSpecifier: '@neat-evolution/executor/backprop',
-          },
-        },
-        learner: {
-          kind: 'module' as const,
+        learner: createModuleLearnerConfig({
           moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
           inheritance: 'lamarckian' as const,
           options: {
             optimizer: { kind: 'sgd', learningRate: 0.01 },
             epochs: 5,
           },
-        },
+        }),
       }
     : {}
 

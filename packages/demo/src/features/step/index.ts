@@ -4,6 +4,7 @@ import {
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
+  createModuleLearnerConfig,
   EvolutionSession,
   type LearnerConfig,
   type WorkerEvaluationBackendConfig,
@@ -216,15 +217,13 @@ const outputCount =
 const backend: WorkerEvaluationBackendConfig = {
   kind: 'workers',
   ...(args.threadCount != null ? { threadCount: args.threadCount } : {}),
-  executorModuleSpecifier: '@neat-evolution/executor/backprop',
 }
 
-const learner: LearnerConfig = {
-  kind: 'module',
+const learner: LearnerConfig = createModuleLearnerConfig({
   moduleSpecifier: stepPluginPathname,
   inheritance: 'lamarckian',
   options: { config: stepConfig },
-}
+})
 
 const outputActivation: NEATGenomeOptions['outputActivation'] =
   args.algorithm === 'q-learning' || args.algorithm === 'dqn'
