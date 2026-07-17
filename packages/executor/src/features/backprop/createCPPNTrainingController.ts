@@ -32,6 +32,12 @@ export interface CPPNTopologyBacktrackingOptions {
   factor: number
 }
 
+/** Shared topology-preserving line-search policy for indirect phenotypes. */
+export const defaultCPPNTopologyBacktrackingOptions = {
+  factor: 0.5,
+  maxBacktracks: 24,
+} as const satisfies CPPNTopologyBacktrackingOptions
+
 export interface CPPNTrainingControllerOptions {
   /** Keep continuous generator learning inside the current phenotype topology. */
   topologyBacktracking?: CPPNTopologyBacktrackingOptions
