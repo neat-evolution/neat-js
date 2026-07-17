@@ -8,7 +8,7 @@ import {
 import { createTrainableExecutor } from '@neat-evolution/executor'
 import { describe, expect, test } from 'vitest'
 
-import { createPPOStepAgent } from '../src/features/actor-critic/createPPOStepAgent.js'
+import { createPPOStepAgent } from '../src/features/step-agent/ppo/createPPOStepAgent.js'
 
 function createPolicyPhenotype(factorSizes: readonly number[]): Phenotype {
   const policyOutputCount = factorSizes.reduce((sum, size) => sum + size, 0)
@@ -53,14 +53,11 @@ function trainRewardedFirstAction(
     executor,
     {
       optimizer: { kind: 'sgd', learningRate: 0.1 },
-      actionCount: multiDiscrete
-        ? factorSizes.length
-        : (factorSizes[0] as number),
-      ...(multiDiscrete
-        ? { multiDiscrete: true, actionFactorSizes: factorSizes }
-        : {}),
+      policy: multiDiscrete
+        ? { kind: 'multi-categorical', factors: factorSizes }
+        : { kind: 'categorical', categories: factorSizes[0] as number },
       discountFactor: 0,
-      clipEpsilon: 0.2,
+      clipRange: 0.2,
       entropyCoefficient: 0,
       valueLossCoefficient: 1,
       normalizeAdvantages: false,

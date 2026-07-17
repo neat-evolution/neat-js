@@ -1,4 +1,4 @@
-import type { BaseStepTransition } from '../../core/StepTypes.js'
+import type { BaseStepTransition } from '../step-agent/core/StepTypes.js'
 import { bootstrapMask } from '../td/computeDiscountedReturns.js'
 
 export interface ValueTransition extends BaseStepTransition {

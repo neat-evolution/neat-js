@@ -1,6 +1,6 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { describe, expect, it } from 'vitest'
-import { createPPOStepAgent } from '../src/features/actor-critic/createPPOStepAgent.js'
+import { createPPOStepAgent } from '../src/features/step-agent/ppo/createPPOStepAgent.js'
 
 interface RecordingTrainableExecutor extends TrainableExecutor {
   backwardCalls: Array<{ errors: number[]; learningRate: number }>
@@ -201,9 +201,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
+        policy: { kind: 'categorical', categories: 2 },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         valueLossCoefficient: 1,
         normalizeAdvantages: true,
@@ -252,9 +252,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
+        policy: { kind: 'categorical', categories: 2 },
         discountFactor: 0.5,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         minibatchSize: 1,
         epochs: 2,
@@ -300,10 +300,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
-        multiDiscrete: true,
+        policy: { kind: 'multi-categorical', factors: [2, 2] },
         discountFactor: 0.5,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         minibatchSize: 1,
         epochs: 2,
@@ -355,10 +354,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
-        multiDiscrete: true,
+        policy: { kind: 'multi-categorical', factors: [2, 2] },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         valueLossCoefficient: 0,
         normalizeAdvantages: false,
@@ -404,10 +402,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
-        multiDiscrete: true,
+        policy: { kind: 'multi-categorical', factors: [2, 2] },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient,
         valueLossCoefficient: 0,
         normalizeAdvantages: false,
@@ -455,10 +452,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
-        multiDiscrete: true,
+        policy: { kind: 'multi-categorical', factors: [2, 2] },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         valueLossCoefficient: 0,
         normalizeAdvantages: false,
@@ -501,9 +497,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
+        policy: { kind: 'categorical', categories: 2 },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         valueLossCoefficient: 0,
         normalizeAdvantages: false,
@@ -553,9 +549,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
+        policy: { kind: 'categorical', categories: 2 },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         normalizeAdvantages: false,
         minibatchSize: 1,
@@ -597,9 +593,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
+        policy: { kind: 'categorical', categories: 2 },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         minibatchSize: 1,
         epochs: 1,
@@ -625,9 +621,9 @@ describe('createPPOStepAgent', () => {
       executor,
       {
         optimizer: { kind: 'sgd', learningRate: 0.1 },
-        actionCount: 2,
+        policy: { kind: 'categorical', categories: 2 },
         discountFactor: 0,
-        clipEpsilon: 0.2,
+        clipRange: 0.2,
         entropyCoefficient: 0,
         minibatchSize: 1,
         epochs: 1,
@@ -666,9 +662,9 @@ describe('createPPOStepAgent', () => {
         createMockTrainableExecutor(),
         {
           optimizer: { kind: 'sgd', learningRate: 0.1 },
-          actionCount: 2,
+          policy: { kind: 'categorical', categories: 2 },
           discountFactor: 0.99,
-          clipEpsilon: 0.2,
+          clipRange: 0.2,
           entropyCoefficient: 0,
           minibatchSize: 0,
           epochs: 1,
@@ -682,17 +678,15 @@ describe('createPPOStepAgent', () => {
     ).toThrow('PPO minibatch size must be a positive integer')
   })
 
-  it('rejects grouped factor sizes that do not match actionCount', () => {
+  it('rejects categorical factors with fewer than two choices', () => {
     expect(() =>
       createPPOStepAgent(
         createMockTrainableExecutor(),
         {
           optimizer: { kind: 'sgd', learningRate: 0.1 },
-          actionCount: 3,
-          actionFactorSizes: [2, 2],
-          multiDiscrete: true,
+          policy: { kind: 'multi-categorical', factors: [2, 1] },
           discountFactor: 0.99,
-          clipEpsilon: 0.2,
+          clipRange: 0.2,
           entropyCoefficient: 0,
           minibatchSize: 1,
           epochs: 1,
@@ -703,6 +697,6 @@ describe('createPPOStepAgent', () => {
         },
         () => 0
       )
-    ).toThrow('expected 3 action factor sizes, received 2')
+    ).toThrow('factor 1 must contain at least two categories')
   })
 })

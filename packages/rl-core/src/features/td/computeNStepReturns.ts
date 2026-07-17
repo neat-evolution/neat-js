@@ -1,4 +1,4 @@
-import type { BaseStepTransition } from '../../core/StepTypes.js'
+import type { BaseStepTransition } from '../step-agent/core/StepTypes.js'
 import { bootstrapMask } from './computeDiscountedReturns.js'
 
 export interface NStepReturnConfig<

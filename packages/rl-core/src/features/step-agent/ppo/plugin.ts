@@ -1,6 +1,8 @@
 import {
   LEARNER_UPDATE_METRIC,
   type LearnerUpdateMetrics,
+  PPO_TARGET_KL_EARLY_STOP_METRIC,
+  type PPOTargetKLEarlyStopMetrics,
 } from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
@@ -8,7 +10,7 @@ import type {
   StepAgentContext,
   StepAgentFactory,
   StepAgentFactoryOptions,
-} from '../../index.js'
+} from '../core/index.js'
 import {
   createPPOStepAgent,
   type PPOStepAgentConfig,
@@ -51,15 +53,27 @@ export const createStepAgent: StepAgentFactory = (
 
   const agentRng = context.rng.derive('ppo-agent')
   const learnerUpdates: LearnerUpdateMetrics[] = []
-  const agent = createPPOStepAgent(executor, config, agentRng.gen, (update) => {
-    learnerUpdates.push(update)
-    if (context.stats?.wants(LEARNER_UPDATE_METRIC) === true) {
-      context.stats.record(LEARNER_UPDATE_METRIC, update)
-    }
+  const targetKLEarlyStops: PPOTargetKLEarlyStopMetrics[] = []
+  const agent = createPPOStepAgent(executor, config, agentRng.gen, {
+    onUpdate(update) {
+      learnerUpdates.push(update)
+      if (context.stats?.wants(LEARNER_UPDATE_METRIC) === true) {
+        context.stats.record(LEARNER_UPDATE_METRIC, update)
+      }
+    },
+    onTargetKLEarlyStop(metrics) {
+      targetKLEarlyStops.push(metrics)
+      if (context.stats?.wants(PPO_TARGET_KL_EARLY_STOP_METRIC) === true) {
+        context.stats.record(PPO_TARGET_KL_EARLY_STOP_METRIC, metrics)
+      }
+    },
   })
   context.scheduleEvaluationFinalizer?.(executor, () => {
     agent.finalize()
     context.recordTelemetry?.(executor, 'learner-updates', [...learnerUpdates])
+    context.recordTelemetry?.(executor, 'ppo-target-kl-early-stops', [
+      ...targetKLEarlyStops,
+    ])
   })
   return agent
 }

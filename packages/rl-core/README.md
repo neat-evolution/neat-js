@@ -7,7 +7,7 @@ Step-based reinforcement learning framework for the neat-js ecosystem.
 - Provide step-based RL agent contracts and implementations
 - Implement trajectory collection, replay buffers, and TD utilities
 - Provide a supported PPO path plus experimental Q-learning, Actor-Critic,
-  A2C, and DQL implementations
+  A2C, and DQN implementations
 - Integrate with `@neat-evolution/executor`'s `TrainableExecutor` for gradient-based learning
 
 ## How it Fits
@@ -31,11 +31,22 @@ Factory functions that create step agents from an `Executor` (or `TrainableExecu
 - `createQLearningStepAgent` — experimental tabular TD Q-learning
 - `createDeepQLearningStepAgent` — experimental neural network Q-function with replay buffer
 
+Supported implementations live under `src/features/step-agent/`. The core
+protocol is separate from each promoted learner feature. Reusable numerical
+primitives stay as sibling features, while experimental learners remain in
+provisional directories until they satisfy the supported lifecycle and
+correctness contract.
+
+PPO is divided into a lifecycle coordinator, trainer, configuration boundary,
+serialized-state validation, public types, and worker plugin. No single module
+combines environment state, objective evaluation, optimizer control, metrics,
+and restore validation.
+
 ### Trajectory and Replay
 
 - `TrajectoryBatchCollector` — collects transitions into trajectory batches for policy gradient methods
 - `StepRolloutBuffer` — manages rollout segments for on-policy learners
-- `ReplayBuffer` — experience replay for off-policy learners (DQL)
+- `ReplayBuffer` — experience replay for off-policy learners (DQN)
 
 ### TD Utilities
 
@@ -56,14 +67,14 @@ Policy outputs must be Softmax probabilities followed by one Linear value
 output. For multi-discrete policies, preserve every categorical boundary in
 the phenotype's explicit output activation groups.
 
-- For a single categorical policy, `actionCount` is the number of choices.
-- For a multi-discrete policy, set `multiDiscrete: true`; `actionCount` is the
-  number of factors, and `actionFactorSizes` must contain one positive size per
-  factor. For example, `[2, 2, 3]` produces seven policy outputs plus the value
-  output.
+- For a single categorical policy, use
+  `policy: { kind: 'categorical', categories }`.
+- For a factored policy, use
+  `policy: { kind: 'multi-categorical', factors }`. For example, factors
+  `[2, 2, 3]` produce seven policy outputs plus the value output.
 - `discountFactor` and `gaeLambda` must be in `[0, 1]`.
 - `optimizer` is an explicit SGD or Adam configuration with a constant or
-  linear learning-rate schedule. `clipEpsilon`, `entropyCoefficient`, and
+  linear learning-rate schedule. `clipRange`, `entropyCoefficient`, and
   `valueLossCoefficient` must be finite and non-negative.
 - `minibatchSize`, `epochs`, fixed `rolloutLength`, `batchTransitions`, and
   `minRolloutLength` must be positive integers. A fixed `minRolloutLength`
@@ -81,13 +92,14 @@ Lamarckian writeback. Repeated finalization is safe; finalizing with an open
 step throws.
 
 PPO and behavior cloning keep optimizer state across minibatches within one
-organism evaluation, emit typed learner-update metrics, and support exact
-optimizer save/load at that boundary. Optimizer moments are not inherited with
-Lamarckian parameters.
+organism evaluation and emit typed learner-update metrics. PPO additionally
+supports exact learner-state continuation at safe step boundaries. Optimizer
+moments are not inherited with Lamarckian parameters.
 
-The current PPO implementation does not provide continuous/Gaussian policies,
-KL-target early stopping, clipped value loss, or observation/reward
-normalization.
+PPO supports target-KL early stopping, optional clipped value loss, constant or
+linear clip schedules, observation normalization, reward normalization, and
+exact learner-state continuation. Continuous/Gaussian policies remain out of
+scope.
 
 ## Learner Matrix
 
@@ -96,7 +108,7 @@ normalization.
 | Vanilla | Supported | Baseline | No learning, forward-only |
 | Behavior Cloning | Supported | Supervised baseline | One-step backprop toward an environment-provided teacher action |
 | Q-Learning | Experimental | Value-based | Tabular TD updates |
-| Deep Q-Learning (DQL) | Experimental | Value-based | Neural network Q-function with replay buffer |
+| Deep Q-Learning (DQN) | Experimental | Value-based | Neural network Q-function with replay buffer |
 | Actor-Critic | Experimental | Policy gradient | One-step TD actor-critic |
 | A2C | Experimental | Policy gradient | N-step advantage actor-critic |
 | PPO | Supported | Policy gradient | Clipped surrogate objective with trajectory batches |
@@ -107,10 +119,12 @@ Each learner is available as a subpath export that provides a
 `StepAgentFactory`-compatible `createStepAgent` function. These are designed to
 be referenced by module specifier for worker-hydratable step-agent plugins.
 
-- `@neat-evolution/rl-core/actor-critic` — one-step actor-critic factory
-- `@neat-evolution/rl-core/q-learning` — tabular Q-learning factory
-- `@neat-evolution/rl-core/dql` — deep Q-learning factory
-- `@neat-evolution/rl-core/a2c` — A2C factory
+- `@neat-evolution/rl-core/experimental/actor-critic` — one-step actor-critic
+  factory
+- `@neat-evolution/rl-core/experimental/q-learning` — tabular Q-learning
+  factory
+- `@neat-evolution/rl-core/experimental/dqn` — deep Q-learning factory
+- `@neat-evolution/rl-core/experimental/a2c` — A2C factory
 - `@neat-evolution/rl-core/ppo` — PPO factory
 - `@neat-evolution/rl-core/behavior-cloning` — supervised online backprop
   factory; this is not a reward-learning algorithm

@@ -8,7 +8,7 @@ import type {
   StepAgentContext,
   StepAgentFactory,
   StepAgentFactoryOptions,
-} from '../../index.js'
+} from '../core/index.js'
 import {
   type BehaviorCloningStepAgentConfig,
   createBehaviorCloningStepAgent,

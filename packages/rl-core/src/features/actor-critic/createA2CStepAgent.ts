@@ -1,10 +1,4 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
-import type { StepAgent } from '../../core/StepAgent.js'
-import type {
-  StepEpisodeInfo,
-  StepEpisodeResult,
-  StepOutcome,
-} from '../../core/StepTypes.js'
 import {
   chosenGroupedCategoricalIndices,
   extractGroupedCategoricalValues,
@@ -18,6 +12,12 @@ import {
   type ActorCriticGradientConfig,
   computeActorCriticGradients,
 } from '../policy-gradient/computeActorCriticGradients.js'
+import type { StepAgent } from '../step-agent/core/StepAgent.js'
+import type {
+  StepEpisodeInfo,
+  StepEpisodeResult,
+  StepOutcome,
+} from '../step-agent/core/StepTypes.js'
 import {
   computeGeneralizedAdvantages,
   normalizeValues,

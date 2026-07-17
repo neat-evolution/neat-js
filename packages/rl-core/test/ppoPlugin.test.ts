@@ -1,17 +1,26 @@
+import {
+  LEARNER_UPDATE_METRIC,
+  PPO_TARGET_KL_EARLY_STOP_METRIC,
+} from '@neat-evolution/evaluation-runtime'
 import type { TrainableExecutor } from '@neat-evolution/executor'
+import { createWorkerMetricSink } from '@neat-evolution/stats'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test, vi } from 'vitest'
 
-import type { StepAgentContext } from '../src/core/StepAgent.js'
-import { createStepAgent } from '../src/features/actor-critic/ppo-plugin.js'
+import type { StepAgentContext } from '../src/features/step-agent/core/StepAgent.js'
+import { createStepAgent } from '../src/features/step-agent/ppo/plugin.js'
 
-function createRecordingExecutor(): TrainableExecutor & {
+function createRecordingExecutor(
+  outputForCall: (call: number) => Float64Array = () =>
+    new Float64Array([0.6, 0.4, 0])
+): TrainableExecutor & {
   accumulatedErrors: number[][]
 } {
+  let forwardCalls = 0
   return {
     accumulatedErrors: [],
-    forward: () => new Float64Array([0.6, 0.4, 0]),
-    forwardBatch: (batch) => batch.map(() => new Float64Array([0.6, 0.4, 0])),
+    forward: () => Float64Array.from(outputForCall(forwardCalls++)),
+    forwardBatch: (batch) => batch.map(() => outputForCall(forwardCalls++)),
     backward() {},
     accumulateBackward(outputErrors) {
       this.accumulatedErrors.push(Array.from(outputErrors))
@@ -56,9 +65,9 @@ describe('PPO step-agent plugin', () => {
         isLamarckian: false,
         config: {
           optimizer: { kind: 'sgd', learningRate: 0.1 },
-          actionCount: 2,
+          policy: { kind: 'categorical', categories: 2 },
           discountFactor: 0,
-          clipEpsilon: 0.2,
+          clipRange: 0.2,
           entropyCoefficient: 0,
           normalizeAdvantages: false,
           minibatchSize: 1,
@@ -98,6 +107,12 @@ describe('PPO step-agent plugin', () => {
         version: 1,
         learner: 'ppo',
         samples: 1,
+        loss: expect.objectContaining({ total: expect.any(Number) }),
+        ppo: expect.objectContaining({
+          approximateKL: expect.any(Number),
+          clipFraction: expect.any(Number),
+          explainedVariance: expect.any(Number),
+        }),
       })
     )
     expect(telemetry).toHaveBeenCalledWith(
@@ -105,5 +120,148 @@ describe('PPO step-agent plugin', () => {
       'learner-updates',
       expect.any(Array)
     )
+    expect(telemetry).toHaveBeenCalledWith(
+      executor,
+      'ppo-target-kl-early-stops',
+      []
+    )
+  })
+
+  test('records a target-KL stop without applying the rejected minibatch', () => {
+    const executor = createRecordingExecutor((call) =>
+      call === 0
+        ? new Float64Array([0.5, 0.5, 0])
+        : new Float64Array([0.9, 0.1, 0])
+    )
+    const record = vi.fn()
+    const agent = createStepAgent(
+      executor,
+      {
+        config: {
+          optimizer: { kind: 'sgd', learningRate: 0.1 },
+          policy: { kind: 'categorical', categories: 2 },
+          discountFactor: 0,
+          clipRange: 0.2,
+          targetKL: 0.01,
+          entropyCoefficient: 0,
+          normalizeAdvantages: false,
+          minibatchSize: 1,
+          epochs: 4,
+          trajectoryConfig: {
+            rolloutLength: 'episode',
+            batchTransitions: 1,
+          },
+        },
+      },
+      {
+        rng: createRNG('ppo-plugin-target-kl'),
+        stats: {
+          wants: () => true,
+          record,
+          toJSON: () => ({
+            wantedMetrics: [PPO_TARGET_KL_EARLY_STOP_METRIC],
+          }),
+        },
+      }
+    )
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1]))
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+
+    expect(record).toHaveBeenCalledOnce()
+    expect(record).toHaveBeenCalledWith(
+      PPO_TARGET_KL_EARLY_STOP_METRIC,
+      expect.objectContaining({
+        learner: 'ppo',
+        targetKL: 0.01,
+      })
+    )
+  })
+
+  test('delivers complete PPO diagnostics through a bounded worker sink exactly once', () => {
+    const sent = vi.fn()
+    const stats = createWorkerMetricSink(
+      { wantedMetrics: [LEARNER_UPDATE_METRIC], bufferCapacity: 4 },
+      sent
+    )
+    const agent = createStepAgent(
+      createRecordingExecutor(),
+      {
+        config: {
+          optimizer: { kind: 'sgd', learningRate: 0.1 },
+          policy: { kind: 'categorical', categories: 2 },
+          discountFactor: 0,
+          clipRange: 0.2,
+          targetKL: 1,
+          entropyCoefficient: 0,
+          normalizeAdvantages: false,
+          minibatchSize: 1,
+          epochs: 1,
+          trajectoryConfig: {
+            rolloutLength: 'episode',
+            batchTransitions: 1,
+          },
+        },
+      },
+      { rng: createRNG('ppo-plugin-worker-metrics'), stats }
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1]))
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+    stats.flush?.()
+    stats.flush?.()
+
+    expect(sent).toHaveBeenCalledOnce()
+    expect(sent).toHaveBeenCalledWith([
+      {
+        metric: LEARNER_UPDATE_METRIC,
+        value: expect.objectContaining({
+          learner: 'ppo',
+          samples: 1,
+          loss: expect.objectContaining({
+            total: expect.any(Number),
+            policy: expect.any(Number),
+            value: expect.any(Number),
+            entropy: expect.any(Number),
+          }),
+          ppo: expect.objectContaining({
+            approximateKL: expect.any(Number),
+            clipFraction: expect.any(Number),
+            explainedVariance: expect.any(Number),
+            clipRange: 0.2,
+            targetKL: 1,
+            targetKLEarlyStopCount: 0,
+            samplesPerSecond: expect.any(Number),
+          }),
+          optimizer: expect.objectContaining({
+            learningRate: 0.1,
+            gradientNorm: expect.any(Number),
+          }),
+        }),
+      },
+    ])
   })
 })

@@ -1,10 +1,4 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
-import type { StepAgent } from '../../core/StepAgent.js'
-import type {
-  StepEpisodeInfo,
-  StepEpisodeResult,
-  StepOutcome,
-} from '../../core/StepTypes.js'
 import {
   chosenGroupedCategoricalIndices,
   computeGroupedCategoricalBootstrapValues,
@@ -19,6 +13,12 @@ import {
   type StepRolloutBufferConfig,
   type StepRolloutSegment,
 } from '../rollout/StepRolloutBuffer.js'
+import type { StepAgent } from '../step-agent/core/StepAgent.js'
+import type {
+  StepEpisodeInfo,
+  StepEpisodeResult,
+  StepOutcome,
+} from '../step-agent/core/StepTypes.js'
 import {
   computeDiscountedReturns,
   maxQBootstrap,

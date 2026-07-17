@@ -1,8 +1,8 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
-import type { StepAgentContext } from '../src/core/StepAgent.js'
-import { createStepAgent } from '../src/features/behavior-cloning/plugin.js'
+import { createStepAgent } from '../src/features/step-agent/behavior-cloning/plugin.js'
+import type { StepAgentContext } from '../src/features/step-agent/core/StepAgent.js'
 
 function createRecordingExecutor(): TrainableExecutor & {
   accumulatedErrors: number[][]

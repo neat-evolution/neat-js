@@ -5,8 +5,8 @@ import {
   type OptimizerConfig,
   type OptimizerUpdateMetrics,
 } from '@neat-evolution/optimizer'
-import type { StepAgent } from '../../core/StepAgent.js'
-import type { StepOutcome } from '../../core/StepTypes.js'
+import type { StepAgent } from '../core/StepAgent.js'
+import type { StepOutcome } from '../core/StepTypes.js'
 
 export interface BehaviorCloningStepAgentConfig {
   optimizer: OptimizerConfig
@@ -48,14 +48,7 @@ function readTargetAction(
   return targetAction as number
 }
 
-/**
- * Online supervised control agent.
- *
- * The environment supplies one integer teacher action on every step. The agent
- * acts with its current policy, then takes one backpropagation step toward the
- * teacher's one-hot target. This is deliberately a supervised baseline, not a
- * reward-learning algorithm.
- */
+/** Online supervised control baseline for the StepAgent protocol. */
 export function createBehaviorCloningStepAgent(
   trainable: TrainableExecutor,
   config: BehaviorCloningStepAgentConfig,

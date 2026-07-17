@@ -6,7 +6,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/neat-evolution/neat-evolution.git"
+    "url": "https://github.com/neat-evolution/neat-js.git",
+    "directory": "packages/rl-core"
   },
   "publishConfig": {
     "access": "public",
@@ -21,35 +22,40 @@
       "import": "./dist/esm/index.js",
       "require": "./dist/cjs/index.js"
     },
-    "./actor-critic": {
+    "./experimental": {
+      "types": "./dist/types/experimental.d.ts",
+      "import": "./dist/esm/experimental.js",
+      "require": "./dist/cjs/experimental.js"
+    },
+    "./experimental/actor-critic": {
       "types": "./dist/types/features/actor-critic/plugin.d.ts",
       "import": "./dist/esm/features/actor-critic/plugin.js",
       "require": "./dist/cjs/features/actor-critic/plugin.js"
     },
-    "./q-learning": {
+    "./experimental/q-learning": {
       "types": "./dist/types/features/q-learning/plugin.d.ts",
       "import": "./dist/esm/features/q-learning/plugin.js",
       "require": "./dist/cjs/features/q-learning/plugin.js"
     },
-    "./dql": {
+    "./experimental/dqn": {
       "types": "./dist/types/features/q-learning/dql-plugin.d.ts",
       "import": "./dist/esm/features/q-learning/dql-plugin.js",
       "require": "./dist/cjs/features/q-learning/dql-plugin.js"
     },
-    "./a2c": {
+    "./experimental/a2c": {
       "types": "./dist/types/features/actor-critic/a2c-plugin.d.ts",
       "import": "./dist/esm/features/actor-critic/a2c-plugin.js",
       "require": "./dist/cjs/features/actor-critic/a2c-plugin.js"
     },
     "./ppo": {
-      "types": "./dist/types/features/actor-critic/ppo-plugin.d.ts",
-      "import": "./dist/esm/features/actor-critic/ppo-plugin.js",
-      "require": "./dist/cjs/features/actor-critic/ppo-plugin.js"
+      "types": "./dist/types/features/step-agent/ppo/plugin.d.ts",
+      "import": "./dist/esm/features/step-agent/ppo/plugin.js",
+      "require": "./dist/cjs/features/step-agent/ppo/plugin.js"
     },
     "./behavior-cloning": {
-      "types": "./dist/types/features/behavior-cloning/plugin.d.ts",
-      "import": "./dist/esm/features/behavior-cloning/plugin.js",
-      "require": "./dist/cjs/features/behavior-cloning/plugin.js"
+      "types": "./dist/types/features/step-agent/behavior-cloning/plugin.d.ts",
+      "import": "./dist/esm/features/step-agent/behavior-cloning/plugin.js",
+      "require": "./dist/cjs/features/step-agent/behavior-cloning/plugin.js"
     }
   },
   "files": [

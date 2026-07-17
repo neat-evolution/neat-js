@@ -7,6 +7,7 @@ import type {
   StepOutcome,
 } from './StepTypes.js'
 
+/** Stateful policy lifecycle used by step-based evaluation environments. */
 export interface StepAgent {
   act(observation: Float64Array): Float64Array
   completeStep(outcome: StepOutcome): void
@@ -16,6 +17,7 @@ export interface StepAgent {
   finalize(): void
 }
 
+/** Evaluation transaction capabilities available to a step-agent factory. */
 export interface StepAgentContext {
   rng: RNG
   stats?: MetricSink

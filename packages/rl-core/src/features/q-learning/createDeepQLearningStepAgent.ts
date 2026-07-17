@@ -3,12 +3,6 @@ import type {
   StaticExecutor,
   TrainableExecutor,
 } from '@neat-evolution/executor'
-import type { StepAgent } from '../../core/StepAgent.js'
-import type {
-  StepEpisodeInfo,
-  StepEpisodeResult,
-  StepOutcome,
-} from '../../core/StepTypes.js'
 import {
   chosenGroupedCategoricalIndices,
   computeGroupedCategoricalBootstrapValues,
@@ -19,6 +13,12 @@ import {
   selectGroupedCategoricalAction,
 } from '../action-space/groupedCategorical.js'
 import { ReplayBuffer } from '../replay/ReplayBuffer.js'
+import type { StepAgent } from '../step-agent/core/StepAgent.js'
+import type {
+  StepEpisodeInfo,
+  StepEpisodeResult,
+  StepOutcome,
+} from '../step-agent/core/StepTypes.js'
 import { maxQBootstrap } from '../td/computeDiscountedReturns.js'
 import type { QLearningOpenStep, QLearningTransition } from './types.js'
 

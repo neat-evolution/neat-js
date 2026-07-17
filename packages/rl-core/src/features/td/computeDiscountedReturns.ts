@@ -1,4 +1,4 @@
-import type { BaseStepTransition } from '../../core/StepTypes.js'
+import type { BaseStepTransition } from '../step-agent/core/StepTypes.js'
 
 export interface DiscountedReturnConfig<
   TTransition extends BaseStepTransition = BaseStepTransition,
