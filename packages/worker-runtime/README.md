@@ -1,8 +1,8 @@
 # `@neat-evolution/worker-runtime`
 
-The shared worker transport, pool, and bidirectional RPC runtime for neat-js.
-It has conditional Node/browser entry points; `worker-threads`, `worker-pool`,
-and `worker-actions` remain compatibility packages backed by this package.
+The shared worker transport, bounded pool, typed message protocol, and
+bidirectional RPC runtime for neat-js. It has conditional Node/browser entry
+points and is the only package that owns worker mechanics.
 
 ## Runtime model
 
@@ -12,6 +12,9 @@ and `worker-actions` remain compatibility packages backed by this package.
   automatic worker-to-parent replies.
 - `Handler` registers worker operations and automatically replies with returned
   values or serialized thrown errors.
+- `chooseWorkerPageSize` uses the submitted population/species size and worker
+  count to target two work-stealing rounds per worker, then caps page size at
+  16; `createWorkerPages` applies the chosen stable boundaries.
 - Startup, RPC, and shutdown have finite defaults. Calls also accept an
   `AbortSignal`.
 - A timed-out, aborted, post-failed, or dead worker is quarantined; late replies
@@ -50,3 +53,7 @@ handler.ready()
 
 Call `ready()` only after all required worker handlers are registered. A
 broadcast requires every worker to be idle so it cannot overlap leased work.
+
+The protocol uses neutral message/RPC terminology: `send` is one-way delivery,
+`call` is request/response, and `broadcast` is one-to-many. Evolutionary tasks
+are messages rather than Flux/Redux “actions.”

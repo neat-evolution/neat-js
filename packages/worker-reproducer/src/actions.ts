@@ -9,7 +9,7 @@ import type {
   OrganismFactoryOptions,
   PopulationOptions,
 } from '@neat-evolution/evolution'
-import { createMessage } from '@neat-evolution/worker-actions'
+import { createMessage } from '@neat-evolution/worker-runtime'
 
 import type { WorkerReproducerThreadOptions } from './WorkerReproducerOptions.js'
 

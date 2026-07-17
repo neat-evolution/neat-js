@@ -5,10 +5,17 @@ import type {
 } from '@neat-evolution/core'
 import type { StatsRecorder } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
-import type { DispatcherContext } from '@neat-evolution/worker-actions'
+import type { DispatcherContext } from '@neat-evolution/worker-runtime'
+
+export type IndependentEvaluationSeeds =
+  | string
+  | readonly (string | undefined)[]
 
 export interface ParentEvaluationContext<G extends AnyGenome = AnyGenome>
   extends DispatcherContext {
+  /** Available evaluation lanes used for automatic transport page sizing. */
+  parallelism: number
+
   /**
    * Evaluates a single genome, 1-to-1.
    * (e.g., for a dataset)
@@ -24,7 +31,7 @@ export interface ParentEvaluationContext<G extends AnyGenome = AnyGenome>
    */
   evaluateIndependentBatch: (
     genomeEntries: Array<GenomeEntry<G>>,
-    seed?: string
+    seeds?: IndependentEvaluationSeeds
   ) => Promise<EvaluationResult[]>
 
   /**

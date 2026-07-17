@@ -64,7 +64,6 @@
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/stats": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
-    "@neat-evolution/worker-actions": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",
     "@swc/helpers": "^0.5.19",
     "quick-lru": "^7.3.0"

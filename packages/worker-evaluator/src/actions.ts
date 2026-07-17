@@ -9,7 +9,7 @@ import type { StatsRecorderConfig } from '@neat-evolution/stats'
 import {
   createMessage,
   type WorkerMessage,
-} from '@neat-evolution/worker-actions'
+} from '@neat-evolution/worker-runtime'
 
 export enum ActionType {
   INIT_EVALUATOR = 'INIT_EVALUATOR',
@@ -64,11 +64,15 @@ export interface EvaluateEntriesPayload {
   seed?: string | undefined
 }
 
+export interface EvaluateIndependentBatchPayload
+  extends EvaluateEntriesPayload {
+  seeds?: Array<string | undefined>
+}
+
 export interface EvaluateEntriesResult {
   outcomes: EvaluationOutcome[]
 }
 
-export type EvaluateIndependentBatchPayload = EvaluateEntriesPayload
 export type EvaluateIndependentBatchResult = EvaluateEntriesResult
 export type EvaluateGroupPayload = EvaluateEntriesPayload
 export type EvaluateGroupResult = EvaluateEntriesResult

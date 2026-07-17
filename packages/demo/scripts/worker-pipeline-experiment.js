@@ -16,7 +16,7 @@ import {
   terminate as terminateReproducerAction,
   WorkerReproducer,
 } from '@neat-evolution/worker-reproducer'
-import { hardwareConcurrency } from '@neat-evolution/worker-threads'
+import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const packageRoot = resolve(__dirname, '..')

@@ -11,6 +11,7 @@ export * from './errors.js'
 export * from './Handler.js'
 export * from './MessageEvent.js'
 export * from './messages.js'
+export * from './pages.js'
 export * from './types.js'
 export * from './WorkerPool.js'
 

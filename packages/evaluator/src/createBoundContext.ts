@@ -10,7 +10,7 @@ import type {
 import { isTrainableExecutor } from '@neat-evolution/executor'
 import type { StatsRecorder } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
-import type { WorkerMessage } from '@neat-evolution/worker-actions'
+import type { WorkerMessage } from '@neat-evolution/worker-runtime'
 
 export interface BoundContext extends WorkerEvaluationContext {
   /** Mutable executor map for registration during evaluation setup. */

@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
-import { hardwareConcurrency } from '@neat-evolution/worker-threads'
+import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const packageRoot = resolve(__dirname, '..')
@@ -21,6 +21,7 @@ function parseArgs(argv) {
     secondsLimit: 20,
     threadCount: defaultThreadCount,
     taskCount: 100,
+    pageSize: null,
     memorySampleMs: 1000,
     progressLogMs: 30000,
     evolveLogTimeIntervalMs: 15000,
@@ -46,6 +47,8 @@ function parseArgs(argv) {
       options.threadCount = Number(args[++i])
     } else if (arg === '--taskCount' && args[i + 1]) {
       options.taskCount = Number(args[++i])
+    } else if (arg === '--pageSize' && args[i + 1]) {
+      options.pageSize = Number(args[++i])
     } else if (arg === '--memorySampleMs' && args[i + 1]) {
       options.memorySampleMs = Number(args[++i])
     } else if (arg === '--progress-log-ms' && args[i + 1]) {
@@ -89,6 +92,11 @@ function parseArgs(argv) {
     1,
     Number.isFinite(options.taskCount) ? options.taskCount : 100
   )
+  if (Number.isFinite(options.pageSize)) {
+    options.pageSize = Math.max(1, Math.floor(options.pageSize))
+  } else {
+    options.pageSize = null
+  }
   options.memorySampleMs = Math.max(
     100,
     Number.isFinite(options.memorySampleMs) ? options.memorySampleMs : 1000
@@ -242,7 +250,9 @@ async function run() {
   console.log(
     `method=${method} iterations=${options.iterations} initialMutations=${
       options.initialMutations ?? '(default)'
-    } secondsLimit=${options.secondsLimit} threadCount=${threadCount} taskCount=${taskCount}`
+    } secondsLimit=${options.secondsLimit} threadCount=${threadCount} taskCount=${taskCount} pageSize=${
+      options.pageSize ?? 'auto'
+    }`
   )
 
   const startedAt = Date.now()
@@ -271,7 +281,9 @@ async function run() {
               : {}),
           },
           evaluation: {
-            strategy: new IndividualStrategy(),
+            strategy: new IndividualStrategy(
+              options.pageSize == null ? {} : { pageSize: options.pageSize }
+            ),
             options: {
               taskCount,
               threadCount,
@@ -309,6 +321,7 @@ async function run() {
             secondsLimit: options.secondsLimit,
             threadCount,
             taskCount,
+            pageSize: options.pageSize,
             memorySampleMs: options.memorySampleMs,
             ...(Number.isFinite(options.initialMutations)
               ? { initialMutations: options.initialMutations }

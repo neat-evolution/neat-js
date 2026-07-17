@@ -2,7 +2,7 @@ import type {
   DispatcherContext,
   DispatcherHandlerFn,
   WorkerMessage,
-} from '@neat-evolution/worker-actions'
+} from '@neat-evolution/worker-runtime'
 
 /**
  * In-process dispatcher that mirrors the worker Dispatcher protocol.

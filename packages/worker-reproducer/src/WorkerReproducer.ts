@@ -7,6 +7,8 @@ import {
 import type { RNG } from '@neat-evolution/utils'
 import {
   type CallOptions,
+  chooseWorkerPageSize,
+  createWorkerPages,
   Dispatcher,
   type WorkerMessage,
   WorkerPool,
@@ -34,14 +36,11 @@ interface CloneableCustomState {
   }
 }
 
-// Batch boundaries are part of the deterministic protocol, so they cannot
-// depend on hardware concurrency. threadCount changes throughput only.
-const REPRODUCTION_BATCH_SIZE = 16
-
 export class WorkerReproducer implements Reproducer {
   public readonly population: Population<any>
   public readonly algorithmPathname: string
   public readonly threadCount: number
+  public readonly mutationPageSize: number | undefined
   public readonly initPromise: Promise<void>
   public readonly options: WorkerReproducerOptions
 
@@ -59,6 +58,14 @@ export class WorkerReproducer implements Reproducer {
     this.algorithmPathname =
       options.algorithmPathname ?? population.algorithm.pathname
     this.threadCount = options.threadCount
+    this.mutationPageSize = options.mutationPageSize
+    if (
+      options.mutationPageSize != null &&
+      (!Number.isInteger(options.mutationPageSize) ||
+        options.mutationPageSize <= 0)
+    ) {
+      throw new RangeError('mutationPageSize must be a positive integer')
+    }
     this.callOptions = {
       ...(options.callTimeoutMs != null
         ? { timeout: options.callTimeoutMs }
@@ -258,13 +265,11 @@ export class WorkerReproducer implements Reproducer {
       }
     }
 
-    const batches: ReproduceBatchPayload[] = []
-    for (let index = 0; index < jobs.length; index += REPRODUCTION_BATCH_SIZE) {
-      batches.push({
-        organisms: jobs.slice(index, index + REPRODUCTION_BATCH_SIZE),
-      })
-    }
-    return batches
+    const pageSize =
+      this.mutationPageSize != null
+        ? this.mutationPageSize
+        : chooseWorkerPageSize(jobs.length, this.threadCount)
+    return createWorkerPages(jobs, pageSize).map((organisms) => ({ organisms }))
   }
 
   private addTypedMessageHandler<P, R>(

@@ -28,13 +28,8 @@ The `logger` package is a foundational dependency used across the monorepo:
 - **`@neat-evolution/evolution`**: Uses a `neat:evolution` channel for lifecycle
   messages (iteration progress, new best, abort, early stop) and generation
   reporting (fitness, genome stats, species breakdown).
-- **`@neat-evolution/worker-actions`**: Uses a `neat:worker:verbose` channel
-  (muted by default) for detailed dispatcher/handler/call-manager debug output.
-- **`@neat-evolution/worker-pool`**: Uses the same `neat:worker:verbose` channel
-  for worker readiness debug output.
-
-Packages own their verbosity contracts — verbose channels are muted at module
-init by the packages that create them.
+Worker lifecycle code no longer depends on this package; applications can log
+runtime failures at their own orchestration boundary.
 
 ## Installation
 

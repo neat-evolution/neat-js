@@ -116,7 +116,8 @@ packages from the `neat-js` monorepo:
 - **`@neat-evolution/worker-evaluator`**: Provides a multi-threaded evaluator
   for improved performance.
 - **`@neat-evolution/worker-reproducer`**: Provides a multi-threaded reproducer.
-- **`@neat-evolution/worker-threads`**: Utilized for managing worker threads.
+- **`@neat-evolution/worker-runtime`**: Provides worker concurrency and hardware
+  concurrency detection.
 
 ## Installation
 

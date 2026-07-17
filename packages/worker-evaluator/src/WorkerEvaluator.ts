@@ -171,7 +171,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     // Create base evaluation context — rng is merged per-evaluate call
     this.dispatcherEvaluationContext = {
       send: (
-        message: import('@neat-evolution/worker-actions').WorkerMessage
+        message: import('@neat-evolution/worker-runtime').WorkerMessage
       ) => {
         void this.dispatcher
           .send(message, this.callOptions)
@@ -315,24 +315,38 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     rng: RNG
   ): ParentEvaluationContext {
     return {
+      parallelism: this.threadCount,
       evaluateIndependent: async (entry, seed) => {
         const evaluationIndex = accumulator.beginEvaluation()
         const outcome = await this.evaluateGenomeEntry(entry, seed)
         return this.stageOne(accumulator, entry, outcome, evaluationIndex)
       },
-      evaluateIndependentBatch: async (entries, seed) => {
-        const evaluationIndex = accumulator.beginEvaluation()
+      evaluateIndependentBatch: async (entries, seeds) => {
+        const evaluationIndexes = entries.map(() =>
+          accumulator.beginEvaluation()
+        )
         const result =
           await this.dispatcher.call<EvaluateIndependentBatchResult>(
             requestEvaluateIndependentBatch({
               genomeOptions: entries.map(([, , genome]) =>
                 genome.toFactoryOptions()
               ),
-              seed,
+              ...(typeof seeds === 'string'
+                ? { seed: seeds }
+                : seeds == null
+                  ? {}
+                  : { seeds: [...seeds] }),
             }),
             this.callOptions
           )
-        return accumulator.stage(entries, result.outcomes, evaluationIndex)
+        return entries.map((entry, index) => {
+          const outcome = result.outcomes[index]
+          const evaluationIndex = evaluationIndexes[index]
+          if (outcome == null || evaluationIndex == null) {
+            throw new Error(`Missing independent outcome at index ${index}`)
+          }
+          return this.stageOne(accumulator, entry, outcome, evaluationIndex)
+        })
       },
       evaluateGroup: async (entries, seed) => {
         const evaluationIndex = accumulator.beginEvaluation()

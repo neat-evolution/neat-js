@@ -9,17 +9,6 @@ export type WorkerEventType = 'message' | 'error' | 'messageerror' | 'exit'
 export type ContextEventType = 'message' | 'error' | 'messageerror'
 export type RuntimeListener = (event: unknown) => void
 
-/** @deprecated Use WorkerEventType. */
-export type WorkerEventTypes = Exclude<WorkerEventType, 'exit'>
-/** @deprecated Use ContextEventType. */
-export type ContextEventTypes = ContextEventType
-/** @deprecated Use RuntimeListener or a message-specific callback. */
-// biome-ignore lint/suspicious/noExplicitAny: preserves the worker-threads public default.
-export type MessageListenerFn<T = any> = (event: T) => void
-/** @deprecated Use RuntimeListener or a message-specific callback. */
-// biome-ignore lint/suspicious/noExplicitAny: preserves the worker-threads public default.
-export type NodeMessageListenerFn<T = any> = (message: T) => void
-
 export interface RuntimeWorker {
   addEventListener(type: WorkerEventType, listener: RuntimeListener): void
   removeEventListener(type: WorkerEventType, listener: RuntimeListener): void
@@ -57,12 +46,6 @@ export interface WorkerMessage<P = unknown, R = unknown> {
     [key: string]: unknown
   }
 }
-
-/** @deprecated Use WorkerMessage. */
-export interface WorkerAction<P = unknown, R = unknown>
-  extends WorkerMessage<P, R> {}
-
-export interface FSA<P = unknown, R = unknown> extends WorkerMessage<P, R> {}
 
 export type MessageCreator<
   P = unknown,

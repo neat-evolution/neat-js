@@ -1,6 +1,6 @@
 import type { EnvironmentInitOptions } from '@neat-evolution/execution-manager'
 import { createWorkerStatsRecorder } from '@neat-evolution/stats'
-import type { WorkerContext } from '@neat-evolution/worker-actions'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
 import type { InitPayload } from '../actions.js'
 import { recordStats } from '../actions.js'
 

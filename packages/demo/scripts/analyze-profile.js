@@ -707,9 +707,11 @@ function buildConfidenceSummary(mainTotalMs, workerCpuSummary, memorySummary) {
 const PERF_MATCH_KEYS = [
   'method',
   'iterations',
+  'initialMutations',
   'secondsLimit',
   'threadCount',
   'taskCount',
+  'pageSize',
   'memorySampleMs',
 ]
 

@@ -1,5 +1,5 @@
 import type { StatsRecorder } from '@neat-evolution/stats'
-import type { Handler } from '@neat-evolution/worker-actions'
+import type { Handler } from '@neat-evolution/worker-runtime'
 import type QuickLRU from 'quick-lru'
 import type { CachedExecutorEntry } from './createCachedExecutorEntry.js'
 import type { GenomeFactoryConfig } from './GenomeFactoryConfig.js'

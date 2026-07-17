@@ -1,5 +1,5 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
-import type { WorkerMessage } from '@neat-evolution/worker-actions'
+import type { WorkerMessage } from '@neat-evolution/worker-runtime'
 import type { BaseEvaluationContext } from './EnvironmentRuntimeOptions.js'
 
 export interface WorkerEvaluationContext extends BaseEvaluationContext {

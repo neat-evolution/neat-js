@@ -6,7 +6,7 @@ import type {
   InitConfig,
 } from '@neat-evolution/core'
 import type { PopulationOptions } from '@neat-evolution/evolution'
-import type { WorkerContext } from '@neat-evolution/worker-actions'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
 import type { WorkerReproducerThreadOptions } from '../WorkerReproducerOptions.js'
 import type { WorkerState } from '../WorkerState.js'
 

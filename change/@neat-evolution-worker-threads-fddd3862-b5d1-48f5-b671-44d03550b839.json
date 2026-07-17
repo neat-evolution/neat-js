@@ -1,7 +1,7 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
-  "packageName": "@neat-evolution/worker-threads",
+  "comment": "replace the worker-threads forwarding package with worker-runtime Node and browser transports",
+  "packageName": "@neat-evolution/worker-runtime",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"
 }

@@ -108,15 +108,25 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     rng: RNG
   ): ParentEvaluationContext {
     return {
+      parallelism: 1,
       evaluateIndependent: async (entry, seed) => {
         const evaluationIndex = accumulator.beginEvaluation()
         const outcome = await this.evaluateIndependent(entry, seed)
         return this.stageOne(accumulator, entry, outcome, evaluationIndex)
       },
-      evaluateIndependentBatch: async (entries, seed) => {
-        const evaluationIndex = accumulator.beginEvaluation()
-        const outcomes = await this.evaluateIndependentBatch(entries, seed)
-        return accumulator.stage(entries, outcomes, evaluationIndex)
+      evaluateIndependentBatch: async (entries, seeds) => {
+        const evaluationIndexes = entries.map(() =>
+          accumulator.beginEvaluation()
+        )
+        const outcomes = await this.evaluateIndependentBatch(entries, seeds)
+        return entries.map((entry, index) => {
+          const outcome = outcomes[index]
+          const evaluationIndex = evaluationIndexes[index]
+          if (outcome == null || evaluationIndex == null) {
+            throw new Error(`Missing independent outcome at index ${index}`)
+          }
+          return this.stageOne(accumulator, entry, outcome, evaluationIndex)
+        })
       },
       evaluateGroup: async (entries, seed) => {
         const evaluationIndex = accumulator.beginEvaluation()
@@ -209,15 +219,26 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
 
   private async evaluateIndependentBatch(
     entries: readonly GenomeEntry[],
-    seed?: string
+    seeds?: string | readonly (string | undefined)[]
   ): Promise<EvaluationOutcome[]> {
+    const explicitSeeds =
+      typeof seeds === 'string' || seeds == null ? undefined : seeds
+    if (explicitSeeds != null && explicitSeeds.length !== entries.length) {
+      throw new Error(
+        `Expected ${entries.length} independent seeds, received ${explicitSeeds.length}`
+      )
+    }
     const executors = this.createExecutors(entries)
     const contexts = executors.map((executor, index) => {
       const context = createBoundContext({
         send: this.localDispatcher.context.send,
         call: this.localDispatcher.context.call,
         stats: this.stats,
-        rng: createRNG(`${seed ?? ''}:independent:${index}`),
+        rng: createRNG(
+          explicitSeeds == null
+            ? `${typeof seeds === 'string' ? seeds : ''}:independent:${index}`
+            : explicitSeeds[index]
+        ),
       })
       context.executorMap.set(executor, 0)
       return context

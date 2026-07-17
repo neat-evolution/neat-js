@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
 import { createRNG } from '@neat-evolution/utils'
-import { hardwareConcurrency } from '@neat-evolution/worker-threads'
+import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const defaultPackageRoot = resolve(__dirname, '..')

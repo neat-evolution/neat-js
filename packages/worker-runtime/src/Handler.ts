@@ -22,8 +22,6 @@ import { WORKER_ERROR, WORKER_READY } from './WorkerPool.js'
 export interface HandlerOptions {
   callTimeoutMs?: number
   onUnhandledError?: (error: unknown) => void
-  /** @deprecated Readiness is explicit; this option is accepted but ignored. */
-  readyTimeoutMs?: number
 }
 
 export class HandlerBase {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { GenomeFactoryOptions } from '@neat-evolution/core'
 import type { TrainableExecutor } from '@neat-evolution/executor'
+import { createRNG } from '@neat-evolution/utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { handleEvaluateGroup } from '../../src/worker/handleEvaluateGroup.js'
@@ -138,6 +139,7 @@ describe('worker evaluation protocol', () => {
 
   test('independent batch gives every participant an isolated context', async () => {
     const contexts = new Set<object>()
+    const seeds = ['first-independent', 'second-independent']
     const environment = {
       isAsync: false,
       evaluate: vi.fn(
@@ -145,9 +147,10 @@ describe('worker evaluation protocol', () => {
           contexts.add(context)
           const runtime = context as {
             scheduleWriteback(executor: TrainableExecutor): void
+            rng: { gen(): number }
           }
           runtime.scheduleWriteback(executor)
-          return contexts.size
+          return runtime.rng.gen()
         }
       ),
     }
@@ -156,15 +159,45 @@ describe('worker evaluation protocol', () => {
     const result = await handleEvaluateIndependentBatch(
       {
         genomeOptions: [stubGenomeFactoryOptions, stubGenomeFactoryOptions],
+        seeds,
       },
       context
     )
 
     expect(contexts.size).toBe(2)
-    expect(result.outcomes.map(({ fitness }) => fitness)).toEqual([1, 2])
+    expect(result.outcomes.map(({ fitness }) => fitness)).toEqual(
+      seeds.map((seed) => createRNG(seed).gen())
+    )
     expect(result.outcomes.map(({ writeback }) => writeback)).toEqual([
       { actions: [], nodeBiasDeltas: [[0, 0.5]] },
       { actions: [], nodeBiasDeltas: [[1, 1.5]] },
     ])
+  })
+
+  test('independent batch rejects an ambiguous or misaligned seed vector', async () => {
+    const context = createThreadContext({
+      isAsync: false,
+      evaluate: vi.fn(() => 1),
+    })
+
+    await expect(
+      handleEvaluateIndependentBatch(
+        {
+          genomeOptions: [stubGenomeFactoryOptions],
+          seed: 'legacy',
+          seeds: ['explicit'],
+        },
+        context
+      )
+    ).rejects.toThrow('either seed or seeds')
+    await expect(
+      handleEvaluateIndependentBatch(
+        {
+          genomeOptions: [stubGenomeFactoryOptions],
+          seeds: [],
+        },
+        context
+      )
+    ).rejects.toThrow('Expected 1 independent seeds, received 0')
   })
 })

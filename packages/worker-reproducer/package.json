@@ -56,7 +56,6 @@
     "@neat-evolution/evolution": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
-    "@neat-evolution/worker-actions": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",
     "@swc/helpers": "^0.5.19"
   },

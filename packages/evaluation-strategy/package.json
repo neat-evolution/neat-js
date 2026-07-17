@@ -40,8 +40,7 @@
     "@neat-evolution/environment": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/stats": "workspace:^",
-    "@neat-evolution/worker-actions": "workspace:^",
-    "@neat-evolution/worker-threads": "workspace:^",
+    "@neat-evolution/worker-runtime": "workspace:^",
     "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {

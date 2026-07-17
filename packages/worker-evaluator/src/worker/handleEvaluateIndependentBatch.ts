@@ -1,5 +1,5 @@
 import { createRNG } from '@neat-evolution/utils'
-import type { WorkerContext } from '@neat-evolution/worker-actions'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type {
   EvaluateIndependentBatchPayload,
@@ -16,7 +16,7 @@ export type HandleEvaluateIndependentBatchFn = (
 
 export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
   async (options, context) => {
-    const { genomeOptions, seed } = options
+    const { genomeOptions, seed, seeds } = options
     if (context.threadInfo == null) {
       throw new Error(
         'handleEvaluateIndependentBatch threadInfo not initialized'
@@ -24,6 +24,16 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
     }
     if (context.genomeFactoryConfig == null) {
       throw new Error('genomeFactoryConfig not initialized')
+    }
+    if (seed != null && seeds != null) {
+      throw new Error(
+        'Independent batch accepts either seed or seeds, not both'
+      )
+    }
+    if (seeds != null && seeds.length !== genomeOptions.length) {
+      throw new Error(
+        `Expected ${genomeOptions.length} independent seeds, received ${seeds.length}`
+      )
     }
 
     const { environment } = context.threadInfo
@@ -37,7 +47,9 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
         send: context.send,
         call: context.call,
         stats: context.stats,
-        rng: createRNG(`${seed ?? ''}:independent:${index}`),
+        rng: createRNG(
+          seeds == null ? `${seed ?? ''}:independent:${index}` : seeds[index]
+        ),
       })
       boundContext.executorMap.set(executor, 0)
       return boundContext

@@ -5,66 +5,181 @@ import { describe, expect, test, vi } from 'vitest'
 import type { ParentEvaluationContext } from '../../src/ParentEvaluationContext.js'
 import { IndividualStrategy } from '../../src/strategies/IndividualStrategy.js'
 
-describe('IndividualStrategy', () => {
-  test('should call evaluateIndependent for each genome', async () => {
-    const dummyGenome = {} as unknown as GenomeEntry[2]
+function createEntries(count: number): GenomeEntry[] {
+  return Array.from({ length: count }, (_, index) => [
+    Math.floor(index / 10),
+    index % 10,
+    { index } as unknown as GenomeEntry[2],
+  ])
+}
 
+describe('IndividualStrategy', () => {
+  test('dispatches stable pages with the original per-organism seeds', async () => {
+    const pageSizes: number[] = []
+    const pageSeeds: Array<readonly (string | undefined)[]> = []
+    const rng = createRNG('paged-individual')
+    const expectedRng = createRNG('paged-individual')
     const context = {
-      evaluateIndependent: vi.fn(async (entry: GenomeEntry) => {
-        return {
-          speciesIndex: entry[0],
-          organismIndex: entry[1],
-          fitness: 1,
+      evaluateIndependent: vi.fn(),
+      evaluateIndependentBatch: vi.fn(
+        async (
+          entries: GenomeEntry[],
+          seeds?: string | readonly (string | undefined)[]
+        ) => {
+          pageSizes.push(entries.length)
+          if (!Array.isArray(seeds)) throw new Error('Expected explicit seeds')
+          pageSeeds.push(seeds)
+          return entries.map((entry) => ({
+            speciesIndex: entry[0],
+            organismIndex: entry[1],
+            fitness: Number((entry[2] as unknown as { index: number }).index),
+          }))
         }
-      }),
-      evaluateIndependentBatch: vi.fn(),
+      ),
       evaluateGroup: vi.fn(),
-      rng: createRNG('test'),
+      parallelism: 3,
+      rng,
     } as unknown as ParentEvaluationContext
 
-    const strategy = new IndividualStrategy()
-    const genomeEntries: Array<GenomeEntry> = [
-      [0, 0, dummyGenome],
-      [0, 1, dummyGenome],
-      [1, 0, dummyGenome],
-    ]
-
     const results: FitnessData[] = []
-    for await (const result of strategy.evaluate(context, genomeEntries)) {
+    for await (const result of new IndividualStrategy().evaluate(
+      context,
+      createEntries(19)
+    )) {
       results.push(result)
     }
 
-    expect(context.evaluateIndependent).toHaveBeenCalledTimes(3)
-    expect(results).toHaveLength(3)
-    expect(results[0]).toEqual([0, 0, 1.0])
-    expect(results[1]).toEqual([0, 1, 1.0])
-    expect(results[2]).toEqual([1, 0, 1.0])
+    expect(pageSizes).toEqual([4, 4, 4, 4, 3])
+    expect(pageSeeds.flat()).toEqual(
+      Array.from({ length: 19 }, (_, index) =>
+        expectedRng.derive(`organism:${index}`).toSeed()
+      )
+    )
+    expect(context.evaluateIndependent).not.toHaveBeenCalled()
+    expect(results.map(([, , fitness]) => fitness)).toEqual(
+      Array.from({ length: 19 }, (_, index) => index)
+    )
   })
 
-  test('settles in-flight evaluations when the consumer returns early', async () => {
-    const dummyGenome = {} as unknown as GenomeEntry[2]
+  test('yields pages and entries in input order when later pages finish first', async () => {
+    const entries = createEntries(4)
+    let finishFirst: (() => void) | undefined
+    const firstPage = new Promise<void>((resolve) => {
+      finishFirst = resolve
+    })
+    let calls = 0
+    const context = {
+      evaluateIndependent: vi.fn(),
+      evaluateIndependentBatch: vi.fn(async (page: GenomeEntry[]) => {
+        const call = calls++
+        if (call === 0) await firstPage
+        return page.map((entry) => ({
+          speciesIndex: entry[0],
+          organismIndex: entry[1],
+          fitness: Number((entry[2] as unknown as { index: number }).index),
+        }))
+      }),
+      evaluateGroup: vi.fn(),
+      parallelism: 2,
+      rng: createRNG('ordered-pages'),
+    } as unknown as ParentEvaluationContext
+    const iterator = new IndividualStrategy({ pageSize: 2 })
+      .evaluate(context, entries)
+      [Symbol.asyncIterator]()
+
+    let settled = false
+    const first = iterator.next().then((result) => {
+      settled = true
+      return result
+    })
+    await vi.waitFor(() => expect(calls).toBe(2))
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    finishFirst?.()
+
+    const results = [await first]
+    results.push(
+      await iterator.next(),
+      await iterator.next(),
+      await iterator.next()
+    )
+    expect(results.map(({ value }) => value?.[2])).toEqual([0, 1, 2, 3])
+  })
+
+  test('keeps no more than one active page per evaluation lane', async () => {
+    const entries = createEntries(8)
+    const releases: Array<() => void> = []
+    let active = 0
+    let maximumActive = 0
+    let calls = 0
+    const context = {
+      evaluateIndependent: vi.fn(),
+      evaluateIndependentBatch: vi.fn(async (page: GenomeEntry[]) => {
+        calls++
+        active++
+        maximumActive = Math.max(maximumActive, active)
+        await new Promise<void>((resolve) => releases.push(resolve))
+        active--
+        return page.map((entry) => ({
+          speciesIndex: entry[0],
+          organismIndex: entry[1],
+          fitness: Number((entry[2] as unknown as { index: number }).index),
+        }))
+      }),
+      evaluateGroup: vi.fn(),
+      parallelism: 2,
+      rng: createRNG('bounded-pages'),
+    } as unknown as ParentEvaluationContext
+    const results: FitnessData[] = []
+    const evaluation = (async () => {
+      for await (const result of new IndividualStrategy({
+        pageSize: 2,
+      }).evaluate(context, entries)) {
+        results.push(result)
+      }
+    })()
+
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(maximumActive).toBe(2)
+    releases.shift()?.()
+    await vi.waitFor(() => expect(calls).toBe(3))
+    expect(maximumActive).toBe(2)
+    releases.shift()?.()
+    await vi.waitFor(() => expect(calls).toBe(4))
+    expect(maximumActive).toBe(2)
+    releases.shift()?.()
+    releases.shift()?.()
+
+    await evaluation
+    expect(maximumActive).toBe(2)
+    expect(results.map(([, , fitness]) => fitness)).toEqual(
+      Array.from({ length: 8 }, (_, index) => index)
+    )
+  })
+
+  test('settles in-flight pages when the consumer returns early', async () => {
+    const entries = createEntries(4)
     let finishSecond: (() => void) | undefined
-    const second = new Promise<void>((resolve) => {
+    const secondPage = new Promise<void>((resolve) => {
       finishSecond = resolve
     })
+    let calls = 0
     const context = {
-      evaluateIndependent: vi.fn(async (entry: GenomeEntry) => {
-        if (entry[1] === 1) await second
-        return {
+      evaluateIndependent: vi.fn(),
+      evaluateIndependentBatch: vi.fn(async (page: GenomeEntry[]) => {
+        if (calls++ === 1) await secondPage
+        return page.map((entry) => ({
           speciesIndex: entry[0],
           organismIndex: entry[1],
           fitness: 1,
-        }
+        }))
       }),
-      evaluateIndependentBatch: vi.fn(),
       evaluateGroup: vi.fn(),
-      rng: createRNG('early-return'),
+      parallelism: 2,
+      rng: createRNG('early-return-pages'),
     } as unknown as ParentEvaluationContext
-    const iterator = new IndividualStrategy()
-      .evaluate(context, [
-        [0, 0, dummyGenome],
-        [0, 1, dummyGenome],
-      ])
+    const iterator = new IndividualStrategy({ pageSize: 2 })
+      .evaluate(context, entries)
       [Symbol.asyncIterator]()
 
     await expect(iterator.next()).resolves.toMatchObject({ done: false })
@@ -78,5 +193,11 @@ describe('IndividualStrategy', () => {
     finishSecond?.()
     await returnPromise
     expect(returned).toBe(true)
+  })
+
+  test('rejects an unusable page size', () => {
+    expect(() => new IndividualStrategy({ pageSize: 0 })).toThrow(
+      'pageSize must be a positive integer'
+    )
   })
 })

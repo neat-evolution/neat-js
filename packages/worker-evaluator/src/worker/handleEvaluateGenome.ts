@@ -1,5 +1,5 @@
 import { createRNG } from '@neat-evolution/utils'
-import type { WorkerContext } from '@neat-evolution/worker-actions'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type { EvaluateGenomePayload, EvaluateGenomeResult } from '../actions.js'
 

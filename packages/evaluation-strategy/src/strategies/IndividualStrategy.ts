@@ -3,39 +3,92 @@ import type {
   EvaluationResult,
   FitnessData,
   GenomeEntries,
+  GenomeEntry,
 } from '@neat-evolution/core'
 import { toFitnessData } from '@neat-evolution/core'
+import {
+  chooseWorkerPageSize,
+  createWorkerPages,
+} from '@neat-evolution/worker-runtime'
 import type { EvaluationStrategy } from '../EvaluationStrategy.js'
 import type { ParentEvaluationContext } from '../ParentEvaluationContext.js'
+
+export interface IndividualStrategyOptions {
+  /** Optional override for the automatically selected transport page size. */
+  pageSize?: number
+}
 
 export class IndividualStrategy<G extends AnyGenome = AnyGenome>
   implements EvaluationStrategy<G>
 {
+  public readonly pageSize: number | undefined
+
+  constructor(options: IndividualStrategyOptions = {}) {
+    if (
+      options.pageSize != null &&
+      (!Number.isInteger(options.pageSize) || options.pageSize <= 0)
+    ) {
+      throw new RangeError('pageSize must be a positive integer')
+    }
+    this.pageSize = options.pageSize
+  }
+
   async *evaluate(
     context: ParentEvaluationContext<G>,
     genomeEntries: GenomeEntries<G>
   ): AsyncIterable<FitnessData> {
-    const promises: Array<Promise<EvaluationResult>> = []
-
-    // process in parallel
+    if (!Number.isInteger(context.parallelism) || context.parallelism <= 0) {
+      throw new RangeError('parallelism must be a positive integer')
+    }
+    const entries = Array.from(genomeEntries) as Array<GenomeEntry<G>>
+    const pageSize =
+      this.pageSize != null
+        ? this.pageSize
+        : chooseWorkerPageSize(entries.length, context.parallelism)
+    const pages = createWorkerPages(entries, pageSize)
     let organismIndex = 0
-    for (const entry of genomeEntries) {
-      const seed = context.rng.derive(`organism:${organismIndex}`).toSeed()
-      const p = context.evaluateIndependent(entry, seed)
-      promises.push(p)
-      organismIndex++
+    const requests = pages.map((page) => ({
+      entries: page,
+      seeds: page.map(() =>
+        context.rng.derive(`organism:${organismIndex++}`).toSeed()
+      ),
+    }))
+    const promises: Array<Promise<EvaluationResult[]> | undefined> = new Array(
+      requests.length
+    )
+    let nextPageIndex = 0
+    let stopped = false
+    const launchNext = (): void => {
+      if (stopped || nextPageIndex >= requests.length) return
+      const pageIndex = nextPageIndex++
+      const request = requests[pageIndex]
+      if (request == null) throw new Error(`Missing page at index ${pageIndex}`)
+      const promise = Promise.resolve().then(() =>
+        context.evaluateIndependentBatch(request.entries, request.seeds)
+      )
+      promises[pageIndex] = promise
+      void promise.then(launchNext, launchNext)
+    }
+    const initialPageCount = Math.min(context.parallelism, requests.length)
+    for (let index = 0; index < initialPageCount; index++) {
+      launchNext()
     }
 
     try {
-      // yield sequentially
-      for (const promise of promises) {
-        yield toFitnessData(await promise)
+      for (let index = 0; index < requests.length; index++) {
+        const promise = promises[index]
+        if (promise == null) {
+          throw new Error(`Page ${index} was not scheduled`)
+        }
+        for (const result of await promise) yield toFitnessData(result)
       }
     } finally {
-      // An early consumer return cannot cancel in-flight worker requests yet.
-      // Observe every promise so late failures never become unhandled and the
-      // enclosing transaction can discard all staged outcomes together.
-      await Promise.allSettled(promises)
+      stopped = true
+      await Promise.allSettled(
+        promises.filter(
+          (promise): promise is Promise<EvaluationResult[]> => promise != null
+        )
+      )
     }
   }
 }

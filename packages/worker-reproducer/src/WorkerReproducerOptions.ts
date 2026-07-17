@@ -5,6 +5,8 @@ export interface WorkerReproducerOptions {
   algorithmPathname?: string
   /** os.cpus() */
   threadCount: number
+  /** Optional override for automatic population/thread-based page sizing. */
+  mutationPageSize?: number
   /** @deprecated Reproduction randomness is supplied per reproduce call. */
   randomSeed?: string
   enableCustomState?: boolean

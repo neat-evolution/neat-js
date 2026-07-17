@@ -1,6 +1,6 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
-import type { WorkerContext } from '@neat-evolution/worker-actions'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type { EvaluateGroupPayload, EvaluateGroupResult } from '../actions.js'
 import { createBoundContext } from './createBoundContext.js'

@@ -31,11 +31,8 @@ packages in the `neat-js` monorepo as follows:
   fulfilling the contract for creating new organisms. The `evolve` function uses
   a `Reproducer` to generate the next generation.
 
-- **`@neat-evolution/worker-actions`**: Uses the `Dispatcher` and `WorkerMessage`
-  primitives to manage type-safe communication with worker threads.
-
-- **`@neat-evolution/worker-threads`**: Utilizes the `Worker` abstraction from
-  this package to create and manage worker threads.
+- **`@neat-evolution/worker-runtime`**: Provides the pool, RPC protocol, typed
+  messages, and Node/browser worker transport.
 
 - **`@neat-evolution/core` (and algorithm packages like `neat`, `cppn`, etc.)**:
   The `WorkerReproducer` needs to know which algorithm's genomes it will be
@@ -92,9 +89,9 @@ and functions:
 
   The main class that implements the `Reproducer` interface. It manages a pool
   of worker threads, distributes reproduction tasks (copying elites, breeding
-  organisms) among them, and collects the results. It uses a `Dispatcher` from
-  `@neat-evolution/worker-actions` to handle communication and a semaphore to
-  control the number of concurrent tasks.
+  organisms) among them, and collects the results. Selection and crossover stay
+  on the parent in canonical RNG order; stable pages distribute mutation work
+  through `@neat-evolution/worker-runtime`.
 
 - **`WorkerReproducerOptions` interface and `defaultWorkerReproducerOptions`**:
 
@@ -147,7 +144,7 @@ import {
   Population,
 } from "@neat-evolution/evolution"; // Example Population
 import { NEATAlgorithm } from "@neat-evolution/neat"; // Example algorithm
-import { hardwareConcurrency } from "@neat-evolution/worker-threads";
+import { hardwareConcurrency } from "@neat-evolution/worker-runtime";
 
 import {
   createReproducerFactory,
@@ -215,4 +212,3 @@ setupWorkerReproducer();
 
 This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
 file for details.
-

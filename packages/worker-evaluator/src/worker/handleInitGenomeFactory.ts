@@ -1,4 +1,4 @@
-import type { WorkerContext } from '@neat-evolution/worker-actions'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type { InitGenomeFactoryPayload } from '../actions.js'
 

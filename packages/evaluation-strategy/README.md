@@ -18,7 +18,7 @@ interface ParentEvaluationContext {
 
   evaluateIndependentBatch(
     entries: GenomeEntry[],
-    seed?: string
+    seeds?: string | readonly (string | undefined)[]
   ): Promise<EvaluationResult[]>
 
   evaluateGroup(
@@ -41,9 +41,26 @@ the result. Strategies yield the public `FitnessData` tuples used by Population.
 
 ## Default strategy
 
-`IndividualStrategy` starts one independent evaluation per genome in parallel
-and yields results in population input order. It is the default for local and
-worker evaluators.
+`IndividualStrategy` derives the canonical `organism:<index>` seed for every
+entry, chooses a page size from the supplied entry count (a population, species,
+or other subset) and available evaluator parallelism, keeps one page active per
+evaluation lane, and yields pages and entries in population input order. It is
+the default for local and worker evaluators.
+
+The automatic heuristic targets two scheduling rounds per worker, capped at 16
+entries per page. That leaves work available when one page is slower while
+amortizing message, structured-clone, promise, and pool-acquisition overhead and
+bounding worker-side executor/context construction. RNG streams and result
+order do not depend on page size, worker count, or completion order. The pool
+remains work-conserving: a worker that finishes a page receives the next FIFO
+page immediately, retaining its hot environment/JIT state without static lane
+imbalance. Only one request per lane is active, so a large population does not
+materialize every serialized request in the pool queue. Unusually memory-heavy
+workloads can still select an override:
+
+```typescript
+new IndividualStrategy({ pageSize: 4 })
+```
 
 ## Custom strategy
 

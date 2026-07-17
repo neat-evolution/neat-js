@@ -12,6 +12,7 @@ describe('ParentEvaluationContext', () => {
     type Context = ParentEvaluationContext
 
     expectTypeOf<Context>().toHaveProperty('evaluateIndependent')
+    expectTypeOf<Context>().toHaveProperty('parallelism')
     expectTypeOf<Context>().toHaveProperty('evaluateIndependentBatch')
     expectTypeOf<Context>().toHaveProperty('evaluateGroup')
   })
