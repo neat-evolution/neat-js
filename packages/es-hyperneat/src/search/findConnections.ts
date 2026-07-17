@@ -1,7 +1,4 @@
-import type {
-  PooledFloat64Array,
-  StaticExecutor,
-} from '@neat-evolution/executor'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 
 import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.js'
@@ -77,6 +74,11 @@ export function findConnectionsPoints(
   const queryCache = new Map<number, number>()
   let totalQueries = 0
   let cacheHits = 0
+  const cppnOutput = new Float64Array(2)
+  const runCPPN =
+    cppn.forwardInto == null
+      ? (input: Float64Array) => cppn.forward(input)
+      : (input: Float64Array) => cppn.forwardInto?.(input, cppnOutput)
 
   const f: WeightFn = (x2: number, y2: number): number => {
     totalQueries++
@@ -94,10 +96,7 @@ export function findConnectionsPoints(
       cppnInput[2] = x2
       cppnInput[3] = y2
     }
-    const result = cppn.forward(cppnInput)
-    const weight = result[0] ?? 0
-    // Release pooled output back immediately — we only need result[0]
-    ;(result as PooledFloat64Array).release?.()
+    const weight = runCPPN(cppnInput)?.[0] ?? 0
     queryCache.set(key, weight)
     return weight
   }

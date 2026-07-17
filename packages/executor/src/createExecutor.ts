@@ -12,7 +12,6 @@ import type {
   StaticExecutor,
 } from './Executor.js'
 import type { ExecutorFactory } from './ExecutorFactory.js'
-import { OutputPool } from './OutputPool.js'
 import { createSoftmaxGroups, normalizeSoftmaxGroups } from './softmaxGroups.js'
 import {
   type ActivationFunction,
@@ -78,11 +77,12 @@ export const createExecutor: ExecutorFactory = (
 
   const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
 
-  // Pool of output arrays — avoids allocation on every forward() call.
-  // Callers must release() or readAndRelease() the returned output.
-  const outputPool = new OutputPool(outputsCount)
-
-  const forward = (inputs: Inputs): Outputs => {
+  const forwardInto = (inputs: Inputs, output: Float64Array): Float64Array => {
+    if (output.length < outputsCount) {
+      throw new Error(
+        `Output buffer length ${output.length} is smaller than ${outputsCount}`
+      )
+    }
     values.fill(0)
 
     const inputsMap = phenotype.inputs
@@ -109,8 +109,7 @@ export const createExecutor: ExecutorFactory = (
       }
     }
 
-    // Collect output into pooled array
-    const output = outputPool.acquire()
+    output.fill(0)
     for (let i = 0; i < outputsCount; i++) {
       const o = phenotypeOutputs[i]
       if (o !== undefined) {
@@ -127,6 +126,9 @@ export const createExecutor: ExecutorFactory = (
     return output
   }
 
+  const forward = (inputs: Inputs): Outputs =>
+    forwardInto(inputs, new Float64Array(outputsCount))
+
   const forwardBatch = (batch: BatchInputs): BatchOutputs => {
     const outputs: BatchOutputs = new Array(batch.length)
     for (let i = 0; i < batch.length; i++) {
@@ -140,6 +142,7 @@ export const createExecutor: ExecutorFactory = (
 
   return {
     forward,
+    forwardInto,
     forwardBatch,
   }
 }

@@ -72,9 +72,12 @@ export const createPhenotype: PhenotypeFactory<
 
   const useBias = genome.genomeOptions.useBias === true
   const enableBackprop = genome.genomeOptions.enableBackprop === true
+  const needsCoordinateMetadata = enableBackprop || useBias
 
   const pointIdByX = new Map<number, Map<number, number>>()
-  const pointById = new Map<number, Point>()
+  const pointById = needsCoordinateMetadata
+    ? new Map<number, Point>()
+    : undefined
   let nextPointId = 0
   const getOrCreatePointId = (x: number, y: number): number => {
     let yMap = pointIdByX.get(x)
@@ -87,7 +90,7 @@ export const createPhenotype: PhenotypeFactory<
     const id = nextPointId
     nextPointId++
     yMap.set(y, id)
-    pointById.set(id, [x, y])
+    pointById?.set(id, [x, y])
     return id
   }
   const getOrCreatePointIdFromPoint = (point: Point): number => {
@@ -95,8 +98,12 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   const nodePointIndexByNode = new Map<NodeKey, Map<number, number>>()
-  const pointIdByNodePointId = new Map<NodePointId, number>()
-  const topologyNodeKeyByNodePointId = new Map<NodePointId, NodeKey>()
+  const pointIdByNodePointId = needsCoordinateMetadata
+    ? new Map<NodePointId, number>()
+    : undefined
+  const topologyNodeKeyByNodePointId = needsCoordinateMetadata
+    ? new Map<NodePointId, NodeKey>()
+    : undefined
   let nextNodePointId = 0
   const getOrCreateNodePointId = (
     nodeKey: NodeKey,
@@ -112,8 +119,8 @@ export const createPhenotype: PhenotypeFactory<
     const id = nextNodePointId
     nextNodePointId++
     pointIndex.set(pointId, id)
-    pointIdByNodePointId.set(id, pointId)
-    topologyNodeKeyByNodePointId.set(id, nodeKey)
+    pointIdByNodePointId?.set(id, pointId)
+    topologyNodeKeyByNodePointId?.set(id, nodeKey)
     return id
   }
   const getNodePointIdFromPoint = (
@@ -311,8 +318,7 @@ export const createPhenotype: PhenotypeFactory<
       const nodes = substrateNodes.get(targetKey) as SubstratePointBucket
       if (layers[1] != null) {
         for (const node of layers[1]) {
-          const ptId = addPointToBucket(nodes, node)
-          getOrCreateNodePointId(targetKey, ptId)
+          addPointToBucket(nodes, node)
         }
       }
       for (const connection of connections) {
@@ -390,8 +396,7 @@ export const createPhenotype: PhenotypeFactory<
           for (let i = 1; i < layers.length; i++) {
             const layer = layers[i] as Point[]
             for (const node of layer) {
-              const ptId = addPointToBucket(nodes, node)
-              getOrCreateNodePointId(nodeKey, ptId)
+              addPointToBucket(nodes, node)
             }
           }
           for (const connection of connections) {
@@ -501,11 +506,11 @@ export const createPhenotype: PhenotypeFactory<
       const [from, to, weight] = action
       // Coordinate tracking (backprop only)
       if (linkCoords != null) {
-        const fromPointId = pointIdByNodePointId.get(from)
-        const toPointId = pointIdByNodePointId.get(to)
+        const fromPointId = pointIdByNodePointId?.get(from)
+        const toPointId = pointIdByNodePointId?.get(to)
         if (fromPointId !== undefined && toPointId !== undefined) {
-          const fromPoint = pointById.get(fromPointId)
-          const toPoint = pointById.get(toPointId)
+          const fromPoint = pointById?.get(fromPointId)
+          const toPoint = pointById?.get(toPointId)
           if (fromPoint !== undefined && toPoint !== undefined) {
             const prov = connectionProvenance?.get(`${from}:${to}`)
             const coord: LinkCoord = {
@@ -545,9 +550,10 @@ export const createPhenotype: PhenotypeFactory<
       const index = nodeMapping.get(nodePointId) as number
       let bias = 0
       if (useBias && !flattenedInputIds.has(nodePointId)) {
-        const topologyNodeKey = topologyNodeKeyByNodePointId.get(nodePointId)
-        const pointId = pointIdByNodePointId.get(nodePointId)
-        const point = pointId === undefined ? undefined : pointById.get(pointId)
+        const topologyNodeKey = topologyNodeKeyByNodePointId?.get(nodePointId)
+        const pointId = pointIdByNodePointId?.get(nodePointId)
+        const point =
+          pointId === undefined ? undefined : pointById?.get(pointId)
         const biasSource =
           topologyNodeKey === undefined
             ? undefined

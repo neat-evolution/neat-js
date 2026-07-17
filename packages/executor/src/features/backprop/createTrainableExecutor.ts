@@ -10,7 +10,6 @@ import type {
   BatchOutputs,
   StaticExecutor,
 } from '../../Executor.js'
-import { OutputPool } from '../../OutputPool.js'
 import {
   createSoftmaxGroups,
   normalizeSoftmaxGroups,
@@ -103,7 +102,6 @@ export function createTrainableExecutor(
   const postActivation = new Float64Array(nodeCount)
   const errors = new Float64Array(nodeCount)
   const softmaxProbs = new Float64Array(outputsCount)
-  const outputPool = new OutputPool(outputsCount)
 
   const forward = (inputs: number[] | Float64Array): Float64Array => {
     // Clear state
@@ -140,8 +138,7 @@ export function createTrainableExecutor(
       }
     }
 
-    // Collect outputs into pooled array
-    const output = outputPool.acquire()
+    const output = new Float64Array(outputsCount)
     for (let i = 0; i < outputsCount; i++) {
       const o = phenotypeOutputs[i]
       if (o !== undefined) {

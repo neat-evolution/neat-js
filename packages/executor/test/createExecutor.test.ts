@@ -59,6 +59,8 @@ describe('createExecutor', () => {
     expect(outputs).toBeDefined()
     expect(outputs).toHaveLength(data.length)
     expect(outputs[0]).toHaveLength(3)
+    expect(outputs[0]).toBeInstanceOf(Float64Array)
+    expect(outputs[0]).not.toHaveProperty('release')
   })
 
   test('normalizes adjacent softmax groups independently with extreme logits', () => {
@@ -73,5 +75,15 @@ describe('createExecutor', () => {
     expect(output[2]).toBeCloseTo(0.7310585786, 9)
     expect(output[4]).toBeCloseTo(0.6652409558, 9)
     expect(output[7]).toBe(5)
+  })
+
+  test('can write into caller-owned output storage', () => {
+    const executor = createExecutor(createGroupedSoftmaxPhenotype())
+    const output = new Float64Array(8)
+
+    const result = executor.forwardInto?.([0], output)
+
+    expect(result).toBe(output)
+    expect(Array.from(output)).toEqual(Array.from(executor.forward([0])))
   })
 })
