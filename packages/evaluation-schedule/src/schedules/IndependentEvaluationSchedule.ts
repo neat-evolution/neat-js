@@ -16,12 +16,15 @@ import type { EvaluationSchedulerContext } from '../EvaluationSchedulerContext.j
 export interface IndependentEvaluationScheduleOptions {
   /** Optional override for the automatically selected transport page size. */
   pageSize?: number
+  /** Use one generation seed for common-random-number evaluations. */
+  seedMode?: 'per-organism' | 'shared'
 }
 
 export class IndependentEvaluationSchedule<G extends AnyGenome = AnyGenome>
   implements EvaluationSchedule<G>
 {
   public readonly pageSize: number | undefined
+  public readonly seedMode: 'per-organism' | 'shared'
 
   constructor(options: IndependentEvaluationScheduleOptions = {}) {
     if (
@@ -31,6 +34,10 @@ export class IndependentEvaluationSchedule<G extends AnyGenome = AnyGenome>
       throw new RangeError('pageSize must be a positive integer')
     }
     this.pageSize = options.pageSize
+    this.seedMode = options.seedMode ?? 'per-organism'
+    if (this.seedMode !== 'per-organism' && this.seedMode !== 'shared') {
+      throw new RangeError('seedMode must be "per-organism" or "shared"')
+    }
   }
 
   async *evaluate(
@@ -47,10 +54,13 @@ export class IndependentEvaluationSchedule<G extends AnyGenome = AnyGenome>
         : chooseWorkerPageSize(entries.length, context.parallelism)
     const pages = createWorkerPages(entries, pageSize)
     let organismIndex = 0
+    const sharedSeed = context.rng.toSeed()
     const requests = pages.map((page) => ({
       entries: page,
       seeds: page.map(() =>
-        context.rng.derive(`organism:${organismIndex++}`).toSeed()
+        this.seedMode === 'shared'
+          ? sharedSeed
+          : context.rng.derive(`organism:${organismIndex++}`).toSeed()
       ),
     }))
     const promises: Array<Promise<EvaluationResult[]> | undefined> = new Array(

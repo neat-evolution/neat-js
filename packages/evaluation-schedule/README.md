@@ -15,6 +15,9 @@ inherit worker RPC.
 `IndependentEvaluationSchedule` is the default. It automatically chooses a
 bounded page size from population size and evaluator parallelism, keeps a
 bounded number of pages in flight, and yields results in stable input order.
+Its default `per-organism` seed mode isolates stochastic evaluations. Use
+`seedMode: 'shared'` for common-random-number experiments where every organism
+in one population evaluation must receive the same generation seed.
 
 ```ts
 import {
@@ -23,6 +26,9 @@ import {
 } from '@neat-evolution/evaluation-schedule'
 
 const independent = new IndependentEvaluationSchedule({ pageSize: 4 })
+const commonRandomNumbers = new IndependentEvaluationSchedule({
+  seedMode: 'shared',
+})
 
 const matches: EvaluationSchedule = {
   async *evaluate(context, entries) {

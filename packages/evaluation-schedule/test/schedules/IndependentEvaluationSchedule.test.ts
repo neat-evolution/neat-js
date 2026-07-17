@@ -61,6 +61,42 @@ describe('IndependentEvaluationSchedule', () => {
     )
   })
 
+  test('can dispatch one shared generation seed to every organism', async () => {
+    const pageSeeds: Array<readonly (string | undefined)[]> = []
+    const rng = createRNG('shared-generation')
+    const context = {
+      evaluateIndependent: vi.fn(),
+      evaluateIndependentBatch: vi.fn(
+        async (
+          entries: GenomeEntry[],
+          seeds?: string | readonly (string | undefined)[]
+        ) => {
+          if (!Array.isArray(seeds)) throw new Error('Expected explicit seeds')
+          pageSeeds.push(seeds)
+          return entries.map((entry) => ({
+            speciesIndex: entry[0],
+            organismIndex: entry[1],
+            fitness: 1,
+          }))
+        }
+      ),
+      evaluateGroup: vi.fn(),
+      parallelism: 2,
+      rng,
+    } as unknown as EvaluationSchedulerContext
+
+    for await (const _result of new IndependentEvaluationSchedule({
+      pageSize: 2,
+      seedMode: 'shared',
+    }).evaluate(context, createEntries(5))) {
+      // Consume all pages.
+    }
+
+    expect(pageSeeds.flat()).toEqual(
+      Array.from({ length: 5 }, () => rng.toSeed())
+    )
+  })
+
   test('yields pages and entries in input order when later pages finish first', async () => {
     const entries = createEntries(4)
     let finishFirst: (() => void) | undefined
@@ -199,5 +235,14 @@ describe('IndependentEvaluationSchedule', () => {
     expect(() => new IndependentEvaluationSchedule({ pageSize: 0 })).toThrow(
       'pageSize must be a positive integer'
     )
+  })
+
+  test('rejects an unusable seed mode', () => {
+    expect(
+      () =>
+        new IndependentEvaluationSchedule({
+          seedMode: 'invalid' as 'shared',
+        })
+    ).toThrow('seedMode')
   })
 })
