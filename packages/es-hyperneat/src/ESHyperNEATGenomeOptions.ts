@@ -32,8 +32,8 @@ export interface ESHyperNEATGenomeOptions
   medianVariance: boolean
   onlyLeafVariance: boolean
   /**
-   * Override the learning rate used to train the CPPN from substrate
-   * gradients. Defaults to the substrate learning rate.
+   * Multiplier applied to the optimizer/executor learning rate at the CPPN
+   * boundary. Defaults to 1.
    */
   cppnLearningRate?: number
 }

@@ -142,7 +142,7 @@ settings. Key fields and their defaults:
 | `relativeVariance` | `false` | Scale variance relative to parent region |
 | `medianVariance` | `false` | Use median instead of mean for variance |
 | `onlyLeafVariance` | `true` | Only evaluate variance at leaf-level regions |
-| `cppnLearningRate` | `undefined` | Override learning rate for CPPN training during Lamarckian writeback |
+| `cppnLearningRate` | `undefined` | Multiplier applied to the optimizer/executor learning rate during generator training |
 
 ES-HyperNEAT inherits the CPPN bias mutation defaults
 (`mutateHiddenBiasProbability: 0.8`, `mutateOutputBiasProbability: 0.8`), which
@@ -159,21 +159,23 @@ With `enableBackprop: true`, the phenotype declares indirect ownership. Its
 transactional adapter routes every expressed link and non-input node gradient
 through the recorded CPPN coordinate, exposing stable root-CPPN owned
 gradients. It then proposes a generator update, reruns ES discovery, and commits
-only when the rebuilt topology and live generated values agree. Discovery
-boundary crossings roll back completely. `getGenomeUpdate()` returns the
-aggregate root-CPPN values for `ESHyperNEATAlgorithm.applyGenomeUpdate()`.
+only when the rebuilt topology and live generated values agree. When an update
+crosses a discovery boundary, the controller backtracks the generator step to
+the largest topology-preserving update it can validate. If none is valid, the
+transaction rolls back completely. `getGenomeUpdate()` returns the aggregate
+root-CPPN values for `ESHyperNEATAlgorithm.applyGenomeUpdate()`.
 
 ### `cppnLearningRate`
 
-By default, the adapter uses the substrate learning rate passed to it. Set
-`cppnLearningRate` on the genome options to override this with a fixed rate for
-CPPN training. This is useful when the substrate learning rate is tuned for the
-task but the CPPN benefits from a different rate.
+By default, the adapter uses the optimizer/executor learning rate passed to it.
+Set `cppnLearningRate` on the genome options to scale that generator update.
+This is useful when the substrate learning rate is tuned for the task but the
+CPPN benefits from a smaller or larger rate.
 
 ```typescript
 const genomeOptions = {
   ...defaultESHyperNEATGenomeOptions,
-  cppnLearningRate: 0.001, // fixed CPPN learning rate
+  cppnLearningRate: 0.1, // one-tenth of the optimizer/executor learning rate
 };
 ```
 

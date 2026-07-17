@@ -27,6 +27,7 @@ import {
   type CPPNTrainingController,
   createCPPNTrainingController,
   createExecutor,
+  defaultCPPNTopologyBacktrackingOptions,
 } from '@neat-evolution/executor'
 import { type Point, parseNodes } from '@neat-evolution/hyperneat'
 
@@ -160,6 +161,10 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   const enableBackprop = genome.genomeOptions.enableBackprop === true
+  const cppnLearningRateScale = genome.genomeOptions.cppnLearningRate ?? 1
+  if (!Number.isFinite(cppnLearningRateScale) || cppnLearningRateScale < 0) {
+    throw new RangeError('cppnLearningRate must be finite and non-negative')
+  }
   const resolution = genome.genomeOptions.resolution
   const actions: PhenotypeAction[] = []
   const linkCoords: LinkCoord[] | undefined = enableBackprop ? [] : undefined
@@ -276,6 +281,11 @@ export const createPhenotype: PhenotypeFactory<
             createPhenotype(candidate),
             'ES-HyperNEAT'
           )
+        },
+        {
+          topologyBacktracking: {
+            ...defaultCPPNTopologyBacktrackingOptions,
+          },
         }
       )
       return controller
@@ -295,8 +305,6 @@ export const createPhenotype: PhenotypeFactory<
           }))
       },
       applyOwnedGradients(gradients, learningRate) {
-        const effectiveLearningRate =
-          genome.genomeOptions.cppnLearningRate ?? learningRate
         return getController().applyOwnedGradients(
           gradients.map(({ ownerId, parameterId, value }) => {
             if (ownerId.kind !== 'root-cppn') {
@@ -310,7 +318,7 @@ export const createPhenotype: PhenotypeFactory<
               value,
             }
           }),
-          effectiveLearningRate
+          learningRate * cppnLearningRateScale
         )
       },
       createGenomeUpdate() {
