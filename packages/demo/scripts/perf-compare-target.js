@@ -3,10 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
-import { createExecutor } from '@neat-evolution/executor'
-import { resetThreadRNG, setThreadRNGSeed } from '@neat-evolution/utils'
-import { createEvaluator as createWorkerEvaluator } from '@neat-evolution/worker-evaluator'
-import { createReproducerFactory } from '@neat-evolution/worker-reproducer'
+import { createRNG } from '@neat-evolution/utils'
 import { hardwareConcurrency } from '@neat-evolution/worker-threads'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -214,35 +211,6 @@ async function run() {
   const method = Object.values(Methods).includes(options.method)
     ? options.method
     : Methods.ES_HyperNEAT
-  if (options.seed != null) {
-    setThreadRNGSeed(options.seed)
-  } else {
-    resetThreadRNG()
-  }
-  const terminables = new Set()
-  const createReproducer = createReproducerFactory(
-    {
-      threadCount: options.threadCount,
-      randomSeed: options.seed ?? undefined,
-      enableCustomState: method === Methods.DES_HyperNEAT,
-      verbose: options.verbose,
-    },
-    terminables
-  )
-  const createEvaluator = (algorithm, environment) => {
-    const strategy = new IndividualStrategy()
-    const evaluator = createWorkerEvaluator(algorithm, environment, {
-      createEnvironmentPathname: '@neat-evolution/dataset-environment',
-      createExecutorPathname: '@neat-evolution/executor',
-      taskCount: options.taskCount,
-      threadCount: options.threadCount,
-      strategy,
-      verbose: options.verbose,
-    })
-    terminables.add(evaluator)
-    return evaluator
-  }
-
   const memorySamples = [createMemorySnapshot()]
   const interval = setInterval(() => {
     memorySamples.push(createMemorySnapshot())
@@ -262,8 +230,9 @@ async function run() {
 
   try {
     best = await withMaybeSilencedTrainingLogs(options.quietTraining, () =>
-      demo(createReproducer, createEvaluator, createExecutor, {
+      demo({
         method,
+        rng: createRNG(options.seed ?? undefined),
         evolution: {
           iterations: options.iterations,
           secondsLimit: options.secondsLimit,
@@ -273,6 +242,14 @@ async function run() {
           ...(Number.isFinite(options.initialMutations)
             ? { initialMutations: options.initialMutations }
             : {}),
+        },
+        evaluation: {
+          strategy: new IndividualStrategy(),
+          options: {
+            taskCount: options.taskCount,
+            threadCount: options.threadCount,
+            verbose: options.verbose,
+          },
         },
       })
     )
@@ -285,13 +262,6 @@ async function run() {
     clearInterval(progressTimer)
     clearInterval(interval)
     memorySamples.push(createMemorySnapshot())
-  }
-
-  for (const terminable of terminables) {
-    if (typeof terminable?.terminate !== 'function') continue
-    try {
-      await terminable.terminate()
-    } catch {}
   }
 
   const endedAt = Date.now()

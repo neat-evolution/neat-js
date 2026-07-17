@@ -15,6 +15,7 @@ import {
   EvolutionManager,
   type EvolutionManagerOptions,
 } from '@neat-evolution/evolution-manager'
+import type { RNG } from '@neat-evolution/utils'
 
 export enum Methods {
   NEAT = 'NEAT',
@@ -71,12 +72,17 @@ export interface DemoOptions {
   evolution?: EvolutionManagerOptions['evolution']
   evaluation?: EvolutionManagerOptions['evaluation']
   execution?: EvolutionManagerOptions['execution']
+  rng?: RNG
   signal?: AbortSignal
 }
 
 export const demo = async (
   options: DemoOptions = {}
 ): Promise<Organism<AlgorithmContext> | undefined> => {
+  if (options == null || typeof options !== 'object') {
+    throw new TypeError('demo() expects a DemoOptions object')
+  }
+
   const {
     method: selectedMethod = method,
     datasetOptions: datasetOverrides,
@@ -85,6 +91,7 @@ export const demo = async (
     evolution,
     evaluation,
     execution,
+    rng,
     signal,
   } = options
 
@@ -120,6 +127,7 @@ export const demo = async (
     ...(population != null ? { population } : {}),
     ...(evaluation != null ? { evaluation } : {}),
     ...(execution != null ? { execution } : {}),
+    ...(rng != null ? { rng } : {}),
     ...(signal != null ? { signal } : {}),
   })
 
