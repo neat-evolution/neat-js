@@ -10,14 +10,41 @@ export interface LearnerLossMetrics {
   entropy?: number
 }
 
+export interface PPOUpdateDiagnostics {
+  approximateKL: number
+  clipFraction: number
+  explainedVariance: number
+  clipRange: number
+  valueClipRange?: number
+  targetKL?: number
+  targetKLEarlyStopCount: number
+  epoch: number
+  samplesPerSecond: number
+}
+
+export interface PPOTargetKLEarlyStopMetrics {
+  version: 1
+  learner: 'ppo'
+  samples: number
+  approximateKL: number
+  targetKL: number
+  epoch: number
+  minibatch: number
+}
+
+export const PPO_TARGET_KL_EARLY_STOP_METRIC =
+  'ppo-target-kl-early-stop' as const
+
 export interface LearnerUpdateMetrics {
   version: typeof LEARNER_UPDATE_METRICS_VERSION
   learner: string
   samples: number
   loss?: LearnerLossMetrics
+  ppo?: PPOUpdateDiagnostics
   optimizer: OptimizerUpdateMetrics
 }
 
 export interface LearnerMetricMap {
   [LEARNER_UPDATE_METRIC]: LearnerUpdateMetrics
+  [PPO_TARGET_KL_EARLY_STOP_METRIC]: PPOTargetKLEarlyStopMetrics
 }
