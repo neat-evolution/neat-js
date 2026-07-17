@@ -7,8 +7,12 @@ import type { PhenotypeFactory } from './phenotype/PhenotypeFactory.js'
 import type { StateFactory } from './state/StateFactory.js'
 
 export interface Algorithm<Ctx extends AlgorithmContext> {
+  /** Stable lowercase identifier for configuration and persistence. */
+  id: string
+  /** Human-readable display name. */
   name: string
-  pathname: string
+  /** ESM package/module used to hydrate this algorithm in workers. */
+  moduleSpecifier: string
   defaultOptions: GenomeOptionsOf<Ctx>
   createConfig: ConfigFactory<Ctx>
   createGenome: GenomeFactory<Ctx>

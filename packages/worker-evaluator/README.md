@@ -15,28 +15,28 @@ The evaluator protocol has separate requests for:
 Every worker response contains position-correlated `EvaluationOutcome` values:
 finite fitness plus an optional revisioned `GenomeUpdate` and telemetry. The parent
 correlates outcomes to species and organism indexes, stages enrichment, and
-returns `EvaluationResult` to the strategy.
+returns `EvaluationResult` to the schedule.
 
-Worker handlers never mutate inherited genomes. After a strategy finishes and
+Worker handlers never mutate inherited genomes. After a schedule finishes and
 Population validates the complete fitness set, the parent transaction
 preflights all algorithm-specific updates on clones, applies them exactly
-once in population order, and publishes telemetry. Any worker, strategy,
+once in population order, and publishes telemetry. Any worker, schedule,
 validation, or commit failure aborts the transaction.
 
 ## Creating an evaluator
 
 ```typescript
-import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import { NEATAlgorithm } from '@neat-evolution/neat'
 import { createEvaluator } from '@neat-evolution/worker-evaluator'
 
 const evaluator = createEvaluator(NEATAlgorithm, environmentConfig, {
-  algorithmPathname: '@neat-evolution/neat',
-  createEnvironmentPathname: '@example/my-environment',
-  createExecutorPathname: '@neat-evolution/executor/backprop',
+  algorithmModuleSpecifier: '@neat-evolution/neat',
+  taskModuleSpecifier: '@example/my-environment',
+  executorModuleSpecifier: '@neat-evolution/executor/backprop',
   taskCount: populationSize,
   threadCount: 4,
-  strategy: new IndividualStrategy(),
+  schedule: new IndependentEvaluationSchedule(),
 })
 ```
 
@@ -46,15 +46,15 @@ Call `terminate()` when the evaluator is no longer needed.
 caller must fully consume the transaction, validate its fitness results, and
 then call `commit()` or `abort()` explicitly.
 
-## Strategy context
+## Schedule context
 
-Custom strategies use:
+Custom schedules use:
 
 - `evaluateIndependent(entry, seed?)`
 - `evaluateIndependentBatch(entries, seed?)`
 - `evaluateGroup(entries, seed?)`
 
-See `@neat-evolution/evaluation-strategy` for orchestration examples. Semantic
+See `@neat-evolution/evaluation-schedule` for orchestration examples. Semantic
 groups are not implemented as repeated independent environment calls.
 
 ## Lifecycle and telemetry

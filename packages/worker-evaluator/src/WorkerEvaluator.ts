@@ -9,10 +9,10 @@ import type {
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
 import {
-  type EvaluationStrategy,
-  IndividualStrategy,
-  type ParentEvaluationContext,
-} from '@neat-evolution/evaluation-strategy'
+  type EvaluationSchedule,
+  type EvaluationSchedulerContext,
+  IndependentEvaluationSchedule,
+} from '@neat-evolution/evaluation-schedule'
 import {
   type AnyErasedAlgorithm,
   createEvaluationTransaction,
@@ -47,18 +47,18 @@ import type { WorkerEvaluatorOptions } from './WorkerEvaluatorOptions.js'
 
 export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
   public readonly algorithm: AnyErasedAlgorithm
-  public readonly algorithmPathname: string
+  public readonly algorithmModuleSpecifier: string
   public readonly enableAsync = true
 
   public readonly environment: Environment<EFO>
 
   public readonly taskCount: number
   public readonly threadCount: number
-  public readonly createEnvironmentPathname: string
-  public readonly createExecutorPathname: string
+  public readonly taskModuleSpecifier: string
+  public readonly executorModuleSpecifier: string
   public readonly executorCacheMaxSize: number
-  public readonly hydrateEnvironmentOptions: Record<string, string> | undefined
-  public readonly environmentRuntimeData: Record<string, unknown> | undefined
+  public readonly runtimeModuleSpecifiers: Record<string, string> | undefined
+  public readonly runtimeData: Record<string, unknown> | undefined
   public readonly initPromise: Promise<void>
 
   private readonly pool: WorkerPool
@@ -76,23 +76,10 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
   private readonly stats: StatsRecorder | undefined
 
   /**
-   * Base evaluation context — everything except rng, which is merged per-evaluate call.
+   * Evaluation schedule determining how genomes are evaluated.
+   * Defaults to IndependentEvaluationSchedule.
    */
-  private readonly dispatcherEvaluationContext: Pick<
-    ParentEvaluationContext,
-    | 'send'
-    | 'call'
-    | 'broadcast'
-    | 'addMessageHandler'
-    | 'removeMessageHandler'
-    | 'stats'
-  >
-
-  /**
-   * Evaluation strategy determining how genomes are evaluated
-   * Defaults to IndividualStrategy for backward compatibility
-   */
-  private readonly strategy: EvaluationStrategy
+  private readonly schedule: EvaluationSchedule
 
   constructor(
     algorithm: AnyErasedAlgorithm,
@@ -100,16 +87,17 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     options: WorkerEvaluatorOptions
   ) {
     this.algorithm = algorithm
-    this.algorithmPathname = options.algorithmPathname ?? algorithm.pathname
+    this.algorithmModuleSpecifier =
+      options.algorithmModuleSpecifier ?? algorithm.moduleSpecifier
     this.environment = environment
 
     this.taskCount = options.taskCount
     this.threadCount = options.threadCount
-    this.createExecutorPathname = options.createExecutorPathname
-    this.createEnvironmentPathname = options.createEnvironmentPathname
+    this.executorModuleSpecifier = options.executorModuleSpecifier
+    this.taskModuleSpecifier = options.taskModuleSpecifier
     this.executorCacheMaxSize = options.executorCacheMaxSize ?? 0
-    this.hydrateEnvironmentOptions = options.hydrateEnvironmentOptions
-    this.environmentRuntimeData = options.environmentRuntimeData
+    this.runtimeModuleSpecifiers = options.runtimeModuleSpecifiers
+    this.runtimeData = options.runtimeData
     this.stats = options.stats
     this.callOptions = {
       ...(options.callTimeoutMs != null
@@ -168,38 +156,8 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       this.signal?.addEventListener('abort', this.abortHandler, { once: true })
     }
 
-    // Create base evaluation context — rng is merged per-evaluate call
-    this.dispatcherEvaluationContext = {
-      send: (
-        message: import('@neat-evolution/worker-runtime').WorkerMessage
-      ) => {
-        void this.dispatcher
-          .send(message, this.callOptions)
-          .catch(() => undefined)
-      },
-      call: async (message, callOptions) => {
-        return await this.dispatcher.call(message, {
-          ...this.callOptions,
-          ...callOptions,
-        })
-      },
-      broadcast: async (message, callOptions) => {
-        return await this.dispatcher.broadcast(message, {
-          ...this.callOptions,
-          ...callOptions,
-        })
-      },
-      addMessageHandler: this.dispatcher.addMessageHandler.bind(
-        this.dispatcher
-      ),
-      removeMessageHandler: this.dispatcher.removeMessageHandler.bind(
-        this.dispatcher
-      ),
-      ...(this.stats != null ? { stats: this.stats } : {}),
-    }
-
-    // Initialize strategy with default if not provided
-    this.strategy = options.strategy ?? new IndividualStrategy()
+    // Initialize the schedule with its independent default.
+    this.schedule = options.schedule ?? new IndependentEvaluationSchedule()
   }
 
   async initWorkers() {
@@ -207,17 +165,15 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     await this.pool.ready()
 
     const data: import('./actions.js').InitPayload = {
-      algorithmPathname: this.algorithmPathname,
-      createExecutorPathname: this.createExecutorPathname,
-      createEnvironmentPathname: this.createEnvironmentPathname,
-      environmentData: this.environment.toFactoryOptions(),
+      algorithmModuleSpecifier: this.algorithmModuleSpecifier,
+      executorModuleSpecifier: this.executorModuleSpecifier,
+      taskModuleSpecifier: this.taskModuleSpecifier,
+      taskData: this.environment.toFactoryOptions(),
       executorCacheMaxSize: this.executorCacheMaxSize,
-      ...(this.hydrateEnvironmentOptions
-        ? { hydrateEnvironmentOptions: this.hydrateEnvironmentOptions }
+      ...(this.runtimeModuleSpecifiers
+        ? { runtimeModuleSpecifiers: this.runtimeModuleSpecifiers }
         : {}),
-      ...(this.environmentRuntimeData
-        ? { environmentRuntimeData: this.environmentRuntimeData }
-        : {}),
+      ...(this.runtimeData ? { runtimeData: this.runtimeData } : {}),
     }
 
     // Serialize stats config and register handler for worker stats messages
@@ -290,13 +246,13 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       this.telemetryByGenome
     )
     const context = this.createEvaluationContext(accumulator, rng)
-    const strategy = this.strategy
+    const schedule = this.schedule
     const initPromise = this.initPromise
 
     return createEvaluationTransaction({
       async *results(): AsyncIterable<FitnessData> {
         await initPromise
-        yield* strategy.evaluate(context, entries)
+        yield* schedule.evaluate(context, entries)
       },
       onCommit: () => accumulator.commit(),
       onAbort: () => accumulator.abort(),
@@ -313,7 +269,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
   private createEvaluationContext(
     accumulator: EvaluationAccumulator,
     rng: RNG
-  ): ParentEvaluationContext {
+  ): EvaluationSchedulerContext {
     return {
       parallelism: this.threadCount,
       evaluateIndependent: async (entry, seed) => {
@@ -361,7 +317,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         )
         return accumulator.stage(entries, result.outcomes, evaluationIndex)
       },
-      ...this.dispatcherEvaluationContext,
+      ...(this.stats != null ? { stats: this.stats } : {}),
       rng,
     }
   }

@@ -183,9 +183,13 @@ categorized them according to their primary function within the NEAT framework:
 - **`@neat-evolution/evaluator`**: Defines the core interface for evaluators,
   which are responsible for assessing the fitness of evolved neural networks by
   running them against a specified environment.
-- **`@neat-evolution/evaluation-strategy`**: Provides pluggable strategies for
-  orchestrating genome evaluation (e.g., individual vs. batch/tournament),
-  separating the "how" of orchestration from the "where" of execution.
+- **`@neat-evolution/evaluation-runtime`**: Defines transport-neutral task and
+  learner runtime contracts, including evaluation lifecycle and writeback.
+- **`@neat-evolution/evaluation-schedule`**: Provides pluggable schedules for
+  independent, paged, and semantic-group evaluation without exposing worker
+  transport.
+- **`@neat-evolution/evolution-session`**: Owns a persistent evolutionary run,
+  including population, task, learner, schedule, backend, and shutdown policy.
 
 ### Worker-Based Parallel Processing
 

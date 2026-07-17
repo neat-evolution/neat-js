@@ -7,15 +7,14 @@ import {
 import { defaultBackpropDESHyperNEATGenomeOptions } from '@neat-evolution/des-hyperneat'
 import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
 import type { Organism } from '@neat-evolution/evolution'
-import type { EvolutionManagerOptions } from '@neat-evolution/evolution-manager'
+import type { EvolutionSessionOptions } from '@neat-evolution/evolution-session'
 import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
 import { defaultBackpropNEATGenomeOptions } from '@neat-evolution/neat'
 import { type DemoOptions, demo, Methods } from '../../demo.js'
 
 export type IrisBackpropInheritance = 'baldwinian' | 'lamarckian'
 
-export interface IrisBackpropDemoOptions
-  extends Omit<DemoOptions, 'execution'> {
+export interface IrisBackpropDemoOptions extends Omit<DemoOptions, 'learner'> {
   inheritance?: IrisBackpropInheritance
   learningRate?: number
   epochs?: number
@@ -70,17 +69,18 @@ export function createIrisBackpropAlgorithmOptions(
   }
 }
 
-export function createIrisBackpropExecutionOptions(options: {
+export function createIrisBackpropLearner(options: {
   inheritance: IrisBackpropInheritance
   learningRate: number
   epochs: number
-}): NonNullable<EvolutionManagerOptions['execution']> {
+}): NonNullable<EvolutionSessionOptions['learner']> {
   return {
-    createExecutionManager: '@neat-evolution/execution-manager/backprop',
-    executionManagerFactoryOptions: {
+    kind: 'module',
+    moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+    inheritance: options.inheritance,
+    options: {
       learningRate: options.learningRate,
       epochs: options.epochs,
-      isLamarckian: options.inheritance === 'lamarckian',
     },
   }
 }
@@ -107,12 +107,13 @@ export async function irisBackpropDemo(
     },
     evaluation: {
       ...options.evaluation,
-      options: {
-        ...options.evaluation?.options,
-        createExecutorPathname: '@neat-evolution/executor/backprop',
+      backend: {
+        kind: 'workers',
+        ...options.evaluation?.backend,
+        executorModuleSpecifier: '@neat-evolution/executor/backprop',
       },
     },
-    execution: createIrisBackpropExecutionOptions({
+    learner: createIrisBackpropLearner({
       inheritance,
       learningRate,
       epochs,

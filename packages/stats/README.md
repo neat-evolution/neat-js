@@ -111,19 +111,20 @@ npm install @neat-evolution/stats
 ```typescript
 import { createMemoryRecorder } from "@neat-evolution/stats";
 import type { GenerationRecord } from "@neat-evolution/evolution";
+import { EvolutionSession } from "@neat-evolution/evolution-session";
 
 // Create a recorder that captures generation and run-summary data
 const recorder = createMemoryRecorder(["generation", "run-summary"]);
 
-// Pass to evolution via EvolutionOptions or EvolutionManagerOptions
-const manager = new EvolutionManager({
+// Pass to a persistent run via EvolutionSessionOptions
+const session = new EvolutionSession({
   // ...
   evaluation: {
     stats: recorder,
   },
 });
 
-await manager.evolve();
+await session.evolve();
 
 // Retrieve captured data
 const generations = recorder.get<GenerationRecord>("generation");

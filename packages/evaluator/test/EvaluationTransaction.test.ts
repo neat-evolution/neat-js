@@ -60,7 +60,7 @@ describe('EvaluationTransaction', () => {
     expect(onCommit).not.toHaveBeenCalled()
   })
 
-  test('aborts and preserves the original strategy failure', async () => {
+  test('aborts and preserves the original schedule failure', async () => {
     const failure = new Error('schedule failed')
     const onAbort = vi.fn()
     const transaction = createEvaluationTransaction({

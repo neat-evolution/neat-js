@@ -4,13 +4,13 @@ import type {
   SupervisedEnvironment,
 } from '@neat-evolution/environment'
 import type {
-  EnvironmentInitOptions,
+  EnvironmentRuntimeOptions,
   LossConfig,
   PartialEvaluationContext,
   TrainerFactory,
   TrainerFactoryOptions,
   TrainingData,
-} from '@neat-evolution/execution-manager'
+} from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 
 import type { Dataset } from './Dataset.js'
@@ -26,18 +26,18 @@ export class DatasetEnvironment
   public readonly dataset: Dataset
   public readonly description: EnvironmentDescription
   public readonly isAsync = false
-  private readonly initOptions:
-    | EnvironmentInitOptions<TrainerFactory, TrainerFactoryOptions>
+  private readonly runtimeOptions:
+    | EnvironmentRuntimeOptions<TrainerFactory, TrainerFactoryOptions>
     | undefined
 
-  constructor(dataset: Dataset, initOptions?: EnvironmentInitOptions) {
+  constructor(dataset: Dataset, runtimeOptions?: EnvironmentRuntimeOptions) {
     this.dataset = dataset
     this.description = {
       inputs: dataset.dimensions.inputs,
       outputs: dataset.dimensions.outputs,
     }
-    this.initOptions = initOptions as
-      | EnvironmentInitOptions<TrainerFactory, TrainerFactoryOptions>
+    this.runtimeOptions = runtimeOptions as
+      | EnvironmentRuntimeOptions<TrainerFactory, TrainerFactoryOptions>
       | undefined
   }
 
@@ -45,11 +45,11 @@ export class DatasetEnvironment
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ): number {
-    if (this.initOptions?.createExecutionManager != null) {
+    if (this.runtimeOptions?.createAgent != null) {
       // Supervised: train on training split, score on validation split
-      const options = (this.initOptions?.executionManagerFactoryOptions ??
+      const options = (this.runtimeOptions.agentOptions ??
         {}) as TrainerFactoryOptions
-      const trainer = this.initOptions.createExecutionManager(
+      const trainer = this.runtimeOptions.createAgent(
         executor,
         options,
         context

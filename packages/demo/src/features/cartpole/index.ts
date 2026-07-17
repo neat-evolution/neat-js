@@ -1,4 +1,4 @@
-import type { BuiltInEvolutionAlgorithmName } from '@neat-evolution/evolution-manager'
+import type { BuiltInEvolutionAlgorithmName } from '@neat-evolution/evolution-session'
 import {
   CART_POLE_ORACLE_ALGORITHMS,
   CART_POLE_ORACLE_MODES,

@@ -50,9 +50,9 @@ interface EvaluationResult {
 }
 ```
 
-Strategies receive enriched results from their context and normally convert
+Schedules receive enriched results from their context and normally convert
 them with `toFitnessData()`. The evaluator stages enrichment before returning a
-result to the strategy, so a custom schedule cannot accidentally strip a
+result to the schedule, so a custom schedule cannot accidentally strip a
 writeback by yielding only fitness.
 
 One genome may have at most one Lamarckian update per transaction. A
@@ -63,16 +63,23 @@ targeting a genome outside the transaction are rejected before commit.
 ## Local evaluation
 
 `LocalEvaluator` is the supported in-process implementation. It uses the same
-strategy, lifecycle, result, transaction, and telemetry contracts as
+schedule, lifecycle, result, transaction, and telemetry contracts as
 `WorkerEvaluator`.
 
 ```typescript
 import { LocalEvaluator } from '@neat-evolution/evaluator'
 
 const evaluator = new LocalEvaluator(algorithm, environment, {
-  strategy,
+  schedule,
   runtimeConfig: {
-    createExecutorPathname: '@neat-evolution/executor/backprop',
+    taskModuleSpecifier: '@example/my-environment',
+    executorModuleSpecifier: '@neat-evolution/executor/backprop',
+    runtimeModuleSpecifiers: {
+      createAgent: '@neat-evolution/evaluation-runtime/backprop',
+    },
+    runtimeData: {
+      agentOptions: { learningRate: 0.01, epochs: 5, isLamarckian: true },
+    },
   },
 })
 ```
@@ -90,11 +97,11 @@ visible, and an abort does not replace the last committed records.
 
 ## Exports
 
-- `Evaluator`, `EvaluationContext`, and `EvaluatorFactoryOptions`
+- `Evaluator`, `EvaluatorFactoryOptions`, and `RuntimeConfig`
 - `EvaluationTransaction` and `createEvaluationTransaction`
 - `EvaluationAccumulator`
 - `LocalEvaluator` and `createEvaluator`
-- `GenomeEntry`, `GenomeEntries`, and `LocalDispatcher`
+- `GenomeEntry`, `GenomeEntries`, and correlated evaluation result types
 
 ## License
 

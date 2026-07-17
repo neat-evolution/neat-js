@@ -33,10 +33,9 @@ import {
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
-  type EvaluatorConfig,
-  EvolutionManager,
-  type EvolutionManagerOptions,
-} from '@neat-evolution/evolution-manager'
+  EvolutionSession,
+  type EvolutionSessionOptions,
+} from '@neat-evolution/evolution-session'
 import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
 import { createRNG } from '@neat-evolution/utils'
 
@@ -119,26 +118,29 @@ interface RunResult {
   elapsedMs: number
 }
 
-const CREATE_ENVIRONMENT_PATHNAME = '@neat-evolution/dataset-environment'
+const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
 
 // --- Backprop config ---
 
 function backpropConfig(trainerOptions: Record<string, unknown>): {
-  evaluation: { options: Partial<EvaluatorConfig> }
-  execution: {
-    createExecutionManager: string
-    executionManagerFactoryOptions: Record<string, unknown>
-  }
+  evaluation: EvolutionSessionOptions['evaluation']
+  learner: NonNullable<EvolutionSessionOptions['learner']>
 } {
   return {
     evaluation: {
-      options: {
-        createExecutorPathname: '@neat-evolution/executor/backprop',
+      backend: {
+        kind: 'workers',
+        executorModuleSpecifier: '@neat-evolution/executor/backprop',
       },
     },
-    execution: {
-      createExecutionManager: '@neat-evolution/execution-manager/backprop',
-      executionManagerFactoryOptions: trainerOptions,
+    learner: {
+      kind: 'module',
+      moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+      inheritance:
+        trainerOptions.isLamarckian === false ? 'baldwinian' : 'lamarckian',
+      options: Object.fromEntries(
+        Object.entries(trainerOptions).filter(([key]) => key !== 'isLamarckian')
+      ),
     },
   }
 }
@@ -189,8 +191,8 @@ async function runVariant(
   name: string,
   algorithmName: AlgorithmName,
   mode: Mode,
-  genomeOptionsOverrides?: EvolutionManagerOptions['algorithm']['genomeOptions'],
-  configDataOverride?: EvolutionManagerOptions['algorithm']['configData']
+  genomeOptionsOverrides?: EvolutionSessionOptions['algorithm']['genomeOptions'],
+  configDataOverride?: EvolutionSessionOptions['algorithm']['configData']
 ): Promise<RunResult> {
   // Create a fresh RNG from the same seed for each variant so initial
   // populations and mutation sequences are deterministic and comparable.
@@ -207,7 +209,7 @@ async function runVariant(
           isLamarckian: mode === 'lamarckian',
         })
 
-  const managerOptions: EvolutionManagerOptions = {
+  const sessionOptions: EvolutionSessionOptions = {
     algorithm: {
       name: algorithmName,
       ...(genomeOptionsOverrides != null
@@ -215,9 +217,10 @@ async function runVariant(
         : {}),
       ...(configDataOverride != null ? { configData: configDataOverride } : {}),
     },
-    environment: {
-      config: environment,
-      pathname: CREATE_ENVIRONMENT_PATHNAME,
+    task: {
+      kind: 'module',
+      descriptor: environment,
+      moduleSpecifier: TASK_MODULE_SPECIFIER,
     },
     population: {
       options: {
@@ -238,11 +241,11 @@ async function runVariant(
     rng: rootRng,
   }
 
-  const manager = new EvolutionManager(managerOptions)
+  const session = new EvolutionSession(sessionOptions)
 
   const start = performance.now()
   try {
-    const best = await manager.evolve()
+    const best = await session.evolve()
     const elapsedMs = performance.now() - start
 
     return {
@@ -252,7 +255,7 @@ async function runVariant(
       elapsedMs,
     }
   } finally {
-    await manager.terminate()
+    await session.terminate()
   }
 }
 
@@ -275,8 +278,8 @@ async function runGroup(
   label: string,
   shortName: string,
   algorithmName: AlgorithmName,
-  genomeOptions?: EvolutionManagerOptions['algorithm']['genomeOptions'],
-  configData?: EvolutionManagerOptions['algorithm']['configData']
+  genomeOptions?: EvolutionSessionOptions['algorithm']['genomeOptions'],
+  configData?: EvolutionSessionOptions['algorithm']['configData']
 ): Promise<GroupResult> {
   console.log(`--- ${label} ---`)
 

@@ -3,7 +3,7 @@ import inspector from 'node:inspector'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -281,7 +281,7 @@ async function run() {
               : {}),
           },
           evaluation: {
-            strategy: new IndividualStrategy(
+            schedule: new IndependentEvaluationSchedule(
               options.pageSize == null ? {} : { pageSize: options.pageSize }
             ),
             options: {

@@ -44,8 +44,6 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
     )
     const boundContexts = executors.map((executor, index) => {
       const boundContext = createBoundContext({
-        send: context.send,
-        call: context.call,
         stats: context.stats,
         rng: createRNG(
           seeds == null ? `${seed ?? ''}:independent:${index}` : seeds[index]

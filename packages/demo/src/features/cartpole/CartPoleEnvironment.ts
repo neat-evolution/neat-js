@@ -3,9 +3,9 @@ import type {
   EnvironmentDescription,
 } from '@neat-evolution/environment'
 import type {
-  EnvironmentInitOptions,
+  EnvironmentRuntimeOptions,
   PartialEvaluationContext,
-} from '@neat-evolution/execution-manager'
+} from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import {
   createVanillaStepAgent,
@@ -52,13 +52,13 @@ export class CartPoleEnvironment
   public readonly description: EnvironmentDescription
   public readonly isAsync = false
   public readonly options: Readonly<CartPoleEnvironmentOptions>
-  private readonly initOptions:
-    | EnvironmentInitOptions<StepAgentFactory, StepAgentFactoryOptions>
+  private readonly runtimeOptions:
+    | EnvironmentRuntimeOptions<StepAgentFactory, StepAgentFactoryOptions>
     | undefined
 
   constructor(
     options: CartPoleFactoryOptions = {},
-    initOptions?: EnvironmentInitOptions
+    runtimeOptions?: EnvironmentRuntimeOptions
   ) {
     const resolved: CartPoleEnvironmentOptions = {
       outputCount: options.outputCount ?? DEFAULT_OPTIONS.outputCount,
@@ -74,8 +74,8 @@ export class CartPoleEnvironment
       inputs: CART_POLE_INPUT_COUNT,
       outputs: resolved.outputCount,
     }
-    this.initOptions = initOptions as
-      | EnvironmentInitOptions<StepAgentFactory, StepAgentFactoryOptions>
+    this.runtimeOptions = runtimeOptions as
+      | EnvironmentRuntimeOptions<StepAgentFactory, StepAgentFactoryOptions>
       | undefined
   }
 
@@ -87,9 +87,8 @@ export class CartPoleEnvironment
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ): number {
-    const factory =
-      this.initOptions?.createExecutionManager ?? createVanillaStepAgent
-    const options = (this.initOptions?.executionManagerFactoryOptions ??
+    const factory = this.runtimeOptions?.createAgent ?? createVanillaStepAgent
+    const options = (this.runtimeOptions?.agentOptions ??
       {}) as StepAgentFactoryOptions
     const agent = factory(executor, options, context)
     return this.evaluateStepAgent(agent, context, executor)

@@ -16,8 +16,9 @@ import { defaultESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
 
 export const ESHyperNEATAlgorithm: Algorithm<ESHyperNEATContext> &
   PopulationCreator<ESHyperNEATContext> = {
+  id: 'es-hyperneat',
   name: 'ES-HyperNEAT',
-  pathname: '@neat-evolution/es-hyperneat',
+  moduleSpecifier: '@neat-evolution/es-hyperneat',
   defaultOptions: defaultESHyperNEATGenomeOptions,
   usesCPPNActivations: true,
   enableCustomState: false,

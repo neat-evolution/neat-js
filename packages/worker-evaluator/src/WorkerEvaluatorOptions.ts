@@ -1,15 +1,15 @@
-import type { EvaluationStrategy } from '@neat-evolution/evaluation-strategy'
+import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import type { StatsRecorder } from '@neat-evolution/stats'
 
 export interface WorkerEvaluatorOptions {
-  /** path to module that exports algorithm; Required on web for vite compatibility */
-  algorithmPathname?: string
+  /** Module that exports the algorithm. Required on web for Vite compatibility. */
+  algorithmModuleSpecifier?: string
 
-  /** path to module that exports createEnvironment */
-  createEnvironmentPathname: string
+  /** Module that exports createEnvironment. */
+  taskModuleSpecifier: string
 
-  /** path to module that exports createExecutor */
-  createExecutorPathname: string
+  /** Module that exports createExecutor. */
+  executorModuleSpecifier: string
 
   /** Population.size */
   taskCount: number
@@ -18,10 +18,10 @@ export interface WorkerEvaluatorOptions {
   threadCount: number
 
   /**
-   * Evaluation strategy to use for orchestrating genome evaluation.
-   * Defaults to IndividualStrategy if not provided.
+   * Evaluation schedule used to orchestrate genome evaluation.
+   * Defaults to IndependentEvaluationSchedule if not provided.
    */
-  strategy?: EvaluationStrategy
+  schedule?: EvaluationSchedule
 
   /**
    * @deprecated Mutable executor reuse is disabled until executors expose an
@@ -41,14 +41,14 @@ export interface WorkerEvaluatorOptions {
    *  and create a WorkerStatsRecorder that bridges records back. */
   stats?: StatsRecorder
 
-  /** Map of field names to module pathnames for worker-side hydration.
+  /** Map of runtime-option fields to module specifiers for worker hydration.
    *  Each entry is dynamically imported on the worker and injected into
    *  EnvironmentRuntimeOptions under the given field name. */
-  hydrateEnvironmentOptions?: Record<string, string>
+  runtimeModuleSpecifiers?: Record<string, string>
 
   /** Serializable runtime data merged into EnvironmentRuntimeOptions on workers.
-   *  Use for factory options and config blobs (functions go via hydrateEnvironmentOptions). */
-  environmentRuntimeData?: Record<string, unknown>
+   *  Use for factory options and config blobs (functions go via runtimeModuleSpecifiers). */
+  runtimeData?: Record<string, unknown>
 
   /** Enable verbose logging */
   verbose?: boolean

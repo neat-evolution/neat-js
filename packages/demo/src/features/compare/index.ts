@@ -20,15 +20,16 @@ import {
   type Matrix,
   oneHotAccuracy,
 } from '@neat-evolution/dataset-environment'
+import type { TrainerFactory } from '@neat-evolution/evaluation-runtime'
 import {
   defaultEvolutionOptions,
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
-  type EvaluatorConfig,
-  EvolutionManager,
-} from '@neat-evolution/evolution-manager'
-import type { TrainerFactory } from '@neat-evolution/execution-manager'
+  EvolutionSession,
+  type LearnerConfig,
+  type WorkerEvaluationBackendConfig,
+} from '@neat-evolution/evolution-session'
 import type { Executor, ExecutorFactory } from '@neat-evolution/executor'
 import { createPhenotype, type NEATGenome } from '@neat-evolution/neat'
 
@@ -102,25 +103,29 @@ interface RunResult {
   bestFitness: number
   bestGenome: NEATGenome | undefined
   elapsedMs: number
-  evaluatorConfig: Partial<EvaluatorConfig>
+  backendConfig: Partial<WorkerEvaluationBackendConfig>
+  learner?: LearnerConfig
 }
 
-const CREATE_ENVIRONMENT_PATHNAME = '@neat-evolution/dataset-environment'
+const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
 
 function backpropEvaluatorConfig(trainerOptions: Record<string, unknown>): {
-  evaluation: Partial<EvaluatorConfig>
-  execution: {
-    createExecutionManager: string
-    executionManagerFactoryOptions: Record<string, unknown>
-  }
+  backend: WorkerEvaluationBackendConfig
+  learner: LearnerConfig
 } {
   return {
-    evaluation: {
-      createExecutorPathname: '@neat-evolution/executor/backprop',
+    backend: {
+      kind: 'workers',
+      executorModuleSpecifier: '@neat-evolution/executor/backprop',
     },
-    execution: {
-      createExecutionManager: '@neat-evolution/execution-manager/backprop',
-      executionManagerFactoryOptions: trainerOptions,
+    learner: {
+      kind: 'module',
+      moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+      inheritance:
+        trainerOptions.isLamarckian === false ? 'baldwinian' : 'lamarckian',
+      options: Object.fromEntries(
+        Object.entries(trainerOptions).filter(([key]) => key !== 'isLamarckian')
+      ),
     },
   }
 }
@@ -128,22 +133,20 @@ function backpropEvaluatorConfig(trainerOptions: Record<string, unknown>): {
 async function runVariant(
   name: string,
   configOverrides: {
-    evaluation?: Partial<EvaluatorConfig>
-    execution?: {
-      createExecutionManager: string
-      executionManagerFactoryOptions: Record<string, unknown>
-    }
+    backend?: Partial<WorkerEvaluationBackendConfig>
+    learner?: LearnerConfig
   } = {}
 ): Promise<RunResult> {
   const fitnessLog: number[] = []
 
-  const manager = new EvolutionManager({
+  const session = new EvolutionSession({
     algorithm: {
       name: 'NEAT',
     },
-    environment: {
-      config: environment,
-      pathname: CREATE_ENVIRONMENT_PATHNAME,
+    task: {
+      kind: 'module',
+      descriptor: environment,
+      moduleSpecifier: TASK_MODULE_SPECIFIER,
     },
     population: {
       options: {
@@ -160,23 +163,24 @@ async function runVariant(
         fitnessLog.push(best?.fitness ?? 0)
       },
     },
-    ...(configOverrides.evaluation != null
+    ...(configOverrides.backend != null
       ? {
           evaluation: {
-            options: configOverrides.evaluation,
+            backend: {
+              kind: 'workers',
+              ...configOverrides.backend,
+            },
           },
         }
       : {}),
-    ...(configOverrides.execution != null
-      ? {
-          execution: configOverrides.execution,
-        }
+    ...(configOverrides.learner != null
+      ? { learner: configOverrides.learner }
       : {}),
   })
 
   const start = performance.now()
   try {
-    const best = await manager.evolve()
+    const best = await session.evolve()
     const elapsedMs = performance.now() - start
 
     return {
@@ -185,10 +189,13 @@ async function runVariant(
       bestFitness: best?.fitness ?? 0,
       bestGenome: best?.genome as NEATGenome | undefined,
       elapsedMs,
-      evaluatorConfig: configOverrides.evaluation ?? {},
+      backendConfig: configOverrides.backend ?? {},
+      ...(configOverrides.learner != null
+        ? { learner: configOverrides.learner }
+        : {}),
     }
   } finally {
-    await manager.terminate()
+    await session.terminate()
   }
 }
 
@@ -320,31 +327,23 @@ for (const result of results) {
     continue
   }
 
-  const { evaluatorConfig } = result
+  const { backendConfig, learner } = result
   const phenotype = createPhenotype(result.bestGenome)
 
-  // Hydrate executor factory from pathname (same as LocalEvaluator.initGenomeFactory)
-  const executorPathname =
-    evaluatorConfig.createExecutorPathname ?? '@neat-evolution/executor'
-  const executorMod = await import(executorPathname)
+  // Hydrate the executor factory from its module specifier.
+  const executorModuleSpecifier =
+    backendConfig.executorModuleSpecifier ?? '@neat-evolution/executor'
+  const executorMod = await import(executorModuleSpecifier)
   const executorFactory = executorMod.createExecutor as ExecutorFactory
   const executor = executorFactory(phenotype)
 
-  // Hydrate trainer if configured (backprop variants)
-  const trainerPathname =
-    evaluatorConfig.hydrateEnvironmentOptions?.createExecutionManager
-  if (trainerPathname != null) {
-    const trainerMod = await import(trainerPathname)
-    const createTrainer = (trainerMod.default ??
-      trainerMod.createTrainer) as TrainerFactory
-    const trainerOptions = evaluatorConfig.environmentRuntimeData
-      ?.executionManagerFactoryOptions as Record<string, unknown>
-    if (trainerOptions == null) {
-      throw new Error(
-        `executionManagerFactoryOptions missing for ${result.name}`
-      )
-    }
-    const trainer = createTrainer(executor, trainerOptions)
+  // Hydrate the supervised learner when configured.
+  if (learner != null) {
+    const trainerMod = await import(learner.moduleSpecifier)
+    const createAgent = (trainerMod.default ??
+      trainerMod.createAgent) as TrainerFactory
+    const trainerOptions = learner.options ?? {}
+    const trainer = createAgent(executor, trainerOptions)
     trainer.train({
       inputs: dataset.trainingInputs,
       targets: dataset.trainingTargets,

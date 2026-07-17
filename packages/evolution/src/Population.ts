@@ -518,7 +518,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     GenomeOptionsOf<Ctx>
   > {
     return {
-      algorithmName: this.algorithm.name,
+      algorithmId: this.algorithm.id,
       config: this.configProvider.toJSON(),
       genomeOptions: this.genomeOptions,
       populationOptions: this.populationOptions,

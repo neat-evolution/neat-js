@@ -1,4 +1,4 @@
-import type { EnvironmentInitOptions } from '@neat-evolution/execution-manager'
+import type { EnvironmentRuntimeOptions } from '@neat-evolution/evaluation-runtime'
 import { createWorkerStatsRecorder } from '@neat-evolution/stats'
 import type { WorkerContext } from '@neat-evolution/worker-runtime'
 import type { InitPayload } from '../actions.js'
@@ -13,24 +13,24 @@ export type HandleInitEvaluatorFn = (
 
 export const handleInitEvaluator: HandleInitEvaluatorFn = async (
   {
-    algorithmPathname,
-    createEnvironmentPathname,
-    createExecutorPathname,
-    environmentData,
+    algorithmModuleSpecifier,
+    taskModuleSpecifier,
+    executorModuleSpecifier,
+    taskData,
     executorCacheMaxSize,
     statsConfig,
-    hydrateEnvironmentOptions,
-    environmentRuntimeData,
+    runtimeModuleSpecifiers,
+    runtimeData,
   },
   context
 ) => {
   const { createConfig, createGenome, createPhenotype, createState } =
-    await import(/* @vite-ignore */ algorithmPathname)
+    await import(/* @vite-ignore */ algorithmModuleSpecifier)
   const { createEnvironment } = await import(
-    /* @vite-ignore */ createEnvironmentPathname
+    /* @vite-ignore */ taskModuleSpecifier
   )
   const { createExecutor } = await import(
-    /* @vite-ignore */ createExecutorPathname
+    /* @vite-ignore */ executorModuleSpecifier
   )
 
   // FIXME: should this just be handled by returning true?
@@ -39,7 +39,7 @@ export const handleInitEvaluator: HandleInitEvaluatorFn = async (
   }
 
   // Build init options for the environment
-  const initOptions: EnvironmentInitOptions = {}
+  const runtimeOptions: EnvironmentRuntimeOptions = {}
 
   // Create worker-side stats recorder that bridges to main thread
   if (statsConfig != null) {
@@ -50,19 +50,25 @@ export const handleInitEvaluator: HandleInitEvaluatorFn = async (
   }
 
   // Merge serializable runtime data (factory options, config blobs)
-  if (environmentRuntimeData != null) {
-    Object.assign(initOptions, environmentRuntimeData)
+  if (runtimeData != null) {
+    Object.assign(runtimeOptions, runtimeData)
   }
 
-  // Hydrate each pathname: dynamically import and inject into initOptions
-  if (hydrateEnvironmentOptions != null) {
-    for (const [field, path] of Object.entries(hydrateEnvironmentOptions)) {
-      const mod = await import(/* @vite-ignore */ path)
-      initOptions[field] = mod.default ?? mod[field]
+  // Hydrate each declared runtime field from its module.
+  if (runtimeModuleSpecifiers != null) {
+    for (const [field, moduleSpecifier] of Object.entries(
+      runtimeModuleSpecifiers
+    )) {
+      const mod = await import(/* @vite-ignore */ moduleSpecifier)
+      const hydratedValue = mod.default ?? mod[field]
+      if (hydratedValue == null) {
+        throw new Error(`${moduleSpecifier} must export default or ${field}`)
+      }
+      runtimeOptions[field] = hydratedValue
     }
   }
 
-  const environment = createEnvironment(environmentData, initOptions)
+  const environment = createEnvironment(taskData, runtimeOptions)
 
   context.threadInfo = {
     createConfig,

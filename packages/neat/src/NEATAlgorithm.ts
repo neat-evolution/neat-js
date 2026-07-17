@@ -12,8 +12,9 @@ import { defaultNEATGenomeOptions } from './NEATGenomeOptions.js'
 
 export const NEATAlgorithm: Algorithm<NEATContext> &
   PopulationCreator<NEATContext> = {
+  id: 'neat',
   name: 'NEAT',
-  pathname: '@neat-evolution/neat',
+  moduleSpecifier: '@neat-evolution/neat',
   defaultOptions: defaultNEATGenomeOptions,
   usesCPPNActivations: false,
   enableCustomState: false,

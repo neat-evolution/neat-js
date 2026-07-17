@@ -2,7 +2,7 @@ import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import { Methods } from '../src/demo.js'
 import {
-  createIrisBackpropExecutionOptions,
+  createIrisBackpropLearner,
   irisBackpropDemo,
 } from '../src/features/iris-backprop/irisBackpropDemo.js'
 
@@ -24,7 +24,9 @@ describe.sequential('Iris backprop integration demo', () => {
         secondsLimit: 0,
         quiet: true,
       },
-      evaluation: { options: { threadCount: 1, taskCount: 2 } },
+      evaluation: {
+        backend: { kind: 'workers', threadCount: 1, taskCount: 2 },
+      },
       rng: createRNG(`iris-backprop-integration:${method}`),
     })
 
@@ -33,19 +35,20 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(Number.isFinite(best?.fitness)).toBe(true)
   }, 30_000)
 
-  test('Baldwinian execution disables writeback without disabling training', () => {
+  test('Baldwinian learner disables writeback without disabling training', () => {
     expect(
-      createIrisBackpropExecutionOptions({
+      createIrisBackpropLearner({
         inheritance: 'baldwinian',
         learningRate: 0.01,
         epochs: 2,
       })
     ).toEqual({
-      createExecutionManager: '@neat-evolution/execution-manager/backprop',
-      executionManagerFactoryOptions: {
+      kind: 'module',
+      moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+      inheritance: 'baldwinian',
+      options: {
         learningRate: 0.01,
         epochs: 2,
-        isLamarckian: false,
       },
     })
   })

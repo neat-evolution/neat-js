@@ -22,20 +22,20 @@ export enum ActionType {
 }
 
 export interface InitPayload {
-  algorithmPathname: string
-  createExecutorPathname: string
-  createEnvironmentPathname: string
-  environmentData: unknown
+  algorithmModuleSpecifier: string
+  executorModuleSpecifier: string
+  taskModuleSpecifier: string
+  taskData: unknown
   executorCacheMaxSize?: number
   /** Serialized stats recorder config from the main-thread recorder's `toJSON()`.
    *  When provided, workers create a WorkerStatsRecorder that sends
    *  records back to the main thread via fire-and-forget messages. */
   statsConfig?: StatsRecorderConfig
-  /** Map of field names to module pathnames for worker-side hydration. */
-  hydrateEnvironmentOptions?: Record<string, string>
+  /** Map of runtime-option fields to module specifiers for worker hydration. */
+  runtimeModuleSpecifiers?: Record<string, string>
   /** Serializable runtime data merged into EnvironmentRuntimeOptions on workers.
-   *  Use for factory options and config blobs (functions go via hydrateEnvironmentOptions). */
-  environmentRuntimeData?: Record<string, unknown>
+   *  Use for factory options and config blobs (functions go via runtimeModuleSpecifiers). */
+  runtimeData?: Record<string, unknown>
 }
 
 export interface InitGenomeFactoryPayload<

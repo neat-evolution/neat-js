@@ -1006,8 +1006,8 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
+    "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
-    "@neat-evolution/execution-manager": "workspace:*"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
@@ -1036,11 +1036,11 @@ __metadata:
     "@neat-evolution/des-hyperneat": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
     "@neat-evolution/es-hyperneat": "workspace:^"
-    "@neat-evolution/evaluation-strategy": "workspace:^"
+    "@neat-evolution/evaluation-runtime": "workspace:^"
+    "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
-    "@neat-evolution/evolution-manager": "workspace:^"
-    "@neat-evolution/execution-manager": "workspace:*"
+    "@neat-evolution/evolution-session": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
@@ -1104,7 +1104,7 @@ __metadata:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
-    "@neat-evolution/execution-manager": "workspace:*"
+    "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
@@ -1150,16 +1150,38 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evaluation-strategy@workspace:*, @neat-evolution/evaluation-strategy@workspace:^, @neat-evolution/evaluation-strategy@workspace:packages/evaluation-strategy":
+"@neat-evolution/evaluation-runtime@workspace:^, @neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime":
   version: 0.0.0-use.local
-  resolution: "@neat-evolution/evaluation-strategy@workspace:packages/evaluation-strategy"
+  resolution: "@neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime"
+  dependencies:
+    "@biomejs/biome": "npm:2.4.4"
+    "@heygrady/tsconfig-bases": "npm:^1.0.7"
+    "@neat-evolution/executor": "workspace:*"
+    "@neat-evolution/stats": "workspace:*"
+    "@neat-evolution/utils": "workspace:*"
+    "@swc/cli": "npm:^0.7.9"
+    "@swc/core": "npm:^1.15.3"
+    "@swc/helpers": "npm:^0.5.19"
+    "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
+    "@vitest/coverage-v8": "npm:^4.0.14"
+    concurrently: "npm:^9.2.1"
+    lint-staged: "npm:^16.2.7"
+    nodemon: "npm:^3.1.11"
+    rimraf: "npm:^6.1.2"
+    typescript: "npm:^5.9.3"
+    vitest: "npm:^4.0.14"
+  languageName: unknown
+  linkType: soft
+
+"@neat-evolution/evaluation-schedule@workspace:^, @neat-evolution/evaluation-schedule@workspace:packages/evaluation-schedule":
+  version: 0.0.0-use.local
+  resolution: "@neat-evolution/evaluation-schedule@workspace:packages/evaluation-schedule"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
-    "@neat-evolution/environment": "workspace:^"
-    "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/stats": "workspace:^"
+    "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
@@ -1183,11 +1205,10 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
-    "@neat-evolution/evaluation-strategy": "workspace:^"
-    "@neat-evolution/execution-manager": "workspace:*"
+    "@neat-evolution/evaluation-runtime": "workspace:^"
+    "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/stats": "workspace:^"
-    "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1202,9 +1223,9 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evolution-manager@workspace:^, @neat-evolution/evolution-manager@workspace:packages/evolution-manager":
+"@neat-evolution/evolution-session@workspace:^, @neat-evolution/evolution-session@workspace:packages/evolution-session":
   version: 0.0.0-use.local
-  resolution: "@neat-evolution/evolution-manager@workspace:packages/evolution-manager"
+  resolution: "@neat-evolution/evolution-session@workspace:packages/evolution-session"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
@@ -1214,10 +1235,10 @@ __metadata:
     "@neat-evolution/des-hyperneat": "workspace:*"
     "@neat-evolution/environment": "workspace:*"
     "@neat-evolution/es-hyperneat": "workspace:*"
-    "@neat-evolution/evaluation-strategy": "workspace:*"
+    "@neat-evolution/evaluation-runtime": "workspace:^"
+    "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:*"
     "@neat-evolution/evolution": "workspace:*"
-    "@neat-evolution/execution-manager": "workspace:*"
     "@neat-evolution/executor": "workspace:*"
     "@neat-evolution/hyperneat": "workspace:*"
     "@neat-evolution/neat": "workspace:*"
@@ -1259,29 +1280,6 @@ __metadata:
     lint-staged: "npm:^16.2.7"
     nodemon: "npm:^3.1.11"
     quick-lru: "npm:^7.3.0"
-    rimraf: "npm:^6.1.2"
-    typescript: "npm:^5.9.3"
-    vitest: "npm:^4.0.14"
-  languageName: unknown
-  linkType: soft
-
-"@neat-evolution/execution-manager@workspace:*, @neat-evolution/execution-manager@workspace:packages/execution-manager":
-  version: 0.0.0-use.local
-  resolution: "@neat-evolution/execution-manager@workspace:packages/execution-manager"
-  dependencies:
-    "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
-    "@neat-evolution/executor": "workspace:*"
-    "@neat-evolution/stats": "workspace:*"
-    "@neat-evolution/worker-runtime": "workspace:*"
-    "@swc/cli": "npm:^0.7.9"
-    "@swc/core": "npm:^1.15.3"
-    "@swc/helpers": "npm:^0.5.19"
-    "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
-    "@vitest/coverage-v8": "npm:^4.0.14"
-    concurrently: "npm:^9.2.1"
-    lint-staged: "npm:^16.2.7"
-    nodemon: "npm:^3.1.11"
     rimraf: "npm:^6.1.2"
     typescript: "npm:^5.9.3"
     vitest: "npm:^4.0.14"
@@ -1468,10 +1466,10 @@ __metadata:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
-    "@neat-evolution/evaluation-strategy": "workspace:^"
+    "@neat-evolution/evaluation-runtime": "workspace:^"
+    "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
-    "@neat-evolution/execution-manager": "workspace:*"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/stats": "workspace:^"

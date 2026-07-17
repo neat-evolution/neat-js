@@ -4,9 +4,10 @@ import {
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
-  type EvaluatorConfig,
-  EvolutionManager,
-} from '@neat-evolution/evolution-manager'
+  EvolutionSession,
+  type LearnerConfig,
+  type WorkerEvaluationBackendConfig,
+} from '@neat-evolution/evolution-session'
 import {
   defaultNEATGenomeOptions,
   type NEATGenome,
@@ -212,18 +213,17 @@ const outputCount =
     ? actionCount
     : actionCount + 1
 
-const evaluatorConfig: EvaluatorConfig = {
+const backend: WorkerEvaluationBackendConfig = {
+  kind: 'workers',
   ...(args.threadCount != null ? { threadCount: args.threadCount } : {}),
-  createExecutorPathname: '@neat-evolution/executor/backprop',
-  hydrateEnvironmentOptions: {
-    createExecutionManager: stepPluginPathname,
-  },
-  environmentRuntimeData: {
-    executionManagerFactoryOptions: {
-      config: stepConfig,
-      isLamarckian: true,
-    },
-  },
+  executorModuleSpecifier: '@neat-evolution/executor/backprop',
+}
+
+const learner: LearnerConfig = {
+  kind: 'module',
+  moduleSpecifier: stepPluginPathname,
+  inheritance: 'lamarckian',
+  options: { config: stepConfig },
 }
 
 const outputActivation: NEATGenomeOptions['outputActivation'] =
@@ -246,7 +246,7 @@ const environmentPathname =
 async function run(): Promise<RunResult> {
   const fitnessLog: number[] = []
 
-  const manager = new EvolutionManager({
+  const session = new EvolutionSession({
     algorithm: {
       name: 'NEAT',
       genomeOptions: {
@@ -254,9 +254,10 @@ async function run(): Promise<RunResult> {
         outputActivation,
       },
     },
-    environment: {
-      config: environment,
-      pathname: environmentPathname,
+    task: {
+      kind: 'module',
+      descriptor: environment,
+      moduleSpecifier: environmentPathname,
     },
     population: {
       options: {
@@ -273,35 +274,21 @@ async function run(): Promise<RunResult> {
       },
     },
     evaluation: {
-      options: {
-        ...(evaluatorConfig.createExecutorPathname != null
-          ? { createExecutorPathname: evaluatorConfig.createExecutorPathname }
-          : {}),
-        ...(evaluatorConfig.threadCount != null
-          ? { threadCount: evaluatorConfig.threadCount }
-          : {}),
-      },
+      backend,
     },
-    execution: {
-      createExecutionManager:
-        evaluatorConfig.hydrateEnvironmentOptions?.createExecutionManager ??
-        stepPluginPathname,
-      executionManagerFactoryOptions:
-        (evaluatorConfig.environmentRuntimeData
-          ?.executionManagerFactoryOptions as Record<string, unknown>) ?? {},
-    },
+    learner,
     rng: rootRng,
   })
 
   try {
-    const best = await manager.evolve()
+    const best = await session.evolve()
     return {
       fitnessLog,
       bestFitness: best?.fitness ?? 0,
       bestGenome: best?.genome as NEATGenome | undefined,
     }
   } finally {
-    await manager.terminate()
+    await session.terminate()
   }
 }
 

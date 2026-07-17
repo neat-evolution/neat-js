@@ -26,7 +26,7 @@ export const initThread = async (
   )
 
   const { createConfig, createGenome } = await import(
-    /* @vite-ignore */ payload.algorithmPathname
+    /* @vite-ignore */ payload.algorithmModuleSpecifier
   )
 
   const configProvider = createConfig(payload.configData)

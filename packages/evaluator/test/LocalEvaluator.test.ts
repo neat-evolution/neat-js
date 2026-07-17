@@ -9,8 +9,8 @@ import {
   toFitnessData,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
-import type { EvaluationStrategy } from '@neat-evolution/evaluation-strategy'
-import type { PartialEvaluationContext } from '@neat-evolution/execution-manager'
+import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
+import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import {
   isTrainableExecutor,
   type StaticExecutor,
@@ -20,6 +20,7 @@ import { describe, expect, test } from 'vitest'
 
 import { LocalEvaluator } from '../src/LocalEvaluator.js'
 import type { AnyAlgorithm } from '../src/types.js'
+import { RuntimeTask } from './runtimeTask.js'
 
 interface TestGenome {
   name: string
@@ -121,13 +122,54 @@ async function collect(
 }
 
 describe('LocalEvaluator', () => {
+  test('rehydrates local task runtime options through explicit modules', async () => {
+    const { algorithm } = createAlgorithm()
+    const evaluator = new LocalEvaluator<{ label: string }>(
+      algorithm,
+      new RuntimeTask({ label: 'original' }),
+      {
+        runtimeConfig: {
+          taskModuleSpecifier: new URL('./runtimeTask.ts', import.meta.url)
+            .href,
+          executorModuleSpecifier: '@neat-evolution/executor/backprop',
+          runtimeData: { marker: 'hydrated' },
+        },
+      }
+    )
+
+    await evaluator.initGenomeFactory()
+
+    expect(evaluator.environment).toBeInstanceOf(RuntimeTask)
+    expect((evaluator.environment as RuntimeTask).options).toEqual({
+      label: 'original',
+    })
+    expect((evaluator.environment as RuntimeTask).runtimeOptions).toMatchObject(
+      {
+        marker: 'hydrated',
+      }
+    )
+  })
+
+  test('rejects local runtime hydration without a task module', async () => {
+    const { algorithm } = createAlgorithm()
+    const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
+      runtimeConfig: {
+        runtimeData: { marker: 'misconfigured' },
+      },
+    })
+
+    await expect(evaluator.initGenomeFactory()).rejects.toThrow(
+      'runtimeConfig.taskModuleSpecifier is required'
+    )
+  })
+
   test('default independent schedule stages until explicit commit', async () => {
     const first = createGenome('first')
     const second = createGenome('second')
     const { algorithm, applied } = createAlgorithm()
     const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
       runtimeConfig: {
-        createExecutorPathname: '@neat-evolution/executor/backprop',
+        executorModuleSpecifier: '@neat-evolution/executor/backprop',
       },
     })
     await evaluator.initGenomeFactory()
@@ -156,7 +198,7 @@ describe('LocalEvaluator', () => {
     const { algorithm, applied } = createAlgorithm()
     const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
       runtimeConfig: {
-        createExecutorPathname: '@neat-evolution/executor/backprop',
+        executorModuleSpecifier: '@neat-evolution/executor/backprop',
       },
     })
     await evaluator.initGenomeFactory()
@@ -182,7 +224,7 @@ describe('LocalEvaluator', () => {
     const first = createGenome('first')
     const second = createGenome('second')
     const { algorithm } = createAlgorithm()
-    const strategy: EvaluationStrategy = {
+    const schedule: EvaluationSchedule = {
       async *evaluate(context, entries) {
         const results = await context.evaluateGroup(Array.from(entries))
         for (const result of results) yield toFitnessData(result)
@@ -192,9 +234,9 @@ describe('LocalEvaluator', () => {
       algorithm,
       createEnvironment({ groupCalls }),
       {
-        strategy,
+        schedule,
         runtimeConfig: {
-          createExecutorPathname: '@neat-evolution/executor/backprop',
+          executorModuleSpecifier: '@neat-evolution/executor/backprop',
         },
       }
     )
@@ -227,7 +269,7 @@ describe('LocalEvaluator', () => {
     }
     const evaluator = new LocalEvaluator(algorithm, environment, {
       runtimeConfig: {
-        createExecutorPathname: '@neat-evolution/executor/backprop',
+        executorModuleSpecifier: '@neat-evolution/executor/backprop',
       },
     })
     await evaluator.initGenomeFactory()

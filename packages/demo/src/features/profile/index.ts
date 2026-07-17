@@ -36,9 +36,9 @@ import {
   evolve,
 } from '@neat-evolution/evolution'
 import {
-  EvolutionManager,
-  type EvolutionManagerOptions,
-} from '@neat-evolution/evolution-manager'
+  EvolutionSession,
+  type EvolutionSessionOptions,
+} from '@neat-evolution/evolution-session'
 import {
   defaultHyperNEATGenomeOptions,
   HyperNEATAlgorithm,
@@ -228,39 +228,41 @@ if (args.heap) {
 
 // --- Run evolution ---
 
-const CREATE_ENVIRONMENT_PATHNAME = '@neat-evolution/dataset-environment'
+const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
 
 const fitnessLog: number[] = []
 const memBefore = process.memoryUsage()
 const startMs = performance.now()
 
-interface TerminableManager {
+interface TerminableRun {
   terminate(): Promise<void>
 }
 
 async function runWithWorkers(): Promise<{
   best: { fitness?: number | null } | null | undefined
-  manager: TerminableManager
+  run: TerminableRun
 }> {
   const lamarckianConfig = args.lamarckian
     ? {
         evaluation: {
-          options: {
-            createExecutorPathname: '@neat-evolution/executor/backprop',
+          backend: {
+            kind: 'workers' as const,
+            executorModuleSpecifier: '@neat-evolution/executor/backprop',
           },
         },
-        execution: {
-          createExecutionManager: '@neat-evolution/execution-manager/backprop',
-          executionManagerFactoryOptions: {
+        learner: {
+          kind: 'module' as const,
+          moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+          inheritance: 'lamarckian' as const,
+          options: {
             learningRate: 0.01,
             epochs: 5,
-            isLamarckian: true,
           },
         },
       }
     : {}
 
-  const managerOptions: EvolutionManagerOptions = {
+  const sessionOptions: EvolutionSessionOptions = {
     algorithm: {
       name: methodConfig.algorithmName,
       genomeOptions: methodConfig.genomeOptions,
@@ -268,9 +270,10 @@ async function runWithWorkers(): Promise<{
         ? { configData: methodConfig.configData }
         : {}),
     },
-    environment: {
-      config: environment,
-      pathname: CREATE_ENVIRONMENT_PATHNAME,
+    task: {
+      kind: 'module',
+      descriptor: environment,
+      moduleSpecifier: TASK_MODULE_SPECIFIER,
     },
     population: {
       options: { ...defaultPopulationOptions },
@@ -289,14 +292,14 @@ async function runWithWorkers(): Promise<{
     rng: rootRng,
   }
 
-  const mgr = new EvolutionManager(managerOptions)
-  const best = await mgr.evolve()
-  return { best, manager: mgr }
+  const session = new EvolutionSession(sessionOptions)
+  const best = await session.evolve()
+  return { best, run: session }
 }
 
 async function runLocal(): Promise<{
   best: { fitness?: number | null } | null | undefined
-  manager: TerminableManager
+  run: TerminableRun
 }> {
   const { algorithm } = methodConfig
   const evaluator = new LocalEvaluator(
@@ -327,10 +330,10 @@ async function runLocal(): Promise<{
 
   await evolve(population as never, evolutionOptions as never)
   const best = population.best()
-  return { best, manager: { terminate: async () => {} } }
+  return { best, run: { terminate: async () => {} } }
 }
 
-const { best, manager } = args.local ? await runLocal() : await runWithWorkers()
+const { best, run } = args.local ? await runLocal() : await runWithWorkers()
 
 try {
   const elapsedMs = performance.now() - startMs
@@ -448,7 +451,7 @@ try {
     }
   }
 } finally {
-  await manager.terminate()
+  await run.terminate()
 }
 
 // --- Profile analysis ---

@@ -170,7 +170,7 @@ async function setupWorkerReproducer() {
   // 3. Define worker reproducer options
 
   const workerReproducerOptions: WorkerReproducerOptions = {
-    algorithmPathname: "@neat-evolution/neat", // Path to the algorithm module
+    algorithmModuleSpecifier: "@neat-evolution/neat",
 
     threadCount: hardwareConcurrency - 1, // Use all but one CPU core for workers
 

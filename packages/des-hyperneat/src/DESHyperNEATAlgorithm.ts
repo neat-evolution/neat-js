@@ -12,8 +12,9 @@ import { topologyInitConfig } from './topology/topologyInitConfig.js'
 
 export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   PopulationCreator<DESHyperNEATContext> = {
+  id: 'des-hyperneat',
   name: 'DES-HyperNEAT',
-  pathname: '@neat-evolution/des-hyperneat',
+  moduleSpecifier: '@neat-evolution/des-hyperneat',
   defaultOptions: defaultDESHyperNEATGenomeOptions,
   usesCPPNActivations: true,
   enableCustomState: true,

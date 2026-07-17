@@ -1,4 +1,4 @@
-import type { PartialEvaluationContext } from '@neat-evolution/execution-manager'
+import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import type { StepAgent } from '@neat-evolution/rl-core'
 import type { RNG } from '@neat-evolution/utils'

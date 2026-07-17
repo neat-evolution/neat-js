@@ -14,8 +14,9 @@ import { createPhenotype } from './createPhenotype.js'
 
 export const CPPNAlgorithm: Algorithm<CPPNContext> &
   PopulationCreator<CPPNContext> = {
+  id: 'cppn',
   name: 'CPPN',
-  pathname: '@neat-evolution/cppn',
+  moduleSpecifier: '@neat-evolution/cppn',
   defaultOptions: defaultCPPNGenomeOptions,
   usesCPPNActivations: true,
   enableCustomState: false,

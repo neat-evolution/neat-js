@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import { Organism } from '@neat-evolution/evolution'
 import {
   requestEvaluateBatch,
@@ -595,7 +595,7 @@ async function main() {
                 : {}),
             },
             evaluation: {
-              strategy: new IndividualStrategy(),
+              schedule: new IndependentEvaluationSchedule(),
               options: {
                 taskCount: options.taskCount,
                 threadCount: options.threadCount,

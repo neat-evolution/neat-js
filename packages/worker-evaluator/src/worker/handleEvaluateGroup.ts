@@ -25,8 +25,6 @@ export const handleEvaluateGroup: HandleEvaluateGroupFn = async (
   }
 
   const boundContext = createBoundContext({
-    send: context.send,
-    call: context.call,
     stats: context.stats,
     rng: createRNG(seed),
   })

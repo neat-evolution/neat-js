@@ -1,7 +1,7 @@
 import type {
   LossConfig,
   TrainingData,
-} from '@neat-evolution/execution-manager'
+} from '@neat-evolution/evaluation-runtime'
 import type { Environment } from './Environment.js'
 
 export type { LossConfig, TrainingData }

@@ -3,9 +3,9 @@ import type {
   EnvironmentDescription,
 } from '@neat-evolution/environment'
 import type {
-  EnvironmentInitOptions,
+  EnvironmentRuntimeOptions,
   PartialEvaluationContext,
-} from '@neat-evolution/execution-manager'
+} from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import {
   createVanillaStepAgent,
@@ -23,21 +23,24 @@ export class StepControlEnvironment
 {
   public readonly description: EnvironmentDescription
   public readonly isAsync = false
-  private readonly initOptions:
-    | EnvironmentInitOptions<StepAgentFactory, StepAgentFactoryOptions>
+  private readonly runtimeOptions:
+    | EnvironmentRuntimeOptions<StepAgentFactory, StepAgentFactoryOptions>
     | undefined
 
   private readonly actionCount = 2
   private readonly horizon = 6
   private readonly goalPosition = 3
 
-  constructor(outputCount?: number, initOptions?: EnvironmentInitOptions) {
+  constructor(
+    outputCount?: number,
+    runtimeOptions?: EnvironmentRuntimeOptions
+  ) {
     this.description = {
       inputs: this.goalPosition + 1,
       outputs: outputCount ?? 3,
     }
-    this.initOptions = initOptions as
-      | EnvironmentInitOptions<StepAgentFactory, StepAgentFactoryOptions>
+    this.runtimeOptions = runtimeOptions as
+      | EnvironmentRuntimeOptions<StepAgentFactory, StepAgentFactoryOptions>
       | undefined
   }
 
@@ -49,9 +52,8 @@ export class StepControlEnvironment
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ): number {
-    const factory =
-      this.initOptions?.createExecutionManager ?? createVanillaStepAgent
-    const options = (this.initOptions?.executionManagerFactoryOptions ??
+    const factory = this.runtimeOptions?.createAgent ?? createVanillaStepAgent
+    const options = (this.runtimeOptions?.agentOptions ??
       {}) as StepAgentFactoryOptions
     const agent = factory(executor, options, context)
     return this.evaluateStepAgent(agent)

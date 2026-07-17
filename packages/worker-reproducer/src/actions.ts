@@ -33,7 +33,7 @@ export interface InitReproducerPayload<
   configData: CD
   genomeOptions: GO
   initConfig: InitConfig
-  algorithmPathname: string
+  algorithmModuleSpecifier: string
 }
 
 /** enables custom state */

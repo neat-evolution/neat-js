@@ -16,8 +16,9 @@ import { defaultHyperNEATGenomeOptions } from './HyperNEATGenomeOptions.js'
 
 export const HyperNEATAlgorithm: Algorithm<HyperNEATContext> &
   PopulationCreator<HyperNEATContext> = {
+  id: 'hyperneat',
   name: 'HyperNEAT',
-  pathname: '@neat-evolution/hyperneat',
+  moduleSpecifier: '@neat-evolution/hyperneat',
   defaultOptions: defaultHyperNEATGenomeOptions,
   usesCPPNActivations: true,
   enableCustomState: false,

@@ -38,7 +38,7 @@ interface CloneableCustomState {
 
 export class WorkerReproducer implements Reproducer {
   public readonly population: Population<any>
-  public readonly algorithmPathname: string
+  public readonly algorithmModuleSpecifier: string
   public readonly threadCount: number
   public readonly mutationPageSize: number | undefined
   public readonly initPromise: Promise<void>
@@ -55,8 +55,8 @@ export class WorkerReproducer implements Reproducer {
   constructor(population: Population<any>, options: WorkerReproducerOptions) {
     this.options = options
     this.population = population
-    this.algorithmPathname =
-      options.algorithmPathname ?? population.algorithm.pathname
+    this.algorithmModuleSpecifier =
+      options.algorithmModuleSpecifier ?? population.algorithm.moduleSpecifier
     this.threadCount = options.threadCount
     this.mutationPageSize = options.mutationPageSize
     if (
@@ -205,7 +205,7 @@ export class WorkerReproducer implements Reproducer {
             configData: this.population.configProvider.toJSON(),
             genomeOptions: this.population.genomeOptions,
             initConfig: this.population.initConfig,
-            algorithmPathname: this.algorithmPathname,
+            algorithmModuleSpecifier: this.algorithmModuleSpecifier,
           }),
           this.callOptions
         )

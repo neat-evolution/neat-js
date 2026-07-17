@@ -2,7 +2,7 @@ import type {
   EvaluationOutcome,
   EvaluationTelemetry,
 } from '@neat-evolution/core'
-import type { WorkerEvaluationContext } from '@neat-evolution/execution-manager'
+import type { EvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type {
   StaticExecutor,
   TrainableExecutor,
@@ -10,25 +10,15 @@ import type {
 import { isTrainableExecutor } from '@neat-evolution/executor'
 import type { StatsRecorder } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
-import type { WorkerMessage } from '@neat-evolution/worker-runtime'
 
-export interface BoundContext extends WorkerEvaluationContext {
+export interface BoundContext extends EvaluationContext {
   /** Mutable executor map for registration during evaluation setup. */
   executorMap: Map<StaticExecutor, unknown>
   /** Finalize each executor and return position-correlated enriched outcomes. */
   finalize(fitnessScores: readonly number[]): Promise<EvaluationOutcome[]>
 }
 
-/** Options accepted by createBoundContext. Uses a non-generic call signature
- *  to avoid variance mismatches between WorkerContext and WorkerEvaluationContext. */
 export interface BoundContextInit {
-  send?: ((message: WorkerMessage) => void) | undefined
-  call?:
-    | ((
-        message: WorkerMessage,
-        options?: { timeout?: number }
-      ) => Promise<unknown>)
-    | undefined
   stats?: StatsRecorder | undefined
   rng: RNG
 }
@@ -66,12 +56,6 @@ export function createBoundContext(
   }
 
   return {
-    send: baseContext.send ?? (() => {}),
-    call: (baseContext.call ??
-      (() =>
-        Promise.reject(
-          new Error('call not available')
-        ))) as BoundContext['call'],
     ...(baseContext.stats != null ? { stats: baseContext.stats } : {}),
     rng: baseContext.rng,
     executorMap,

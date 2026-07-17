@@ -2,7 +2,7 @@ import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 export interface WorkerReproducerOptions {
   /** path to module that exports algorithm; Required on web for vite compatibility */
-  algorithmPathname?: string
+  algorithmModuleSpecifier?: string
   /** os.cpus() */
   threadCount: number
   /** Optional override for automatic population/thread-based page sizing. */

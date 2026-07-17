@@ -34,9 +34,9 @@ import {
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
-  EvolutionManager,
-  type EvolutionManagerOptions,
-} from '@neat-evolution/evolution-manager'
+  EvolutionSession,
+  type EvolutionSessionOptions,
+} from '@neat-evolution/evolution-session'
 
 // --- Args ---
 
@@ -145,7 +145,7 @@ const desConfigData = {
   cppn: defaultNEATConfigOptions,
 }
 
-const CREATE_ENVIRONMENT_PATHNAME = '@neat-evolution/dataset-environment'
+const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
 
 // --- Run one variant ---
 
@@ -164,15 +164,16 @@ async function runVariant(
 ): Promise<VariantResult> {
   const rows: Array<NonNullable<IterRow>> = []
 
-  const managerOptions: EvolutionManagerOptions = {
+  const sessionOptions: EvolutionSessionOptions = {
     algorithm: {
       name: 'DES-HyperNEAT' as const,
       genomeOptions,
       configData: desConfigData,
     },
-    environment: {
-      config: environment,
-      pathname: CREATE_ENVIRONMENT_PATHNAME,
+    task: {
+      kind: 'module',
+      descriptor: environment,
+      moduleSpecifier: TASK_MODULE_SPECIFIER,
     },
     population: {
       options: { ...defaultPopulationOptions },
@@ -189,12 +190,12 @@ async function runVariant(
     },
   }
 
-  const manager = new EvolutionManager(managerOptions)
+  const session = new EvolutionSession(sessionOptions)
   const start = performance.now()
   try {
-    await manager.evolve()
+    await session.evolve()
   } finally {
-    await manager.terminate()
+    await session.terminate()
   }
 
   return { name, rows, elapsedMs: performance.now() - start }

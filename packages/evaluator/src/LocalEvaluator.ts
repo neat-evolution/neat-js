@@ -8,11 +8,11 @@ import type {
   InitConfig,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
+import type { EnvironmentRuntimeOptions } from '@neat-evolution/evaluation-runtime'
 import {
-  IndividualStrategy,
-  type ParentEvaluationContext,
-} from '@neat-evolution/evaluation-strategy'
-import type { EnvironmentInitOptions } from '@neat-evolution/execution-manager'
+  type EvaluationSchedulerContext,
+  IndependentEvaluationSchedule,
+} from '@neat-evolution/evaluation-schedule'
 import type { ExecutorFactory, StaticExecutor } from '@neat-evolution/executor'
 import type { StatsRecorder } from '@neat-evolution/stats'
 import { createRNG, type RNG } from '@neat-evolution/utils'
@@ -22,23 +22,21 @@ import { createEvaluationTransaction } from './EvaluationTransaction.js'
 import type { Evaluator } from './Evaluator.js'
 import type { EvaluatorFactoryOptions } from './EvaluatorFactoryOptions.js'
 import type { GenomeEntries, GenomeEntry } from './GenomeEntries.js'
-import { LocalDispatcher } from './LocalDispatcher.js'
 import type { RuntimeConfig } from './RuntimeConfig.js'
 import type { AnyAlgorithm } from './types.js'
 
-const DEFAULT_EXECUTOR_PATHNAME = '@neat-evolution/executor'
+const DEFAULT_EXECUTOR_MODULE_SPECIFIER = '@neat-evolution/executor'
 
 /** Supported in-process evaluator with the same transaction contract as workers. */
 export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   public readonly algorithm: AnyAlgorithm
   public readonly enableAsync = true
-  public readonly environment: Environment<EFO>
+  public environment: Environment<EFO>
 
   private executorFactory: ExecutorFactory | undefined
   private readonly runtimeConfig: RuntimeConfig | undefined
-  private readonly strategy: NonNullable<EvaluatorFactoryOptions['strategy']>
+  private readonly schedule: NonNullable<EvaluatorFactoryOptions['schedule']>
   private readonly stats?: StatsRecorder
-  private readonly localDispatcher = new LocalDispatcher()
   private readonly telemetryByGenome = new WeakMap<
     AnyGenome,
     readonly EvaluationTelemetryRecord[]
@@ -52,7 +50,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     this.algorithm = algorithm
     this.environment = environment
     this.runtimeConfig = options.runtimeConfig
-    this.strategy = options.strategy ?? new IndividualStrategy()
+    this.schedule = options.schedule ?? new IndependentEvaluationSchedule()
     if (options.stats != null) this.stats = options.stats
   }
 
@@ -61,23 +59,53 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     _genomeOptions?: GenomeOptions,
     _initConfig?: InitConfig
   ): Promise<void> {
-    const pathname =
-      this.runtimeConfig?.createExecutorPathname ?? DEFAULT_EXECUTOR_PATHNAME
-    const mod = await import(/* @vite-ignore */ pathname)
-    this.executorFactory = mod.createExecutor
-
-    const initOptions: EnvironmentInitOptions = {}
-    if (this.runtimeConfig?.environmentRuntimeData != null) {
-      Object.assign(initOptions, this.runtimeConfig.environmentRuntimeData)
+    const moduleSpecifier =
+      this.runtimeConfig?.executorModuleSpecifier ??
+      DEFAULT_EXECUTOR_MODULE_SPECIFIER
+    const mod = await import(/* @vite-ignore */ moduleSpecifier)
+    if (typeof mod.createExecutor !== 'function') {
+      throw new Error(`${moduleSpecifier} must export createExecutor`)
     }
-    if (this.runtimeConfig?.hydrateEnvironmentOptions != null) {
-      for (const [field, path] of Object.entries(
-        this.runtimeConfig.hydrateEnvironmentOptions
+    this.executorFactory = mod.createExecutor as ExecutorFactory
+
+    const runtimeData = this.runtimeConfig?.runtimeData
+    const runtimeModuleSpecifiers = this.runtimeConfig?.runtimeModuleSpecifiers
+    if (runtimeData == null && runtimeModuleSpecifiers == null) return
+
+    const taskModuleSpecifier = this.runtimeConfig?.taskModuleSpecifier
+    if (taskModuleSpecifier == null || taskModuleSpecifier.length === 0) {
+      throw new Error(
+        'runtimeConfig.taskModuleSpecifier is required for local runtime hydration'
+      )
+    }
+
+    const runtimeOptions: EnvironmentRuntimeOptions = {}
+    if (runtimeData != null) Object.assign(runtimeOptions, runtimeData)
+    if (runtimeModuleSpecifiers != null) {
+      for (const [field, runtimeModuleSpecifier] of Object.entries(
+        runtimeModuleSpecifiers
       )) {
-        const hydrated = await import(/* @vite-ignore */ path)
-        initOptions[field] = hydrated.default ?? hydrated[field]
+        const hydratedModule = await import(
+          /* @vite-ignore */ runtimeModuleSpecifier
+        )
+        const hydratedValue = hydratedModule.default ?? hydratedModule[field]
+        if (hydratedValue == null) {
+          throw new Error(
+            `${runtimeModuleSpecifier} must export default or ${field}`
+          )
+        }
+        runtimeOptions[field] = hydratedValue
       }
     }
+
+    const taskModule = await import(/* @vite-ignore */ taskModuleSpecifier)
+    if (typeof taskModule.createEnvironment !== 'function') {
+      throw new Error(`${taskModuleSpecifier} must export createEnvironment`)
+    }
+    this.environment = taskModule.createEnvironment(
+      this.environment.toFactoryOptions(),
+      runtimeOptions
+    ) as Environment<EFO>
   }
 
   getTelemetry(
@@ -94,10 +122,10 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
       this.telemetryByGenome
     )
     const context = this.createEvaluationContext(accumulator, rng)
-    const strategy = this.strategy
+    const schedule = this.schedule
 
     return createEvaluationTransaction({
-      results: () => strategy.evaluate(context, entries),
+      results: () => schedule.evaluate(context, entries),
       onCommit: () => accumulator.commit(),
       onAbort: () => accumulator.abort(),
     })
@@ -106,7 +134,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   private createEvaluationContext(
     accumulator: EvaluationAccumulator,
     rng: RNG
-  ): ParentEvaluationContext {
+  ): EvaluationSchedulerContext {
     return {
       parallelism: 1,
       evaluateIndependent: async (entry, seed) => {
@@ -133,7 +161,6 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
         const outcomes = await this.evaluateGroup(entries, seed)
         return accumulator.stage(entries, outcomes, evaluationIndex)
       },
-      ...this.localDispatcher.context,
       ...(this.stats != null ? { stats: this.stats } : {}),
       rng,
     }
@@ -169,8 +196,6 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     const [executor] = this.createExecutors([entry])
     if (executor == null) throw new Error('Failed to create executor')
     const context = createBoundContext({
-      send: this.localDispatcher.context.send,
-      call: this.localDispatcher.context.call,
       stats: this.stats,
       rng: createRNG(seed),
     })
@@ -190,8 +215,6 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   ): Promise<EvaluationOutcome[]> {
     const executors = this.createExecutors(entries)
     const context = createBoundContext({
-      send: this.localDispatcher.context.send,
-      call: this.localDispatcher.context.call,
       stats: this.stats,
       rng: createRNG(seed),
     })
@@ -231,8 +254,6 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     const executors = this.createExecutors(entries)
     const contexts = executors.map((executor, index) => {
       const context = createBoundContext({
-        send: this.localDispatcher.context.send,
-        call: this.localDispatcher.context.call,
         stats: this.stats,
         rng: createRNG(
           explicitSeeds == null

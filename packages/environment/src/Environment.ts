@@ -1,5 +1,5 @@
 import type { InitConfig } from '@neat-evolution/core'
-import type { PartialEvaluationContext } from '@neat-evolution/execution-manager'
+import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 
 export type EnvironmentDescription = InitConfig

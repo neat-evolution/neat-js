@@ -48,7 +48,8 @@ The maintained RL demo surface now includes two step environments:
   assignment
 
 - Vanilla NEAT acts as the control path via `evaluate(executor, context)`.
-- Step AC/QL/DQL/A2C/PPO are injected through `createExecutionManager`.
+- Step AC/QL/DQL/A2C/PPO agents are injected through the task's `createAgent`
+  runtime option.
 - The CLI compares vanilla, Lamarckian, and Darwinian variants on one runtime
   seam.
 

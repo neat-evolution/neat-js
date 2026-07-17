@@ -14,10 +14,10 @@ import {
 } from '@neat-evolution/evolution'
 import {
   type BuiltInEvolutionAlgorithmName,
-  EvolutionManager,
-  type EvolutionManagerOptions,
+  EvolutionSession,
+  type EvolutionSessionOptions,
   SUPPORTED_EVOLUTION_ALGORITHMS,
-} from '@neat-evolution/evolution-manager'
+} from '@neat-evolution/evolution-session'
 import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
 import {
   defaultBackpropNEATGenomeOptions,
@@ -159,11 +159,12 @@ export async function runCartPoleOracleCase(
     teacherTargets: isBehaviorCloningMode(options.mode),
   }
   const environment = new CartPoleEnvironment(environmentOptions)
-  const manager = new EvolutionManager({
+  const session = new EvolutionSession({
     algorithm: createAlgorithmOptions(options.algorithm, options.mode),
-    environment: {
-      config: environment,
-      pathname: '@neat-evolution/demo/cartpole-environment',
+    task: {
+      kind: 'module',
+      descriptor: environment,
+      moduleSpecifier: '@neat-evolution/demo/cartpole-environment',
     },
     population: {
       options: {
@@ -178,17 +179,18 @@ export async function runCartPoleOracleCase(
       quiet: true,
     },
     evaluation: {
-      options: {
+      backend: {
+        kind: 'workers',
         ...(options.threadCount == null
           ? {}
           : { threadCount: options.threadCount }),
         ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
         ...(options.mode === 'vanilla'
           ? {}
-          : { createExecutorPathname: '@neat-evolution/executor/backprop' }),
+          : { executorModuleSpecifier: '@neat-evolution/executor/backprop' }),
       },
     },
-    ...createExecutionOptions(options),
+    ...createLearnerOptions(options),
     // Baldwinian and Lamarckian cases for one algorithm start from the same
     // evolutionary seed. PPO has one additional output and is not structurally
     // identical to the two-output policy modes.
@@ -197,12 +199,12 @@ export async function runCartPoleOracleCase(
 
   const startedAt = performance.now()
   try {
-    const best = await manager.evolve()
+    const best = await session.evolve()
     const selectionFitness = best?.fitness ?? 0
     const inheritedPolicyReturn =
       best == null
         ? 0
-        : environment.evaluate(manager.organismToExecutor(best), {
+        : environment.evaluate(session.organismToExecutor(best), {
             rng: createRNG(`${seed}:inherited-policy`),
           })
     const baselines = runCartPoleBaselines({
@@ -225,7 +227,7 @@ export async function runCartPoleOracleCase(
       elapsedMs: performance.now() - startedAt,
     }
   } finally {
-    await manager.terminate()
+    await session.terminate()
   }
 }
 
@@ -258,7 +260,7 @@ export async function runCartPoleOracleMatrix(
 function createAlgorithmOptions(
   algorithm: CartPoleOracleAlgorithm,
   mode: CartPoleOracleMode
-): EvolutionManagerOptions['algorithm'] {
+): EvolutionSessionOptions['algorithm'] {
   const outputActivation = isPPOMode(mode)
     ? ([
         [2, Activation.Softmax],
@@ -321,13 +323,15 @@ function createAlgorithmOptions(
   }
 }
 
-function createExecutionOptions(
+function createLearnerOptions(
   options: CartPoleOracleRunOptions
-): Pick<EvolutionManagerOptions, 'execution'> {
+): Pick<EvolutionSessionOptions, 'learner'> {
   if (options.mode === 'vanilla') return {}
 
-  const isLamarckian =
+  const inheritance =
     options.mode === 'backprop-lamarckian' || options.mode === 'ppo-lamarckian'
+      ? 'lamarckian'
+      : 'baldwinian'
   if (isPPOMode(options.mode)) {
     const config: PPOStepAgentConfig = {
       learningRate: options.ppoLearningRate ?? 0.0003,
@@ -346,9 +350,11 @@ function createExecutionOptions(
       },
     }
     return {
-      execution: {
-        createExecutionManager: '@neat-evolution/rl-core/ppo',
-        executionManagerFactoryOptions: { config, isLamarckian },
+      learner: {
+        kind: 'module',
+        moduleSpecifier: '@neat-evolution/rl-core/ppo',
+        inheritance,
+        options: { config },
       },
     }
   }
@@ -359,9 +365,11 @@ function createExecutionOptions(
     targetActionKey: 'targetAction',
   }
   return {
-    execution: {
-      createExecutionManager: '@neat-evolution/rl-core/behavior-cloning',
-      executionManagerFactoryOptions: { config, isLamarckian },
+    learner: {
+      kind: 'module',
+      moduleSpecifier: '@neat-evolution/rl-core/behavior-cloning',
+      inheritance,
+      options: { config },
     },
   }
 }

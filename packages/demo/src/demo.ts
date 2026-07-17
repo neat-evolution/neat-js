@@ -12,9 +12,9 @@ import {
 } from '@neat-evolution/des-hyperneat'
 import type { Organism } from '@neat-evolution/evolution'
 import {
-  EvolutionManager,
-  type EvolutionManagerOptions,
-} from '@neat-evolution/evolution-manager'
+  EvolutionSession,
+  type EvolutionSessionOptions,
+} from '@neat-evolution/evolution-session'
 import type { RNG } from '@neat-evolution/utils'
 
 export enum Methods {
@@ -27,12 +27,12 @@ export enum Methods {
 
 export const method = Methods.DES_HyperNEAT
 
-type ErasedManagerConfig = Pick<EvolutionManagerOptions, 'algorithm'>
+type ErasedSessionConfig = Pick<EvolutionSessionOptions, 'algorithm'>
 
-/** Build algorithm-specific config fields for EvolutionManagerOptions.
+/** Build algorithm-specific config fields for EvolutionSessionOptions.
  *  Type-erased: each algorithm has a specific Ctx, but the demo
- *  works with all of them generically. EvolutionManager erases types internally. */
-function algorithmConfig(selectedMethod: Methods): ErasedManagerConfig {
+ *  works with all of them generically. EvolutionSession erases types internally. */
+function algorithmConfig(selectedMethod: Methods): ErasedSessionConfig {
   switch (selectedMethod) {
     case Methods.NEAT:
       return { algorithm: { name: 'NEAT' } }
@@ -61,17 +61,17 @@ function algorithmConfig(selectedMethod: Methods): ErasedManagerConfig {
 }
 
 type DemoAlgorithmOverrides = Partial<
-  Omit<EvolutionManagerOptions['algorithm'], 'name'>
+  Omit<EvolutionSessionOptions['algorithm'], 'name'>
 >
 
 export interface DemoOptions {
   method?: Methods
   datasetOptions?: Partial<DatasetOptions>
   algorithm?: DemoAlgorithmOverrides
-  population?: EvolutionManagerOptions['population']
-  evolution?: EvolutionManagerOptions['evolution']
-  evaluation?: EvolutionManagerOptions['evaluation']
-  execution?: EvolutionManagerOptions['execution']
+  population?: EvolutionSessionOptions['population']
+  evolution?: EvolutionSessionOptions['evolution']
+  evaluation?: EvolutionSessionOptions['evaluation']
+  learner?: EvolutionSessionOptions['learner']
   rng?: RNG
   signal?: AbortSignal
 }
@@ -90,7 +90,7 @@ export const demo = async (
     population,
     evolution,
     evaluation,
-    execution,
+    learner,
     rng,
     signal,
   } = options
@@ -110,14 +110,15 @@ export const demo = async (
   const dataset = await loadDataset(datasetOptions)
   const environment = new DatasetEnvironment(dataset)
 
-  const manager = new EvolutionManager({
+  const session = new EvolutionSession({
     algorithm: {
       ...algorithmConfig(selectedMethod).algorithm,
       ...(algorithmOverrides ?? {}),
     },
-    environment: {
-      config: environment,
-      pathname: '@neat-evolution/dataset-environment',
+    task: {
+      kind: 'module',
+      descriptor: environment,
+      moduleSpecifier: '@neat-evolution/dataset-environment',
     },
     evolution: {
       iterations: 20,
@@ -126,14 +127,14 @@ export const demo = async (
     },
     ...(population != null ? { population } : {}),
     ...(evaluation != null ? { evaluation } : {}),
-    ...(execution != null ? { execution } : {}),
+    ...(learner != null ? { learner } : {}),
     ...(rng != null ? { rng } : {}),
     ...(signal != null ? { signal } : {}),
   })
 
   try {
-    return await manager.evolve()
+    return await session.evolve()
   } finally {
-    await manager.terminate()
+    await session.terminate()
   }
 }

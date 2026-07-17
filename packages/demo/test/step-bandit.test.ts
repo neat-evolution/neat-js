@@ -73,16 +73,16 @@ describe('StepBanditEnvironment', () => {
     expect(truncatedIndices).toEqual([19, 39, 59])
   })
 
-  it('hydrates createExecutionManager through init options during evaluate()', () => {
+  it('hydrates createAgent through runtime options during evaluate()', () => {
     const env = new StepBanditEnvironment(4, {
-      createExecutionManager: (
+      createAgent: (
         _executor: StaticExecutor,
         options: Record<string, unknown>
       ) => {
         expect(options).toEqual({ seed: 'step' })
         return makeMockStepAgent(0).agent
       },
-      executionManagerFactoryOptions: {
+      agentOptions: {
         seed: 'step',
       },
     })
