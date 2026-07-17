@@ -22,6 +22,7 @@ function createRecordingExecutor(): TrainableExecutor & {
       return this
     },
     getUpdatedActions: () => ({ actions: [] }),
+    getOwnedGradients: () => [],
   }
 }
 

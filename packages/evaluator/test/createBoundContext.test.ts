@@ -4,6 +4,13 @@ import { describe, expect, test } from 'vitest'
 
 import { createBoundContext } from '../src/createBoundContext.js'
 
+const writeback = createGenomeUpdate({
+  algorithm: 'test',
+  sourceRevision: 0,
+  structuralSignature: 'test-structure',
+  parameters: [],
+})
+
 function createRecordingExecutor(events: string[]): TrainableExecutor {
   return {
     forward: () => new Float64Array(0),
@@ -17,9 +24,13 @@ function createRecordingExecutor(events: string[]): TrainableExecutor {
       return this
     },
     getUpdatedActions() {
-      events.push('writeback')
       return { actions: [] }
     },
+    getGenomeUpdate() {
+      events.push('writeback')
+      return writeback
+    },
+    getOwnedGradients: () => [],
   }
 }
 
@@ -62,12 +73,12 @@ describe('createBoundContext', () => {
     await expect(context.finalize([11, 13])).resolves.toEqual([
       {
         fitness: 11,
-        writeback: { actions: [] },
+        writeback,
         telemetry: { 'episode.return': 3 },
       },
       {
         fitness: 13,
-        writeback: { actions: [] },
+        writeback,
         telemetry: { 'episode.return': 7 },
       },
     ])
@@ -96,3 +107,5 @@ describe('createBoundContext', () => {
     expect(events).toEqual([])
   })
 })
+
+import { createGenomeUpdate } from '@neat-evolution/core'

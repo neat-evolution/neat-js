@@ -131,6 +131,23 @@ const createBiasOwnershipGenome = (): DESHyperNEATGenome => {
 }
 
 describe('createPhenotype', () => {
+  test('rejects trainable construction without indirect ownership metadata', () => {
+    const factoryOptions = getFirstFactoryOptions()
+    const genome = createTestGenome(
+      factoryOptions,
+      { inputs: 4, outputs: 3 },
+      {
+        enableBackprop: false,
+      }
+    )
+    const before = genome.toFactoryOptions()
+
+    expect(() => createTrainableExecutor(createPhenotype(genome))).toThrow(
+      /inference-only.*ownership/i
+    )
+    expect(genome.toFactoryOptions()).toEqual(before)
+  })
+
   test.each([
     ...testCases.entries(),
   ])('should export the same factoryOptions for test case #%d', (_index, testCase: TestCase) => {
@@ -679,16 +696,87 @@ describe('createPhenotype', () => {
     executor.backward(errors, 0.1)
     const trainedOutput = executor.forward(probe)[0] as number
     const payload = executor.getUpdatedActions()
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a DES genome update')
 
     expect(payload.actions).toEqual([])
     expect(payload.auxiliary?.length).toBeGreaterThan(0)
     expect(payload.topologyLinkWeightDeltas?.length).toBeGreaterThan(0)
+    expect(structuredClone(update)).toEqual(update)
+    expect(
+      update.parameters.some(({ ownerId }) => ownerId.kind === 'des-link-cppn')
+    ).toBe(true)
+    expect(
+      update.parameters.some(
+        ({ ownerId }) => ownerId.kind === 'des-topology-link'
+      )
+    ).toBe(true)
 
-    DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
+    DESHyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    expect(genome.revision).toBe(1)
     expect(genome.toFactoryOptions()).not.toEqual(before)
     const rebuiltOutput = createTrainableExecutor(
       createPhenotype(genome)
     ).forward(probe)[0] as number
     expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
+
+    const committed = genome.toFactoryOptions()
+    expect(() =>
+      DESHyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    ).toThrow(/Stale genome update/)
+    expect(genome.toFactoryOptions()).toEqual(committed)
+  })
+
+  test('rolls back a DES proposal that crosses a discovery boundary', () => {
+    let verifiedBoundaryRollback = false
+
+    for (const { factoryOptions } of testCases) {
+      for (const learningRate of [1, 10, 100, 1000]) {
+        const genome = createTestGenome(
+          withDifferentiableCPPNs(factoryOptions),
+          { inputs: 4, outputs: 3 },
+          {
+            enableBackprop: true,
+            useBias: true,
+            hiddenActivation: Activation.Linear,
+            outputActivation: Activation.Linear,
+            cppnLearningRate: learningRate,
+          }
+        )
+        const phenotype = createPhenotype(genome)
+        if (phenotype.actions.length === 0 || phenotype.outputs.length === 0) {
+          continue
+        }
+        const executor = createTrainableExecutor(phenotype)
+        const probe = new Float64Array(phenotype.inputs.length).fill(0.5)
+        const errors = new Float64Array(phenotype.outputs.length)
+        errors[0] = 1
+        const genomeBefore = genome.toFactoryOptions()
+        const updateBefore = executor.getGenomeUpdate?.()
+        const outputBefore = executor.forward(probe)
+
+        try {
+          executor.backward(errors, learningRate)
+        } catch (error) {
+          if (
+            !(error instanceof Error) ||
+            !/changed substrate topology/.test(error.message)
+          ) {
+            throw error
+          }
+          expect(executor.getGenomeUpdate?.()).toEqual(updateBefore)
+          expect(executor.forward(probe)).toEqual(outputBefore)
+          expect(genome.toFactoryOptions()).toEqual(genomeBefore)
+          expect(Array.from(executor.getWeightGradients())).toEqual(
+            Array.from(new Float64Array(executor.getWeightGradients().length))
+          )
+          verifiedBoundaryRollback = true
+          break
+        }
+      }
+      if (verifiedBoundaryRollback) break
+    }
+
+    expect(verifiedBoundaryRollback).toBe(true)
   })
 })

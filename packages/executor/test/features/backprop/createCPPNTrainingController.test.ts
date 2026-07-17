@@ -1,5 +1,6 @@
 import {
   Activation,
+  directPhenotypeParameterOwnership,
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
@@ -13,6 +14,7 @@ const createLinearCPPN = (): Phenotype => ({
   length: 6,
   inputs: [0, 1, 2, 3],
   outputs: [4, 5],
+  parameterOwnership: directPhenotypeParameterOwnership,
   actions: [
     [PhenotypeActionType.Link, 0, 4, 0.1],
     [PhenotypeActionType.Activation, 4, 0.5, Activation.Linear],
@@ -97,6 +99,7 @@ describe('createCPPNTrainingController', () => {
       length: 2,
       inputs: [0],
       outputs: [1],
+      parameterOwnership: directPhenotypeParameterOwnership,
       actions: [[PhenotypeActionType.Activation, 1, 0, Activation.Linear]],
     }
 

@@ -4,6 +4,7 @@ import {
   type Action,
   type Activation,
   type Connection,
+  inferenceOnlyPhenotypeParameterOwnership,
   type NodeKey,
   type NodeRef,
   NodeType,
@@ -37,6 +38,9 @@ export const genomePhenotype: Phenotype = {
   inputs: [],
   outputs: [],
   actions: [],
+  parameterOwnership: inferenceOnlyPhenotypeParameterOwnership(
+    'debug fixture is not executable'
+  ),
 }
 
 function actionStringToNodeRef(

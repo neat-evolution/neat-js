@@ -122,6 +122,31 @@ const createLinkPruningGenome = (): NEATGenome => {
 }
 
 describe('NEAT genome lifecycle', () => {
+  test('preserves and advances inherited parameter revisions', async () => {
+    const genome = createLifecycleGenome()
+    expect(genome.revision).toBe(0)
+
+    await genome.mutate(createRNG('revision'))
+    expect(genome.revision).toBe(1)
+    expect(genome.clone().revision).toBe(1)
+
+    const hydrated = createGenome(
+      genome.config,
+      createState(),
+      genome.genomeOptions,
+      genome.initConfig,
+      genome.toFactoryOptions()
+    )
+    expect(hydrated.revision).toBe(1)
+
+    genome.commitUpdateRevision(1, 2)
+    expect(genome.revision).toBe(2)
+    expect(() => genome.commitUpdateRevision(1, 2)).toThrow(/Stale genome/)
+    expect(
+      genome.crossover(hydrated, 2, 1, createRNG('revision-crossover')).revision
+    ).toBe(0)
+  })
+
   test('preserves nonzero node biases through factory serialization and clone', () => {
     const genome = createLifecycleGenome()
     setBiases(genome, 0.375, -0.625)

@@ -1,8 +1,9 @@
-import type {
-  AnyGenome,
-  EvaluationOutcome,
-  EvaluationTelemetryRecord,
-  GenomeEntry,
+import {
+  type AnyGenome,
+  createGenomeUpdate,
+  type EvaluationOutcome,
+  type EvaluationTelemetryRecord,
+  type GenomeEntry,
 } from '@neat-evolution/core'
 import { bench, describe } from 'vitest'
 
@@ -27,12 +28,18 @@ const entries = genomes.map(
 const fitnessOnly: EvaluationOutcome[] = entries.map((_, index) => ({
   fitness: index,
 }))
+const emptyUpdate = createGenomeUpdate({
+  algorithm: 'benchmark',
+  sourceRevision: 0,
+  structuralSignature: 'benchmark',
+  parameters: [],
+})
 const withWriteback: EvaluationOutcome[] = entries.map((_, index) => ({
   fitness: index,
-  writeback: { actions: [] },
+  writeback: emptyUpdate,
 }))
 const algorithm = {
-  writeBackWeights() {
+  applyGenomeUpdate() {
     // Measure transaction bookkeeping and clone preflight, independent of an
     // algorithm's already-benchmarked writeback implementation.
   },

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import {
   type Activation,
   defaultNEATConfigOptions,
+  directPhenotypeParameterOwnership,
   type InitConfig,
   NodeType,
   type Phenotype,
@@ -239,6 +240,7 @@ export const testCases: TestCase[] = rawTestCases.map(
       inputs: phenotypeData.inputs,
       outputs: phenotypeData.outputs,
       actions: createActions(phenotypeData.actions),
+      parameterOwnership: directPhenotypeParameterOwnership,
     }
 
     const cppn = createExecutor(phenotype)

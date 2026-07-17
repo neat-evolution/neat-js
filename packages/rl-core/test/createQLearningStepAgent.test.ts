@@ -40,6 +40,7 @@ function createMockTrainableExecutor(): TrainableExecutor & {
     getUpdatedActions() {
       return { actions: [] }
     },
+    getOwnedGradients: () => [],
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -149,6 +150,7 @@ describe('createQLearningStepAgent', () => {
       getUpdatedActions() {
         return { actions: [] }
       },
+      getOwnedGradients: () => [],
       getWeightGradients() {
         return new Float64Array(0)
       },

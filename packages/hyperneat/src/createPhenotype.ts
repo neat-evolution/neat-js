@@ -1,5 +1,7 @@
 import {
   Activation,
+  indirectGenomeParameterOwnership,
+  inferenceOnlyPhenotypeParameterOwnership,
   type LinkCoord,
   type NodeCoord,
   type Phenotype,
@@ -96,6 +98,14 @@ export const createPhenotype: PhenotypeFactory<
     inputs: [...substrate.inputs],
     outputs: [...substrate.outputs],
     actions,
+    parameterOwnership: enableBackprop
+      ? indirectGenomeParameterOwnership(
+          '@neat-evolution/hyperneat',
+          genome.revision
+        )
+      : inferenceOnlyPhenotypeParameterOwnership(
+          'HyperNEAT requires enableBackprop for generator ownership metadata'
+        ),
     ...(typeof genome.genomeOptions.outputActivation === 'string'
       ? {}
       : {
@@ -116,7 +126,19 @@ export const createPhenotype: PhenotypeFactory<
         cppnPhenotype,
         actions,
         linkCoords,
-        nodeCoords
+        nodeCoords,
+        (payload, synchronized) => {
+          const candidate = genome.clone()
+          writeCPPNWeights(
+            candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
+            payload.actions
+          )
+          assertSynchronizedPhenotype(
+            synchronized,
+            createPhenotype(candidate),
+            'HyperNEAT'
+          )
+        }
       )
       return controller
     }

@@ -1,5 +1,5 @@
+import type { GenomeUpdate } from './GenomeUpdate.js'
 import type { Algorithm, AlgorithmContext, Genome } from './index.js'
-import type { WritebackPayload } from './WritebackPayload.js'
 
 export type AnyAlgorithm<Ctx extends AlgorithmContext = AlgorithmContext> =
   Algorithm<Ctx>
@@ -34,7 +34,7 @@ export interface EvaluationOutcome<
   TTelemetry extends EvaluationTelemetry = EvaluationTelemetry,
 > {
   fitness: number
-  writeback?: WritebackPayload
+  writeback?: GenomeUpdate
   telemetry?: TTelemetry
 }
 

@@ -9,7 +9,7 @@ import { createState } from './createState.js'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
 import { defaultDESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
 import { topologyInitConfig } from './topology/topologyInitConfig.js'
-import { writeBackWeights } from './writeBackWeights.js'
+import { applyGenomeUpdate, writeBackWeights } from './writeBackWeights.js'
 
 export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   PopulationCreator<DESHyperNEATContext> = {
@@ -24,6 +24,7 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   createState,
 
   writeBackWeights,
+  applyGenomeUpdate,
 
   createPopulation(
     createReproducer,

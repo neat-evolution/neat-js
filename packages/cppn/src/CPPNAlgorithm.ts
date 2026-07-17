@@ -11,7 +11,10 @@ import type { CPPNContext } from './CPPNContext.js'
 import { defaultCPPNGenomeOptions } from './CPPNGenomeOptions.js'
 import { createGenome } from './createGenome.js'
 import { createPhenotype } from './createPhenotype.js'
-import { writeBackWeights as writeCPPNWeights } from './writeBackWeights.js'
+import {
+  applyGenomeUpdate,
+  writeBackWeights as writeCPPNWeights,
+} from './writeBackWeights.js'
 
 export const CPPNAlgorithm: Algorithm<CPPNContext> &
   PopulationCreator<CPPNContext> = {
@@ -27,6 +30,7 @@ export const CPPNAlgorithm: Algorithm<CPPNContext> &
   writeBackWeights(genome, payload) {
     writeCPPNWeights(genome, payload.actions)
   },
+  applyGenomeUpdate,
 
   createPopulation(
     createReproducer,

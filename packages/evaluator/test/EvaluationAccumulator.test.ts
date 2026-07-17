@@ -2,8 +2,8 @@ import type {
   AnyGenome,
   EvaluationTelemetryRecord,
   GenomeEntry,
-  WritebackPayload,
 } from '@neat-evolution/core'
+import { createGenomeUpdate } from '@neat-evolution/core'
 import { describe, expect, test, vi } from 'vitest'
 
 import { EvaluationAccumulator } from '../src/EvaluationAccumulator.js'
@@ -39,24 +39,27 @@ function createHarness() {
     [0, 0, asGenome(first)],
     [0, 1, asGenome(second)],
   ]
-  const writeBackWeights = vi.fn()
-  const algorithm = { writeBackWeights } as unknown as AnyAlgorithm
+  const applyGenomeUpdate = vi.fn()
+  const algorithm = { applyGenomeUpdate } as unknown as AnyAlgorithm
   const telemetry = new WeakMap<
     AnyGenome,
     readonly EvaluationTelemetryRecord[]
   >()
   const accumulator = new EvaluationAccumulator(algorithm, entries, telemetry)
-  return { accumulator, entries, first, second, telemetry, writeBackWeights }
+  return { accumulator, entries, first, second, telemetry, applyGenomeUpdate }
 }
 
-const writeback = (key: number): WritebackPayload => ({
-  actions: [],
-  nodeBiasDeltas: [[key, key + 0.25]],
-})
+const writeback = (key: number) =>
+  createGenomeUpdate({
+    algorithm: 'test',
+    sourceRevision: 0,
+    structuralSignature: `structure:${key}`,
+    parameters: [],
+  })
 
 describe('EvaluationAccumulator', () => {
   test('commits writebacks once in population order after clone preflight', () => {
-    const { accumulator, entries, first, second, writeBackWeights } =
+    const { accumulator, entries, first, second, applyGenomeUpdate } =
       createHarness()
     accumulator.stage(
       [entries[1] as GenomeEntry],
@@ -70,7 +73,7 @@ describe('EvaluationAccumulator', () => {
     accumulator.commit()
 
     expect(
-      writeBackWeights.mock.calls.map(([genome]) => ({
+      applyGenomeUpdate.mock.calls.map(([genome]) => ({
         name: (genome as RecordingGenome).name,
         isClone: (genome as RecordingGenome).isClone,
       }))
@@ -81,14 +84,14 @@ describe('EvaluationAccumulator', () => {
       { name: 'second', isClone: false },
     ])
     expect(
-      writeBackWeights.mock.calls.filter(
+      applyGenomeUpdate.mock.calls.filter(
         ([genome]) => genome === first || genome === second
       )
     ).toHaveLength(2)
   })
 
   test('rejects ambiguous duplicate Lamarckian updates before mutation', () => {
-    const { accumulator, entries, writeBackWeights } = createHarness()
+    const { accumulator, entries, applyGenomeUpdate } = createHarness()
     const firstEntry = entries[0]
     if (firstEntry == null) throw new Error('Missing fixture entry')
     accumulator.stage([firstEntry], [{ fitness: 1, writeback: writeback(1) }])
@@ -97,18 +100,18 @@ describe('EvaluationAccumulator', () => {
       accumulator.stage([firstEntry], [{ fitness: 2, writeback: writeback(2) }])
     ).toThrow('cannot be merged safely')
     accumulator.abort()
-    expect(writeBackWeights).not.toHaveBeenCalled()
+    expect(applyGenomeUpdate).not.toHaveBeenCalled()
   })
 
   test('rejects a writeback for a genome outside the transaction', () => {
-    const { accumulator, writeBackWeights } = createHarness()
+    const { accumulator, applyGenomeUpdate } = createHarness()
     const outsider: GenomeEntry = [0, 2, asGenome(createGenome('outsider'))]
 
     expect(() =>
       accumulator.stage([outsider], [{ fitness: 3, writeback: writeback(3) }])
     ).toThrow('outside the evaluation transaction')
     accumulator.abort()
-    expect(writeBackWeights).not.toHaveBeenCalled()
+    expect(applyGenomeUpdate).not.toHaveBeenCalled()
   })
 
   test('publishes ordered telemetry only on commit and preserves it after abort', () => {
@@ -144,7 +147,7 @@ describe('EvaluationAccumulator', () => {
     ])
 
     const retry = new EvaluationAccumulator(
-      { writeBackWeights: vi.fn() } as unknown as AnyAlgorithm,
+      { applyGenomeUpdate: vi.fn() } as unknown as AnyAlgorithm,
       entries,
       telemetry
     )
@@ -156,9 +159,9 @@ describe('EvaluationAccumulator', () => {
   })
 
   test('a preflight failure prevents every inherited genome mutation', () => {
-    const { accumulator, entries, first, second, writeBackWeights } =
+    const { accumulator, entries, first, second, applyGenomeUpdate } =
       createHarness()
-    writeBackWeights.mockImplementation((genome: RecordingGenome) => {
+    applyGenomeUpdate.mockImplementation((genome: RecordingGenome) => {
       if (genome.isClone && genome.name === 'second') {
         throw new Error('invalid topology update')
       }
@@ -174,7 +177,7 @@ describe('EvaluationAccumulator', () => {
 
     expect(() => accumulator.commit()).toThrow('invalid topology update')
     expect(
-      writeBackWeights.mock.calls.some(
+      applyGenomeUpdate.mock.calls.some(
         ([genome]) => genome === first || genome === second
       )
     ).toBe(false)

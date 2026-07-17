@@ -1,5 +1,6 @@
 import {
   Activation,
+  directPhenotypeParameterOwnership,
   type OutputActivationGroup,
   type Phenotype,
   PhenotypeActionType,
@@ -35,6 +36,7 @@ function createPolicyPhenotype(factorSizes: readonly number[]): Phenotype {
     inputs: [0],
     outputs: Array.from({ length: outputCount }, (_, index) => index + 1),
     actions,
+    parameterOwnership: directPhenotypeParameterOwnership,
     outputActivationGroups,
     trainableBiases: false,
   }

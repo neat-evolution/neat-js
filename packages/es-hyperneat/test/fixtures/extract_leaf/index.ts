@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import {
   type Activation,
   defaultNEATConfigOptions,
+  directPhenotypeParameterOwnership,
   type InitConfig,
   NodeType,
   type Phenotype,
@@ -331,6 +332,7 @@ export const testCases: TestCase[] = rawTestCases.map(
       inputs: phenotype_data.inputs,
       outputs: phenotype_data.outputs,
       actions: createActions(phenotype_data.actions),
+      parameterOwnership: directPhenotypeParameterOwnership,
     }
     const genome = createCPPNGenome(cppn_genome)
     const factoryOptions = toCPPNFactoryOptions(cppn_genome)

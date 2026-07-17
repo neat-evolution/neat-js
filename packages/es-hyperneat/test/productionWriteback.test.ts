@@ -56,6 +56,24 @@ const createBackpropCandidate = () => {
 }
 
 describe('ES-HyperNEAT production writeback', () => {
+  test('rejects trainable construction without indirect ownership metadata', () => {
+    const candidate = createBackpropCandidate()
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      { ...candidate.genome.genomeOptions, enableBackprop: false },
+      { inputs: 4, outputs: 2 },
+      candidate.genome.toFactoryOptions()
+    )
+
+    expect(() => createTrainableExecutor(createPhenotype(genome))).toThrow(
+      /inference-only.*ownership/i
+    )
+    expect(genome.toFactoryOptions()).toEqual(
+      candidate.genome.toFactoryOptions()
+    )
+  })
+
   test('preserves adjacent output activation group boundaries', () => {
     const fixture = testCases[0]
     if (fixture == null) throw new Error('Expected an ES-HyperNEAT fixture')
@@ -114,11 +132,15 @@ describe('ES-HyperNEAT production writeback', () => {
     executor.backward(new Float64Array([1]), 0.1)
     const trainedOutput = executor.forward([0.5])[0] as number
     const payload = executor.getUpdatedActions()
+    const update = executor.getGenomeUpdate?.()
+    if (update == null)
+      throw new Error('Expected an ES-HyperNEAT genome update')
 
     expect(payload.actions).toHaveLength(originalCPPN.actions.length)
     expect(payload.actions).not.toEqual(originalCPPN.actions)
 
-    ESHyperNEATAlgorithm.writeBackWeights(genome, payload)
+    ESHyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    expect(genome.revision).toBe(1)
     const rebuiltPhenotype = createPhenotype(genome)
     const rebuiltCPPN = rebuiltPhenotype.coordinateMap?.cppnPhenotype
     const rebuiltOutput = createTrainableExecutor(rebuiltPhenotype).forward([
@@ -127,5 +149,58 @@ describe('ES-HyperNEAT production writeback', () => {
     expect(rebuiltCPPN?.actions).toEqual(payload.actions)
     expect(rebuiltPhenotype.actions).toHaveLength(phenotype.actions.length)
     expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
+  })
+
+  test('rolls back an ES proposal that crosses a discovery boundary', () => {
+    let verifiedBoundaryRollback = false
+
+    for (const { factoryOptions } of testCases) {
+      for (const learningRate of [1, 10, 100, 1000]) {
+        const genome = createGenome(
+          createConfig({ neat: defaultNEATConfigOptions }),
+          createState(),
+          {
+            ...defaultESHyperNEATGenomeOptions,
+            initConfig: { inputs: 1, outputs: 1 },
+            hiddenActivation: Activation.Linear,
+            outputActivation: Activation.Linear,
+            enableBackprop: true,
+            cppnLearningRate: learningRate,
+          },
+          { inputs: 4, outputs: 2 },
+          factoryOptions
+        )
+        const phenotype = createPhenotype(genome)
+        if (phenotype.actions.length === 0 || phenotype.outputs.length === 0) {
+          continue
+        }
+        const executor = createTrainableExecutor(phenotype)
+        const genomeBefore = genome.toFactoryOptions()
+        const updateBefore = executor.getGenomeUpdate?.()
+        const outputBefore = executor.forward([0.5])
+
+        try {
+          executor.backward(new Float64Array([1]), learningRate)
+        } catch (error) {
+          if (
+            !(error instanceof Error) ||
+            !/changed substrate topology/.test(error.message)
+          ) {
+            throw error
+          }
+          expect(executor.getGenomeUpdate?.()).toEqual(updateBefore)
+          expect(executor.forward([0.5])).toEqual(outputBefore)
+          expect(genome.toFactoryOptions()).toEqual(genomeBefore)
+          expect(Array.from(executor.getWeightGradients())).toEqual(
+            Array.from(new Float64Array(executor.getWeightGradients().length))
+          )
+          verifiedBoundaryRollback = true
+          break
+        }
+      }
+      if (verifiedBoundaryRollback) break
+    }
+
+    expect(verifiedBoundaryRollback).toBe(true)
   })
 })

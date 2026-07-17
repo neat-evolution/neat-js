@@ -4,14 +4,14 @@ import type {
   EvaluationResult,
   EvaluationTelemetryRecord,
   GenomeEntry,
-  WritebackPayload,
+  GenomeUpdate,
 } from '@neat-evolution/core'
 import type { AnyAlgorithm } from './types.js'
 
 export class EvaluationAccumulator {
   private readonly algorithm: AnyAlgorithm
   private readonly entryOrder: Map<AnyGenome, number>
-  private readonly pendingWritebacks = new Map<AnyGenome, WritebackPayload>()
+  private readonly pendingWritebacks = new Map<AnyGenome, GenomeUpdate>()
   private readonly pendingTelemetry = new Map<
     AnyGenome,
     EvaluationTelemetryRecord[]
@@ -124,10 +124,10 @@ export class EvaluationAccumulator {
     // Validate every algorithm-specific writeback against an isolated clone
     // before mutating any inherited genome.
     for (const [genome, payload] of writebacks) {
-      this.algorithm.writeBackWeights(genome.clone(), payload)
+      this.algorithm.applyGenomeUpdate(genome.clone(), payload)
     }
     for (const [genome, payload] of writebacks) {
-      this.algorithm.writeBackWeights(genome, payload)
+      this.algorithm.applyGenomeUpdate(genome, payload)
     }
     for (const [genome, records] of this.pendingTelemetry) {
       this.committedTelemetry.set(genome, Object.freeze([...records]))

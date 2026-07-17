@@ -20,6 +20,7 @@ export interface Genome<Ctx extends AlgorithmContext = AlgorithmContext> {
   readonly state: StateTypeOf<Ctx>
   readonly genomeOptions: GenomeOptionsOf<Ctx>
   readonly initConfig: InitConfig
+  readonly revision: number
   readonly inputs: Map<NodeKey, NodeTypeOf<Ctx>>
   readonly hiddenNodes: Map<NodeKey, NodeTypeOf<Ctx>>
   readonly outputs: Map<NodeKey, NodeTypeOf<Ctx>>
@@ -33,6 +34,10 @@ export interface Genome<Ctx extends AlgorithmContext = AlgorithmContext> {
     rng: RNG
   ) => GenomeTypeOf<Ctx>
   mutate: (rng: RNG) => Promise<void>
+  commitUpdateRevision: (
+    sourceRevision: number,
+    successorRevision: number
+  ) => void
   distance: (other: GenomeTypeOf<Ctx>) => number
   insertLink: (link: LinkTypeOf<Ctx>, isSafe?: boolean) => void
   toJSON: () => GenomeDataOf<Ctx>

@@ -1,9 +1,11 @@
 import {
+  directGenomeParameterOwnership,
   isActionEdge,
   isActionNode,
   type NodeKey,
   NodeType,
   nodeKeyToType,
+  type ParameterId,
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
@@ -62,10 +64,16 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   const actions: PhenotypeAction[] = new Array(order.length)
+  const parameterIds: ParameterId[] = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
     if (isActionEdge(action)) {
       const [from, to, weight] = action
+      parameterIds[i] = {
+        kind: 'link-weight',
+        fromNodeKey: from,
+        toNodeKey: to,
+      }
       actions[i] = [
         PhenotypeActionType.Link,
         nodeMapping.get(from) as number,
@@ -74,6 +82,7 @@ export const createPhenotype: PhenotypeFactory<
       ]
     } else {
       const [node] = action
+      parameterIds[i] = { kind: 'node-bias', nodeKey: node }
       const phenotypeNode = genome.getNodeByKey(node) as CPPNNode
       actions[i] = [
         PhenotypeActionType.Activation,
@@ -89,5 +98,10 @@ export const createPhenotype: PhenotypeFactory<
     inputs,
     outputs,
     actions,
+    parameterOwnership: directGenomeParameterOwnership(
+      '@neat-evolution/cppn',
+      genome.revision,
+      parameterIds
+    ),
   }
 }

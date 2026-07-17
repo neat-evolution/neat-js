@@ -1,5 +1,7 @@
 import {
   Activation,
+  createDirectGenomeUpdate,
+  ownedGradientsFromActions,
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
@@ -18,8 +20,10 @@ import {
   type ActivationFunction,
   toActivationFunction,
 } from '../../toActivationFunction.js'
-
-import type { TrainableExecutor } from './TrainableExecutor.js'
+import type {
+  TrainableExecutor,
+  TrainableParameterSnapshot,
+} from './TrainableExecutor.js'
 import type { ActivationDerivative } from './toActivationDerivative.js'
 import { toActivationDerivative } from './toActivationDerivative.js'
 
@@ -29,6 +33,21 @@ const ACTIVATION_ACTION = 1
 export function createTrainableExecutor(
   phenotype: Phenotype
 ): TrainableExecutor {
+  if (phenotype.parameterOwnership.kind === 'inference-only') {
+    throw new Error(
+      `Cannot create a trainable executor for an inference-only phenotype without parameter ownership: ${phenotype.parameterOwnership.reason}`
+    )
+  }
+  if (
+    phenotype.parameterOwnership.kind === 'indirect' &&
+    (phenotype.synchronizeBackward == null ||
+      phenotype.transformWriteback == null)
+  ) {
+    throw new Error(
+      'Indirect parameter ownership requires backward synchronization and writeback transformation'
+    )
+  }
+
   const nodeCount = phenotype.length
   const outputsCount = phenotype.outputs.length
   const inputsCount = phenotype.inputs.length
@@ -374,9 +393,14 @@ export function createTrainableExecutor(
   /** Apply accumulated gradients to weights/biases and zero the accumulator. */
   const applyGradients = (learningRate: number): void => {
     if (phenotype.synchronizeBackward != null) {
-      applySynchronizedActions(
-        phenotype.synchronizeBackward(weightGradients, learningRate)
-      )
+      try {
+        applySynchronizedActions(
+          phenotype.synchronizeBackward(weightGradients, learningRate)
+        )
+      } catch (error) {
+        weightGradients.fill(0)
+        throw error
+      }
     } else {
       for (let i = 0; i < actionCount; i++) {
         const grad = weightGradients[i] as number
@@ -412,9 +436,14 @@ export function createTrainableExecutor(
     computeGradients(outputErrors)
 
     if (phenotype.synchronizeBackward != null) {
-      applySynchronizedActions(
-        phenotype.synchronizeBackward(weightGradients, learningRate)
-      )
+      try {
+        applySynchronizedActions(
+          phenotype.synchronizeBackward(weightGradients, learningRate)
+        )
+      } catch (error) {
+        weightGradients.fill(0)
+        throw error
+      }
     } else {
       for (let i = 0; i < actionCount; i++) {
         const grad = weightGradients[i] as number
@@ -470,6 +499,83 @@ export function createTrainableExecutor(
 
   const getWeightGradients = (): Float64Array => weightGradients
 
+  const getOwnedGradients = () => {
+    if (phenotype.parameterOwnership.kind !== 'direct') {
+      throw new Error(
+        'Indirect substrate gradients must be reduced by their ownership adapter'
+      )
+    }
+    return ownedGradientsFromActions(
+      phenotype.actions,
+      weightGradients,
+      phenotype.parameterOwnership.ownerId,
+      phenotype.parameterOwnership.parameterIds
+    )
+  }
+
+  const directOwnership =
+    phenotype.parameterOwnership.kind === 'direct'
+      ? phenotype.parameterOwnership
+      : undefined
+  const indirectOwnership =
+    phenotype.parameterOwnership.kind === 'indirect'
+      ? phenotype.parameterOwnership
+      : undefined
+  const updateSource = directOwnership?.updateSource
+  const getGenomeUpdate =
+    indirectOwnership?.createGenomeUpdate != null
+      ? indirectOwnership.createGenomeUpdate
+      : updateSource != null && directOwnership != null
+        ? () =>
+            createDirectGenomeUpdate(
+              {
+                length: phenotype.length,
+                inputs: phenotype.inputs,
+                outputs: phenotype.outputs,
+                actions: getRawUpdatedActions(),
+              },
+              updateSource.algorithm,
+              updateSource.revision,
+              directOwnership.ownerId,
+              directOwnership.parameterIds
+            )
+        : indirectOwnership?.updateSource != null &&
+            phenotype.coordinateMap?.cppnPhenotype != null
+          ? () => {
+              const cppnPhenotype = phenotype.coordinateMap?.cppnPhenotype
+              if (cppnPhenotype == null) {
+                throw new Error(
+                  'Indirect genome update requires a CPPN phenotype'
+                )
+              }
+              const cppnOwnership = cppnPhenotype.parameterOwnership
+              if (cppnOwnership.kind !== 'direct') {
+                throw new Error(
+                  'Indirect CPPN must expose direct parameter IDs'
+                )
+              }
+              const payload = getUpdatedActions()
+              const source = indirectOwnership.updateSource
+              if (source == null) {
+                throw new Error(
+                  'Indirect genome update requires a source revision'
+                )
+              }
+              return createDirectGenomeUpdate(
+                {
+                  length: cppnPhenotype.length,
+                  inputs: cppnPhenotype.inputs,
+                  outputs: cppnPhenotype.outputs,
+                  actions: payload.actions,
+                },
+                source.algorithm,
+                source.revision,
+                { kind: 'root-cppn' },
+                cppnOwnership.parameterIds
+              )
+            }
+          : undefined
+
   const forwardBatch = (batch: BatchInputs): BatchOutputs => {
     return batch.map((input) => forward(input))
   }
@@ -479,6 +585,25 @@ export function createTrainableExecutor(
       Float64Array.from(actionWeights),
       Float64Array.from(actionBiases)
     )
+
+  const createParameterSnapshot = (): TrainableParameterSnapshot => ({
+    weights: Float64Array.from(actionWeights),
+    biases: Float64Array.from(actionBiases),
+  })
+
+  const restoreParameterSnapshot = (
+    snapshot: TrainableParameterSnapshot
+  ): void => {
+    if (
+      snapshot.weights.length !== actionWeights.length ||
+      snapshot.biases.length !== actionBiases.length
+    ) {
+      throw new Error('Trainable parameter snapshot shape does not match')
+    }
+    actionWeights.set(snapshot.weights)
+    actionBiases.set(snapshot.biases)
+    weightGradients.fill(0)
+  }
 
   return {
     forward,
@@ -490,6 +615,10 @@ export function createTrainableExecutor(
     zeroGradients,
     getUpdatedActions,
     getWeightGradients,
+    getOwnedGradients,
+    ...(getGenomeUpdate == null ? {} : { getGenomeUpdate }),
     createSnapshot,
+    createParameterSnapshot,
+    restoreParameterSnapshot,
   }
 }

@@ -9,7 +9,10 @@ import { createPhenotype } from './createPhenotype.js'
 import { createState } from './createState.js'
 import type { NEATContext } from './NEATContext.js'
 import { defaultNEATGenomeOptions } from './NEATGenomeOptions.js'
-import { writeBackWeights as writeNEATWeights } from './writeBackWeights.js'
+import {
+  applyGenomeUpdate,
+  writeBackWeights as writeNEATWeights,
+} from './writeBackWeights.js'
 
 export const NEATAlgorithm: Algorithm<NEATContext> &
   PopulationCreator<NEATContext> = {
@@ -25,6 +28,7 @@ export const NEATAlgorithm: Algorithm<NEATContext> &
   writeBackWeights(genome, payload) {
     writeNEATWeights(genome, payload.actions)
   },
+  applyGenomeUpdate,
 
   createPopulation(
     createReproducer,

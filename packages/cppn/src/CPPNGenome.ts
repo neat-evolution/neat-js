@@ -167,9 +167,7 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
     }
   }
 
-  override async mutate(rng: RNG): Promise<void> {
-    await super.mutate(rng)
-
+  protected override async mutateAdditional(rng: RNG): Promise<void> {
     if (rng.gen() < this.genomeOptions.mutateHiddenActivationProbability) {
       this.mutateNodeActivation(
         this.hiddenNodes as Map<NodeKey, CPPNNode>,
@@ -242,10 +240,12 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
       links[i++] = [link.from, link.to, link.weight, link.innovation]
     }
 
-    return {
+    const result: CPPNGenomeFactoryOptions = {
       hiddenNodes,
       outputs,
       links,
     }
+    if (this.revision !== 0) result.revision = this.revision
+    return result
   }
 }

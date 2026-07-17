@@ -1,8 +1,8 @@
 import {
   Activation,
   type AnyGenome,
+  type GenomeUpdate,
   toFitnessData,
-  type WritebackPayload,
 } from '@neat-evolution/core'
 import type { EvaluationStrategy } from '@neat-evolution/evaluation-strategy'
 import { LocalEvaluator } from '@neat-evolution/evaluator'
@@ -87,9 +87,9 @@ function createTrackedAlgorithm(
   const writebackTargets: AnyGenome[] = []
   const algorithm = {
     ...definition.algorithm,
-    writeBackWeights(genome: AnyGenome, payload: WritebackPayload) {
+    applyGenomeUpdate(genome: AnyGenome, update: GenomeUpdate) {
       writebackTargets.push(genome)
-      definition.algorithm.writeBackWeights(genome as never, payload)
+      definition.algorithm.applyGenomeUpdate(genome as never, update)
     },
   }
   return { algorithm, writebackTargets }

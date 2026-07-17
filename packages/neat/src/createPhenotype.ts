@@ -1,9 +1,11 @@
 import {
+  directGenomeParameterOwnership,
   isActionEdge,
   isActionNode,
   type NodeKey,
   NodeType,
   nodeKeyToType,
+  type ParameterId,
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
@@ -54,10 +56,16 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
   const hiddenActivation = genome.genomeOptions.hiddenActivation
   const outputActivationSpec = genome.genomeOptions.outputActivation
   const actions: PhenotypeAction[] = new Array(order.length)
+  const parameterIds: ParameterId[] = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
     if (isActionEdge(action)) {
       const [from, to, weight] = action
+      parameterIds[i] = {
+        kind: 'link-weight',
+        fromNodeKey: from,
+        toNodeKey: to,
+      }
       actions[i] = [
         PhenotypeActionType.Link,
         nodeMapping.get(from) as number,
@@ -66,6 +74,7 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
       ]
     } else {
       const [nodeKey] = action
+      parameterIds[i] = { kind: 'node-bias', nodeKey }
       const genomeNode = genome.getNodeByKey(nodeKey)
       const nodeBias = genomeNode !== undefined ? genomeNode.bias : 0
       const outputIndex = outputIndexByNode.get(nodeKey)
@@ -85,6 +94,11 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
     inputs,
     outputs,
     actions,
+    parameterOwnership: directGenomeParameterOwnership(
+      '@neat-evolution/neat',
+      genome.revision,
+      parameterIds
+    ),
     ...(typeof outputActivationSpec === 'string'
       ? {}
       : {

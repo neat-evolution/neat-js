@@ -45,6 +45,7 @@ function createMockTrainableExecutor(): RecordingTrainableExecutor {
     getUpdatedActions() {
       return { actions: [] }
     },
+    getOwnedGradients: () => [],
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -97,6 +98,7 @@ function createMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
     getUpdatedActions() {
       return { actions: [] }
     },
+    getOwnedGradients: () => [],
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -155,6 +157,7 @@ function createChangingMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
     getUpdatedActions() {
       return { actions: [] }
     },
+    getOwnedGradients: () => [],
     getWeightGradients() {
       return new Float64Array(0)
     },

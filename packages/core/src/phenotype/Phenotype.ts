@@ -2,12 +2,15 @@ import type { OutputActivationGroup } from '../OutputActivation.js'
 import type { WritebackPayload } from '../WritebackPayload.js'
 import type { PhenotypeAction } from './PhenotypeAction.js'
 import type { PhenotypeCoordinateMap } from './PhenotypeCoordinateMap.js'
+import type { PhenotypeParameterOwnership } from './PhenotypeParameterOwnership.js'
 
 export interface Phenotype {
   length: number
   inputs: number[]
   outputs: number[]
   actions: PhenotypeAction[]
+  /** Explicitly declares who owns every mutable executable parameter. */
+  parameterOwnership: PhenotypeParameterOwnership
 
   /**
    * Consecutive output groups from the genome configuration. This preserves

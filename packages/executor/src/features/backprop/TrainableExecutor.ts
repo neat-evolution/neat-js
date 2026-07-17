@@ -1,4 +1,8 @@
-import type { WritebackPayload } from '@neat-evolution/core'
+import type {
+  GenomeUpdate,
+  OwnedGradient,
+  WritebackPayload,
+} from '@neat-evolution/core'
 import type { StaticExecutor } from '../../Executor.js'
 
 export interface TrainableExecutor extends StaticExecutor {
@@ -6,7 +10,15 @@ export interface TrainableExecutor extends StaticExecutor {
   backward(outputErrors: Float64Array, learningRate: number): void
   getUpdatedActions(): WritebackPayload
   getWeightGradients(): Float64Array
+  /** Stable direct-owner gradients. Indirect adapters expose owner gradients separately. */
+  getOwnedGradients(): OwnedGradient[]
+  /** Versioned inheritable update for a genome-backed direct phenotype. */
+  getGenomeUpdate?(): GenomeUpdate
   createSnapshot(): StaticExecutor
+  /** Internal transaction support for generator-owned executors. */
+  createParameterSnapshot?(): TrainableParameterSnapshot
+  /** Internal transaction support for generator-owned executors. */
+  restoreParameterSnapshot?(snapshot: TrainableParameterSnapshot): void
 
   /**
    * Run the forward pass to populate internal state without allocating an output.
@@ -33,4 +45,9 @@ export interface TrainableExecutor extends StaticExecutor {
 
   /** Zero the gradient accumulator without applying. */
   zeroGradients(): void
+}
+
+export interface TrainableParameterSnapshot {
+  weights: Float64Array
+  biases: Float64Array
 }

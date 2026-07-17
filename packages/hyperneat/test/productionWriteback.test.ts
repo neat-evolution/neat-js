@@ -96,6 +96,22 @@ const createSynchronizationGenome = (cppnLearningRate = 0.1) => {
 }
 
 describe('HyperNEAT production writeback', () => {
+  test('rejects trainable construction without indirect ownership metadata', () => {
+    const source = createBackpropGenome()
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      { ...source.genomeOptions, enableBackprop: false },
+      { inputs: 4, outputs: 2 },
+      source.toFactoryOptions()
+    )
+
+    expect(() => createTrainableExecutor(createPhenotype(genome))).toThrow(
+      /inference-only.*ownership/i
+    )
+    expect(genome.toFactoryOptions()).toEqual(source.toFactoryOptions())
+  })
+
   test('preserves and executes adjacent output activation groups', () => {
     const outputActivation = [
       [2, Activation.Softmax],
@@ -171,11 +187,17 @@ describe('HyperNEAT production writeback', () => {
     executor.forward([1])
     executor.backward(new Float64Array([1]), 0.1)
     const payload = executor.getUpdatedActions()
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a HyperNEAT genome update')
 
     expect(payload.actions).toHaveLength(originalCPPN.actions.length)
     expect(payload.actions).not.toEqual(originalCPPN.actions)
+    expect(
+      update.parameters.every(({ ownerId }) => ownerId.kind === 'root-cppn')
+    ).toBe(true)
 
-    HyperNEATAlgorithm.writeBackWeights(genome, payload)
+    HyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    expect(genome.revision).toBe(1)
     const rebuiltCPPN = createPhenotype(genome).coordinateMap?.cppnPhenotype
     expect(rebuiltCPPN?.actions).toEqual(payload.actions)
   })
@@ -190,7 +212,9 @@ describe('HyperNEAT production writeback', () => {
     executor.backward(new Float64Array([1]), 0.1)
     const trainedOutput = executor.forward(probe)[0] as number
 
-    HyperNEATAlgorithm.writeBackWeights(genome, executor.getUpdatedActions())
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a HyperNEAT genome update')
+    HyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
     const rebuiltOutput = createTrainableExecutor(
       createPhenotype(genome)
     ).forward(probe)[0] as number
@@ -201,12 +225,18 @@ describe('HyperNEAT production writeback', () => {
   test('rejects a writeback when CPPN training crosses an expression boundary', () => {
     const genome = createSynchronizationGenome(0.525)
     const executor = createTrainableExecutor(createPhenotype(genome))
+    const genomeBefore = genome.toFactoryOptions()
+    const updateBefore = executor.getUpdatedActions()
+    const outputBefore = executor.forward([1, 0])
 
-    executor.forward([1, 0])
-    executor.backward(new Float64Array([1]), 0.1)
-
-    expect(() => executor.getUpdatedActions()).toThrow(
+    expect(() => executor.backward(new Float64Array([1]), 0.1)).toThrow(
       /changed substrate topology/
+    )
+    expect(executor.getUpdatedActions()).toEqual(updateBefore)
+    expect(executor.forward([1, 0])).toEqual(outputBefore)
+    expect(genome.toFactoryOptions()).toEqual(genomeBefore)
+    expect(Array.from(executor.getWeightGradients())).toEqual(
+      Array.from(new Float64Array(executor.getWeightGradients().length))
     )
   })
 })

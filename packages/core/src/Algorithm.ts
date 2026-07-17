@@ -1,6 +1,7 @@
 import type { ConfigFactory } from './config/ConfigFactory.js'
 import type { AlgorithmContext } from './contexts/AlgorithmContext.js'
 import type { GenomeOptionsOf, GenomeTypeOf } from './contexts/helpers.js'
+import type { GenomeUpdate } from './GenomeUpdate.js'
 import type { GenomeFactory } from './genome/GenomeFactory.js'
 import type { PhenotypeFactory } from './phenotype/PhenotypeFactory.js'
 import type { StateFactory } from './state/StateFactory.js'
@@ -37,4 +38,7 @@ export interface Algorithm<Ctx extends AlgorithmContext> {
     genome: GenomeTypeOf<Ctx>,
     payload: WritebackPayload
   ) => void
+
+  /** Apply one revisioned, stable-keyed inheritable update atomically. */
+  applyGenomeUpdate(genome: GenomeTypeOf<Ctx>, update: GenomeUpdate): void
 }

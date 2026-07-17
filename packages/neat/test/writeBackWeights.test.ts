@@ -60,6 +60,41 @@ describe('NEATAlgorithm.writeBackWeights', () => {
     }
   })
 
+  test('applies direct stable-key updates exactly once', async () => {
+    const genome = await createGenomeWithLinks()
+    const executor = createTrainableExecutor(createPhenotype(genome))
+    executor.forward([0.5, -0.25])
+    executor.backward(new Float64Array([1]), 0.1)
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a direct genome update')
+    const before = genome.toFactoryOptions()
+
+    expect(structuredClone(update)).toEqual(update)
+    NEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    expect(genome.revision).toBe(1)
+    expect(genome.toFactoryOptions()).not.toEqual(before)
+
+    const committed = genome.toFactoryOptions()
+    expect(() => NEATAlgorithm.applyGenomeUpdate?.(genome, update)).toThrow(
+      /Stale genome update/
+    )
+    expect(genome.toFactoryOptions()).toEqual(committed)
+  })
+
+  test('exposes direct gradients by stable gene identity', async () => {
+    const genome = await createGenomeWithLinks()
+    const executor = createTrainableExecutor(createPhenotype(genome))
+    executor.forward([0.5, -0.25])
+    executor.accumulateBackward(new Float64Array([1]))
+
+    const gradients = executor.getOwnedGradients()
+    expect(gradients).toHaveLength(createPhenotype(genome).actions.length)
+    expect(
+      gradients.every(({ ownerId }) => ownerId.kind === 'direct-genome')
+    ).toBe(true)
+    expect(structuredClone(gradients)).toEqual(gradients)
+  })
+
   test('updates link weights in the genome', async () => {
     const genome = await createGenomeWithLinks()
     const phenotype = createPhenotype(genome)

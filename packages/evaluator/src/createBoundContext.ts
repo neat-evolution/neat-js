@@ -143,7 +143,13 @@ export function createBoundContext(
           scheduledWritebacks.has(executor) &&
           isTrainableExecutor(executor)
         ) {
-          outcome.writeback = executor.getUpdatedActions()
+          const update = executor.getGenomeUpdate?.()
+          if (update == null) {
+            throw new Error(
+              'Scheduled Lamarckian writeback requires a genome-backed trainable executor'
+            )
+          }
+          outcome.writeback = update
         }
         const telemetry = telemetryByExecutor.get(executor)
         if (telemetry != null) {

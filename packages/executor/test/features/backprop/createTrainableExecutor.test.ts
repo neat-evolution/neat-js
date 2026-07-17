@@ -1,5 +1,6 @@
 import {
   Activation,
+  directPhenotypeParameterOwnership,
   type OutputActivationGroup,
   type Phenotype,
   PhenotypeActionType,
@@ -75,6 +76,7 @@ function makePhenotype(config: {
     inputs: inputNodes,
     outputs: outputNodes,
     actions,
+    parameterOwnership: directPhenotypeParameterOwnership,
   }
 }
 
@@ -312,6 +314,7 @@ describe('createTrainableExecutor', () => {
         length: 2,
         inputs: [0],
         outputs: [1],
+        parameterOwnership: directPhenotypeParameterOwnership,
         actions: [
           [PhenotypeActionType.Activation, 0, 0.5, Activation.Linear],
           [PhenotypeActionType.Link, 0, 1, 1],

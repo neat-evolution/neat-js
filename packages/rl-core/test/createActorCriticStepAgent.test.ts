@@ -40,6 +40,7 @@ function createMockTrainableExecutor(): TrainableExecutor & {
     getUpdatedActions() {
       return { actions: [] }
     },
+    getOwnedGradients: () => [],
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -158,6 +159,7 @@ describe('createActorCriticStepAgent', () => {
       getUpdatedActions() {
         return { actions: [] }
       },
+      getOwnedGradients: () => [],
       getWeightGradients() {
         return new Float64Array(0)
       },

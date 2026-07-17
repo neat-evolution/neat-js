@@ -1,11 +1,12 @@
 import {
   Activation,
   type AnyGenome,
+  directGenomeParameterOwnership,
   type GenomeEntry,
+  type GenomeUpdate,
   type Phenotype,
   PhenotypeActionType,
   toFitnessData,
-  type WritebackPayload,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
 import type { EvaluationStrategy } from '@neat-evolution/evaluation-strategy'
@@ -40,6 +41,10 @@ const phenotype: Phenotype = {
   length: 2,
   inputs: [0],
   outputs: [1],
+  parameterOwnership: directGenomeParameterOwnership('test', 0, [
+    { kind: 'link-weight', fromNodeKey: 0, toNodeKey: 1 },
+    { kind: 'node-bias', nodeKey: 1 },
+  ]),
   actions: [
     [PhenotypeActionType.Link, 0, 1, 0.5],
     [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
@@ -50,7 +55,7 @@ function createAlgorithm() {
   const applied: string[] = []
   const algorithm = {
     createPhenotype: () => phenotype,
-    writeBackWeights(genome: TestGenome, _payload: WritebackPayload) {
+    applyGenomeUpdate(genome: TestGenome, _update: GenomeUpdate) {
       genome.applied++
       applied.push(genome.name)
     },

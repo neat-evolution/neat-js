@@ -1,5 +1,6 @@
 import {
   Activation,
+  directPhenotypeParameterOwnership,
   isPhenotypeActivationAction,
   isPhenotypeLinkAction,
   type Phenotype,
@@ -104,6 +105,7 @@ const createDifferentialCase = (seed: number): DifferentialCase => {
       inputs: [0, 1],
       outputs: [4, 5],
       actions,
+      parameterOwnership: directPhenotypeParameterOwnership,
       trainableBiases: true,
     },
     input: [randomRange(random, -0.75, 0.75), randomRange(random, -0.75, 0.75)],

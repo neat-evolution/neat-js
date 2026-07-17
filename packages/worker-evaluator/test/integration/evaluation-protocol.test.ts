@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import type { GenomeFactoryOptions } from '@neat-evolution/core'
+import {
+  createGenomeUpdate,
+  type GenomeFactoryOptions,
+} from '@neat-evolution/core'
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -24,6 +27,20 @@ const stubGenomeFactoryOptions = {
   genomeData: { nodes: [], links: [] },
 } as unknown as GenomeFactoryOptions
 
+const createWriteback = (id: number) =>
+  createGenomeUpdate({
+    algorithm: 'test',
+    sourceRevision: 0,
+    structuralSignature: `test:${id}`,
+    parameters: [
+      {
+        ownerId: { kind: 'ephemeral-model', id: String(id) },
+        parameterId: { kind: 'owner-scalar', name: 'bias' },
+        value: id + 0.5,
+      },
+    ],
+  })
+
 function createExecutor(id: number): TrainableExecutor {
   return {
     forward: () => new Float64Array(0),
@@ -37,8 +54,10 @@ function createExecutor(id: number): TrainableExecutor {
       return this
     },
     getUpdatedActions() {
-      return { actions: [], nodeBiasDeltas: [[id, id + 0.5]] }
+      return { actions: [] }
     },
+    getGenomeUpdate: () => createWriteback(id),
+    getOwnedGradients: () => [],
   }
 }
 
@@ -120,12 +139,12 @@ describe('worker evaluation protocol', () => {
     expect(result.outcomes).toEqual([
       {
         fitness: 5,
-        writeback: { actions: [], nodeBiasDeltas: [[0, 0.5]] },
+        writeback: createWriteback(0),
         telemetry: { participant: 0 },
       },
       {
         fitness: 9,
-        writeback: { actions: [], nodeBiasDeltas: [[1, 1.5]] },
+        writeback: createWriteback(1),
         telemetry: { participant: 1 },
       },
     ])
@@ -169,8 +188,8 @@ describe('worker evaluation protocol', () => {
       seeds.map((seed) => createRNG(seed).gen())
     )
     expect(result.outcomes.map(({ writeback }) => writeback)).toEqual([
-      { actions: [], nodeBiasDeltas: [[0, 0.5]] },
-      { actions: [], nodeBiasDeltas: [[1, 1.5]] },
+      createWriteback(0),
+      createWriteback(1),
     ])
   })
 

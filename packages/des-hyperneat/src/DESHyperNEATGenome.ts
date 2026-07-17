@@ -190,9 +190,7 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     }
   }
 
-  override async mutate(rng: RNG): Promise<void> {
-    await super.mutate(rng)
-
+  protected override async mutateAdditional(rng: RNG): Promise<void> {
     const nodeMutProb =
       3.0 /
       Math.max(1, this.hiddenNodes.size + this.inputs.size + this.outputs.size)
@@ -315,11 +313,13 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
       ]
     }
 
-    return {
+    const result: DESHyperNEATGenomeFactoryOptions = {
       inputs,
       hiddenNodes,
       outputs,
       links,
     }
+    if (this.revision !== 0) result.revision = this.revision
+    return result
   }
 }
