@@ -13,13 +13,13 @@ import {
   type NEATGenome,
   type NEATGenomeOptions,
 } from '@neat-evolution/neat'
+import type { PPOStepAgentConfig } from '@neat-evolution/rl-core'
 import type {
   A2CStepAgentConfig,
   ActorCriticStepAgentConfig,
   DeepQLearningStepAgentConfig,
-  PPOStepAgentConfig,
   QLearningStepAgentConfig,
-} from '@neat-evolution/rl-core'
+} from '@neat-evolution/rl-core/experimental'
 import { createRNG } from '@neat-evolution/utils'
 import { StepControlEnvironment } from '../step-control/StepControlEnvironment.js'
 import { StepBanditEnvironment } from './StepBanditEnvironment.js'
@@ -28,7 +28,7 @@ type StepAlgorithm =
   | 'actor-critic'
   | 'n-step-actor-critic'
   | 'q-learning'
-  | 'dql'
+  | 'dqn'
   | 'a2c'
   | 'ppo'
 
@@ -74,7 +74,7 @@ function parseArgs(argv: string[]) {
         next === 'actor-critic' ||
         next === 'n-step-actor-critic' ||
         next === 'q-learning' ||
-        next === 'dql' ||
+        next === 'dqn' ||
         next === 'a2c' ||
         next === 'ppo'
       ) {
@@ -137,7 +137,7 @@ const qlConfig: QLearningStepAgentConfig = {
   },
 }
 
-const dqlConfig: DeepQLearningStepAgentConfig = {
+const dqnConfig: DeepQLearningStepAgentConfig = {
   learningRate: args.learningRate,
   actionCount,
   discountFactor,
@@ -171,9 +171,9 @@ const a2cConfig: A2CStepAgentConfig = {
 
 const ppoConfig: PPOStepAgentConfig = {
   optimizer: { kind: 'sgd', learningRate: args.learningRate },
-  actionCount,
+  policy: { kind: 'categorical', categories: actionCount },
   discountFactor,
-  clipEpsilon: 0.2,
+  clipRange: 0.2,
   entropyCoefficient: args.entropyCoefficient,
   gaeLambda: 0.95,
   normalizeAdvantages: true,
@@ -186,11 +186,11 @@ const ppoConfig: PPOStepAgentConfig = {
 }
 
 const stepPluginPathname: string = {
-  'actor-critic': '@neat-evolution/rl-core/actor-critic',
-  'n-step-actor-critic': '@neat-evolution/rl-core/actor-critic',
-  'q-learning': '@neat-evolution/rl-core/q-learning',
-  dql: '@neat-evolution/rl-core/dql',
-  a2c: '@neat-evolution/rl-core/a2c',
+  'actor-critic': '@neat-evolution/rl-core/experimental/actor-critic',
+  'n-step-actor-critic': '@neat-evolution/rl-core/experimental/actor-critic',
+  'q-learning': '@neat-evolution/rl-core/experimental/q-learning',
+  dqn: '@neat-evolution/rl-core/experimental/dqn',
+  a2c: '@neat-evolution/rl-core/experimental/a2c',
   ppo: '@neat-evolution/rl-core/ppo',
 }[args.algorithm]
 
@@ -203,13 +203,13 @@ const stepConfig:
   'actor-critic': acConfig,
   'n-step-actor-critic': acConfig,
   'q-learning': qlConfig,
-  dql: dqlConfig,
+  dqn: dqnConfig,
   a2c: a2cConfig,
   ppo: ppoConfig,
 }[args.algorithm]
 
 const outputCount =
-  args.algorithm === 'q-learning' || args.algorithm === 'dql'
+  args.algorithm === 'q-learning' || args.algorithm === 'dqn'
     ? actionCount
     : actionCount + 1
 
@@ -227,7 +227,7 @@ const learner: LearnerConfig = {
 }
 
 const outputActivation: NEATGenomeOptions['outputActivation'] =
-  args.algorithm === 'q-learning' || args.algorithm === 'dql'
+  args.algorithm === 'q-learning' || args.algorithm === 'dqn'
     ? Activation.Linear
     : [
         [actionCount, Activation.Softmax],
