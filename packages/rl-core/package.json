@@ -45,6 +45,11 @@
       "types": "./dist/types/features/actor-critic/ppo-plugin.d.ts",
       "import": "./dist/esm/features/actor-critic/ppo-plugin.js",
       "require": "./dist/cjs/features/actor-critic/ppo-plugin.js"
+    },
+    "./behavior-cloning": {
+      "types": "./dist/types/features/behavior-cloning/plugin.d.ts",
+      "import": "./dist/esm/features/behavior-cloning/plugin.js",
+      "require": "./dist/cjs/features/behavior-cloning/plugin.js"
     }
   },
   "files": [

@@ -26,6 +26,8 @@ Factory functions that create step agents from an `Executor` (or `TrainableExecu
 - `createActorCriticStepAgent` — experimental one-step TD actor-critic
 - `createA2CStepAgent` — experimental n-step advantage actor-critic
 - `createPPOStepAgent` — clipped surrogate objective with trajectory batches
+- `createBehaviorCloningStepAgent` — online supervised control from explicit
+  integer teacher actions
 - `createQLearningStepAgent` — experimental tabular TD Q-learning
 - `createDeepQLearningStepAgent` — experimental neural network Q-function with replay buffer
 
@@ -86,6 +88,7 @@ observation/reward normalization.
 | Learner | Maturity | Type | Key Feature |
 |---------|----------|------|-------------|
 | Vanilla | Supported | Baseline | No learning, forward-only |
+| Behavior Cloning | Supported | Supervised baseline | One-step backprop toward an environment-provided teacher action |
 | Q-Learning | Experimental | Value-based | Tabular TD updates |
 | Deep Q-Learning (DQL) | Experimental | Value-based | Neural network Q-function with replay buffer |
 | Actor-Critic | Experimental | Policy gradient | One-step TD actor-critic |
@@ -101,6 +104,8 @@ Each learner is available as a subpath export that provides a `StepAgentFactory`
 - `@neat-evolution/rl-core/dql` — deep Q-learning factory
 - `@neat-evolution/rl-core/a2c` — A2C factory
 - `@neat-evolution/rl-core/ppo` — PPO factory
+- `@neat-evolution/rl-core/behavior-cloning` — supervised online backprop
+  factory; this is not a reward-learning algorithm
 
 ## Key Boundaries
 

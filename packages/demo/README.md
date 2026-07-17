@@ -7,7 +7,39 @@ HyperNEAT, ES-HyperNEAT, DES-HyperNEAT) can be applied to a dataset environment,
 specifically using the Iris dataset. The demo illustrates both vanilla
 (single-threaded) and worker-based (multi-threaded) evaluation strategies.
 
-## Phase 11 RL Demo
+## Project 05a Integration Oracles
+
+Iris is the supervised backprop integration example. It supports both
+Baldwinian lifetime training without writeback and Lamarckian training with
+writeback across all five built-in algorithm families.
+
+```sh
+yarn workspace @neat-evolution/demo iris-backprop \
+  --algorithm all --inheritance lamarckian \
+  --epochs 5 --lr 0.01 --iterations 50
+```
+
+CartPole-v1 is the portable control standard candle. The default smoke preset
+runs the five-family matrix across vanilla evolution, teacher-assisted
+backpropagation B/L, and PPO B/L. It reports both lifetime selection fitness and
+the rebuilt inherited policy's no-learning return.
+
+```sh
+yarn workspace @neat-evolution/demo cartpole \
+  --algorithm all --mode all --preset smoke --strict
+
+yarn workspace @neat-evolution/demo cartpole \
+  --algorithm NEAT --mode ppo-lamarckian --preset benchmark --strict
+```
+
+The `backprop-*` CartPole modes are explicitly supervised behavior-cloning
+controls using an environment-provided teacher action. PPO is the reward-driven
+learner. Direct CPPN PPO is reported as unsupported because raw CPPN output
+channels do not satisfy PPO's grouped Softmax policy plus value-head contract.
+See [Project 05a](../../docs/projects/05a/README.md) for the capability matrix,
+baseline record, tournament decision, and known blockers.
+
+## Experimental Step Demos
 
 The maintained RL demo surface now includes two step environments:
 

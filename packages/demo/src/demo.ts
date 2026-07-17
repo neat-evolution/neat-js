@@ -131,7 +131,9 @@ export const demo = async (
     ...(signal != null ? { signal } : {}),
   })
 
-  const best = await manager.evolve()
-  await manager.terminate()
-  return best
+  try {
+    return await manager.evolve()
+  } finally {
+    await manager.terminate()
+  }
 }

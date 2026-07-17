@@ -30,6 +30,21 @@
       "types": "./dist/types/features/step-control/createStepControlEnvironment.d.ts",
       "import": "./dist/esm/features/step-control/createStepControlEnvironment.js",
       "require": "./dist/cjs/features/step-control/createStepControlEnvironment.js"
+    },
+    "./cartpole-environment": {
+      "types": "./dist/types/features/cartpole/createCartPoleEnvironment.d.ts",
+      "import": "./dist/esm/features/cartpole/createCartPoleEnvironment.js",
+      "require": "./dist/cjs/features/cartpole/createCartPoleEnvironment.js"
+    },
+    "./cartpole-oracle": {
+      "types": "./dist/types/features/cartpole/cartPoleOracle.d.ts",
+      "import": "./dist/esm/features/cartpole/cartPoleOracle.js",
+      "require": "./dist/cjs/features/cartpole/cartPoleOracle.js"
+    },
+    "./iris-backprop": {
+      "types": "./dist/types/features/iris-backprop/irisBackpropDemo.d.ts",
+      "import": "./dist/esm/features/iris-backprop/irisBackpropDemo.js",
+      "require": "./dist/cjs/features/iris-backprop/irisBackpropDemo.js"
     }
   },
   "files": [
@@ -53,6 +68,8 @@
     "demo": "node ./dist/esm/worker.js",
     "compare": "node ./dist/esm/features/compare/index.js",
     "compare-hyperneat": "node ./dist/esm/features/compare-hyperneat/index.js",
+    "iris-backprop": "node ./dist/esm/features/iris-backprop/index.js",
+    "cartpole": "node ./dist/esm/features/cartpole/index.js",
     "diagnose-des": "node ./dist/esm/features/compare-hyperneat/diagnose-des.js",
     "step": "node ./dist/esm/features/step/index.js",
     "profile:des": "node ./dist/esm/features/profile/index.js",
@@ -91,6 +108,7 @@
     "@neat-evolution/hyperneat": "workspace:^",
     "@neat-evolution/neat": "workspace:^",
     "@neat-evolution/rl-core": "workspace:^",
+    "@neat-evolution/utils": "workspace:^",
     "@neat-evolution/worker-evaluator": "workspace:^",
     "@neat-evolution/worker-reproducer": "workspace:^",
     "@neat-evolution/worker-threads": "workspace:^",
@@ -100,7 +118,6 @@
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
     "@heygrady/tsconfig-bases": "^1.0.7",
-    "@neat-evolution/utils": "workspace:^",
     "@swc/cli": "^0.7.9",
     "@swc/core": "^1.15.3",
     "@tsconfig/node22": "^22.0.5",
