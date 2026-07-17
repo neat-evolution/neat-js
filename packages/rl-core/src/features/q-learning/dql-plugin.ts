@@ -1,3 +1,7 @@
+import {
+  type LearningInheritance,
+  resolveLearningInheritance,
+} from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
 import type {
@@ -12,7 +16,7 @@ import {
 
 interface DeepQLearningStepAgentFactoryOptions extends StepAgentFactoryOptions {
   config: DeepQLearningStepAgentConfig
-  isLamarckian?: boolean
+  inheritance?: LearningInheritance
 }
 
 function isDeepQLearningStepAgentFactoryOptions(
@@ -40,9 +44,9 @@ export const createStepAgent: StepAgentFactory = (
     throw new Error('DQL step agent factory requires context with rng')
   }
 
-  const { config, isLamarckian } = options
+  const { config } = options
 
-  if (isLamarckian !== false) {
+  if (resolveLearningInheritance(options.inheritance) === 'lamarckian') {
     context.scheduleWriteback?.(executor)
   }
 

@@ -1,8 +1,10 @@
 import {
   LEARNER_UPDATE_METRIC,
   type LearnerUpdateMetrics,
+  type LearningInheritance,
   PPO_TARGET_KL_EARLY_STOP_METRIC,
   type PPOTargetKLEarlyStopMetrics,
+  resolveLearningInheritance,
 } from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
@@ -18,7 +20,7 @@ import {
 
 interface PPOStepAgentFactoryOptions extends StepAgentFactoryOptions {
   config: PPOStepAgentConfig
-  isLamarckian?: boolean
+  inheritance?: LearningInheritance
 }
 
 function isPPOStepAgentFactoryOptions(
@@ -46,8 +48,8 @@ export const createStepAgent: StepAgentFactory = (
     throw new Error('PPO step agent factory requires context with rng')
   }
 
-  const { config, isLamarckian } = options
-  if (isLamarckian !== false) {
+  const { config } = options
+  if (resolveLearningInheritance(options.inheritance) === 'lamarckian') {
     context.scheduleWriteback?.(executor)
   }
 

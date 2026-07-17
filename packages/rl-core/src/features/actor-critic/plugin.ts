@@ -1,3 +1,7 @@
+import {
+  type LearningInheritance,
+  resolveLearningInheritance,
+} from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
 import type {
@@ -14,7 +18,7 @@ import type { ActorCriticTransition } from './types.js'
 
 interface ActorCriticStepAgentFactoryOptions extends StepAgentFactoryOptions {
   config: ActorCriticStepAgentConfig
-  isLamarckian?: boolean
+  inheritance?: LearningInheritance
 }
 
 function isActorCriticStepAgentFactoryOptions(
@@ -44,9 +48,9 @@ export const createStepAgent: StepAgentFactory = (
     throw new Error('Actor-critic step agent factory requires context with rng')
   }
 
-  const { config, isLamarckian } = options
+  const { config } = options
 
-  if (isLamarckian !== false) {
+  if (resolveLearningInheritance(options.inheritance) === 'lamarckian') {
     context.scheduleWriteback?.(executor)
   }
 

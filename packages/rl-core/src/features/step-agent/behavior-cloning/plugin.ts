@@ -1,6 +1,8 @@
 import {
   LEARNER_UPDATE_METRIC,
   type LearnerUpdateMetrics,
+  type LearningInheritance,
+  resolveLearningInheritance,
 } from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
@@ -17,7 +19,7 @@ import {
 interface BehaviorCloningStepAgentFactoryOptions
   extends StepAgentFactoryOptions {
   config: BehaviorCloningStepAgentConfig
-  isLamarckian?: boolean
+  inheritance?: LearningInheritance
 }
 
 function isBehaviorCloningStepAgentFactoryOptions(
@@ -44,7 +46,7 @@ export const createStepAgent: StepAgentFactory = (
     throw new Error('Behavior cloning step agent factory requires { config }')
   }
 
-  if (options.isLamarckian !== false) {
+  if (resolveLearningInheritance(options.inheritance) === 'lamarckian') {
     context?.scheduleWriteback?.(executor)
   }
 

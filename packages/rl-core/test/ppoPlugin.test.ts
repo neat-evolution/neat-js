@@ -62,7 +62,7 @@ describe('PPO step-agent plugin', () => {
     const agent = createStepAgent(
       executor,
       {
-        isLamarckian: false,
+        inheritance: 'baldwinian',
         config: {
           optimizer: { kind: 'sgd', learningRate: 0.1 },
           policy: { kind: 'categorical', categories: 2 },

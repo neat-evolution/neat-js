@@ -1,3 +1,7 @@
+import {
+  type LearningInheritance,
+  resolveLearningInheritance,
+} from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
 import type {
@@ -14,7 +18,7 @@ import type { QLearningTransition } from './types.js'
 
 interface QLearningStepAgentFactoryOptions extends StepAgentFactoryOptions {
   config: QLearningStepAgentConfig
-  isLamarckian?: boolean
+  inheritance?: LearningInheritance
 }
 
 function isQLearningStepAgentFactoryOptions(
@@ -44,9 +48,9 @@ export const createStepAgent: StepAgentFactory = (
     throw new Error('Q-learning step agent factory requires context with rng')
   }
 
-  const { config, isLamarckian } = options
+  const { config } = options
 
-  if (isLamarckian !== false) {
+  if (resolveLearningInheritance(options.inheritance) === 'lamarckian') {
     context.scheduleWriteback?.(executor)
   }
 

@@ -45,9 +45,9 @@ function createRecordingExecutor(): TrainableExecutor & {
 
 describe('behavior-cloning step-agent plugin', () => {
   test.each([
-    ['Baldwinian', false, 0],
-    ['Lamarckian', true, 1],
-  ] as const)('%s training applies the target and schedules expected writeback', (_label, isLamarckian, expectedWritebacks) => {
+    ['Baldwinian', 'baldwinian', 0],
+    ['Lamarckian', 'lamarckian', 1],
+  ] as const)('%s training applies the target and schedules expected writeback', (_label, inheritance, expectedWritebacks) => {
     const executor = createRecordingExecutor()
     let writebackSchedules = 0
     let finalizer: (() => void) | undefined
@@ -67,7 +67,7 @@ describe('behavior-cloning step-agent plugin', () => {
           actionCount: 2,
           optimizer: { kind: 'sgd', learningRate: 0.05 },
         },
-        isLamarckian,
+        inheritance,
       },
       context
     )
@@ -103,7 +103,7 @@ describe('behavior-cloning step-agent plugin', () => {
         actionCount: 2,
         optimizer: { kind: 'sgd', learningRate: 0.05 },
       },
-      isLamarckian: false,
+      inheritance: 'baldwinian',
     })
     agent.act(new Float64Array([0, 0, 0, 0]))
     expect(() =>

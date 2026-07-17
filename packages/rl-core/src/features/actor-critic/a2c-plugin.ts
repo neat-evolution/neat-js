@@ -1,3 +1,7 @@
+import {
+  type LearningInheritance,
+  resolveLearningInheritance,
+} from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
 import type {
@@ -12,7 +16,7 @@ import {
 
 interface A2CStepAgentFactoryOptions extends StepAgentFactoryOptions {
   config: A2CStepAgentConfig
-  isLamarckian?: boolean
+  inheritance?: LearningInheritance
 }
 
 function isA2CStepAgentFactoryOptions(
@@ -40,8 +44,8 @@ export const createStepAgent: StepAgentFactory = (
     throw new Error('A2C step agent factory requires context with rng')
   }
 
-  const { config, isLamarckian } = options
-  if (isLamarckian !== false) {
+  const { config } = options
+  if (resolveLearningInheritance(options.inheritance) === 'lamarckian') {
     context.scheduleWriteback?.(executor)
   }
 

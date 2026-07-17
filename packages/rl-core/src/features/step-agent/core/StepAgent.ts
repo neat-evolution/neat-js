@@ -1,6 +1,4 @@
-import type { StaticExecutor } from '@neat-evolution/executor'
-import type { MetricSink } from '@neat-evolution/stats'
-import type { RNG } from '@neat-evolution/utils'
+import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type {
   StepEpisodeInfo,
   StepEpisodeResult,
@@ -18,22 +16,4 @@ export interface StepAgent {
 }
 
 /** Evaluation transaction capabilities available to a step-agent factory. */
-export interface StepAgentContext {
-  rng: RNG
-  stats?: MetricSink
-  scheduleWriteback?(executor: StaticExecutor): void
-  scheduleEvaluationFinalizer?(
-    executor: StaticExecutor,
-    callback: () => void | Promise<void>
-  ): void
-  onFitness?(
-    executor: StaticExecutor,
-    callback: (fitness: number) => void
-  ): void
-  recordTelemetry?(
-    executor: StaticExecutor,
-    metric: string,
-    value: unknown
-  ): void
-  executorMap?: ReadonlyMap<StaticExecutor, unknown>
-}
+export type StepAgentContext = PartialEvaluationContext
