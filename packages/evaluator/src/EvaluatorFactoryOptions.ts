@@ -8,8 +8,6 @@ export interface EvaluatorFactoryOptions<G extends AnyGenome = AnyGenome> {
   strategy?: EvaluationStrategy<G>
   stats?: StatsRecorder
 
-  /** Opt-in flag for UnsafeTestEvaluator. Required to construct it.
-   *  Only use this for isolated unit tests that need a local in-process evaluator.
-   *  For all other cases, use WorkerEvaluator via EvolutionManager. */
+  /** @deprecated Local evaluation is now a supported transactional backend. */
   unsafeLocalEvaluation?: boolean
 }

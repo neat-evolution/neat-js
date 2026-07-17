@@ -423,43 +423,52 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       })
     }
 
+    const transaction = this.evaluator.evaluate(genomeEntries, rng)
     const results = new Map<string, number>()
-    for await (const result of this.evaluator.evaluate(genomeEntries, rng)) {
-      const [speciesIndex, organismIndex, fitness] = result
-      const key = `${speciesIndex}:${organismIndex}`
-      if (!expected.has(key)) {
-        throw new Error(
-          `Unknown evaluation result for species ${speciesIndex}, organism ${organismIndex}`
-        )
+    try {
+      for await (const result of transaction) {
+        const [speciesIndex, organismIndex, fitness] = result
+        const key = `${speciesIndex}:${organismIndex}`
+        if (!expected.has(key)) {
+          throw new Error(
+            `Unknown evaluation result for species ${speciesIndex}, organism ${organismIndex}`
+          )
+        }
+        if (results.has(key)) {
+          throw new Error(
+            `Duplicate evaluation result for species ${speciesIndex}, organism ${organismIndex}`
+          )
+        }
+        if (!Number.isFinite(fitness)) {
+          throw new Error(
+            `Fitness must be finite for species ${speciesIndex}, organism ${organismIndex}`
+          )
+        }
+        results.set(key, fitness)
       }
-      if (results.has(key)) {
-        throw new Error(
-          `Duplicate evaluation result for species ${speciesIndex}, organism ${organismIndex}`
-        )
-      }
-      if (!Number.isFinite(fitness)) {
-        throw new Error(
-          `Fitness must be finite for species ${speciesIndex}, organism ${organismIndex}`
-        )
-      }
-      results.set(key, fitness)
-    }
 
-    for (const [key, entry] of expected) {
-      const fitness = results.get(key)
-      if (fitness === undefined) {
-        throw new Error(
-          `Missing evaluation result for species ${entry.speciesIndex}, organism ${entry.organismIndex}`
-        )
+      for (const [key, entry] of expected) {
+        const fitness = results.get(key)
+        if (fitness === undefined) {
+          throw new Error(
+            `Missing evaluation result for species ${entry.speciesIndex}, organism ${entry.organismIndex}`
+          )
+        }
       }
-    }
 
-    for (const [key, fitness] of results) {
-      const entry = expected.get(key)
-      if (entry == null) {
-        throw new Error(`Unexpected evaluation result key ${key}`)
+      transaction.commit()
+      for (const [key, fitness] of results) {
+        const entry = expected.get(key)
+        if (entry == null) {
+          throw new Error(`Unexpected evaluation result key ${key}`)
+        }
+        entry.organism.fitness = fitness
       }
-      entry.organism.fitness = fitness
+    } catch (error) {
+      if (transaction.state !== 'committed') {
+        transaction.abort()
+      }
+      throw error
     }
   }
 

@@ -1,56 +1,70 @@
 import { describe, expect, test } from 'vitest'
 
-import type {
-  EvaluationContext,
-  FitnessData,
-  GenomeEntry,
-} from '../src/index.js'
+import type { EvaluationContext, GenomeEntry } from '../src/index.js'
 
 describe('EvaluationContext', () => {
   const dummyGenome = {} as unknown as GenomeEntry[2]
 
-  test('can be implemented with both required methods', () => {
+  const resultFor = (entry: GenomeEntry, fitness: number) => ({
+    speciesIndex: entry[0],
+    organismIndex: entry[1],
+    fitness,
+  })
+
+  test('separates independent, vectorized-independent, and group methods', () => {
     class TestContext implements EvaluationContext {
-      async evaluateSingle(entry: GenomeEntry): Promise<FitnessData> {
-        return [entry[0], entry[1], 1.0]
+      async evaluateIndependent(entry: GenomeEntry) {
+        return resultFor(entry, 1)
       }
 
-      async evaluateBatch(entries: Array<GenomeEntry>): Promise<FitnessData[]> {
-        return entries.map((e) => [e[0], e[1], 1.0])
+      async evaluateIndependentBatch(entries: Array<GenomeEntry>) {
+        return entries.map((entry) => resultFor(entry, 1))
+      }
+
+      async evaluateGroup(entries: Array<GenomeEntry>) {
+        return entries.map((entry) => resultFor(entry, 2))
       }
     }
 
     const context = new TestContext()
-    expect(typeof context.evaluateSingle).toBe('function')
-    expect(typeof context.evaluateBatch).toBe('function')
+    expect(typeof context.evaluateIndependent).toBe('function')
+    expect(typeof context.evaluateIndependentBatch).toBe('function')
+    expect(typeof context.evaluateGroup).toBe('function')
   })
 
-  test('evaluateSingle returns FitnessData tuple', async () => {
+  test('evaluateIndependent returns a correlated result', async () => {
     const context: EvaluationContext = {
-      async evaluateSingle(entry) {
-        return [entry[0], entry[1], 42.5]
+      async evaluateIndependent(entry) {
+        return resultFor(entry, 42.5)
       },
-      async evaluateBatch(entries) {
-        return entries.map((e) => [e[0], e[1], 1.0])
+      async evaluateIndependentBatch(entries) {
+        return entries.map((entry) => resultFor(entry, 1))
+      },
+      async evaluateGroup(entries) {
+        return entries.map((entry) => resultFor(entry, 2))
       },
     }
 
     const entry: GenomeEntry = [2, 5, dummyGenome]
-    const result = await context.evaluateSingle(entry)
+    const result = await context.evaluateIndependent(entry)
 
-    expect(result).toEqual([2, 5, 42.5])
-    expect(result[0]).toBe(2) // species index
-    expect(result[1]).toBe(5) // organism index
-    expect(result[2]).toBe(42.5) // fitness
+    expect(result).toEqual({
+      speciesIndex: 2,
+      organismIndex: 5,
+      fitness: 42.5,
+    })
   })
 
-  test('evaluateBatch returns array of FitnessData in same order', async () => {
+  test('evaluateIndependentBatch preserves input order', async () => {
     const context: EvaluationContext = {
-      async evaluateSingle(entry) {
-        return [entry[0], entry[1], 1.0]
+      async evaluateIndependent(entry) {
+        return resultFor(entry, 1)
       },
-      async evaluateBatch(entries) {
-        return entries.map((e, i) => [e[0], e[1], i * 10])
+      async evaluateIndependentBatch(entries) {
+        return entries.map((entry, index) => resultFor(entry, index * 10))
+      },
+      async evaluateGroup(entries) {
+        return entries.map((entry) => resultFor(entry, 2))
       },
     }
 
@@ -59,11 +73,9 @@ describe('EvaluationContext', () => {
       [0, 2, dummyGenome],
       [1, 0, dummyGenome],
     ]
-    const results = await context.evaluateBatch(batch)
+    const results = await context.evaluateIndependentBatch(batch)
 
     expect(results).toHaveLength(3)
-    expect(results[0]).toEqual([0, 1, 0])
-    expect(results[1]).toEqual([0, 2, 10])
-    expect(results[2]).toEqual([1, 0, 20])
+    expect(results.map(({ fitness }) => fitness)).toEqual([0, 10, 20])
   })
 })

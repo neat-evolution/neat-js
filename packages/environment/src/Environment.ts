@@ -34,9 +34,19 @@ export interface Environment<EFO = unknown> extends EnvironmentConfig<EFO> {
   ) => Promise<number>
   evaluateBatch?: (
     executors: StaticExecutor[],
-    context?: PartialEvaluationContext
+    contexts?: readonly PartialEvaluationContext[]
   ) => number[]
   evaluateBatchAsync?: (
+    executors: StaticExecutor[],
+    contexts?: readonly PartialEvaluationContext[]
+  ) => Promise<number[]>
+  /** Evaluate participants together in one semantic interaction. */
+  evaluateGroup?: (
+    executors: StaticExecutor[],
+    context?: PartialEvaluationContext
+  ) => number[]
+  /** Async semantic-group counterpart to `evaluateGroup`. */
+  evaluateGroupAsync?: (
     executors: StaticExecutor[],
     context?: PartialEvaluationContext
   ) => Promise<number[]>

@@ -75,17 +75,20 @@ export class DatasetEnvironment
 
   evaluateBatch(
     executors: StaticExecutor[],
-    context?: PartialEvaluationContext
+    contexts?: readonly PartialEvaluationContext[]
   ): number[] {
-    return executors.map((executor) => this.evaluate(executor, context))
+    return executors.map((executor, index) =>
+      this.evaluate(executor, contexts?.[index])
+    )
   }
 
   async evaluateBatchAsync(
     executors: StaticExecutor[],
-    context?: PartialEvaluationContext
+    contexts?: readonly PartialEvaluationContext[]
   ): Promise<number[]> {
     const promises = executors.map(
-      async (executor) => await this.evaluateAsync(executor, context)
+      async (executor, index) =>
+        await this.evaluateAsync(executor, contexts?.[index])
     )
     return await Promise.all(promises)
   }

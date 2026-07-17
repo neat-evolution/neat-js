@@ -54,19 +54,7 @@ export const handleEvaluateGenome: HandleEvaluateGenomeFn = async (
     fitness = environment.evaluate(executor, boundContext)
   }
 
-  // Finalize evaluation, flush writebacks, then fire onFitness callbacks
-  const writebacks = boundContext.flush()
-  boundContext.fireFitnessCallbacks(fitness)
-
-  const result: EvaluateGenomeResult = { fitness }
-
-  // Extract writeback payload for this executor (index 0)
-  if (writebacks != null) {
-    const payload = writebacks.get(0)
-    if (payload != null) {
-      result.writebackPayload = payload
-    }
-  }
-
-  return result
+  const outcome = (await boundContext.finalize([fitness]))[0]
+  if (outcome == null) throw new Error('Missing independent outcome')
+  return { outcome }
 }

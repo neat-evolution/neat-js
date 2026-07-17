@@ -28,7 +28,7 @@ import {
   reportCacheStats,
 } from '@neat-evolution/es-hyperneat'
 import type { AnyAlgorithm } from '@neat-evolution/evaluator'
-import { UnsafeTestEvaluator } from '@neat-evolution/evaluator'
+import { LocalEvaluator } from '@neat-evolution/evaluator'
 import {
   createReproducer,
   defaultEvolutionOptions,
@@ -299,10 +299,9 @@ async function runLocal(): Promise<{
   manager: TerminableManager
 }> {
   const { algorithm } = methodConfig
-  const evaluator = new UnsafeTestEvaluator(
+  const evaluator = new LocalEvaluator(
     algorithm as unknown as AnyAlgorithm,
-    environment,
-    { unsafeLocalEvaluation: true }
+    environment
   )
   await evaluator.initGenomeFactory()
 

@@ -1,4 +1,7 @@
-import type { WritebackPayload } from '@neat-evolution/core'
+import type {
+  EvaluationOutcome,
+  EvaluationTelemetry,
+} from '@neat-evolution/core'
 import type { WorkerEvaluationContext } from '@neat-evolution/execution-manager'
 import type {
   StaticExecutor,
@@ -12,9 +15,8 @@ import type { WorkerMessage } from '@neat-evolution/worker-actions'
 export interface BoundContext extends WorkerEvaluationContext {
   /** Mutable executor map for registration during evaluation setup. */
   executorMap: Map<StaticExecutor, unknown>
-  /** Run evaluation finalizers, then collect scheduled writebacks. */
-  flush(): Map<number, WritebackPayload> | undefined
-  fireFitnessCallbacks(fitness: number): void
+  /** Finalize each executor and return position-correlated enriched outcomes. */
+  finalize(fitnessScores: readonly number[]): Promise<EvaluationOutcome[]>
 }
 
 /** Options accepted by createBoundContext. Uses a non-generic call signature
@@ -35,9 +37,33 @@ export function createBoundContext(
   baseContext: BoundContextInit
 ): BoundContext {
   const executorMap = new Map<StaticExecutor, unknown>()
-  const scheduledWritebacks = new Set<TrainableExecutor>()
-  const evaluationFinalizers = new Set<() => void>()
-  const fitnessCallbacks: Array<(fitness: number) => void> = []
+  const scheduledWritebacks = new Set<StaticExecutor>()
+  const evaluationFinalizers = new Map<
+    StaticExecutor,
+    Set<() => void | Promise<void>>
+  >()
+  const fitnessCallbacks = new Map<
+    StaticExecutor,
+    Array<(fitness: number) => void>
+  >()
+  const telemetryByExecutor = new Map<StaticExecutor, EvaluationTelemetry>()
+  let finalized = false
+
+  const executorEntries = (): Array<[StaticExecutor, number]> => {
+    const entries: Array<[StaticExecutor, number]> = []
+    for (const [executor, rawIndex] of executorMap) {
+      if (
+        typeof rawIndex !== 'number' ||
+        !Number.isInteger(rawIndex) ||
+        rawIndex < 0
+      ) {
+        throw new Error('Executor is missing a valid evaluation index')
+      }
+      entries.push([executor, rawIndex])
+    }
+    entries.sort((a, b) => a[1] - b[1])
+    return entries
+  }
 
   return {
     send: baseContext.send ?? (() => {}),
@@ -56,37 +82,91 @@ export function createBoundContext(
       }
     },
 
-    scheduleEvaluationFinalizer(callback: () => void) {
-      evaluationFinalizers.add(callback)
-    },
-
-    onFitness(callback: (fitness: number) => void) {
-      fitnessCallbacks.push(callback)
-    },
-
-    flush() {
-      const finalizers = [...evaluationFinalizers]
-      evaluationFinalizers.clear()
-      for (const finalize of finalizers) {
-        finalize()
+    scheduleEvaluationFinalizer(
+      executor: StaticExecutor,
+      callback: () => void | Promise<void>
+    ) {
+      let finalizers = evaluationFinalizers.get(executor)
+      if (finalizers == null) {
+        finalizers = new Set()
+        evaluationFinalizers.set(executor, finalizers)
       }
-      if (scheduledWritebacks.size === 0) return undefined
-      const results = new Map<number, WritebackPayload>()
-      for (const executor of scheduledWritebacks) {
-        const index = executorMap.get(executor)
-        if (index != null) {
-          results.set(index as number, executor.getUpdatedActions())
+      finalizers.add(callback)
+    },
+
+    onFitness(executor: StaticExecutor, callback: (fitness: number) => void) {
+      let callbacks = fitnessCallbacks.get(executor)
+      if (callbacks == null) {
+        callbacks = []
+        fitnessCallbacks.set(executor, callbacks)
+      }
+      callbacks.push(callback)
+    },
+
+    recordTelemetry(executor: StaticExecutor, metric: string, value: unknown) {
+      const telemetry = telemetryByExecutor.get(executor)
+      telemetryByExecutor.set(executor, {
+        ...telemetry,
+        [metric]: value,
+      })
+    },
+
+    async finalize(fitnessScores: readonly number[]) {
+      if (finalized) {
+        throw new Error('Evaluation context already finalized')
+      }
+      finalized = true
+
+      const entries = executorEntries()
+      if (fitnessScores.length !== entries.length) {
+        throw new Error(
+          `Expected ${entries.length} fitness scores, received ${fitnessScores.length}`
+        )
+      }
+
+      for (const [executor] of entries) {
+        const finalizers = evaluationFinalizers.get(executor)
+        if (finalizers == null) continue
+        for (const finalize of finalizers) {
+          await finalize()
         }
       }
-      scheduledWritebacks.clear()
-      return results.size > 0 ? results : undefined
-    },
 
-    fireFitnessCallbacks(fitness: number) {
-      for (const cb of fitnessCallbacks) {
-        cb(fitness)
+      const outcomes: EvaluationOutcome[] = new Array(entries.length)
+      for (const [executor, index] of entries) {
+        const fitness = fitnessScores[index]
+        if (fitness === undefined || !Number.isFinite(fitness)) {
+          throw new Error(`Fitness must be finite at evaluation index ${index}`)
+        }
+        const outcome: EvaluationOutcome = { fitness }
+        if (
+          scheduledWritebacks.has(executor) &&
+          isTrainableExecutor(executor)
+        ) {
+          outcome.writeback = executor.getUpdatedActions()
+        }
+        const telemetry = telemetryByExecutor.get(executor)
+        if (telemetry != null) {
+          outcome.telemetry = telemetry
+        }
+        outcomes[index] = outcome
       }
-      fitnessCallbacks.length = 0
+
+      for (const [executor, index] of entries) {
+        const fitness = fitnessScores[index]
+        if (fitness === undefined) continue
+        const callbacks = fitnessCallbacks.get(executor)
+        if (callbacks == null) continue
+        for (const callback of callbacks) {
+          callback(fitness)
+        }
+      }
+
+      evaluationFinalizers.clear()
+      scheduledWritebacks.clear()
+      fitnessCallbacks.clear()
+      telemetryByExecutor.clear()
+      return outcomes
     },
   }
 }

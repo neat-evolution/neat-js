@@ -7,7 +7,7 @@ import {
 import {
   type AnyAlgorithm,
   type FitnessData,
-  UnsafeTestEvaluator,
+  LocalEvaluator,
 } from '@neat-evolution/evaluator'
 import {
   createReproducer,
@@ -37,7 +37,7 @@ import {
 } from './fixtures/debugOutput.js'
 
 describe('PopulationFactory', () => {
-  let evaluator: UnsafeTestEvaluator<SharedArrayBuffer>
+  let evaluator: LocalEvaluator<SharedArrayBuffer>
   let algorithm: typeof NEATAlgorithm
   let configProvider: NEATConfig
   let population: NEATPopulation
@@ -57,13 +57,7 @@ describe('PopulationFactory', () => {
 
     const dataset = await loadDataset(datasetOptions)
     const environment = new DatasetEnvironment(dataset)
-    evaluator = new UnsafeTestEvaluator(
-      algorithm as AnyAlgorithm,
-      environment,
-      {
-        unsafeLocalEvaluation: true,
-      }
-    )
+    evaluator = new LocalEvaluator(algorithm as AnyAlgorithm, environment)
 
     configProvider = algorithm.createConfig({ neat: defaultNEATConfigOptions })
     populationOptions = { ...defaultPopulationOptions }
@@ -184,13 +178,15 @@ describe('PopulationFactory', () => {
     expect(actions).toHaveLength(genomeActions.length)
 
     // evaluate
-    const fitnessResults: FitnessData[] = []
-    for await (const fitnessData of evaluator.evaluate(
+    const transaction = evaluator.evaluate(
       [[0, 0, genome]] as never,
       createRNG('test')
-    )) {
+    )
+    const fitnessResults: FitnessData[] = []
+    for await (const fitnessData of transaction) {
       fitnessResults.push(fitnessData)
     }
+    transaction.commit()
 
     expect(fitnessResults[0]?.[2]).toBeDefined()
     expect(fitnessResults[0]?.[2]).toBeCloseTo(genomeFitness ?? 0)
@@ -223,13 +219,15 @@ describe('PopulationFactory', () => {
     const phenotypeData = [0, 0, genome] as const
     const hydratedPhenotypeData = [1, 1, hydratedGenome] as const
 
-    const fitnessResults: FitnessData[] = []
-    for await (const fitnessData of evaluator.evaluate(
+    const transaction = evaluator.evaluate(
       [phenotypeData, hydratedPhenotypeData] as never,
       createRNG('test')
-    )) {
+    )
+    const fitnessResults: FitnessData[] = []
+    for await (const fitnessData of transaction) {
       fitnessResults.push(fitnessData)
     }
+    transaction.commit()
 
     expect(fitnessResults[0]?.[2]).toBeDefined()
     expect(fitnessResults[0]?.[2]).toBeCloseTo(fitnessResults[1]?.[2] as number)

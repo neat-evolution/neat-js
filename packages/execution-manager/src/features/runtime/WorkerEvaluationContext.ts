@@ -11,16 +11,26 @@ export interface WorkerEvaluationContext extends BaseEvaluationContext {
     options?: { timeout?: number }
   ): Promise<R>
 
-  /** Schedule Lamarckian writeback for an executor. Engine flushes once after fitness.
+  /** Stage Lamarckian writeback for an executor. The evaluator captures it after finalizers.
    *  Multiple calls for the same executor are idempotent (Set semantics).
-   *  Engine calls executor.getUpdatedActions() lazily at flush time. */
+   *  The generation transaction applies it only after full result validation. */
   scheduleWriteback(executor: StaticExecutor): void
 
   /** Register end-of-evaluation work that must run before Lamarckian writeback. */
-  scheduleEvaluationFinalizer(callback: () => void): void
+  scheduleEvaluationFinalizer(
+    executor: StaticExecutor,
+    callback: () => void | Promise<void>
+  ): void
 
-  /** Register cleanup callback. Fires after fitness is decided, after writeback flush. */
-  onFitness(callback: (fitness: number) => void): void
+  /** Register a callback fired after finalizers and writeback capture. */
+  onFitness(executor: StaticExecutor, callback: (fitness: number) => void): void
+
+  /** Record one structured-cloneable telemetry value for an executor. */
+  recordTelemetry(
+    executor: StaticExecutor,
+    metric: string,
+    value: unknown
+  ): void
 
   /** Map of executor → genomeEntry. Populated by the evaluator infrastructure.
    *  Used by the engine for writeback correlation. Available to factories for lookup. */

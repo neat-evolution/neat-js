@@ -94,12 +94,16 @@ npm install @neat-evolution/execution-manager
 
   - `send(message)` -- fire-and-forget message to the main thread
   - `call<R>(message)` -- RPC call to the main thread with optional timeout
-  - `scheduleWriteback(executor)` -- schedule Lamarckian writeback (idempotent,
-    Set semantics; engine flushes once after fitness)
-  - `onFitness(callback)` -- register a cleanup callback that fires after
-    fitness is decided and writeback is flushed
-  - `executorMap` -- read-only map of executor to genome entry for writeback
-    correlation
+  - `scheduleWriteback(executor)` -- stage Lamarckian writeback (idempotent Set
+    semantics); the parent generation transaction owns the eventual commit
+  - `scheduleEvaluationFinalizer(executor, callback)` -- register sync or async
+    work that must finish before the matching writeback is captured
+  - `onFitness(executor, callback)` -- observe final fitness after finalizers and
+    writeback capture
+  - `recordTelemetry(executor, metric, value)` -- attach structured-cloneable
+    telemetry to the matching correlated result
+  - `executorMap` -- read-only map of executor to its position within the worker
+    evaluation request
 
 - **`TrainerFactory`**:
 

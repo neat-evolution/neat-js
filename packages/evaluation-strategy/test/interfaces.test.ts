@@ -11,8 +11,9 @@ describe('ParentEvaluationContext', () => {
   test('should have correct type structure', () => {
     type Context = ParentEvaluationContext
 
-    expectTypeOf<Context>().toHaveProperty('evaluateGenomeEntry')
-    expectTypeOf<Context>().toHaveProperty('evaluateGenomeEntryBatch')
+    expectTypeOf<Context>().toHaveProperty('evaluateIndependent')
+    expectTypeOf<Context>().toHaveProperty('evaluateIndependentBatch')
+    expectTypeOf<Context>().toHaveProperty('evaluateGroup')
   })
 })
 

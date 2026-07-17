@@ -2,13 +2,15 @@ import { Handler, type WorkerContext } from '@neat-evolution/worker-actions'
 
 import {
   ActionType,
-  type EvaluateBatchPayload,
   type EvaluateGenomePayload,
+  type EvaluateGroupPayload,
+  type EvaluateIndependentBatchPayload,
   type InitGenomeFactoryPayload,
   type InitPayload,
 } from './actions.js'
-import { handleEvaluateBatch } from './worker/handleEvaluateBatch.js'
 import { handleEvaluateGenome } from './worker/handleEvaluateGenome.js'
+import { handleEvaluateGroup } from './worker/handleEvaluateGroup.js'
+import { handleEvaluateIndependentBatch } from './worker/handleEvaluateIndependentBatch.js'
 import { handleInitEvaluator } from './worker/handleInitEvaluator.js'
 import { handleInitGenomeFactory } from './worker/handleInitGenomeFactory.js'
 import type { ThreadContext } from './worker/ThreadContext.js'
@@ -45,9 +47,19 @@ handler.register(ActionType.REQUEST_EVALUATE_GENOME, async (payload) => {
   )
 })
 
-handler.register(ActionType.REQUEST_EVALUATE_BATCH, async (payload) => {
-  return await handleEvaluateBatch(
-    payload as EvaluateBatchPayload,
+handler.register(
+  ActionType.REQUEST_EVALUATE_INDEPENDENT_BATCH,
+  async (payload) => {
+    return await handleEvaluateIndependentBatch(
+      payload as EvaluateIndependentBatchPayload,
+      getThreadContext()
+    )
+  }
+)
+
+handler.register(ActionType.REQUEST_EVALUATE_GROUP, async (payload) => {
+  return await handleEvaluateGroup(
+    payload as EvaluateGroupPayload,
     getThreadContext()
   )
 })

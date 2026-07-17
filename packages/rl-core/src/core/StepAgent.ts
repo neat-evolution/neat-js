@@ -20,7 +20,18 @@ export interface StepAgentContext {
   rng: RNG
   stats?: StatsRecorder
   scheduleWriteback?(executor: StaticExecutor): void
-  scheduleEvaluationFinalizer?(callback: () => void): void
-  onFitness?(callback: (fitness: number) => void): void
+  scheduleEvaluationFinalizer?(
+    executor: StaticExecutor,
+    callback: () => void | Promise<void>
+  ): void
+  onFitness?(
+    executor: StaticExecutor,
+    callback: (fitness: number) => void
+  ): void
+  recordTelemetry?(
+    executor: StaticExecutor,
+    metric: string,
+    value: unknown
+  ): void
   executorMap?: ReadonlyMap<StaticExecutor, unknown>
 }

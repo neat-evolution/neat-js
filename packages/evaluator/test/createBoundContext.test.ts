@@ -24,25 +24,75 @@ function createRecordingExecutor(events: string[]): TrainableExecutor {
 }
 
 describe('createBoundContext', () => {
-  test('runs each evaluation finalizer once even without writeback', () => {
+  test('runs each async evaluation finalizer once even without writeback', async () => {
     const context = createBoundContext({ rng: createRNG('finalize-only') })
     const events: string[] = []
-    context.scheduleEvaluationFinalizer(() => events.push('finalize'))
+    const executor = createRecordingExecutor(events)
+    context.executorMap.set(executor, 0)
+    context.scheduleEvaluationFinalizer(executor, async () => {
+      await Promise.resolve()
+      events.push('finalize')
+    })
 
-    expect(context.flush()).toBeUndefined()
-    expect(context.flush()).toBeUndefined()
+    await expect(context.finalize([2])).resolves.toEqual([{ fitness: 2 }])
+    await expect(context.finalize([2])).rejects.toThrow('already finalized')
     expect(events).toEqual(['finalize'])
   })
 
-  test('finalizes training before collecting Lamarckian writeback', () => {
+  test('correlates finalizers, writebacks, callbacks, and telemetry by executor', async () => {
     const context = createBoundContext({ rng: createRNG('finalize-writeback') })
+    const events: string[] = []
+    const first = createRecordingExecutor(events)
+    const second = createRecordingExecutor(events)
+    context.executorMap.set(first, 0)
+    context.executorMap.set(second, 1)
+    context.scheduleWriteback(first)
+    context.scheduleWriteback(second)
+    context.scheduleEvaluationFinalizer(first, () => {
+      events.push('finalize:0')
+    })
+    context.scheduleEvaluationFinalizer(second, () => {
+      events.push('finalize:1')
+    })
+    context.onFitness(first, (fitness) => events.push(`fitness:0:${fitness}`))
+    context.onFitness(second, (fitness) => events.push(`fitness:1:${fitness}`))
+    context.recordTelemetry(first, 'episode.return', 3)
+    context.recordTelemetry(second, 'episode.return', 7)
+
+    await expect(context.finalize([11, 13])).resolves.toEqual([
+      {
+        fitness: 11,
+        writeback: { actions: [] },
+        telemetry: { 'episode.return': 3 },
+      },
+      {
+        fitness: 13,
+        writeback: { actions: [] },
+        telemetry: { 'episode.return': 7 },
+      },
+    ])
+    expect(events).toEqual([
+      'finalize:0',
+      'finalize:1',
+      'writeback',
+      'writeback',
+      'fitness:0:11',
+      'fitness:1:13',
+    ])
+  })
+
+  test('does not capture writebacks or fire callbacks after a finalizer fails', async () => {
+    const context = createBoundContext({ rng: createRNG('finalizer-failure') })
     const events: string[] = []
     const executor = createRecordingExecutor(events)
     context.executorMap.set(executor, 0)
     context.scheduleWriteback(executor)
-    context.scheduleEvaluationFinalizer(() => events.push('finalize'))
+    context.scheduleEvaluationFinalizer(executor, () => {
+      throw new Error('finalizer failed')
+    })
+    context.onFitness(executor, () => events.push('fitness'))
 
-    expect(context.flush()?.get(0)).toEqual({ actions: [] })
-    expect(events).toEqual(['finalize', 'writeback'])
+    await expect(context.finalize([1])).rejects.toThrow('finalizer failed')
+    expect(events).toEqual([])
   })
 })

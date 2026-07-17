@@ -1,19 +1,32 @@
-import type { FitnessData } from '@neat-evolution/evaluator'
+import {
+  createEvaluationTransaction,
+  type FitnessData,
+} from '@neat-evolution/evaluator'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 
 import { Population } from '../src/Population.js'
 
 function createEvaluationHarness(results: readonly FitnessData[]) {
+  const transactionEvents = { commits: 0, aborts: 0 }
   const genomes = [{ id: 'a' }, { id: 'b' }]
   const organisms = [
     { fitness: 7, genome: genomes[0] },
     { fitness: 8, genome: genomes[1] },
   ]
   const evaluator = {
-    async *evaluate() {
-      for (const result of results) yield result
-    },
+    evaluate: () =>
+      createEvaluationTransaction({
+        async *results() {
+          for (const result of results) yield result
+        },
+        onCommit() {
+          transactionEvents.commits++
+        },
+        onAbort() {
+          transactionEvents.aborts++
+        },
+      }),
   }
   const population = {
     evaluator,
@@ -25,7 +38,7 @@ function createEvaluationHarness(results: readonly FitnessData[]) {
     },
   }
 
-  return { organisms, population }
+  return { organisms, population, transactionEvents }
 }
 
 async function evaluateHarness(
@@ -39,14 +52,16 @@ async function evaluateHarness(
 
 describe('Population.evaluate', () => {
   test('commits a complete valid result set', async () => {
-    const { organisms, population } = createEvaluationHarness([
-      [0, 0, 1],
-      [0, 1, 2],
-    ])
+    const { organisms, population, transactionEvents } =
+      createEvaluationHarness([
+        [0, 0, 1],
+        [0, 1, 2],
+      ])
 
     await evaluateHarness(population)
 
     expect(organisms.map(({ fitness }) => fitness)).toEqual([1, 2])
+    expect(transactionEvents).toEqual({ commits: 1, aborts: 0 })
   })
 
   test.each([
@@ -84,9 +99,11 @@ describe('Population.evaluate', () => {
     results,
     message,
   }) => {
-    const { organisms, population } = createEvaluationHarness(results)
+    const { organisms, population, transactionEvents } =
+      createEvaluationHarness(results)
 
     await expect(evaluateHarness(population)).rejects.toThrow(message)
     expect(organisms.map(({ fitness }) => fitness)).toEqual([7, 8])
+    expect(transactionEvents).toEqual({ commits: 0, aborts: 1 })
   })
 })

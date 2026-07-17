@@ -1,9 +1,11 @@
 import type {
   AnyGenome,
   ConfigData,
+  EvaluationOutcome,
+  EvaluationResult,
+  EvaluationTelemetryRecord,
   GenomeOptions,
   InitConfig,
-  WritebackPayload,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
 import {
@@ -11,12 +13,14 @@ import {
   IndividualStrategy,
   type ParentEvaluationContext,
 } from '@neat-evolution/evaluation-strategy'
-import type {
-  AnyErasedAlgorithm,
-  Evaluator,
-  FitnessData,
-  GenomeEntries,
-  GenomeEntry,
+import {
+  type AnyErasedAlgorithm,
+  createEvaluationTransaction,
+  EvaluationAccumulator,
+  type Evaluator,
+  type FitnessData,
+  type GenomeEntries,
+  type GenomeEntry,
 } from '@neat-evolution/evaluator'
 import type { StatsRecorder } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
@@ -24,14 +28,16 @@ import { Dispatcher } from '@neat-evolution/worker-actions'
 import { WorkerPool } from '@neat-evolution/worker-pool'
 
 import {
-  type EvaluateBatchResult,
   type EvaluateGenomeResult,
+  type EvaluateGroupResult,
+  type EvaluateIndependentBatchResult,
   initEvaluator,
   initGenomeFactory as initGenomeFactoryAction,
   type RecordStatsPayload,
   recordStats,
-  requestEvaluateBatch,
   requestEvaluateGenome,
+  requestEvaluateGroup,
+  requestEvaluateIndependentBatch,
   terminate as terminateAction,
 } from './actions.js'
 import type { WorkerEvaluatorOptions } from './WorkerEvaluatorOptions.js'
@@ -55,16 +61,24 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
   private readonly pool: WorkerPool
   private readonly dispatcher: Dispatcher
 
-  /** Pending Lamarckian writebacks collected from worker responses. */
-  private readonly pendingWritebacks = new Map<AnyGenome, WritebackPayload>()
-  /** Latest telemetry per genome from worker responses. */
-  private readonly telemetryByGenome = new WeakMap<AnyGenome, unknown>()
+  private readonly telemetryByGenome = new WeakMap<
+    AnyGenome,
+    readonly EvaluationTelemetryRecord[]
+  >()
   private readonly stats: StatsRecorder | undefined
 
   /**
    * Base evaluation context — everything except rng, which is merged per-evaluate call.
    */
-  private readonly baseEvaluationContext: Omit<ParentEvaluationContext, 'rng'>
+  private readonly dispatcherEvaluationContext: Pick<
+    ParentEvaluationContext,
+    | 'send'
+    | 'call'
+    | 'broadcast'
+    | 'addMessageHandler'
+    | 'removeMessageHandler'
+    | 'stats'
+  >
 
   /**
    * Evaluation strategy determining how genomes are evaluated
@@ -110,9 +124,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     this.initPromise = this.initWorkers()
 
     // Create base evaluation context — rng is merged per-evaluate call
-    this.baseEvaluationContext = {
-      evaluateGenomeEntry: this.evaluateGenomeEntry.bind(this),
-      evaluateGenomeEntryBatch: this.evaluateGenomeEntryBatch.bind(this),
+    this.dispatcherEvaluationContext = {
       send: (
         message: import('@neat-evolution/worker-actions').WorkerMessage
       ) => {
@@ -188,40 +200,92 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     await this.pool.terminate()
   }
 
-  async *evaluate(
-    genomeEntries: GenomeEntries,
-    rng: RNG
-  ): AsyncIterable<FitnessData> {
-    await this.initPromise
-    // Clear pending writebacks from previous generation
-    this.pendingWritebacks.clear()
-    // Merge per-generation RNG into evaluation context for the strategy
-    const context: ParentEvaluationContext = {
-      ...this.baseEvaluationContext,
-      rng,
-    }
-    // Delegate to strategy, passing the evaluation context
-    yield* this.strategy.evaluate(context, genomeEntries)
-    // After all fitness has been yielded, apply Lamarckian writebacks
-    this.applyWritebacks()
+  evaluate(genomeEntries: GenomeEntries, rng: RNG) {
+    const entries = Array.from(genomeEntries)
+    const accumulator = new EvaluationAccumulator(
+      this.algorithm,
+      entries,
+      this.telemetryByGenome
+    )
+    const context = this.createEvaluationContext(accumulator, rng)
+    const strategy = this.strategy
+    const initPromise = this.initPromise
+
+    return createEvaluationTransaction({
+      async *results(): AsyncIterable<FitnessData> {
+        await initPromise
+        yield* strategy.evaluate(context, entries)
+      },
+      onCommit: () => accumulator.commit(),
+      onAbort: () => accumulator.abort(),
+    })
   }
 
-  /** Retrieve the latest telemetry for a genome (from worker evaluation). */
-  getTelemetry(genome: AnyGenome): unknown {
+  /** Retrieve records from the latest committed transaction for a genome. */
+  getTelemetry(
+    genome: AnyGenome
+  ): readonly EvaluationTelemetryRecord[] | undefined {
     return this.telemetryByGenome.get(genome)
   }
 
-  /**
-   * Evaluates a single genome entry using a worker.
-   * Handles enriched responses: extracts writeback data and telemetry,
-   * returns clean FitnessData to the strategy.
-   */
+  private createEvaluationContext(
+    accumulator: EvaluationAccumulator,
+    rng: RNG
+  ): ParentEvaluationContext {
+    return {
+      evaluateIndependent: async (entry, seed) => {
+        const evaluationIndex = accumulator.beginEvaluation()
+        const outcome = await this.evaluateGenomeEntry(entry, seed)
+        return this.stageOne(accumulator, entry, outcome, evaluationIndex)
+      },
+      evaluateIndependentBatch: async (entries, seed) => {
+        const evaluationIndex = accumulator.beginEvaluation()
+        const result =
+          await this.dispatcher.call<EvaluateIndependentBatchResult>(
+            requestEvaluateIndependentBatch({
+              genomeOptions: entries.map(([, , genome]) =>
+                genome.toFactoryOptions()
+              ),
+              seed,
+            })
+          )
+        return accumulator.stage(entries, result.outcomes, evaluationIndex)
+      },
+      evaluateGroup: async (entries, seed) => {
+        const evaluationIndex = accumulator.beginEvaluation()
+        const result = await this.dispatcher.call<EvaluateGroupResult>(
+          requestEvaluateGroup({
+            genomeOptions: entries.map(([, , genome]) =>
+              genome.toFactoryOptions()
+            ),
+            seed,
+          })
+        )
+        return accumulator.stage(entries, result.outcomes, evaluationIndex)
+      },
+      ...this.dispatcherEvaluationContext,
+      rng,
+    }
+  }
+
+  private stageOne(
+    accumulator: EvaluationAccumulator,
+    entry: GenomeEntry,
+    outcome: EvaluationOutcome,
+    evaluationIndex: number
+  ): EvaluationResult {
+    const result = accumulator.stage([entry], [outcome], evaluationIndex)[0]
+    if (result == null) throw new Error('Missing correlated evaluation result')
+    return result
+  }
+
+  /** Evaluate one genome and return its enriched, uncorrelated worker outcome. */
   private async evaluateGenomeEntry(
     genomeEntry: GenomeEntry,
     seed?: string
-  ): Promise<FitnessData> {
+  ): Promise<EvaluationOutcome> {
     await this.initPromise
-    const [speciesIndex, organismIndex, genome] = genomeEntry
+    const [, , genome] = genomeEntry
     const result = await this.dispatcher.call<EvaluateGenomeResult>(
       requestEvaluateGenome({
         genomeOptions: genome.toFactoryOptions(),
@@ -229,53 +293,6 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       })
     )
 
-    // Extract side effects from the enriched response
-    if (result.writebackPayload != null) {
-      this.pendingWritebacks.set(genome, result.writebackPayload)
-    }
-    if (result.telemetry != null) {
-      this.telemetryByGenome.set(genome, result.telemetry)
-    }
-
-    // Return clean FitnessData — strategies never see writeback or telemetry
-    return [speciesIndex, organismIndex, result.fitness]
-  }
-
-  /**
-   * Evaluates a batch of genome entries together using a single worker.
-   * This is critical for tournament-style evaluation where genomes compete.
-   * Batch evaluation does not support training enrichment (returns plain fitness).
-   */
-  private async evaluateGenomeEntryBatch(
-    genomeEntries: Array<GenomeEntry>,
-    seed?: string
-  ): Promise<FitnessData[]> {
-    await this.initPromise
-    const genomeFactoryOptions = genomeEntries.map(([, , genome]) =>
-      genome.toFactoryOptions()
-    )
-    const batchResult = await this.dispatcher.call<EvaluateBatchResult>(
-      requestEvaluateBatch({
-        genomeOptions: genomeFactoryOptions,
-        seed,
-      })
-    )
-    const { fitnessScores } = batchResult
-
-    return genomeEntries.map(([speciesIndex, organismIndex], index) => {
-      const fitness = fitnessScores[index]
-      if (fitness === undefined) {
-        throw new Error(`Missing fitness score at index ${index}`)
-      }
-      return [speciesIndex, organismIndex, fitness]
-    })
-  }
-
-  /** Apply all pending Lamarckian writebacks to genomes. */
-  private applyWritebacks(): void {
-    for (const [genome, payload] of this.pendingWritebacks) {
-      this.algorithm.writeBackWeights(genome, payload)
-    }
-    this.pendingWritebacks.clear()
+    return result.outcome
   }
 }

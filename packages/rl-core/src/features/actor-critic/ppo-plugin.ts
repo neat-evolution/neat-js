@@ -47,7 +47,7 @@ export const createStepAgent: StepAgentFactory = (
 
   const agentRng = context.rng.derive('ppo-agent')
   const agent = createPPOStepAgent(executor, config, agentRng.gen)
-  context.scheduleEvaluationFinalizer?.(() => agent.finalize())
+  context.scheduleEvaluationFinalizer?.(executor, () => agent.finalize())
   return agent
 }
 

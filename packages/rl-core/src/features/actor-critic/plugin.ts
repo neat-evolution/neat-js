@@ -71,7 +71,7 @@ export const createStepAgent: StepAgentFactory = (
     },
     agentRng.gen
   )
-  context.scheduleEvaluationFinalizer?.(() => agent.finalize())
+  context.scheduleEvaluationFinalizer?.(executor, () => agent.finalize())
   return agent
 }
 

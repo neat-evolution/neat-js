@@ -1,6 +1,8 @@
 import type {
   AnyGenome,
   ConfigData,
+  EvaluationResult,
+  EvaluationTelemetryRecord,
   FitnessData,
   GenomeEntries,
   GenomeEntry,
@@ -9,12 +11,16 @@ import type {
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
 import type { RNG } from '@neat-evolution/utils'
+import type { EvaluationTransaction } from './EvaluationTransaction.js'
 
 export type { FitnessData }
 
 export interface EvaluationContext {
-  evaluateSingle: (entry: GenomeEntry) => Promise<FitnessData>
-  evaluateBatch: (entries: Array<GenomeEntry>) => Promise<FitnessData[]>
+  evaluateIndependent: (entry: GenomeEntry) => Promise<EvaluationResult>
+  evaluateIndependentBatch: (
+    entries: Array<GenomeEntry>
+  ) => Promise<EvaluationResult[]>
+  evaluateGroup: (entries: Array<GenomeEntry>) => Promise<EvaluationResult[]>
 }
 
 export interface Evaluator<EFO = unknown> {
@@ -26,11 +32,10 @@ export interface Evaluator<EFO = unknown> {
     initConfig: InitConfig
   ) => Promise<void>
 
-  evaluate: (
-    genomeEntries: GenomeEntries,
-    rng: RNG
-  ) => AsyncIterable<FitnessData>
+  evaluate: (genomeEntries: GenomeEntries, rng: RNG) => EvaluationTransaction
 
-  /** Retrieve the latest telemetry for a genome (from evaluation). */
-  getTelemetry?: (genome: AnyGenome) => unknown
+  /** Retrieve telemetry from the latest committed evaluation transaction. */
+  getTelemetry?: (
+    genome: AnyGenome
+  ) => readonly EvaluationTelemetryRecord[] | undefined
 }

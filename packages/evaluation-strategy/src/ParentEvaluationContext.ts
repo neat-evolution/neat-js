@@ -1,4 +1,8 @@
-import type { AnyGenome, FitnessData, GenomeEntry } from '@neat-evolution/core'
+import type {
+  AnyGenome,
+  EvaluationResult,
+  GenomeEntry,
+} from '@neat-evolution/core'
 import type { StatsRecorder } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
 import type { DispatcherContext } from '@neat-evolution/worker-actions'
@@ -9,21 +13,28 @@ export interface ParentEvaluationContext<G extends AnyGenome = AnyGenome>
    * Evaluates a single genome, 1-to-1.
    * (e.g., for a dataset)
    */
-  evaluateGenomeEntry: (
+  evaluateIndependent: (
     genomeEntry: GenomeEntry<G>,
     seed?: string
-  ) => Promise<FitnessData>
+  ) => Promise<EvaluationResult>
 
   /**
-   * Evaluates a batch of genomes *together* in one call.
-   * This is critical for tournaments. The context ensures
-   * these are all sent to the *same* worker and evaluated
-   * by `Environment.evaluateBatch`.
+   * Vectorized optimization of independent evaluations. Each entry receives
+   * its own lifecycle context and cannot observe the other entries.
    */
-  evaluateGenomeEntryBatch: (
+  evaluateIndependentBatch: (
     genomeEntries: Array<GenomeEntry<G>>,
     seed?: string
-  ) => Promise<FitnessData[]>
+  ) => Promise<EvaluationResult[]>
+
+  /**
+   * Evaluates a semantic group together in one environment call. This is used
+   * for tournaments and other interactions between participants.
+   */
+  evaluateGroup: (
+    genomeEntries: Array<GenomeEntry<G>>,
+    seed?: string
+  ) => Promise<EvaluationResult[]>
 
   /** Optional stats recorder for evaluation-level metrics. */
   stats?: StatsRecorder

@@ -74,9 +74,7 @@ describe('Population class', () => {
     genomeOptions = defaultNEATGenomeOptions
     populationOptions = defaultPopulationOptions
     environment = await createEnvironment()
-    evaluator = createEvaluator(NEATAlgorithm as AnyAlgorithm, environment, {
-      unsafeLocalEvaluation: true,
-    })
+    evaluator = createEvaluator(NEATAlgorithm as AnyAlgorithm, environment, {})
   })
 
   test('should correctly initialize', () => {

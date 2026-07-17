@@ -1,9 +1,9 @@
 import type {
   ConfigData,
+  EvaluationOutcome,
   GenomeFactoryOptions,
   GenomeOptions,
   InitConfig,
-  WritebackPayload,
 } from '@neat-evolution/core'
 import type { StatsRecorderConfig } from '@neat-evolution/stats'
 import {
@@ -15,7 +15,8 @@ export enum ActionType {
   INIT_EVALUATOR = 'INIT_EVALUATOR',
   INIT_GENOME_FACTORY = 'INIT_GENOME_FACTORY',
   REQUEST_EVALUATE_GENOME = 'REQUEST_EVALUATE_GENOME',
-  REQUEST_EVALUATE_BATCH = 'REQUEST_EVALUATE_BATCH',
+  REQUEST_EVALUATE_INDEPENDENT_BATCH = 'REQUEST_EVALUATE_INDEPENDENT_BATCH',
+  REQUEST_EVALUATE_GROUP = 'REQUEST_EVALUATE_GROUP',
   RECORD_STATS = 'RECORD_STATS',
   TERMINATE = 'TERMINATE',
 }
@@ -55,22 +56,22 @@ export interface EvaluateGenomePayload {
  *  Vanilla evaluation returns only `fitness`. When training plugins are active,
  *  the worker may also return writeback data and telemetry. */
 export interface EvaluateGenomeResult {
-  fitness: number
-  /** Writeback payload for Lamarckian writeback. */
-  writebackPayload?: WritebackPayload
-  /** Plugin-specific telemetry from the evaluation. */
-  telemetry?: unknown
+  outcome: EvaluationOutcome
 }
 
-export interface EvaluateBatchPayload {
+export interface EvaluateEntriesPayload {
   genomeOptions: Array<GenomeFactoryOptions>
   seed?: string | undefined
 }
 
-export interface EvaluateBatchResult {
-  fitnessScores: number[]
-  writebacks?: Map<number, WritebackPayload>
+export interface EvaluateEntriesResult {
+  outcomes: EvaluationOutcome[]
 }
+
+export type EvaluateIndependentBatchPayload = EvaluateEntriesPayload
+export type EvaluateIndependentBatchResult = EvaluateEntriesResult
+export type EvaluateGroupPayload = EvaluateEntriesPayload
+export type EvaluateGroupResult = EvaluateEntriesResult
 
 export type InitAction = WorkerMessage<InitPayload, undefined>
 
@@ -92,10 +93,15 @@ export const requestEvaluateGenome = createMessage<
   EvaluateGenomeResult
 >(ActionType.REQUEST_EVALUATE_GENOME)
 
-export const requestEvaluateBatch = createMessage<
-  EvaluateBatchPayload,
-  EvaluateBatchResult
->(ActionType.REQUEST_EVALUATE_BATCH)
+export const requestEvaluateIndependentBatch = createMessage<
+  EvaluateIndependentBatchPayload,
+  EvaluateIndependentBatchResult
+>(ActionType.REQUEST_EVALUATE_INDEPENDENT_BATCH)
+
+export const requestEvaluateGroup = createMessage<
+  EvaluateGroupPayload,
+  EvaluateGroupResult
+>(ActionType.REQUEST_EVALUATE_GROUP)
 
 export interface RecordStatsPayload {
   metric: string

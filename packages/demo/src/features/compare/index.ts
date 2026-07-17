@@ -323,7 +323,7 @@ for (const result of results) {
   const { evaluatorConfig } = result
   const phenotype = createPhenotype(result.bestGenome)
 
-  // Hydrate executor factory from pathname (same as TestEvaluator.initGenomeFactory)
+  // Hydrate executor factory from pathname (same as LocalEvaluator.initGenomeFactory)
   const executorPathname =
     evaluatorConfig.createExecutorPathname ?? '@neat-evolution/executor'
   const executorMod = await import(executorPathname)

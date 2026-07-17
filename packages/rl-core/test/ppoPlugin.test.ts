@@ -36,7 +36,7 @@ describe('PPO step-agent plugin', () => {
       scheduleWriteback: () => {
         writebackSchedules += 1
       },
-      scheduleEvaluationFinalizer: (callback) => {
+      scheduleEvaluationFinalizer: (_executor, callback) => {
         finalizer = callback
       },
     }
