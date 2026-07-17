@@ -235,7 +235,7 @@ export const createPhenotype: PhenotypeFactory<
           targetKey
         ) as CPPNGenome<CPPNGenomeOptions>
       )
-      const subKey = nextSubCPPNKey++
+      const subKey = subCPPNPhenotypes == null ? -1 : nextSubCPPNKey++
       if (subCPPNPhenotypes != null) {
         subCPPNPhenotypes.set(subKey, linkCPPNPhenotype)
       }
@@ -321,8 +321,7 @@ export const createPhenotype: PhenotypeFactory<
           addPointToBucket(nodes, node)
         }
       }
-      for (const connection of connections) {
-        const [fromPointId, toPointId, edge] = connection
+      for (const [fromPointId, toPointId, edge] of connections) {
         const fromId = getOrCreateNodePointId(sourceKey, fromPointId)
         const toId = getOrCreateNodePointId(targetKey, toPointId)
         assembledConnections.add(fromId, toId, edge * weight, true)
@@ -350,7 +349,7 @@ export const createPhenotype: PhenotypeFactory<
         const nodeCPPNPhenotype = createCPPNPhenotype(
           genome.getNodeCPPN(nodeKey) as CPPNGenome<CPPNGenomeOptions>
         )
-        const nodeSubKey = nextSubCPPNKey++
+        const nodeSubKey = subCPPNPhenotypes == null ? -1 : nextSubCPPNKey++
         if (subCPPNPhenotypes != null) {
           subCPPNPhenotypes.set(nodeSubKey, nodeCPPNPhenotype)
         }
@@ -399,8 +398,7 @@ export const createPhenotype: PhenotypeFactory<
               addPointToBucket(nodes, node)
             }
           }
-          for (const connection of connections) {
-            const [fromPointId, toPointId, edge] = connection
+          for (const [fromPointId, toPointId, edge] of connections) {
             const fromId = getOrCreateNodePointId(nodeKey, fromPointId)
             const toId = getOrCreateNodePointId(nodeKey, toPointId)
             assembledConnections.add(fromId, toId, edge, true)
@@ -498,10 +496,12 @@ export const createPhenotype: PhenotypeFactory<
   const actions: PhenotypeAction[] = []
   const linkCoords: LinkCoord[] | undefined = enableBackprop ? [] : undefined
   const nodeCoords: NodeCoord[] | undefined = enableBackprop ? [] : undefined
-  let actionIndex = 0
-  const inverseR = 1 / r
+  const inverseR = needsCoordinateMetadata ? 1 / r : 0
+  const outputActivation = genome.genomeOptions.outputActivation
+  const groupedOutputActivation = typeof outputActivation !== 'string'
+  const sortedActions = assembledConnections.sortTopologically()
 
-  for (const action of assembledConnections.sortTopologically()) {
+  for (const action of sortedActions) {
     if (isActionEdge(action)) {
       const [from, to, weight] = action
       // Coordinate tracking (backprop only)
@@ -514,7 +514,7 @@ export const createPhenotype: PhenotypeFactory<
           if (fromPoint !== undefined && toPoint !== undefined) {
             const prov = connectionProvenance?.get(`${from}:${to}`)
             const coord: LinkCoord = {
-              actionIndex,
+              actionIndex: actions.length,
               x0: fromPoint[0] * inverseR,
               y0: fromPoint[1] * inverseR,
               x1: toPoint[0] * inverseR,
@@ -544,7 +544,6 @@ export const createPhenotype: PhenotypeFactory<
         nodeMapping.get(to) as number,
         weight,
       ])
-      actionIndex++
     } else {
       const [nodePointId] = action
       const index = nodeMapping.get(nodePointId) as number
@@ -578,7 +577,7 @@ export const createPhenotype: PhenotypeFactory<
         bias = cppnBias + (genome.getNodeByKey(topologyNodeKey)?.bias ?? 0)
         if (nodeCoords != null) {
           nodeCoords.push({
-            actionIndex,
+            actionIndex: actions.length,
             x: normalizedX,
             y: normalizedY,
             sourceKey: biasSource.subCPPNKey,
@@ -593,12 +592,10 @@ export const createPhenotype: PhenotypeFactory<
         bias,
         index < firstOutputId
           ? genome.genomeOptions.hiddenActivation
-          : resolveOutputActivation(
-              genome.genomeOptions.outputActivation,
-              index - firstOutputId
-            ),
+          : groupedOutputActivation
+            ? resolveOutputActivation(outputActivation, index - firstOutputId)
+            : outputActivation,
       ])
-      actionIndex++
     }
   }
 
@@ -607,11 +604,11 @@ export const createPhenotype: PhenotypeFactory<
     inputs,
     outputs,
     actions,
-    ...(typeof genome.genomeOptions.outputActivation === 'string'
+    ...(!groupedOutputActivation
       ? {}
       : {
           outputActivationGroups: resolveOutputActivationGroups(
-            genome.genomeOptions.outputActivation,
+            outputActivation,
             outputs.length
           ),
         }),
