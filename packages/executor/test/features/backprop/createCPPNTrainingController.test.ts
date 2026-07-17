@@ -6,7 +6,10 @@ import {
   PhenotypeActionType,
 } from '@neat-evolution/core'
 import { describe, expect, test } from 'vitest'
-import { assertSynchronizedPhenotype } from '../../../src/features/backprop/assertSynchronizedPhenotype.js'
+import {
+  assertSynchronizedPhenotype,
+  PhenotypeTopologyChangeError,
+} from '../../../src/features/backprop/assertSynchronizedPhenotype.js'
 import { createCPPNTrainingController } from '../../../src/features/backprop/createCPPNTrainingController.js'
 import { createTrainableExecutor } from '../../../src/features/backprop/createTrainableExecutor.js'
 
@@ -120,6 +123,31 @@ describe('createCPPNTrainingController', () => {
     expect(synchronized).toBe(substrateActions)
     expect(ownedGradients).toEqual([])
     expect(validationCount).toBe(0)
+  })
+
+  test('uses an identity update when every proposal leaves the current topology', () => {
+    const cppn = createLinearCPPN()
+    const substrateActions: PhenotypeAction[] = [
+      [PhenotypeActionType.Link, 0, 1, 0.5],
+    ]
+    let validationCount = 0
+    const controller = createCPPNTrainingController(
+      cppn,
+      substrateActions,
+      [{ actionIndex: 0, x0: 0, y0: 0, x1: 0, y1: 1 }],
+      [],
+      () => {
+        validationCount++
+        throw new PhenotypeTopologyChangeError('fixture boundary crossing')
+      },
+      { topologyBacktracking: { factor: 0.5, maxBacktracks: 3 } }
+    )
+    const before = controller.getParameterActions()
+    const gradients = controller.reduceGradients(new Float64Array([1]))
+
+    expect(controller.applyOwnedGradients(gradients, 1)).toBe(substrateActions)
+    expect(controller.getParameterActions()).toEqual(before)
+    expect(validationCount).toBe(4)
   })
 
   test('rejects a writeback that would rebuild different topology', () => {
