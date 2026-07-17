@@ -153,7 +153,9 @@ export function createTrainableExecutor(
       }
     }
 
-    normalizeSoftmaxGroups(output, softmaxGroups)
+    if (softmaxGroups.length > 0) {
+      normalizeSoftmaxGroups(output, softmaxGroups)
+    }
 
     // Store softmax probabilities for backward Jacobian
     for (const group of softmaxGroups) {

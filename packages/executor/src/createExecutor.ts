@@ -78,11 +78,6 @@ export const createExecutor: ExecutorFactory = (
   const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
 
   const forwardInto = (inputs: Inputs, output: Float64Array): Float64Array => {
-    if (output.length < outputsCount) {
-      throw new Error(
-        `Output buffer length ${output.length} is smaller than ${outputsCount}`
-      )
-    }
     values.fill(0)
 
     const inputsMap = phenotype.inputs
@@ -109,7 +104,6 @@ export const createExecutor: ExecutorFactory = (
       }
     }
 
-    output.fill(0)
     for (let i = 0; i < outputsCount; i++) {
       const o = phenotypeOutputs[i]
       if (o !== undefined) {
@@ -118,10 +112,14 @@ export const createExecutor: ExecutorFactory = (
           outputActivations[i] === Activation.Softmax || Number.isFinite(value)
             ? value
             : 0
+      } else {
+        output[i] = 0
       }
     }
 
-    normalizeSoftmaxGroups(output, softmaxGroups)
+    if (softmaxGroups.length > 0) {
+      normalizeSoftmaxGroups(output, softmaxGroups)
+    }
 
     return output
   }
