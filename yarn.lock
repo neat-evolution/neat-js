@@ -1044,6 +1044,7 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
+    "@neat-evolution/optimizer": "workspace:^"
     "@neat-evolution/rl-core": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-evaluator": "workspace:^"
@@ -1150,13 +1151,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evaluation-runtime@workspace:^, @neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime":
+"@neat-evolution/evaluation-runtime@workspace:*, @neat-evolution/evaluation-runtime@workspace:^, @neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
+    "@neat-evolution/core": "workspace:*"
     "@neat-evolution/executor": "workspace:*"
+    "@neat-evolution/optimizer": "workspace:*"
     "@neat-evolution/stats": "workspace:*"
     "@neat-evolution/utils": "workspace:*"
     "@swc/cli": "npm:^0.7.9"
@@ -1243,6 +1246,7 @@ __metadata:
     "@neat-evolution/hyperneat": "workspace:*"
     "@neat-evolution/neat": "workspace:*"
     "@neat-evolution/stats": "workspace:*"
+    "@neat-evolution/utils": "workspace:*"
     "@neat-evolution/worker-evaluator": "workspace:*"
     "@neat-evolution/worker-reproducer": "workspace:*"
     "@neat-evolution/worker-runtime": "workspace:*"
@@ -1394,13 +1398,34 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@neat-evolution/optimizer@workspace:*, @neat-evolution/optimizer@workspace:^, @neat-evolution/optimizer@workspace:packages/optimizer":
+  version: 0.0.0-use.local
+  resolution: "@neat-evolution/optimizer@workspace:packages/optimizer"
+  dependencies:
+    "@biomejs/biome": "npm:2.4.4"
+    "@heygrady/tsconfig-bases": "npm:^1.0.7"
+    "@neat-evolution/core": "workspace:*"
+    "@swc/cli": "npm:^0.7.9"
+    "@swc/core": "npm:^1.15.3"
+    "@swc/helpers": "npm:^0.5.19"
+    "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
+    "@vitest/coverage-v8": "npm:^4.0.14"
+    concurrently: "npm:^9.2.1"
+    rimraf: "npm:^6.1.2"
+    typescript: "npm:^5.9.3"
+    vitest: "npm:^4.0.14"
+  languageName: unknown
+  linkType: soft
+
 "@neat-evolution/rl-core@workspace:^, @neat-evolution/rl-core@workspace:packages/rl-core":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/rl-core@workspace:packages/rl-core"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
+    "@neat-evolution/evaluation-runtime": "workspace:*"
     "@neat-evolution/executor": "workspace:*"
+    "@neat-evolution/optimizer": "workspace:*"
     "@neat-evolution/stats": "workspace:*"
     "@neat-evolution/utils": "workspace:*"
     "@swc/cli": "npm:^0.7.9"

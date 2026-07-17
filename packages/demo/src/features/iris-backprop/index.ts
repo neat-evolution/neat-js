@@ -74,7 +74,7 @@ for (const method of methods) {
   const best = await irisBackpropDemo({
     method,
     inheritance: args.inheritance,
-    learningRate: args.learningRate,
+    optimizer: { kind: 'sgd', learningRate: args.learningRate },
     epochs: args.epochs,
     evolution: {
       iterations: args.iterations,

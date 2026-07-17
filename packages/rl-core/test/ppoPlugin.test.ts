@@ -1,6 +1,6 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import type { StepAgentContext } from '../src/core/StepAgent.js'
 import { createStepAgent } from '../src/features/actor-critic/ppo-plugin.js'
@@ -33,8 +33,16 @@ describe('PPO step-agent plugin', () => {
     const executor = createRecordingExecutor()
     let finalizer: (() => void) | undefined
     let writebackSchedules = 0
+    const record = vi.fn()
+    const telemetry = vi.fn()
     const context: StepAgentContext = {
       rng: createRNG('ppo-plugin-finalize'),
+      stats: {
+        wants: () => true,
+        record,
+        toJSON: () => ({ wantedMetrics: ['learner-update'] }),
+      },
+      recordTelemetry: telemetry,
       scheduleWriteback: () => {
         writebackSchedules += 1
       },
@@ -47,7 +55,7 @@ describe('PPO step-agent plugin', () => {
       {
         isLamarckian: false,
         config: {
-          learningRate: 0.1,
+          optimizer: { kind: 'sgd', learningRate: 0.1 },
           actionCount: 2,
           discountFactor: 0,
           clipEpsilon: 0.2,
@@ -84,5 +92,18 @@ describe('PPO step-agent plugin', () => {
     expect(finalizer).toBeTypeOf('function')
     finalizer?.()
     expect(executor.accumulatedErrors).toHaveLength(1)
+    expect(record).toHaveBeenCalledWith(
+      'learner-update',
+      expect.objectContaining({
+        version: 1,
+        learner: 'ppo',
+        samples: 1,
+      })
+    )
+    expect(telemetry).toHaveBeenCalledWith(
+      executor,
+      'learner-updates',
+      expect.any(Array)
+    )
   })
 })

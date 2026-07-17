@@ -52,7 +52,7 @@ function trainRewardedFirstAction(
   const agent = createPPOStepAgent(
     executor,
     {
-      learningRate: 0.1,
+      optimizer: { kind: 'sgd', learningRate: 0.1 },
       actionCount: multiDiscrete
         ? factorSizes.length
         : (factorSizes[0] as number),

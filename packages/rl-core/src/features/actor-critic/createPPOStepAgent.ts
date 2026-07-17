@@ -1,4 +1,10 @@
+import type { LearnerUpdateMetrics } from '@neat-evolution/evaluation-runtime'
 import type { Outputs, TrainableExecutor } from '@neat-evolution/executor'
+import {
+  createOptimizer,
+  type OptimizerConfig,
+  type OptimizerUpdateMetrics,
+} from '@neat-evolution/optimizer'
 import type { StepAgent } from '../../core/StepAgent.js'
 import type {
   StepEpisodeInfo,
@@ -25,7 +31,7 @@ import {
 import type { ActorCriticOpenStep, ActorCriticTransition } from './types.js'
 
 export interface PPOStepAgentConfig {
-  learningRate: number
+  optimizer: OptimizerConfig
   actionCount: number
   actionFactorSizes?: readonly number[]
   multiDiscrete?: boolean
@@ -87,9 +93,11 @@ function shuffleIndices(length: number, rng: () => number): number[] {
 export function createPPOStepAgent(
   trainable: TrainableExecutor,
   config: PPOStepAgentConfig,
-  rng: () => number
+  rng: () => number,
+  onUpdate?: (metrics: LearnerUpdateMetrics) => void
 ): StepAgent {
   validateConfig(config)
+  const optimizer = createOptimizer(config.optimizer)
   const multiDiscrete = config.multiDiscrete ?? false
   const factorSizes = multiDiscrete
     ? resolveGroupedActionFactorSizes(
@@ -116,6 +124,17 @@ export function createPPOStepAgent(
   const trainProbabilities = new Float64Array(probCount)
   const trainPolicyErrors = new Float64Array(probCount)
   const trainErrors = new Float64Array(outputCount)
+  let pendingOptimizerSamples = 0
+
+  const emitUpdate = (metrics: OptimizerUpdateMetrics): void => {
+    onUpdate?.({
+      version: 1,
+      learner: 'ppo',
+      samples: pendingOptimizerSamples,
+      optimizer: metrics,
+    })
+    pendingOptimizerSamples = 0
+  }
 
   function computeValueEstimate(output: Float64Array): number {
     return output[valueIndex] as number
@@ -155,7 +174,6 @@ export function createPPOStepAgent(
       ) {
         const batchIndices = indices.slice(start, start + config.minibatchSize)
         const inverseBatchSize = 1 / batchIndices.length
-        trainable.zeroGradients()
         for (const index of batchIndices) {
           const transition = transitions[index]
           if (transition === undefined) {
@@ -206,7 +224,9 @@ export function createPPOStepAgent(
           }
           trainable.accumulateBackward(trainErrors)
         }
-        trainable.applyGradients(config.learningRate)
+        pendingOptimizerSamples += batchIndices.length
+        const optimizerMetrics = optimizer.update(trainable)
+        if (optimizerMetrics != null) emitUpdate(optimizerMetrics)
       }
     }
   }
@@ -316,6 +336,8 @@ export function createPPOStepAgent(
       if (batch !== null) {
         trainBatch(batch.transitions)
       }
+      const optimizerMetrics = optimizer.flush(trainable)
+      if (optimizerMetrics != null) emitUpdate(optimizerMetrics)
     },
   }
 }
@@ -323,9 +345,6 @@ export function createPPOStepAgent(
 function validateConfig(config: PPOStepAgentConfig): void {
   if (!Number.isInteger(config.actionCount) || config.actionCount <= 0) {
     throw new Error('PPO action count must be a positive integer')
-  }
-  if (!Number.isFinite(config.learningRate) || config.learningRate < 0) {
-    throw new Error('PPO learning rate must be finite and non-negative')
   }
   if (
     !Number.isFinite(config.discountFactor) ||

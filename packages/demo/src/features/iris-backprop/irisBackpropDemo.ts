@@ -10,13 +10,14 @@ import type { Organism } from '@neat-evolution/evolution'
 import type { EvolutionSessionOptions } from '@neat-evolution/evolution-session'
 import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
 import { defaultBackpropNEATGenomeOptions } from '@neat-evolution/neat'
+import type { OptimizerConfig } from '@neat-evolution/optimizer'
 import { type DemoOptions, demo, Methods } from '../../demo.js'
 
 export type IrisBackpropInheritance = 'baldwinian' | 'lamarckian'
 
 export interface IrisBackpropDemoOptions extends Omit<DemoOptions, 'learner'> {
   inheritance?: IrisBackpropInheritance
-  learningRate?: number
+  optimizer?: OptimizerConfig
   epochs?: number
 }
 
@@ -71,7 +72,7 @@ export function createIrisBackpropAlgorithmOptions(
 
 export function createIrisBackpropLearner(options: {
   inheritance: IrisBackpropInheritance
-  learningRate: number
+  optimizer: OptimizerConfig
   epochs: number
 }): NonNullable<EvolutionSessionOptions['learner']> {
   return {
@@ -79,7 +80,7 @@ export function createIrisBackpropLearner(options: {
     moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
     inheritance: options.inheritance,
     options: {
-      learningRate: options.learningRate,
+      optimizer: options.optimizer,
       epochs: options.epochs,
     },
   }
@@ -92,7 +93,7 @@ export async function irisBackpropDemo(
   const {
     algorithm,
     inheritance = 'lamarckian',
-    learningRate = 0.01,
+    optimizer = { kind: 'sgd', learningRate: 0.01 },
     epochs = 5,
     ...demoOptions
   } = options
@@ -115,7 +116,7 @@ export async function irisBackpropDemo(
     },
     learner: createIrisBackpropLearner({
       inheritance,
-      learningRate,
+      optimizer,
       epochs,
     }),
   })

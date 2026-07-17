@@ -211,7 +211,7 @@ console.log('Running: Baldwinian (backprop, discard weights)...')
 const baldwinian = await runVariant(
   'Baldwinian',
   backpropEvaluatorConfig({
-    learningRate: args.learningRate,
+    optimizer: { kind: 'sgd', learningRate: args.learningRate },
     epochs: args.trainingEpochs,
     isLamarckian: false,
   })
@@ -225,7 +225,7 @@ console.log('Running: Lamarckian (backprop + writeback)...')
 const lamarckian = await runVariant(
   'Lamarckian',
   backpropEvaluatorConfig({
-    learningRate: args.learningRate,
+    optimizer: { kind: 'sgd', learningRate: args.learningRate },
     epochs: args.trainingEpochs,
     isLamarckian: true,
   })

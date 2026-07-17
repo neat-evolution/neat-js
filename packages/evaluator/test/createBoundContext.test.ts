@@ -34,6 +34,36 @@ function createRecordingExecutor(events: string[]): TrainableExecutor {
 }
 
 describe('createBoundContext', () => {
+  test('flushes buffered metrics after learner finalizers', async () => {
+    const events: string[] = []
+    const context = createBoundContext({
+      rng: createRNG('metric-flush'),
+      stats: {
+        wants: () => true,
+        record: () => {},
+        flush: () => {
+          events.push('flush')
+        },
+        toJSON: () => ({
+          wantedMetrics: ['learner-update'],
+          bufferCapacity: 4,
+        }),
+      },
+    })
+    const executor = {
+      forward: () => new Float64Array(0),
+      forwardBatch: () => [],
+    }
+    context.executorMap.set(executor, 0)
+    context.scheduleEvaluationFinalizer(executor, () => {
+      events.push('finalizer')
+    })
+
+    await context.finalize([1])
+
+    expect(events).toEqual(['finalizer', 'flush'])
+  })
+
   test('runs each async evaluation finalizer once even without writeback', async () => {
     const context = createBoundContext({ rng: createRNG('finalize-only') })
     const events: string[] = []

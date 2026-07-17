@@ -19,14 +19,19 @@ import type {
   PopulationFactoryOptions,
   PopulationOptions,
 } from '@neat-evolution/evolution'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
+import { createRNG } from '@neat-evolution/utils'
 
 import {
   type BuiltInEvolutionAlgorithmName,
   type EvolutionAlgorithmDefinition,
   getBuiltInEvolutionAlgorithmDefinition,
 } from './builtInAlgorithms.js'
+import {
+  assertCheckpointCompatibility,
+  type EvolutionSessionCheckpoint,
+} from './EvolutionSessionCheckpoint.js'
 
 export interface WorkerEvaluationBackendConfig {
   kind: 'workers'
@@ -102,7 +107,7 @@ export interface EvolutionSessionPopulationOptions<
 export interface EvolutionSessionEvaluationOptions {
   backend?: EvaluationBackendConfig
   schedule?: EvaluationScheduleConfig
-  stats?: StatsRecorder
+  stats?: MetricSink
 }
 
 export interface EvolutionSessionOptions<
@@ -116,6 +121,7 @@ export interface EvolutionSessionOptions<
   evaluation?: EvolutionSessionEvaluationOptions
   rng?: RNG
   signal?: AbortSignal
+  checkpoint?: EvolutionSessionCheckpoint<Ctx>
 }
 
 export interface NormalizedEvolutionSessionConfig<
@@ -140,8 +146,10 @@ export interface NormalizedEvolutionSessionConfig<
     GenomeOptionsOf<Ctx>
   >
   rng?: RNG
-  stats?: StatsRecorder
+  stats?: MetricSink
   signal?: AbortSignal
+  restoredNextEvolutionIteration?: number
+  restoredPopulationInitialized?: true
 }
 
 function assertNonEmptyString(
@@ -346,40 +354,72 @@ export function createEvolutionSessionConfig<
 
   const algorithmDefinition = resolveAlgorithmDefinition(config.algorithm)
   const algorithm = resolveAlgorithm(config.algorithm)
+  const checkpoint = config.checkpoint
+  if (checkpoint != null) {
+    if (config.rng != null) {
+      throw new Error(
+        'EvolutionSession checkpoint supplies RNG state; config.rng must be omitted'
+      )
+    }
+    assertCheckpointCompatibility(checkpoint, {
+      algorithmId: algorithm.id,
+      taskModuleSpecifier: config.task.moduleSpecifier,
+      ...(config.learner == null ? {} : { learner: config.learner }),
+    })
+  }
 
   return {
     algorithm,
-    ...(config.algorithm.configData != null ||
-    algorithmDefinition?.createDefaultConfigData != null
+    ...(checkpoint != null
+      ? { configData: checkpoint.population.config as ConfigDataOf<Ctx> }
+      : config.algorithm.configData != null ||
+          algorithmDefinition?.createDefaultConfigData != null
+        ? {
+            configData: (config.algorithm.configData ??
+              algorithmDefinition?.createDefaultConfigData?.()) as ConfigDataOf<Ctx>,
+          }
+        : {}),
+    ...(checkpoint != null
       ? {
-          configData: (config.algorithm.configData ??
-            algorithmDefinition?.createDefaultConfigData?.()) as ConfigDataOf<Ctx>,
+          genomeOptions: checkpoint.population
+            .genomeOptions as GenomeOptionsOf<Ctx>,
         }
-      : {}),
-    ...(config.algorithm.genomeOptions != null ||
-    algorithmDefinition?.createDefaultGenomeOptions != null
-      ? {
-          genomeOptions: (config.algorithm.genomeOptions ??
-            algorithmDefinition?.createDefaultGenomeOptions?.() ??
-            algorithm.defaultOptions) as GenomeOptionsOf<Ctx>,
-        }
-      : {}),
+      : config.algorithm.genomeOptions != null ||
+          algorithmDefinition?.createDefaultGenomeOptions != null
+        ? {
+            genomeOptions: (config.algorithm.genomeOptions ??
+              algorithmDefinition?.createDefaultGenomeOptions?.() ??
+              algorithm.defaultOptions) as GenomeOptionsOf<Ctx>,
+          }
+        : {}),
     task: config.task.descriptor,
     taskModuleSpecifier: config.task.moduleSpecifier,
     ...(config.learner != null ? { learner: { ...config.learner } } : {}),
     schedule: normalizeSchedule(config.evaluation?.schedule),
     backend: normalizeBackend(config.evaluation?.backend),
     ...(config.evolution != null ? { evolutionOptions: config.evolution } : {}),
-    ...(config.population?.options != null
-      ? { populationOptions: config.population.options }
-      : {}),
-    ...(config.population?.factoryOptions != null
-      ? { populationFactoryOptions: config.population.factoryOptions }
-      : {}),
+    ...(checkpoint != null
+      ? { populationOptions: checkpoint.population.populationOptions }
+      : config.population?.options != null
+        ? { populationOptions: config.population.options }
+        : {}),
+    ...(checkpoint != null
+      ? {
+          populationFactoryOptions: checkpoint.population.factoryOptions,
+          restoredNextEvolutionIteration: checkpoint.nextEvolutionIteration,
+          restoredPopulationInitialized: true,
+        }
+      : config.population?.factoryOptions != null
+        ? { populationFactoryOptions: config.population.factoryOptions }
+        : {}),
     ...(config.evaluation?.stats != null
       ? { stats: config.evaluation.stats }
       : {}),
-    ...(config.rng != null ? { rng: config.rng } : {}),
+    ...(checkpoint != null
+      ? { rng: createRNG(checkpoint.rngSeed) }
+      : config.rng != null
+        ? { rng: config.rng }
+        : {}),
     ...(config.signal != null ? { signal: config.signal } : {}),
   }
 }

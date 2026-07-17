@@ -22,7 +22,7 @@ import {
   type GenomeEntries,
   type GenomeEntry,
 } from '@neat-evolution/evaluator'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
 import {
   type CallOptions,
@@ -36,8 +36,8 @@ import {
   type EvaluateIndependentBatchResult,
   initEvaluator,
   initGenomeFactory as initGenomeFactoryAction,
-  type RecordStatsPayload,
-  recordStats,
+  type RecordMetricsPayload,
+  recordMetrics,
   requestEvaluateGenome,
   requestEvaluateGroup,
   requestEvaluateIndependentBatch,
@@ -73,7 +73,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     AnyGenome,
     readonly EvaluationTelemetryRecord[]
   >()
-  private readonly stats: StatsRecorder | undefined
+  private readonly stats: MetricSink | undefined
 
   /**
    * Evaluation schedule determining how genomes are evaluated.
@@ -176,15 +176,17 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       ...(this.runtimeData ? { runtimeData: this.runtimeData } : {}),
     }
 
-    // Serialize stats config and register handler for worker stats messages
+    // Serialize sink config and register one handler for buffered worker metrics.
     if (this.stats != null) {
-      const statsConfig = this.stats.toJSON()
-      if (statsConfig.wantedMetrics.length > 0) {
-        data.statsConfig = statsConfig
+      const metricSinkConfig = this.stats.toJSON()
+      if (metricSinkConfig.wantedMetrics.length > 0) {
+        data.metricSinkConfig = metricSinkConfig
         const stats = this.stats
-        this.dispatcher.addMessageHandler(recordStats, (message) => {
-          const payload = message.payload as RecordStatsPayload
-          stats.record(payload.metric, payload.value)
+        this.dispatcher.addMessageHandler(recordMetrics, (message) => {
+          const payload = message.payload as RecordMetricsPayload
+          for (const record of payload.records) {
+            stats.record(record.metric, record.value)
+          }
         })
       }
     }

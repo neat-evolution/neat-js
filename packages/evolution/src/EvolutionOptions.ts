@@ -1,4 +1,4 @@
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
 
 import type { Organism } from './Organism.js'
@@ -24,8 +24,14 @@ export interface EvolutionOptions<
   afterEvolveInterval?: number
   rng?: RNG
   signal?: AbortSignal
-  stats?: StatsRecorder
+  stats?: MetricSink
   quiet?: boolean
+  /** Absolute generation offset used for deterministic continuation. */
+  iterationOffset?: number
+  /** Called immediately before a generation mutates population state. */
+  onIterationStart?: (population: P, iteration: number) => void
+  /** Called after every successfully evaluated generation. */
+  onIterationComplete?: (population: P, iteration: number) => void
 }
 
 export const defaultEvolutionOptions: EvolutionOptions<

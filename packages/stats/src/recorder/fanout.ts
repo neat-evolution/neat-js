@@ -1,19 +1,28 @@
-import type { StatsRecorder } from './StatsRecorder.js'
+import type { MetricName, MetricSink } from './MetricSink.js'
 
-export const createFanoutRecorder = (
-  children: StatsRecorder[]
-): StatsRecorder => {
+export const createFanoutMetricSink = <
+  TMetrics extends object = Record<string, unknown>,
+>(
+  children: Array<MetricSink<TMetrics>>
+): MetricSink<TMetrics> => {
   return {
-    wants(metric: string): boolean {
+    wants<K extends MetricName<TMetrics>>(metric: K): boolean {
       return children.some((child) => child.wants(metric))
     },
 
-    record(metric: string, value: unknown): void {
+    record<K extends MetricName<TMetrics>>(
+      metric: K,
+      value: TMetrics[K]
+    ): void {
       for (const child of children) {
         if (child.wants(metric)) {
           child.record(metric, value)
         }
       }
+    },
+
+    async flush(): Promise<void> {
+      await Promise.all(children.map((child) => child.flush?.()))
     },
 
     toJSON() {

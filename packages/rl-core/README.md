@@ -62,7 +62,8 @@ the phenotype's explicit output activation groups.
   factor. For example, `[2, 2, 3]` produces seven policy outputs plus the value
   output.
 - `discountFactor` and `gaeLambda` must be in `[0, 1]`.
-- `learningRate`, `clipEpsilon`, `entropyCoefficient`, and
+- `optimizer` is an explicit SGD or Adam configuration with a constant or
+  linear learning-rate schedule. `clipEpsilon`, `entropyCoefficient`, and
   `valueLossCoefficient` must be finite and non-negative.
 - `minibatchSize`, `epochs`, fixed `rolloutLength`, `batchTransitions`, and
   `minRolloutLength` must be positive integers. A fixed `minRolloutLength`
@@ -79,9 +80,14 @@ plugins also schedule finalization as an evaluation safety net, before
 Lamarckian writeback. Repeated finalization is safe; finalizing with an open
 step throws.
 
+PPO and behavior cloning keep optimizer state across minibatches within one
+organism evaluation, emit typed learner-update metrics, and support exact
+optimizer save/load at that boundary. Optimizer moments are not inherited with
+Lamarckian parameters.
+
 The current PPO implementation does not provide continuous/Gaussian policies,
-KL-target early stopping, clipped value loss, Adam optimizer state, or
-observation/reward normalization.
+KL-target early stopping, clipped value loss, or observation/reward
+normalization.
 
 ## Learner Matrix
 
@@ -97,7 +103,9 @@ observation/reward normalization.
 
 ## Plugin Entry Points
 
-Each learner is available as a subpath export that provides a `StepAgentFactory`-compatible `createStepAgent` function. These are designed to be referenced by pathname for worker-hydratable step-agent plugins.
+Each learner is available as a subpath export that provides a
+`StepAgentFactory`-compatible `createStepAgent` function. These are designed to
+be referenced by module specifier for worker-hydratable step-agent plugins.
 
 - `@neat-evolution/rl-core/actor-critic` — one-step actor-critic factory
 - `@neat-evolution/rl-core/q-learning` — tabular Q-learning factory

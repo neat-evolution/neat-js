@@ -255,7 +255,7 @@ async function runWithWorkers(): Promise<{
           moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
           inheritance: 'lamarckian' as const,
           options: {
-            learningRate: 0.01,
+            optimizer: { kind: 'sgd', learningRate: 0.01 },
             epochs: 5,
           },
         },

@@ -14,7 +14,7 @@ import {
   IndependentEvaluationSchedule,
 } from '@neat-evolution/evaluation-schedule'
 import type { ExecutorFactory, StaticExecutor } from '@neat-evolution/executor'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import { createRNG, type RNG } from '@neat-evolution/utils'
 import { createBoundContext } from './createBoundContext.js'
 import { EvaluationAccumulator } from './EvaluationAccumulator.js'
@@ -36,7 +36,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   private executorFactory: ExecutorFactory | undefined
   private readonly runtimeConfig: RuntimeConfig | undefined
   private readonly schedule: NonNullable<EvaluatorFactoryOptions['schedule']>
-  private readonly stats?: StatsRecorder
+  private readonly stats?: MetricSink
   private readonly telemetryByGenome = new WeakMap<
     AnyGenome,
     readonly EvaluationTelemetryRecord[]

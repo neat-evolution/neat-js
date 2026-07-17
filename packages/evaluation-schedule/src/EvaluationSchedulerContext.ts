@@ -3,7 +3,7 @@ import type {
   EvaluationResult,
   GenomeEntry,
 } from '@neat-evolution/core'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
 
 export type IndependentEvaluationSeeds =
@@ -43,7 +43,7 @@ export interface EvaluationSchedulerContext<G extends AnyGenome = AnyGenome> {
   ) => Promise<EvaluationResult[]>
 
   /** Optional stats recorder for evaluation-level metrics. */
-  stats?: StatsRecorder
+  stats?: MetricSink
 
   /** RNG for deriving per-organism evaluation seeds. */
   rng: RNG

@@ -5,25 +5,41 @@ import type { StepAgentContext } from '../src/core/StepAgent.js'
 import { createStepAgent } from '../src/features/behavior-cloning/plugin.js'
 
 function createRecordingExecutor(): TrainableExecutor & {
-  backwardCalls: Array<{ errors: number[]; learningRate: number }>
+  accumulatedErrors: number[][]
+  appliedUpdates: number[]
 } {
+  let gradient = 0
   return {
-    backwardCalls: [],
+    accumulatedErrors: [],
+    appliedUpdates: [],
     forward: () => new Float64Array([0.75, 0.25]),
     forwardBatch: (batch) => batch.map(() => new Float64Array([0.75, 0.25])),
-    backward(errors, learningRate) {
-      this.backwardCalls.push({ errors: Array.from(errors), learningRate })
+    backward() {
+      throw new Error('implicit SGD must not be used')
     },
-    accumulateBackward() {},
+    accumulateBackward(errors) {
+      this.accumulatedErrors.push(Array.from(errors))
+      gradient += errors[0] ?? 0
+    },
     applyGradients() {},
-    zeroGradients() {},
+    zeroGradients() {
+      gradient = 0
+    },
     getWeightGradients: () => new Float64Array(0),
     createSnapshot() {
       return this
     },
     getParameterActions: () => [],
-    getOwnedGradients: () => [],
-    applyOwnedGradients: () => {},
+    getOwnedGradients: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'behavior-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: gradient,
+      },
+    ],
+    applyOwnedGradients(gradients, scale) {
+      this.appliedUpdates.push((gradients[0]?.value ?? 0) * scale)
+    },
   }
 }
 
@@ -47,7 +63,10 @@ describe('behavior-cloning step-agent plugin', () => {
     const agent = createStepAgent(
       executor,
       {
-        config: { actionCount: 2, learningRate: 0.05 },
+        config: {
+          actionCount: 2,
+          optimizer: { kind: 'sgd', learningRate: 0.05 },
+        },
         isLamarckian,
       },
       context
@@ -73,15 +92,17 @@ describe('behavior-cloning step-agent plugin', () => {
     })
     finalizer?.()
 
-    expect(executor.backwardCalls).toEqual([
-      { errors: [0.75, -0.75], learningRate: 0.05 },
-    ])
+    expect(executor.accumulatedErrors).toEqual([[0.75, -0.75]])
+    expect(executor.appliedUpdates).toEqual([expect.closeTo(0.0375, 12)])
     expect(writebackSchedules).toBe(expectedWritebacks)
   })
 
   test('rejects missing teacher targets', () => {
     const agent = createStepAgent(createRecordingExecutor(), {
-      config: { actionCount: 2, learningRate: 0.05 },
+      config: {
+        actionCount: 2,
+        optimizer: { kind: 'sgd', learningRate: 0.05 },
+      },
       isLamarckian: false,
     })
     agent.act(new Float64Array([0, 0, 0, 0]))

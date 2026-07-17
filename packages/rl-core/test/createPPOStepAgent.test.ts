@@ -43,8 +43,16 @@ function createMockTrainableExecutor(): RecordingTrainableExecutor {
       }
     },
     getParameterActions: () => [],
-    getOwnedGradients: () => [],
-    applyOwnedGradients: () => {},
+    getOwnedGradients: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 1,
+      },
+    ],
+    applyOwnedGradients(gradients, scale) {
+      this.appliedLearningRates.push((gradients[0]?.value ?? 0) * scale)
+    },
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -95,8 +103,16 @@ function createMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
       }
     },
     getParameterActions: () => [],
-    getOwnedGradients: () => [],
-    applyOwnedGradients: () => {},
+    getOwnedGradients: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 1,
+      },
+    ],
+    applyOwnedGradients(gradients, scale) {
+      this.appliedLearningRates.push((gradients[0]?.value ?? 0) * scale)
+    },
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -153,8 +169,16 @@ function createChangingMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
       }
     },
     getParameterActions: () => [],
-    getOwnedGradients: () => [],
-    applyOwnedGradients: () => {},
+    getOwnedGradients: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 1,
+      },
+    ],
+    applyOwnedGradients(gradients, scale) {
+      this.appliedLearningRates.push((gradients[0]?.value ?? 0) * scale)
+    },
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -176,7 +200,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         discountFactor: 0,
         clipEpsilon: 0.2,
@@ -227,7 +251,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         discountFactor: 0.5,
         clipEpsilon: 0.2,
@@ -275,7 +299,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         multiDiscrete: true,
         discountFactor: 0.5,
@@ -330,7 +354,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         multiDiscrete: true,
         discountFactor: 0,
@@ -379,7 +403,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         multiDiscrete: true,
         discountFactor: 0,
@@ -430,7 +454,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         multiDiscrete: true,
         discountFactor: 0,
@@ -476,7 +500,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         discountFactor: 0,
         clipEpsilon: 0.2,
@@ -528,7 +552,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         discountFactor: 0,
         clipEpsilon: 0.2,
@@ -572,7 +596,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         discountFactor: 0,
         clipEpsilon: 0.2,
@@ -600,7 +624,7 @@ describe('createPPOStepAgent', () => {
     const agent = createPPOStepAgent(
       executor,
       {
-        learningRate: 0.1,
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
         actionCount: 2,
         discountFactor: 0,
         clipEpsilon: 0.2,
@@ -641,7 +665,7 @@ describe('createPPOStepAgent', () => {
       createPPOStepAgent(
         createMockTrainableExecutor(),
         {
-          learningRate: 0.1,
+          optimizer: { kind: 'sgd', learningRate: 0.1 },
           actionCount: 2,
           discountFactor: 0.99,
           clipEpsilon: 0.2,
@@ -663,7 +687,7 @@ describe('createPPOStepAgent', () => {
       createPPOStepAgent(
         createMockTrainableExecutor(),
         {
-          learningRate: 0.1,
+          optimizer: { kind: 'sgd', learningRate: 0.1 },
           actionCount: 3,
           actionFactorSizes: [2, 2],
           multiDiscrete: true,

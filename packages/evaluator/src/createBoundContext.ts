@@ -8,7 +8,7 @@ import type {
   TrainableExecutor,
 } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
 
 export interface BoundContext extends EvaluationContext {
@@ -19,7 +19,7 @@ export interface BoundContext extends EvaluationContext {
 }
 
 export interface BoundContextInit {
-  stats?: StatsRecorder | undefined
+  stats?: MetricSink | undefined
   rng: RNG
 }
 
@@ -115,6 +115,8 @@ export function createBoundContext(
           await finalize()
         }
       }
+
+      await baseContext.stats?.flush?.()
 
       const outcomes: EvaluationOutcome[] = new Array(entries.length)
       for (const [executor, index] of entries) {

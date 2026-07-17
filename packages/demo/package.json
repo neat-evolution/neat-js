@@ -93,6 +93,7 @@
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/hyperneat": "workspace:^",
     "@neat-evolution/neat": "workspace:^",
+    "@neat-evolution/optimizer": "workspace:^",
     "@neat-evolution/rl-core": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "@neat-evolution/worker-evaluator": "workspace:^",

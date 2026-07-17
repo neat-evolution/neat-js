@@ -204,7 +204,7 @@ async function runVariant(
     mode === 'darwinian'
       ? {}
       : backpropConfig({
-          learningRate: args.learningRate,
+          optimizer: { kind: 'sgd', learningRate: args.learningRate },
           epochs: args.trainingEpochs,
           isLamarckian: mode === 'lamarckian',
         })

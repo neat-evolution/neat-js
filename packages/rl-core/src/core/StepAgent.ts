@@ -1,5 +1,5 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
 import type {
   StepEpisodeInfo,
@@ -18,7 +18,7 @@ export interface StepAgent {
 
 export interface StepAgentContext {
   rng: RNG
-  stats?: StatsRecorder
+  stats?: MetricSink
   scheduleWriteback?(executor: StaticExecutor): void
   scheduleEvaluationFinalizer?(
     executor: StaticExecutor,

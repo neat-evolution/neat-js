@@ -20,6 +20,10 @@ export const evolve = async <
   }
   const iterations =
     options.iterations > 0 ? options.iterations : Number.MAX_SAFE_INTEGER
+  const iterationOffset = options.iterationOffset ?? 0
+  if (!Number.isSafeInteger(iterationOffset) || iterationOffset < 0) {
+    throw new Error('Evolution iteration offset must be non-negative')
+  }
 
   const startTime = Date.now()
   let bestFitness = -Infinity
@@ -32,6 +36,7 @@ export const evolve = async <
   let prevLogTime = startTime
 
   for (let i = 0; i < iterations; i++) {
+    const iteration = iterationOffset + i
     const iterationStartTime = Date.now()
 
     // Check abort/timeout before doing work
@@ -49,9 +54,11 @@ export const evolve = async <
       break
     }
 
+    options.onIterationStart?.(population, iteration)
+
     // Mutate: initial mutations for i===0, or single mutation for i>0
     const rootRng = options.rng ?? createRNG()
-    const generationRng = rootRng.derive(`generation:${i}`)
+    const generationRng = rootRng.derive(`generation:${iteration}`)
     if (i === 0 && options.initialMutations > 0) {
       for (let _ = 0; _ < options.initialMutations; _++) {
         await population.mutate(generationRng.derive('mutation'))
@@ -63,8 +70,8 @@ export const evolve = async <
     const afterEvolveCallback = options.afterEvolve
     if (afterEvolveCallback != null) {
       const afterEvolveInterval = options.afterEvolveInterval ?? 1
-      if (i % afterEvolveInterval === 0) {
-        afterEvolveCallback(population, i)
+      if (iteration % afterEvolveInterval === 0) {
+        afterEvolveCallback(population, iteration)
       }
     }
 
@@ -73,8 +80,8 @@ export const evolve = async <
     const afterEvaluateCallback = options.afterEvaluate
     if (afterEvaluateCallback != null) {
       const afterEvaluateInterval = options.afterEvaluateInterval ?? 1
-      if (i % afterEvaluateInterval === 0) {
-        afterEvaluateCallback(population, i)
+      if (iteration % afterEvaluateInterval === 0) {
+        afterEvaluateCallback(population, iteration)
       }
     }
 
@@ -85,10 +92,10 @@ export const evolve = async <
     if (currentFitness > bestFitness) {
       bestFitness = currentFitness
       bestOrganism = best
-      bestIteration = i
+      bestIteration = iteration
       tui.log(`🌟 New best ${bestFitness} in iteration ${bestIteration}`)
       tui.log(`---`)
-      options.handleNewBest?.(best, i)
+      options.handleNewBest?.(best, iteration)
     }
 
     let shouldEarlyStop = false
@@ -111,7 +118,7 @@ export const evolve = async <
 
     const now = Date.now()
     const wantsIterationLog =
-      options.logInterval > 0 && i % options.logInterval === 0
+      options.logInterval > 0 && iteration % options.logInterval === 0
     const wantsTimeLog =
       options.logTimeIntervalMs > 0 &&
       now - prevLogTime >= options.logTimeIntervalMs
@@ -129,7 +136,7 @@ export const evolve = async <
       )
 
       if (wantsLog) {
-        tui.log(`Iter: ${i}`)
+        tui.log(`Iter: ${iteration}`)
         tui.log(`fitness: ${best.fitness ?? 0}`)
         tui.log(`best: ${bestFitness} in iteration ${bestIteration}`)
         tui.log('genome:')
@@ -147,7 +154,7 @@ export const evolve = async <
       // Consumer stats — every iteration, consumers gate themselves
       if (wantsStats && options.stats != null) {
         const record: GenerationRecord = {
-          iteration: i,
+          iteration,
           fitness: best.fitness ?? null,
           bestFitness,
           bestIteration,
@@ -162,6 +169,8 @@ export const evolve = async <
         options.stats.record('generation', record)
       }
     }
+
+    options.onIterationComplete?.(population, iteration)
 
     // Stop only after the evaluated generation has been accounted for.
     if (shouldEarlyStop) {

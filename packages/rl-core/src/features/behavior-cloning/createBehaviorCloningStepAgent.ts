@@ -1,9 +1,15 @@
+import type { LearnerUpdateMetrics } from '@neat-evolution/evaluation-runtime'
 import type { Outputs, TrainableExecutor } from '@neat-evolution/executor'
+import {
+  createOptimizer,
+  type OptimizerConfig,
+  type OptimizerUpdateMetrics,
+} from '@neat-evolution/optimizer'
 import type { StepAgent } from '../../core/StepAgent.js'
 import type { StepOutcome } from '../../core/StepTypes.js'
 
 export interface BehaviorCloningStepAgentConfig {
-  learningRate: number
+  optimizer: OptimizerConfig
   actionCount: number
   /** StepOutcome.info field containing the integer teacher action. */
   targetActionKey?: string
@@ -52,14 +58,27 @@ function readTargetAction(
  */
 export function createBehaviorCloningStepAgent(
   trainable: TrainableExecutor,
-  config: BehaviorCloningStepAgentConfig
+  config: BehaviorCloningStepAgentConfig,
+  onUpdate?: (metrics: LearnerUpdateMetrics) => void
 ): StepAgent {
   validateConfig(config)
+  const optimizer = createOptimizer(config.optimizer)
 
   const targetActionKey = config.targetActionKey ?? 'targetAction'
   const action = new Float64Array(config.actionCount)
   const errors = new Float64Array(config.actionCount)
   let stepOpen = false
+  let pendingSamples = 0
+
+  const emitUpdate = (metrics: OptimizerUpdateMetrics): void => {
+    onUpdate?.({
+      version: 1,
+      learner: 'behavior-cloning',
+      samples: pendingSamples,
+      optimizer: metrics,
+    })
+    pendingSamples = 0
+  }
 
   return {
     act(observation: Float64Array): Float64Array {
@@ -95,7 +114,10 @@ export function createBehaviorCloningStepAgent(
       for (let i = 0; i < errors.length; i++) {
         errors[i] = (action[i] as number) - (i === targetAction ? 1 : 0)
       }
-      trainable.backward(errors, config.learningRate)
+      trainable.accumulateBackward(errors)
+      pendingSamples++
+      const optimizerMetrics = optimizer.update(trainable)
+      if (optimizerMetrics != null) emitUpdate(optimizerMetrics)
       stepOpen = false
     },
 
@@ -115,16 +137,13 @@ export function createBehaviorCloningStepAgent(
       if (stepOpen) {
         throw new Error('Cannot finalize behavior cloning with an open step')
       }
+      const optimizerMetrics = optimizer.flush(trainable)
+      if (optimizerMetrics != null) emitUpdate(optimizerMetrics)
     },
   }
 }
 
 function validateConfig(config: BehaviorCloningStepAgentConfig): void {
-  if (!Number.isFinite(config.learningRate) || config.learningRate < 0) {
-    throw new Error(
-      'Behavior cloning learning rate must be finite and non-negative'
-    )
-  }
   if (!Number.isInteger(config.actionCount) || config.actionCount <= 0) {
     throw new Error('Behavior cloning action count must be a positive integer')
   }

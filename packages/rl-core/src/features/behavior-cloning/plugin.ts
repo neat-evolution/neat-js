@@ -1,3 +1,7 @@
+import {
+  LEARNER_UPDATE_METRIC,
+  type LearnerUpdateMetrics,
+} from '@neat-evolution/evaluation-runtime'
 import type { Executor } from '@neat-evolution/executor'
 import { isTrainableExecutor } from '@neat-evolution/executor'
 import type {
@@ -44,8 +48,21 @@ export const createStepAgent: StepAgentFactory = (
     context?.scheduleWriteback?.(executor)
   }
 
-  const agent = createBehaviorCloningStepAgent(executor, options.config)
-  context?.scheduleEvaluationFinalizer?.(executor, () => agent.finalize())
+  const learnerUpdates: LearnerUpdateMetrics[] = []
+  const agent = createBehaviorCloningStepAgent(
+    executor,
+    options.config,
+    (update) => {
+      learnerUpdates.push(update)
+      if (context?.stats?.wants(LEARNER_UPDATE_METRIC) === true) {
+        context.stats.record(LEARNER_UPDATE_METRIC, update)
+      }
+    }
+  )
+  context?.scheduleEvaluationFinalizer?.(executor, () => {
+    agent.finalize()
+    context.recordTelemetry?.(executor, 'learner-updates', [...learnerUpdates])
+  })
   return agent
 }
 

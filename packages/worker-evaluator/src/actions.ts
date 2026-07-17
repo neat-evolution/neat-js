@@ -5,7 +5,7 @@ import type {
   GenomeOptions,
   InitConfig,
 } from '@neat-evolution/core'
-import type { StatsRecorderConfig } from '@neat-evolution/stats'
+import type { MetricRecord, MetricSinkConfig } from '@neat-evolution/stats'
 import {
   createMessage,
   type WorkerMessage,
@@ -17,7 +17,7 @@ export enum ActionType {
   REQUEST_EVALUATE_GENOME = 'REQUEST_EVALUATE_GENOME',
   REQUEST_EVALUATE_INDEPENDENT_BATCH = 'REQUEST_EVALUATE_INDEPENDENT_BATCH',
   REQUEST_EVALUATE_GROUP = 'REQUEST_EVALUATE_GROUP',
-  RECORD_STATS = 'RECORD_STATS',
+  RECORD_METRICS = 'RECORD_METRICS',
   TERMINATE = 'TERMINATE',
 }
 
@@ -27,10 +27,8 @@ export interface InitPayload {
   taskModuleSpecifier: string
   taskData: unknown
   executorCacheMaxSize?: number
-  /** Serialized stats recorder config from the main-thread recorder's `toJSON()`.
-   *  When provided, workers create a WorkerStatsRecorder that sends
-   *  records back to the main thread via fire-and-forget messages. */
-  statsConfig?: StatsRecorderConfig
+  /** Serialized metric-sink config used for buffered worker delivery. */
+  metricSinkConfig?: MetricSinkConfig
   /** Map of runtime-option fields to module specifiers for worker hydration. */
   runtimeModuleSpecifiers?: Record<string, string>
   /** Serializable runtime data merged into EnvironmentRuntimeOptions on workers.
@@ -107,13 +105,12 @@ export const requestEvaluateGroup = createMessage<
   EvaluateGroupResult
 >(ActionType.REQUEST_EVALUATE_GROUP)
 
-export interface RecordStatsPayload {
-  metric: string
-  value: unknown
+export interface RecordMetricsPayload {
+  records: MetricRecord[]
 }
 
-export const recordStats = createMessage<RecordStatsPayload, void>(
-  ActionType.RECORD_STATS
+export const recordMetrics = createMessage<RecordMetricsPayload, void>(
+  ActionType.RECORD_METRICS
 )
 
 export const terminate = createMessage<null, null>(

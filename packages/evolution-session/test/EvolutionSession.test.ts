@@ -1,8 +1,10 @@
 import { NEATAlgorithm, type NEATContext } from '@neat-evolution/neat'
+import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import {
   createEvolutionSessionConfig,
   deserializeOrganism,
+  EVOLUTION_SESSION_CHECKPOINT_VERSION,
   EvolutionSession,
   type EvolutionSessionOptions,
   getBuiltInEvolutionAlgorithmDefinition,
@@ -572,6 +574,144 @@ describe('EvolutionSession', () => {
       await manager2.evolve()
       expect(manager2.currentPopulation?.best()?.fitness).not.toBeNull()
       await manager2.terminate()
+    })
+  })
+
+  describe('safe-boundary checkpoints', () => {
+    test('rejects uninitialized and in-flight checkpoint requests', async () => {
+      const manager = createManager({
+        population: { options: { populationSize: 2 } },
+        evolution: { initialMutations: 0, iterations: 1, quiet: true },
+        evaluation: {
+          backend: { kind: 'workers', threadCount: 1, taskCount: 2 },
+        },
+        rng: createRNG('checkpoint-lifecycle'),
+      })
+
+      expect(() => manager.createCheckpoint()).toThrow(/initialized/i)
+      const evolving = manager.evolve()
+      expect(() => manager.createCheckpoint()).toThrow(/evolving/i)
+      await evolving
+      expect(manager.createCheckpoint().version).toBe(
+        EVOLUTION_SESSION_CHECKPOINT_VERSION
+      )
+      await manager.terminate()
+    })
+
+    test.each([
+      'NEAT',
+      'HyperNEAT',
+    ] as const)('%s resumes to the same population as uninterrupted execution', async (name) => {
+      const baseOptions: EvolutionSessionOptions = {
+        algorithm: { name },
+        task: {
+          kind: 'module',
+          descriptor: environment,
+          moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
+        },
+        population: { options: { populationSize: 4 } },
+        evolution: { initialMutations: 1, quiet: true },
+        evaluation: {
+          backend: { kind: 'workers', threadCount: 1, taskCount: 4 },
+        },
+        rng: createRNG(`checkpoint-equivalence:${name}`),
+      }
+      const uninterrupted = new EvolutionSession(baseOptions)
+      const interrupted = new EvolutionSession({
+        ...baseOptions,
+        rng: createRNG(`checkpoint-equivalence:${name}`),
+      })
+
+      try {
+        await uninterrupted.evolve({ iterations: 2 })
+        await interrupted.evolve({ iterations: 1 })
+        const checkpoint = structuredClone(interrupted.createCheckpoint())
+        expect(checkpoint).toMatchObject({
+          version: EVOLUTION_SESSION_CHECKPOINT_VERSION,
+          algorithmId: name === 'NEAT' ? 'neat' : 'hyperneat',
+          nextEvolutionIteration: 1,
+          populationInitialized: true,
+          optimizerStateLifetime: 'evaluation-local-reset',
+        })
+
+        const resumeOptions = { ...baseOptions }
+        delete resumeOptions.rng
+        const resumed = new EvolutionSession({
+          ...resumeOptions,
+          checkpoint,
+        })
+        try {
+          await resumed.evolve({ iterations: 1 })
+          expect(resumed.getPopulationData()).toEqual(
+            uninterrupted.getPopulationData()
+          )
+        } finally {
+          await resumed.terminate()
+        }
+      } finally {
+        await interrupted.terminate()
+        await uninterrupted.terminate()
+      }
+    }, 30_000)
+
+    test('rejects incompatible checkpoint identities before initialization', async () => {
+      const source = createManager({
+        population: { options: { populationSize: 2 } },
+        evolution: { initialMutations: 0, quiet: true },
+        evaluation: {
+          backend: { kind: 'workers', threadCount: 1, taskCount: 2 },
+        },
+        rng: createRNG('checkpoint-identity'),
+      })
+      await source.initializePopulation()
+      const checkpoint = source.createCheckpoint()
+      await source.terminate()
+
+      expect(
+        () =>
+          new EvolutionSession({
+            ...slotConfig,
+            task: {
+              ...slotConfig.task,
+              moduleSpecifier: 'different-task',
+            },
+            checkpoint,
+          })
+      ).toThrow(/task/i)
+      expect(
+        () =>
+          new EvolutionSession({
+            ...slotConfig,
+            checkpoint: { ...checkpoint, version: 999 as never },
+          })
+      ).toThrow(/version/i)
+    })
+
+    test('rejects a checkpoint after a generation fails during evaluation', async () => {
+      const manager = createManager({
+        population: { options: { populationSize: 2 } },
+        evolution: { initialMutations: 0, iterations: 1, quiet: true },
+        evaluation: {
+          backend: { kind: 'workers', threadCount: 1, taskCount: 2 },
+        },
+        rng: createRNG('checkpoint-failed-evaluation'),
+      })
+
+      try {
+        await manager.initializePopulation()
+        const population = manager.currentPopulation
+        if (population == null) throw new Error('Population not created')
+        population.evaluate = async () => {
+          throw new Error('fixture evaluation failed')
+        }
+
+        await expect(manager.evolve()).rejects.toThrow(
+          'fixture evaluation failed'
+        )
+        expect(() => manager.createCheckpoint()).toThrow(/safe/i)
+      } finally {
+        await manager.terminate()
+      }
     })
   })
 

@@ -17,6 +17,28 @@ It deliberately contains no worker transport. Worker hydration is an evaluator
 backend concern, while tasks and learners see the same context locally and in a
 worker.
 
+The supervised backprop agent requires an explicit optimizer:
+
+```ts
+const learner = {
+  kind: 'module',
+  moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+  inheritance: 'lamarckian',
+  options: {
+    optimizer: {
+      kind: 'adam',
+      learningRate: 0.001,
+      clipGlobalNorm: 1,
+    },
+    epochs: 5,
+  },
+}
+```
+
+One optimizer persists through the evaluation lifetime and emits typed
+`LearnerUpdateMetrics`. Its moments reset for the next organism; Lamarckian
+writeback commits parameters only.
+
 ```ts
 import type {
   EnvironmentRuntimeOptions,

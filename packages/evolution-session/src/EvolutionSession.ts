@@ -35,7 +35,7 @@ import {
 } from '@neat-evolution/evolution'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { createExecutor } from '@neat-evolution/executor'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import { createRNG, type RNG } from '@neat-evolution/utils'
 import {
   createEvaluator as createWorkerEvaluator,
@@ -48,7 +48,11 @@ import {
   type WorkerReproducerOptions,
 } from '@neat-evolution/worker-reproducer'
 import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
-
+import {
+  EVALUATION_LOCAL_OPTIMIZER_STATE,
+  EVOLUTION_SESSION_CHECKPOINT_VERSION,
+  type EvolutionSessionCheckpoint,
+} from './EvolutionSessionCheckpoint.js'
 import type {
   EvolutionSessionOptions,
   ModuleLearnerConfig,
@@ -57,6 +61,7 @@ import type {
 import { createEvolutionSessionConfig } from './EvolutionSessionConfig.js'
 
 const DEFAULT_EXECUTOR_MODULE_SPECIFIER = '@neat-evolution/executor'
+type SessionOperation = 'idle' | 'initializing' | 'evolving' | 'terminating'
 
 export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   private readonly algorithm: Algorithm<Ctx> & PopulationCreator<Ctx>
@@ -80,13 +85,18 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     | undefined
   private readonly backend: WorkerEvaluationBackendConfig
   private readonly rng: RNG
-  private readonly stats: StatsRecorder | undefined
+  private readonly stats: MetricSink | undefined
   private readonly signal: AbortSignal | undefined
+  private readonly initialEvolutionIteration: number
+  private readonly initialPopulationInitialized: boolean
 
   private readonly terminables = new Set<Terminable>()
   private population: Population<Ctx> | undefined
   private initialized = false
-  private populationInitialized = false
+  private populationInitialized: boolean
+  private checkpointSafe: boolean
+  private nextEvolutionIteration: number
+  private activeOperation: SessionOperation = 'idle'
 
   constructor(config: EvolutionSessionOptions<Ctx>) {
     const resolvedConfig = createEvolutionSessionConfig(config)
@@ -127,10 +137,22 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.rng = resolvedConfig.rng ?? createRNG()
     this.stats = resolvedConfig.stats
     this.signal = resolvedConfig.signal
+    this.initialEvolutionIteration =
+      resolvedConfig.restoredNextEvolutionIteration ?? 0
+    this.nextEvolutionIteration = this.initialEvolutionIteration
+    this.initialPopulationInitialized =
+      resolvedConfig.restoredPopulationInitialized === true
+    this.populationInitialized = this.initialPopulationInitialized
+    this.checkpointSafe = this.initialPopulationInitialized
   }
 
   /** Create evaluator, reproducer, population. Idempotent. */
   async init(): Promise<void> {
+    if (this.initialized) return
+    await this.runExclusive('initializing', () => this.initInternal())
+  }
+
+  private async initInternal(): Promise<void> {
     if (this.initialized) {
       return
     }
@@ -155,12 +177,17 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   /** Run initial mutations + first evaluation. Call after init(). */
   async initializePopulation(): Promise<void> {
-    if (this.populationInitialized) {
-      return
-    }
+    if (this.initialized && this.populationInitialized) return
+    await this.runExclusive('initializing', () =>
+      this.initializePopulationInternal()
+    )
+  }
+
+  private async initializePopulationInternal(): Promise<void> {
     if (!this.initialized) {
-      await this.init()
+      await this.initInternal()
     }
+    if (this.populationInitialized) return
 
     const population = this.population
     if (population == null) {
@@ -178,6 +205,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     await population.evaluate(initEvalRng)
 
     this.populationInitialized = true
+    this.checkpointSafe = true
   }
 
   /** Run the evolution loop. Calls init() + initializePopulation() if needed.
@@ -186,11 +214,17 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   async evolve(
     options?: Partial<EvolutionOptions>
   ): Promise<Organism<Ctx> | undefined> {
+    return this.runExclusive('evolving', () => this.evolveInternal(options))
+  }
+
+  private async evolveInternal(
+    options?: Partial<EvolutionOptions>
+  ): Promise<Organism<Ctx> | undefined> {
     if (!this.initialized) {
-      await this.init()
+      await this.initInternal()
     }
     if (!this.populationInitialized) {
-      await this.initializePopulation()
+      await this.initializePopulationInternal()
     }
 
     const population = this.population
@@ -203,6 +237,18 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       ...options,
       initialMutations: 0,
       rng: this.rng,
+      iterationOffset: this.nextEvolutionIteration,
+    }
+    const onIterationStart = evolveOptions.onIterationStart
+    evolveOptions.onIterationStart = (currentPopulation, iteration) => {
+      this.checkpointSafe = false
+      onIterationStart?.(currentPopulation, iteration)
+    }
+    const onIterationComplete = evolveOptions.onIterationComplete
+    evolveOptions.onIterationComplete = (currentPopulation, iteration) => {
+      this.nextEvolutionIteration = iteration + 1
+      this.checkpointSafe = true
+      onIterationComplete?.(currentPopulation, iteration)
     }
     if (this.stats != null) {
       evolveOptions.stats = this.stats
@@ -216,18 +262,67 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   /** Tear down workers and release resources. */
   async terminate(): Promise<void> {
+    if (!this.initialized && this.terminables.size === 0) return
+    await this.runExclusive('terminating', () => this.terminateInternal())
+  }
+
+  private async terminateInternal(): Promise<void> {
     for (const terminable of this.terminables) {
       await terminable.terminate()
     }
     this.terminables.clear()
     this.initialized = false
-    this.populationInitialized = false
+    this.populationInitialized = this.initialPopulationInitialized
+    this.checkpointSafe = this.initialPopulationInitialized
+    this.nextEvolutionIteration = this.initialEvolutionIteration
     this.population = undefined
   }
 
   /** Access the population after init/evolve. */
   get currentPopulation(): Population<Ctx> | undefined {
     return this.population
+  }
+
+  /** Capture a complete deterministic generation-boundary checkpoint. */
+  createCheckpoint(): EvolutionSessionCheckpoint<Ctx> {
+    if (this.activeOperation !== 'idle') {
+      throw new Error(
+        `Cannot checkpoint while EvolutionSession is ${this.activeOperation}`
+      )
+    }
+    const population = this.population
+    if (
+      !this.initialized ||
+      !this.populationInitialized ||
+      !this.checkpointSafe ||
+      population == null
+    ) {
+      throw new Error(
+        'EvolutionSession checkpoint requires an initialized, safe, fully evaluated generation boundary'
+      )
+    }
+    const checkpoint: EvolutionSessionCheckpoint<Ctx> = {
+      version: EVOLUTION_SESSION_CHECKPOINT_VERSION,
+      algorithmId: this.algorithm.id,
+      taskModuleSpecifier: this.taskModuleSpecifier,
+      ...(this.learner == null
+        ? {}
+        : {
+            learner: {
+              moduleSpecifier: this.learner.moduleSpecifier,
+              inheritance: this.learner.inheritance,
+              ...(this.learner.options == null
+                ? {}
+                : { options: this.learner.options }),
+            },
+          }),
+      optimizerStateLifetime: EVALUATION_LOCAL_OPTIMIZER_STATE,
+      rngSeed: this.rng.toSeed(),
+      nextEvolutionIteration: this.nextEvolutionIteration,
+      populationInitialized: true,
+      population: population.toJSON(),
+    }
+    return structuredClone(checkpoint)
   }
 
   /** Convert an organism to a sync executor for inference. */
@@ -388,6 +483,23 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     return {
       evaluator: workerEvaluator as Evaluator,
       createReproducer: reproducerFactory,
+    }
+  }
+
+  private async runExclusive<T>(
+    operation: Exclude<SessionOperation, 'idle'>,
+    callback: () => Promise<T>
+  ): Promise<T> {
+    if (this.activeOperation !== 'idle') {
+      throw new Error(
+        `EvolutionSession is already ${this.activeOperation}; cannot start ${operation}`
+      )
+    }
+    this.activeOperation = operation
+    try {
+      return await callback()
+    } finally {
+      this.activeOperation = 'idle'
     }
   }
 }

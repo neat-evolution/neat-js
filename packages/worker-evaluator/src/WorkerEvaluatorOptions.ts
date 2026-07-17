@@ -1,5 +1,5 @@
 import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 
 export interface WorkerEvaluatorOptions {
   /** Module that exports the algorithm. Required on web for Vite compatibility. */
@@ -36,10 +36,9 @@ export interface WorkerEvaluatorOptions {
    */
   workerScriptUrl?: URL | string
 
-  /** Optional stats recorder for evaluation-level metrics.
-   *  When provided, workers receive the recorder's `toJSON()` config
-   *  and create a WorkerStatsRecorder that bridges records back. */
-  stats?: StatsRecorder
+  /** Optional sink for evaluation and learner metrics.
+   *  Workers hydrate its config and bridge bounded record batches back. */
+  stats?: MetricSink
 
   /** Map of runtime-option fields to module specifiers for worker hydration.
    *  Each entry is dynamically imported on the worker and injected into

@@ -1,4 +1,4 @@
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { RNG } from '@neat-evolution/utils'
 import type {
   EvaluationAgentFactory,
@@ -18,7 +18,7 @@ export interface EnvironmentRuntimeOptions<
 /** Minimal evaluation context: just RNG + optional stats. Available everywhere. */
 export interface BaseEvaluationContext {
   rng: RNG
-  stats?: StatsRecorder
+  stats?: MetricSink
 }
 
 /**

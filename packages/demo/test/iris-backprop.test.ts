@@ -13,6 +13,11 @@ describe.sequential('Iris backprop integration demo', () => {
     const best = await irisBackpropDemo({
       method,
       inheritance: 'lamarckian',
+      optimizer: {
+        kind: 'adam',
+        learningRate: 0.001,
+        epsilon: 1e-8,
+      },
       epochs: 1,
       datasetOptions: {
         dataset: new URL('../generated/iris', import.meta.url).pathname,
@@ -39,7 +44,7 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(
       createIrisBackpropLearner({
         inheritance: 'baldwinian',
-        learningRate: 0.01,
+        optimizer: { kind: 'adam', learningRate: 0.01 },
         epochs: 2,
       })
     ).toEqual({
@@ -47,7 +52,7 @@ describe.sequential('Iris backprop integration demo', () => {
       moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
       inheritance: 'baldwinian',
       options: {
-        learningRate: 0.01,
+        optimizer: { kind: 'adam', learningRate: 0.01 },
         epochs: 2,
       },
     })

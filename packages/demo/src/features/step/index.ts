@@ -170,7 +170,7 @@ const a2cConfig: A2CStepAgentConfig = {
 }
 
 const ppoConfig: PPOStepAgentConfig = {
-  learningRate: args.learningRate,
+  optimizer: { kind: 'sgd', learningRate: args.learningRate },
   actionCount,
   discountFactor,
   clipEpsilon: 0.2,

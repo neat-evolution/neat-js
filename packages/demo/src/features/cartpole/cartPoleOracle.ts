@@ -334,7 +334,10 @@ function createLearnerOptions(
       : 'baldwinian'
   if (isPPOMode(options.mode)) {
     const config: PPOStepAgentConfig = {
-      learningRate: options.ppoLearningRate ?? 0.0003,
+      optimizer: {
+        kind: 'adam',
+        learningRate: options.ppoLearningRate ?? 0.0003,
+      },
       actionCount: CART_POLE_ACTION_COUNT,
       discountFactor: 0.99,
       clipEpsilon: 0.2,
@@ -360,7 +363,10 @@ function createLearnerOptions(
   }
 
   const config: BehaviorCloningStepAgentConfig = {
-    learningRate: options.behaviorCloningLearningRate ?? 0.01,
+    optimizer: {
+      kind: 'sgd',
+      learningRate: options.behaviorCloningLearningRate ?? 0.01,
+    },
     actionCount: CART_POLE_ACTION_COUNT,
     targetActionKey: 'targetAction',
   }

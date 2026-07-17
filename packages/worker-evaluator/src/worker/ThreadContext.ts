@@ -1,4 +1,4 @@
-import type { StatsRecorder } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/stats'
 import type { Handler } from '@neat-evolution/worker-runtime'
 import type QuickLRU from 'quick-lru'
 import type { CachedExecutorEntry } from './createCachedExecutorEntry.js'
@@ -12,5 +12,5 @@ export interface ThreadContext {
   /** Worker's Handler instance, available for plugin registration. */
   handler?: Handler
   /** Stats recorder bridged to the main thread via fire-and-forget messages. */
-  stats?: StatsRecorder
+  stats?: MetricSink
 }
