@@ -1,4 +1,4 @@
-# Claude Code Guidelines
+# Agent Guidelines
 
 All packages are under `packages/` and named `@neat-evolution/<dirname>`.
 
@@ -46,6 +46,10 @@ The root scripts (`yarn build`, `yarn test`, `yarn check`, `yarn format`, `yarn 
 | `yarn check`  | Type-check all packages (turbo runs each package's `tsgo`) |
 | `yarn format` | Format + autofix all packages                              |
 | `yarn lint`   | Lint all packages                                          |
+
+`yarn check:repo` adds workspace and local Beachball validation. Its Beachball
+step uses `--no-fetch`; reserve `yarn check:beachball` for CI or final PR merge
+validation because it fetches the target branch.
 
 Use `--filter` to scope to specific packages:
 
