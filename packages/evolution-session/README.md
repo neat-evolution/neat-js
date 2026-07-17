@@ -8,7 +8,10 @@ configuration separates the task, optional learner, evaluation schedule, and
 backend:
 
 ```ts
-import { EvolutionSession } from '@neat-evolution/evolution-session'
+import {
+  createModuleLearnerConfig,
+  EvolutionSession,
+} from '@neat-evolution/evolution-session'
 
 const session = new EvolutionSession({
   algorithm: { name: 'NEAT' },
@@ -17,20 +20,18 @@ const session = new EvolutionSession({
     descriptor: task,
     moduleSpecifier: '@example/xor-task',
   },
-  learner: {
-    kind: 'module',
+  learner: createModuleLearnerConfig({
     moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
     inheritance: 'lamarckian',
     options: {
       optimizer: { kind: 'adam', learningRate: 0.001 },
       epochs: 5,
     },
-  },
+  }),
   evaluation: {
     schedule: { kind: 'independent' },
     backend: {
       kind: 'workers',
-      executorModuleSpecifier: '@neat-evolution/executor/backprop',
       threadCount: 4,
     },
   },
@@ -44,8 +45,12 @@ try {
 ```
 
 All discriminants, module specifiers, task shape, worker counts, and timeouts are
-validated before worker construction. Learner inheritance is explicit;
-`isLamarckian` is derived internally and cannot conflict with session policy.
+validated before worker construction. `createModuleLearnerConfig()` validates a
+worker-hydratable learner before session creation. When a learner is present,
+the session selects `@neat-evolution/executor/backprop` unless the backend
+explicitly supplies another trainable executor (for example, a browser-bundled
+module URL). Learner inheritance is transported as the explicit `baldwinian` or
+`lamarckian` runtime discriminant and cannot conflict with learner options.
 
 ## Checkpoint and resume
 

@@ -462,7 +462,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       evaluatorOptions.runtimeData = {
         agentOptions: {
           ...(this.learner.options ?? {}),
-          isLamarckian: this.learner.inheritance === 'lamarckian',
+          inheritance: this.learner.inheritance,
         },
       }
     }

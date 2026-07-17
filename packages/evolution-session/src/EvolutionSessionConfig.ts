@@ -9,6 +9,7 @@ import type {
   StateDataOf,
 } from '@neat-evolution/core'
 import type { EnvironmentConfig } from '@neat-evolution/environment'
+import type { LearningInheritance } from '@neat-evolution/evaluation-runtime'
 import {
   type EvaluationSchedule,
   IndependentEvaluationSchedule,
@@ -67,11 +68,13 @@ export interface ModuleEvaluationTaskConfig {
 
 export type EvaluationTaskConfig = ModuleEvaluationTaskConfig
 
-export interface ModuleLearnerConfig {
+export interface ModuleLearnerConfig<
+  TOptions extends Record<string, unknown> = Record<string, unknown>,
+> {
   kind: 'module'
   moduleSpecifier: string
-  inheritance: 'baldwinian' | 'lamarckian'
-  options?: Record<string, unknown>
+  inheritance: LearningInheritance
+  options?: TOptions
 }
 
 export type LearnerConfig = ModuleLearnerConfig
@@ -239,14 +242,31 @@ function validateLearner(learner: LearnerConfig | undefined): void {
   ) {
     throw new TypeError('learner.options must be an object')
   }
-  if (learner.options != null && 'isLamarckian' in learner.options) {
+  if (
+    learner.options != null &&
+    ('inheritance' in learner.options || 'isLamarckian' in learner.options)
+  ) {
     throw new TypeError(
-      'learner.options.isLamarckian is derived from learner.inheritance'
+      'learner runtime inheritance is derived from learner.inheritance'
     )
   }
   if (learner.options != null) {
     assertStructuredCloneable(learner.options, 'learner.options')
   }
+}
+
+/** Construct and validate one worker-hydratable learner module contract. */
+export function createModuleLearnerConfig<
+  TOptions extends Record<string, unknown> = Record<string, unknown>,
+>(
+  config: Omit<ModuleLearnerConfig<TOptions>, 'kind'>
+): ModuleLearnerConfig<TOptions> {
+  const learner: ModuleLearnerConfig<TOptions> = {
+    kind: 'module',
+    ...config,
+  }
+  validateLearner(learner)
+  return learner
 }
 
 function normalizeSchedule(
@@ -279,7 +299,8 @@ function normalizeSchedule(
 }
 
 function normalizeBackend(
-  backend: EvaluationBackendConfig | undefined
+  backend: EvaluationBackendConfig | undefined,
+  learner: LearnerConfig | undefined
 ): WorkerEvaluationBackendConfig {
   const normalized: WorkerEvaluationBackendConfig = backend ?? {
     kind: 'workers',
@@ -317,7 +338,12 @@ function normalizeBackend(
       assertPositiveFinite(value, `evaluation.backend.${label}`)
     }
   }
-  return { ...normalized }
+  return {
+    ...normalized,
+    ...(normalized.executorModuleSpecifier == null && learner != null
+      ? { executorModuleSpecifier: '@neat-evolution/executor/backprop' }
+      : {}),
+  }
 }
 
 function resolveAlgorithmDefinition<
@@ -412,7 +438,7 @@ export function createEvolutionSessionConfig<
     taskModuleSpecifier: config.task.moduleSpecifier,
     ...(config.learner != null ? { learner: { ...config.learner } } : {}),
     schedule: normalizeSchedule(config.evaluation?.schedule),
-    backend: normalizeBackend(config.evaluation?.backend),
+    backend: normalizeBackend(config.evaluation?.backend, config.learner),
     ...(config.evolution != null ? { evolutionOptions: config.evolution } : {}),
     ...(checkpoint != null
       ? { populationOptions: checkpoint.population.populationOptions }

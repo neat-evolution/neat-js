@@ -3,6 +3,7 @@ import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import {
   createEvolutionSessionConfig,
+  createModuleLearnerConfig,
   deserializeOrganism,
   EVOLUTION_SESSION_CHECKPOINT_VERSION,
   EvolutionSession,
@@ -155,7 +156,6 @@ describe('EvolutionSession', () => {
         evaluation: {
           backend: {
             kind: 'workers',
-            executorModuleSpecifier: '@neat-evolution/executor/backprop',
             threadCount: 2,
           },
           schedule: { kind: 'independent', pageSize: 3 },
@@ -183,6 +183,41 @@ describe('EvolutionSession', () => {
       })
     })
 
+    test('constructs and validates module learners before session creation', () => {
+      expect(
+        createModuleLearnerConfig({
+          moduleSpecifier: '@neat-evolution/rl-core/ppo',
+          inheritance: 'baldwinian',
+          options: { config: { epochs: 4 } },
+        })
+      ).toEqual({
+        kind: 'module',
+        moduleSpecifier: '@neat-evolution/rl-core/ppo',
+        inheritance: 'baldwinian',
+        options: { config: { epochs: 4 } },
+      })
+    })
+
+    test('preserves an explicit custom executor for a learner', () => {
+      const config = createEvolutionSessionConfig({
+        ...slotConfig,
+        learner: createModuleLearnerConfig({
+          moduleSpecifier: 'custom-learner',
+          inheritance: 'lamarckian',
+        }),
+        evaluation: {
+          backend: {
+            kind: 'workers',
+            executorModuleSpecifier: 'custom-trainable-executor',
+          },
+        },
+      })
+
+      expect(config.backend.executorModuleSpecifier).toBe(
+        'custom-trainable-executor'
+      )
+    })
+
     test.each([
       [
         { ...slotConfig, task: { ...slotConfig.task, kind: 'invalid' } },
@@ -202,7 +237,7 @@ describe('EvolutionSession', () => {
             kind: 'module',
             moduleSpecifier: '@neat-evolution/rl-core/ppo',
             inheritance: 'lamarckian',
-            options: { isLamarckian: false },
+            options: { inheritance: 'baldwinian' },
           },
         },
         'derived from learner.inheritance',
