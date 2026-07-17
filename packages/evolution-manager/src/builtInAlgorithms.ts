@@ -220,6 +220,7 @@ const builtInAlgorithmRegistry: Record<
     algorithm: DESHyperNEATAlgorithm,
     usesCPPNActivations: true,
     createDefaultConfigData: () => ({
+      neat: clonePlainData(defaultNEATConfigOptions),
       cppn: clonePlainData(defaultNEATConfigOptions),
     }),
     createDefaultGenomeOptions: () =>

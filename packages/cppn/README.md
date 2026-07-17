@@ -138,7 +138,7 @@ separate backprop-specific options are needed.
 | `mutateOutputActivationProbability` | `number` | `0.1` | Probability of reassigning an output node's activation function |
 | `padMissingOutputs` | `boolean` | `false` | Whether to pad missing output nodes during genome creation |
 | `hiddenActivations` | `Activation[]` | 21 differentiable functions | Pool of activation functions available for hidden nodes |
-| `outputActivations` | `Activation[]` | 22 functions (hidden + Softmax) | Pool of activation functions available for output nodes |
+| `outputActivations` | `Activation[]` | Same 21 scalar functions as hidden nodes | Pool of activation functions available for independent output channels |
 
 Bias mutation probabilities default to `0.8`, meaning CPPN biases are actively
 evolved. The bias mutation itself is performed by `CoreGenome.mutateNodeBias()`,
@@ -154,7 +154,9 @@ ClippedExp, Softplus, and Mish. Step and Abs are excluded because they are not
 differentiable. Softmax is excluded from hidden activations because it requires
 multi-output Jacobian handling that only applies to output groups.
 
-Output activations include all 21 hidden activations plus Softmax (22 total).
+Output activations use the same 21 scalar functions. Softmax is intentionally
+excluded because CPPN generator channels are independent and CPPN phenotypes do
+not define vector output groups.
 
 ## Backprop and Lamarckian Training
 

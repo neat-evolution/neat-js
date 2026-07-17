@@ -6,7 +6,8 @@ Step-based reinforcement learning framework for the neat-js ecosystem.
 
 - Provide step-based RL agent contracts and implementations
 - Implement trajectory collection, replay buffers, and TD utilities
-- Support baseline through advanced learners (Q-learning, Actor-Critic, A2C, PPO, DQL)
+- Provide a supported PPO path plus experimental Q-learning, Actor-Critic,
+  A2C, and DQL implementations
 - Integrate with `@neat-evolution/executor`'s `TrainableExecutor` for gradient-based learning
 
 ## How it Fits
@@ -22,11 +23,11 @@ Step-based reinforcement learning framework for the neat-js ecosystem.
 Factory functions that create step agents from an `Executor` (or `TrainableExecutor` for learning agents):
 
 - `createVanillaStepAgent` — baseline forward-only agent, no learning
-- `createActorCriticStepAgent` — one-step TD actor-critic
-- `createA2CStepAgent` — n-step advantage actor-critic
+- `createActorCriticStepAgent` — experimental one-step TD actor-critic
+- `createA2CStepAgent` — experimental n-step advantage actor-critic
 - `createPPOStepAgent` — clipped surrogate objective with trajectory batches
-- `createQLearningStepAgent` — tabular TD Q-learning
-- `createDeepQLearningStepAgent` — neural network Q-function with replay buffer
+- `createQLearningStepAgent` — experimental tabular TD Q-learning
+- `createDeepQLearningStepAgent` — experimental neural network Q-function with replay buffer
 
 ### Trajectory and Replay
 
@@ -82,14 +83,14 @@ observation/reward normalization.
 
 ## Learner Matrix
 
-| Learner | Type | Key Feature |
-|---------|------|-------------|
-| Vanilla | Baseline | No learning, forward-only |
-| Q-Learning | Value-based | Tabular TD updates |
-| Deep Q-Learning (DQL) | Value-based | Neural network Q-function with replay buffer |
-| Actor-Critic | Policy gradient | One-step TD actor-critic |
-| A2C | Policy gradient | N-step advantage actor-critic |
-| PPO | Policy gradient | Clipped surrogate objective with trajectory batches |
+| Learner | Maturity | Type | Key Feature |
+|---------|----------|------|-------------|
+| Vanilla | Supported | Baseline | No learning, forward-only |
+| Q-Learning | Experimental | Value-based | Tabular TD updates |
+| Deep Q-Learning (DQL) | Experimental | Value-based | Neural network Q-function with replay buffer |
+| Actor-Critic | Experimental | Policy gradient | One-step TD actor-critic |
+| A2C | Experimental | Policy gradient | N-step advantage actor-critic |
+| PPO | Supported | Policy gradient | Clipped surrogate objective with trajectory batches |
 
 ## Plugin Entry Points
 

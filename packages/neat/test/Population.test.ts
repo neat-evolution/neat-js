@@ -61,8 +61,10 @@ describe('Population class', () => {
   let evaluator: Evaluator<SharedArrayBuffer>
 
   const initConfig: InitConfig = {
-    inputs: 1,
-    outputs: 1,
+    // Match the Iris fixture used by the evaluator. A 1x1 phenotype produces
+    // non-finite cross-entropy against the fixture's 4x3 examples.
+    inputs: 4,
+    outputs: 3,
   }
   const neatCreateReproducer =
     createReproducer as unknown as NEATReproducerFactory

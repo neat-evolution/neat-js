@@ -399,22 +399,67 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   async evaluate(rng: RNG) {
     await this.evaluatorReady
 
-    // evaluate every organism's genome
-    for await (const result of this.evaluator.evaluate(
-      this.genomeEntries(),
-      rng
-    )) {
-      const [speciesIndex, organismIndex, fitness] = result
+    const genomeEntries = Array.from(this.genomeEntries())
+    const expected = new Map<
+      string,
+      {
+        speciesIndex: number
+        organismIndex: number
+        organism: Organism<Ctx>
+      }
+    >()
+    for (const [speciesIndex, organismIndex] of genomeEntries) {
       const species = this.species.get(speciesIndex)
-      if (species == null) {
-        throw new Error(`Species ${speciesIndex} not found`)
-      }
-
-      const organism = species.organisms[organismIndex]
+      const organism = species?.organisms[organismIndex]
       if (organism == null) {
-        throw new Error(`Organism ${organismIndex} not found`)
+        throw new Error(
+          `Population entry missing for species ${speciesIndex}, organism ${organismIndex}`
+        )
       }
-      organism.fitness = fitness
+      expected.set(`${speciesIndex}:${organismIndex}`, {
+        speciesIndex,
+        organismIndex,
+        organism,
+      })
+    }
+
+    const results = new Map<string, number>()
+    for await (const result of this.evaluator.evaluate(genomeEntries, rng)) {
+      const [speciesIndex, organismIndex, fitness] = result
+      const key = `${speciesIndex}:${organismIndex}`
+      if (!expected.has(key)) {
+        throw new Error(
+          `Unknown evaluation result for species ${speciesIndex}, organism ${organismIndex}`
+        )
+      }
+      if (results.has(key)) {
+        throw new Error(
+          `Duplicate evaluation result for species ${speciesIndex}, organism ${organismIndex}`
+        )
+      }
+      if (!Number.isFinite(fitness)) {
+        throw new Error(
+          `Fitness must be finite for species ${speciesIndex}, organism ${organismIndex}`
+        )
+      }
+      results.set(key, fitness)
+    }
+
+    for (const [key, entry] of expected) {
+      const fitness = results.get(key)
+      if (fitness === undefined) {
+        throw new Error(
+          `Missing evaluation result for species ${entry.speciesIndex}, organism ${entry.organismIndex}`
+        )
+      }
+    }
+
+    for (const [key, fitness] of results) {
+      const entry = expected.get(key)
+      if (entry == null) {
+        throw new Error(`Unexpected evaluation result key ${key}`)
+      }
+      entry.organism.fitness = fitness
     }
   }
 

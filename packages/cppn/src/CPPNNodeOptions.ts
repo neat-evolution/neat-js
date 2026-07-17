@@ -35,11 +35,12 @@ export interface CPPNNodeOptions {
   outputActivations: Activation[]
 }
 
-/** Output activations include Softmax (proper Jacobian support in backward). */
-const defaultOutputActivations: Activation[] = [
-  ...defaultHiddenActivations,
-  Activation.Softmax,
-]
+/**
+ * CPPN output channels are independent scalar generator signals. Softmax is a
+ * vector activation and would couple adjacent channels without an explicit
+ * output-group contract, so it is not a safe generator default.
+ */
+const defaultOutputActivations: Activation[] = [...defaultHiddenActivations]
 
 export const defaultCPPNNodeOptions: CPPNNodeOptions = {
   hiddenActivations: [...defaultHiddenActivations],

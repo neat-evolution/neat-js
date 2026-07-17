@@ -7,6 +7,7 @@ import {
   type EvolutionManagerOptions,
   getBuiltInEvolutionAlgorithmDefinition,
   organismToExecutor,
+  SUPPORTED_EVOLUTION_ALGORITHMS,
   serializedToExecutor,
 } from '../src/index.js'
 import { createEnvironment } from '../src/xorEnvironment.js'
@@ -98,6 +99,48 @@ describe('EvolutionManager', () => {
         definition.createDefaultGenomeOptions()
       )
       expect(config.configData).toEqual(definition.createDefaultConfigData())
+    })
+
+    test.each(
+      SUPPORTED_EVOLUTION_ALGORITHMS
+    )('%s supplies complete default configuration', (name) => {
+      const config = createEvolutionManagerConfig({
+        algorithm: { name },
+        environment: {
+          config: environment,
+          pathname: '@neat-evolution/evolution-manager/xor-environment',
+        },
+      })
+      const configProvider = config.algorithm.createConfig(
+        config.configData as never
+      )
+
+      expect(configProvider.neat()).toEqual(expect.any(Object))
+      expect(configProvider.node()).toEqual(expect.any(Object))
+      expect(configProvider.link()).toEqual(expect.any(Object))
+    })
+
+    test.each(
+      SUPPORTED_EVOLUTION_ALGORITHMS
+    )('%s initializes and evaluates from catalog defaults', async (name) => {
+      const manager = new EvolutionManager({
+        algorithm: { name },
+        environment: {
+          config: environment,
+          pathname: '@neat-evolution/evolution-manager/xor-environment',
+        },
+        population: { options: { populationSize: 2 } },
+        evolution: { initialMutations: 0 },
+      })
+
+      try {
+        await manager.initializePopulation()
+        expect(manager.currentPopulation?.best()?.fitness).toEqual(
+          expect.any(Number)
+        )
+      } finally {
+        await manager.terminate()
+      }
     })
 
     test('merges evaluation and execution slots into evaluator runtime config', () => {

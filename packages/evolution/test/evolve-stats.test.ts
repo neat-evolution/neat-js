@@ -169,6 +169,102 @@ describe('evolve stats recording', () => {
     expect(summary.stopReason).toBe('early-stop')
   })
 
+  it('uses min threshold independently from the historical best and records the stopping generation', async () => {
+    const population = createMockPopulation()
+    const recorded: Array<{ metric: string; value: unknown }> = []
+    const fitnesses = [10, 10.5, 10.6, 20]
+    let evalCount = 0
+    population.evaluate = async () => {
+      const fitness = fitnesses[evalCount] ?? 20
+      evalCount++
+      const speciesEntry = population.species.get(0)
+      if (speciesEntry == null) return
+      for (const organism of speciesEntry.organisms) {
+        organism.fitness = fitness
+      }
+    }
+
+    const options: EvolutionOptions = {
+      threadCount: 0,
+      iterations: fitnesses.length,
+      initialMutations: 0,
+      secondsLimit: 0,
+      logInterval: 0,
+      logTimeIntervalMs: 0,
+      earlyStop: true,
+      earlyStopPatience: 2,
+      earlyStopMinThreshold: 1,
+      stats: {
+        wants() {
+          return true
+        },
+        record(metric: string, value: unknown) {
+          recorded.push({ metric, value })
+        },
+        toJSON() {
+          return { wantedMetrics: ['generation', 'run-summary'] }
+        },
+      },
+    }
+
+    await evolve(population as never, options)
+
+    const generations = recorded.filter(({ metric }) => metric === 'generation')
+    const summary = recorded.find(({ metric }) => metric === 'run-summary')
+      ?.value as RunSummaryRecord
+    expect(generations).toHaveLength(3)
+    expect(summary.totalIterations).toBe(3)
+    expect(summary.stopReason).toBe('early-stop')
+    expect(summary.bestFitness).toBe(10.6)
+    expect(summary.bestIteration).toBe(2)
+  })
+
+  it('treats an improvement equal to the minimum threshold as significant', async () => {
+    const population = createMockPopulation()
+    const recorded: Array<{ metric: string; value: unknown }> = []
+    const fitnesses = [10, 11, 11, 11, 50]
+    let evalCount = 0
+    population.evaluate = async () => {
+      const fitness = fitnesses[evalCount] ?? 50
+      evalCount++
+      const speciesEntry = population.species.get(0)
+      if (speciesEntry == null) return
+      for (const organism of speciesEntry.organisms) {
+        organism.fitness = fitness
+      }
+    }
+
+    await evolve(population as never, {
+      threadCount: 0,
+      iterations: fitnesses.length,
+      initialMutations: 0,
+      secondsLimit: 0,
+      logInterval: 0,
+      logTimeIntervalMs: 0,
+      earlyStop: true,
+      earlyStopPatience: 2,
+      earlyStopMinThreshold: 1,
+      stats: {
+        wants() {
+          return true
+        },
+        record(metric: string, value: unknown) {
+          recorded.push({ metric, value })
+        },
+        toJSON() {
+          return { wantedMetrics: ['run-summary'] }
+        },
+      },
+    })
+
+    const summary = recorded.find(({ metric }) => metric === 'run-summary')
+      ?.value as RunSummaryRecord
+    expect(summary.totalIterations).toBe(4)
+    expect(summary.stopReason).toBe('early-stop')
+    expect(summary.bestFitness).toBe(11)
+    expect(summary.bestIteration).toBe(1)
+  })
+
   it('records aborted reason', async () => {
     const population = createMockPopulation()
     const recorded: Array<{ metric: string; value: unknown }> = []

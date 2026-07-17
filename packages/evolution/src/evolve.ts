@@ -25,6 +25,8 @@ export const evolve = async <
   let bestFitness = -Infinity
   let bestIteration = -1
   let bestOrganism: O | undefined
+  let earlyStopReferenceFitness = -Infinity
+  let nonImprovingIterations = 0
   let stopReason: RunSummaryRecord['stopReason'] = 'completed'
   let completedIterations = 0
   let prevLogTime = startTime
@@ -79,8 +81,9 @@ export const evolve = async <
     // Post-evaluation record keeping
     const best = population.best() as O
 
-    if ((best.fitness ?? 0) > bestFitness) {
-      bestFitness = best.fitness ?? (0 as number)
+    const currentFitness = best.fitness ?? 0
+    if (currentFitness > bestFitness) {
+      bestFitness = currentFitness
       bestOrganism = best
       bestIteration = i
       tui.log(`🌟 New best ${bestFitness} in iteration ${bestIteration}`)
@@ -88,15 +91,20 @@ export const evolve = async <
       options.handleNewBest?.(best, i)
     }
 
-    // Early stop check (after evaluation)
-    if (
-      options.earlyStop &&
-      (best.fitness ?? 0) < bestFitness + options.earlyStopMinThreshold &&
-      i - bestIteration > options.earlyStopPatience
-    ) {
-      logger.log(`🥵 early stop after ${i} iterations`)
-      stopReason = 'early-stop'
-      break
+    let shouldEarlyStop = false
+    if (options.earlyStop) {
+      const improvement = currentFitness - earlyStopReferenceFitness
+      if (
+        earlyStopReferenceFitness === -Infinity ||
+        (currentFitness > earlyStopReferenceFitness &&
+          improvement >= options.earlyStopMinThreshold)
+      ) {
+        earlyStopReferenceFitness = currentFitness
+        nonImprovingIterations = 0
+      } else {
+        nonImprovingIterations++
+        shouldEarlyStop = nonImprovingIterations >= options.earlyStopPatience
+      }
     }
 
     completedIterations = i + 1
@@ -153,6 +161,13 @@ export const evolve = async <
         }
         options.stats.record('generation', record)
       }
+    }
+
+    // Stop only after the evaluated generation has been accounted for.
+    if (shouldEarlyStop) {
+      logger.log(`🥵 early stop after ${completedIterations} iterations`)
+      stopReason = 'early-stop'
+      break
     }
   }
 
