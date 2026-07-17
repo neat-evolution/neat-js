@@ -6,7 +6,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/neat-evolution/neat-evolution.git"
+    "url": "https://github.com/neat-evolution/neat-js.git",
+    "directory": "packages/des-hyperneat"
   },
   "publishConfig": {
     "access": "public",

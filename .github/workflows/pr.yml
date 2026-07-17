@@ -46,6 +46,9 @@ jobs:
     - name: Build
       run: yarn turbo build
 
+    - name: Check package exports
+      run: yarn check:package-exports
+
     - name: Type-check
       run: yarn turbo check
 
@@ -54,6 +57,9 @@ jobs:
 
     - name: Test
       run: yarn turbo test
+
+    - name: Check canonical CartPole acceptance
+      run: yarn workspace @neat-evolution/demo cartpole:acceptance
 
     - name: Check packages (manypkg)
       run: yarn check:manypkg
