@@ -25,6 +25,7 @@ import {
   type CPPNTrainingController,
   createCPPNTrainingController,
   createExecutor,
+  defaultCPPNTopologyBacktrackingOptions,
 } from '@neat-evolution/executor'
 
 import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.js'
@@ -169,8 +170,7 @@ export const createPhenotype: PhenotypeFactory<
         {
           expressionConstraints,
           topologyBacktracking: {
-            factor: 0.5,
-            maxBacktracks: 24,
+            ...defaultCPPNTopologyBacktrackingOptions,
           },
         }
       )
