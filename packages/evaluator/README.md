@@ -78,7 +78,11 @@ const evaluator = new LocalEvaluator(algorithm, environment, {
       createAgent: '@neat-evolution/evaluation-runtime/backprop',
     },
     runtimeData: {
-      agentOptions: { learningRate: 0.01, epochs: 5, isLamarckian: true },
+      agentOptions: {
+        learningRate: 0.01,
+        epochs: 5,
+        inheritance: 'lamarckian',
+      },
     },
   },
 })
