@@ -94,8 +94,8 @@ functions:
 - **`HyperNEATAlgorithm`**: An object conforming to the `Algorithm` interface,
   encapsulating the factory functions for creating HyperNEAT-specific
   configurations, genomes (which are CPPN genomes), phenotypes, and states. It
-  also exposes `writeBackWeights`, which delegates to the CPPN algorithm's
-  writeback for Lamarckian training.
+  also exposes `applyGenomeUpdate`, which atomically applies a root-CPPN update
+  to the expected genome revision.
 - **`hyperneat(...)` function**: The main entry point for running the HyperNEAT
   algorithm. It takes a `ReproducerFactory`, an `Evaluator`, `EvolutionOptions`,
   `NEATConfigOptions`, `PopulationOptions`, and `HyperNEATGenomeOptions` to set
@@ -140,10 +140,10 @@ etc.) are also available and use the same defaults. See the
 
 ## Lamarckian Training
 
-HyperNEAT phenotypes support Lamarckian training via two closures attached to
-the phenotype: `chainBackward` and `transformWriteback`. These enable gradient
-chaining from the substrate network back through the CPPN, allowing the CPPN's
-weights and biases to be refined by backpropagation in addition to evolution.
+With `enableBackprop: true`, HyperNEAT phenotypes declare indirect parameter
+ownership and install a transactional root-CPPN adapter. Substrate gradients
+are reduced to stable root-CPPN parameter IDs, and every successful update
+regenerates the live substrate from the CPPN.
 
 ### How it works
 
@@ -156,8 +156,8 @@ weights and biases to be refined by backpropagation in addition to evolution.
    substrate weight and bias. These gradients are collected into a
    `Float64Array` indexed by the phenotype action index.
 
-3. **`chainBackward(gradients, lr)`.** The phenotype's `chainBackward` closure
-   replays each coordinate query through the CPPN. For every link coordinate
+3. **Owned-gradient reduction.** The indirect adapter replays each coordinate
+   query through the CPPN. For every link coordinate
    `(x0, y0, x1, y1)`, it runs a CPPN forward pass and then accumulates the
    weight gradient into the CPPN's first output. For every node coordinate
    `(x, y)`, it accumulates the bias gradient into the CPPN's second output.
@@ -170,16 +170,15 @@ weights and biases to be refined by backpropagation in addition to evolution.
    `cppnLearningRate` is set, it replaces the substrate learning rate as the
    base before scaling.
 
-5. **`transformWriteback()`.** After gradient chaining, calling
-   `transformWriteback()` extracts the CPPN's updated weight and bias values
-   as a `WritebackPayload`. The `writeBackWeights` method on
-   `HyperNEATAlgorithm` then applies these deltas back to the CPPN genome,
-   completing the Lamarckian loop.
+5. **Atomic synchronization and inheritance.** The adapter proposes the CPPN
+   update, regenerates the fixed-topology substrate, and rejects expression
+   boundary crossings without changing live state. `getGenomeUpdate()` returns
+   one stable root-owner update for `HyperNEATAlgorithm.applyGenomeUpdate()`.
 
 ### `cppnLearningRate`
 
-By default, `chainBackward` uses the substrate's learning rate for CPPN
-updates. Setting `cppnLearningRate` in `HyperNEATGenomeOptions` overrides this,
+By default, the adapter uses the substrate's learning rate for CPPN updates.
+Setting `cppnLearningRate` in `HyperNEATGenomeOptions` overrides this,
 allowing the CPPN to train at a different rate than the substrate. This is
 useful because the CPPN is a compact network whose parameters have outsized
 influence -- a single CPPN weight change affects many substrate connections.

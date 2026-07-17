@@ -91,9 +91,8 @@ The `cppn` package exposes several important classes, interfaces, and functions:
 
 - **`CPPNAlgorithm`**: An object conforming to the `Algorithm` interface,
   encapsulating the factory functions for creating CPPN-specific configurations,
-  genomes, phenotypes, and states. It also exposes `writeBackWeights` for
-  Lamarckian training, which applies trained weight/bias deltas back to the
-  CPPN genome.
+  genomes, phenotypes, and states. It also exposes `applyGenomeUpdate` for
+  atomic, revisioned Lamarckian parameter updates.
 
 - **`CPPNGenome<GO>`**: Extends `CoreGenome` to represent a CPPN. It overrides
   `mutate()` to add activation-function mutation for hidden and output nodes.
@@ -160,12 +159,12 @@ not define vector output groups.
 
 ## Backprop and Lamarckian Training
 
-CPPN biases are always writable during Lamarckian training. When
-`writeBackWeights` is called on `CPPNAlgorithm`, trained weight and bias deltas
-from a `TrainableExecutor` are applied directly back to the CPPN genome's links
-and nodes. Because CPPN defaults already set bias mutation probability to `0.8`
-and include only differentiable activations, no special configuration is needed
-to use CPPNs in a backprop pipeline.
+Hidden and output CPPN biases are trainable during Lamarckian evaluation.
+External input biases remain immutable, matching their fixed-zero evolutionary
+semantics. `CPPNAlgorithm.applyGenomeUpdate` validates stable link/node IDs, the
+complete trainable parameter set, structure, algorithm, and source revision
+before applying values. Because CPPN defaults already include differentiable
+activations, no special activation configuration is needed for backprop.
 
 The `trainableBiases` flag (from `Phenotype`) defaults to `true`, so biases are
 included in gradient updates during training. Combined with the evolutionary

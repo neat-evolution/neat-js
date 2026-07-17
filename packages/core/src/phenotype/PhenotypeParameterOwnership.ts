@@ -1,5 +1,10 @@
 import type { GenomeUpdate } from '../GenomeUpdate.js'
-import type { ParameterId, ParameterOwnerId } from '../TrainableParameter.js'
+import type {
+  OwnedGradient,
+  ParameterId,
+  ParameterOwnerId,
+} from '../TrainableParameter.js'
+import type { PhenotypeAction } from './PhenotypeAction.js'
 
 export interface GenomeUpdateSource {
   algorithm: string
@@ -9,14 +14,26 @@ export interface GenomeUpdateSource {
 export interface DirectPhenotypeParameterOwnership {
   kind: 'direct'
   ownerId: ParameterOwnerId
-  parameterIds?: readonly ParameterId[]
+  /** Action-aligned stable IDs. Undefined entries are immutable actions. */
+  parameterIds?: readonly (ParameterId | undefined)[]
   updateSource?: GenomeUpdateSource
+}
+
+export interface IndirectParameterAdapter {
+  /** Reduce executable substrate gradients into stable generator-owner IDs. */
+  reduceGradients(substrateGradients: Float64Array): OwnedGradient[]
+  /** Apply an owned gradient proposal and return the regenerated substrate. */
+  applyOwnedGradients(
+    gradients: readonly OwnedGradient[],
+    learningRate: number
+  ): PhenotypeAction[]
+  createGenomeUpdate(): GenomeUpdate
 }
 
 export interface IndirectPhenotypeParameterOwnership {
   kind: 'indirect'
   updateSource?: GenomeUpdateSource
-  createGenomeUpdate?: () => GenomeUpdate
+  adapter?: IndirectParameterAdapter
 }
 
 export interface InferenceOnlyPhenotypeParameterOwnership {
@@ -41,7 +58,7 @@ export const indirectPhenotypeParameterOwnership: IndirectPhenotypeParameterOwne
 export function directGenomeParameterOwnership(
   algorithm: string,
   revision: number,
-  parameterIds: readonly ParameterId[]
+  parameterIds: readonly (ParameterId | undefined)[]
 ): DirectPhenotypeParameterOwnership {
   return {
     kind: 'direct',

@@ -42,10 +42,9 @@ function createMockTrainableExecutor(): RecordingTrainableExecutor {
           batch.map((inputs) => this.forward(inputs)),
       }
     },
-    getUpdatedActions() {
-      return { actions: [] }
-    },
+    getParameterActions: () => [],
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -95,10 +94,9 @@ function createMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
           batch.map((inputs) => this.forward(inputs)),
       }
     },
-    getUpdatedActions() {
-      return { actions: [] }
-    },
+    getParameterActions: () => [],
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
     getWeightGradients() {
       return new Float64Array(0)
     },
@@ -154,10 +152,9 @@ function createChangingMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
           batch.map(() => Float64Array.from(outputs[0] as Float64Array)),
       }
     },
-    getUpdatedActions() {
-      return { actions: [] }
-    },
+    getParameterActions: () => [],
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
     getWeightGradients() {
       return new Float64Array(0)
     },

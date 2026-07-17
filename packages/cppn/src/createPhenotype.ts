@@ -64,7 +64,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   const actions: PhenotypeAction[] = new Array(order.length)
-  const parameterIds: ParameterId[] = new Array(order.length)
+  const parameterIds: Array<ParameterId | undefined> = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
     if (isActionEdge(action)) {
@@ -82,7 +82,9 @@ export const createPhenotype: PhenotypeFactory<
       ]
     } else {
       const [node] = action
-      parameterIds[i] = { kind: 'node-bias', nodeKey: node }
+      if (nodeKeyToType(node) !== NodeType.Input) {
+        parameterIds[i] = { kind: 'node-bias', nodeKey: node }
+      }
       const phenotypeNode = genome.getNodeByKey(node) as CPPNNode
       actions[i] = [
         PhenotypeActionType.Activation,

@@ -56,7 +56,7 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
   const hiddenActivation = genome.genomeOptions.hiddenActivation
   const outputActivationSpec = genome.genomeOptions.outputActivation
   const actions: PhenotypeAction[] = new Array(order.length)
-  const parameterIds: ParameterId[] = new Array(order.length)
+  const parameterIds: Array<ParameterId | undefined> = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
     if (isActionEdge(action)) {
@@ -74,7 +74,12 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
       ]
     } else {
       const [nodeKey] = action
-      parameterIds[i] = { kind: 'node-bias', nodeKey }
+      if (
+        genome.genomeOptions.useBias === true &&
+        nodeKeyToType(nodeKey) !== NodeType.Input
+      ) {
+        parameterIds[i] = { kind: 'node-bias', nodeKey }
+      }
       const genomeNode = genome.getNodeByKey(nodeKey)
       const nodeBias = genomeNode !== undefined ? genomeNode.bias : 0
       const outputIndex = outputIndexByNode.get(nodeKey)

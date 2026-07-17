@@ -13,13 +13,13 @@ The evaluator protocol has separate requests for:
 - one semantic group with a shared interaction context.
 
 Every worker response contains position-correlated `EvaluationOutcome` values:
-finite fitness plus optional `WritebackPayload` and telemetry. The parent
+finite fitness plus an optional revisioned `GenomeUpdate` and telemetry. The parent
 correlates outcomes to species and organism indexes, stages enrichment, and
 returns `EvaluationResult` to the strategy.
 
 Worker handlers never mutate inherited genomes. After a strategy finishes and
 Population validates the complete fitness set, the parent transaction
-preflights all algorithm-specific writebacks on clones, applies them exactly
+preflights all algorithm-specific updates on clones, applies them exactly
 once in population order, and publishes telemetry. Any worker, strategy,
 validation, or commit failure aborts the transaction.
 

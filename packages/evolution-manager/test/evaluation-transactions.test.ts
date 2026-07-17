@@ -4,7 +4,10 @@ import {
   type GenomeUpdate,
   toFitnessData,
 } from '@neat-evolution/core'
-import type { EvaluationStrategy } from '@neat-evolution/evaluation-strategy'
+import {
+  type EvaluationStrategy,
+  IndividualStrategy,
+} from '@neat-evolution/evaluation-strategy'
 import { LocalEvaluator } from '@neat-evolution/evaluator'
 import {
   defaultPopulationOptions,
@@ -247,5 +250,118 @@ describe('five-family evaluation transaction matrix', () => {
     } finally {
       await manager.terminate()
     }
+  })
+
+  test.each(
+    SUPPORTED_EVOLUTION_ALGORITHMS
+  )('%s produces the same Lamarckian update across schedules and worker layouts', async (name) => {
+    const definition = getBuiltInEvolutionAlgorithmDefinition(name)
+    const environmentOptions: XOREnvironmentOptions = {
+      training: 'lamarckian',
+      learningRate: 1e-6,
+    }
+    const genomeOptions = {
+      ...(definition.createDefaultGenomeOptions() as object),
+      enableBackprop: true,
+      outputActivation: Activation.Linear,
+      useBias: true,
+    }
+    const populationOptions = {
+      ...defaultPopulationOptions,
+      populationSize: 6,
+    }
+    const configData = createTrainingConfig(name)
+    const seedPopulation = definition.algorithm.createPopulation(
+      createReproducer as never,
+      new LocalEvaluator(
+        definition.algorithm,
+        createEnvironment({ training: 'baldwinian' })
+      ),
+      configData as never,
+      populationOptions,
+      genomeOptions as never
+    ) as Population
+    await seedPopulation.mutate(createRNG(`layout-topology:${name}`))
+    const populationFactoryOptions = structuredClone(
+      seedPopulation.toFactoryOptions()
+    )
+    const evaluationSeed = `layout-evaluation:${name}`
+
+    const evaluateLocal = async (
+      strategy: EvaluationStrategy
+    ): Promise<string> => {
+      const evaluator = new LocalEvaluator(
+        definition.algorithm,
+        createEnvironment(environmentOptions),
+        {
+          strategy,
+          runtimeConfig: {
+            createExecutorPathname: '@neat-evolution/executor/backprop',
+          },
+        }
+      )
+      const population = definition.algorithm.createPopulation(
+        createReproducer as never,
+        evaluator,
+        configData as never,
+        populationOptions,
+        genomeOptions as never,
+        structuredClone(populationFactoryOptions) as never
+      ) as Population
+      await population.evaluate(createRNG(evaluationSeed))
+      return serializePopulation(population)
+    }
+
+    const evaluateWorker = async (
+      strategy: EvaluationStrategy,
+      threadCount: number
+    ): Promise<string> => {
+      const manager = new EvolutionManager({
+        algorithm: {
+          definition,
+          configData: configData as never,
+          genomeOptions: genomeOptions as never,
+        },
+        environment: {
+          config: createEnvironment(environmentOptions),
+          pathname: '@neat-evolution/evolution-manager/xor-environment',
+        },
+        evaluation: {
+          strategy,
+          options: {
+            createExecutorPathname: '@neat-evolution/executor/backprop',
+            threadCount,
+          },
+        },
+        population: {
+          options: populationOptions,
+          factoryOptions: structuredClone(populationFactoryOptions) as never,
+        },
+        evolution: { initialMutations: 0 },
+        rng: createRNG(`layout-manager:${name}:${threadCount}`),
+      })
+      try {
+        await manager.init()
+        const population = manager.currentPopulation
+        if (population == null) throw new Error('Population not initialized')
+        await population.evaluate(createRNG(evaluationSeed))
+        return serializePopulation(population)
+      } finally {
+        await manager.terminate()
+      }
+    }
+
+    const baseline = await evaluateLocal(
+      new IndividualStrategy({ pageSize: 1 })
+    )
+    const results = await Promise.all([
+      evaluateLocal(independentBatchStrategy),
+      evaluateLocal(groupStrategy),
+      evaluateWorker(new IndividualStrategy({ pageSize: 1 }), 1),
+      evaluateWorker(new IndividualStrategy({ pageSize: 3 }), 3),
+      evaluateWorker(groupStrategy, 2),
+    ])
+
+    for (const result of results) expect(result).toBe(baseline)
   })
 })

@@ -19,9 +19,9 @@ The primary purpose of the `@neat-evolution/neat` package is to:
   Bias is included in crossover (averaged), genetic distance, and
   serialization. Bias mutation is controlled by genome options and disabled by
   default.
-- **Enable Lamarckian Writeback:** `writeBackWeights` handles both link weight
-  updates and node bias updates from `WritebackPayload`, allowing
-  backprop-trained parameters to flow back into the genome.
+- **Enable Lamarckian Inheritance:** `applyGenomeUpdate` atomically applies
+  stable link-weight and enabled node-bias values to the expected genome
+  revision.
 - **Extend Core Functionality:** Specialize the generic `CoreGenome`,
   `CoreConfig`, and `CoreState` from `@neat-evolution/core` to fit the specific
   requirements of NEAT.
@@ -97,8 +97,8 @@ The `neat` package exposes several important classes, interfaces, and functions:
 - **`NEATAlgorithm`**: An object conforming to the `Algorithm` interface from
   `@neat-evolution/core`, encapsulating the factory functions for creating
   NEAT-specific configurations, genomes, phenotypes, and states. Includes
-  `writeBackWeights` for Lamarckian writeback of both link weights and node
-  biases.
+  `applyGenomeUpdate` for revisioned Lamarckian updates of link weights and
+  enabled node biases.
 
 - **`NEATConfig`**: Extends `CoreConfig` to provide NEAT-specific configuration
   options. It primarily wraps the `NEATConfigOptions` from
@@ -157,10 +157,9 @@ To enable this mode:
    mutation probabilities manually).
 2. Create a `TrainableExecutor` via `createTrainableExecutor()` from
    `@neat-evolution/executor`.
-3. After training, call `getUpdatedActions()` on the executor to obtain a
-   `WritebackPayload`.
-4. Pass the payload to `NEATAlgorithm.writeBackWeights()`, which applies link
-   weight updates and node bias deltas back to the genome.
+3. After training, call `getGenomeUpdate()` on the executor.
+4. Pass the revisioned update to `NEATAlgorithm.applyGenomeUpdate()`. The
+   complete update is validated before links or biases are changed.
 
 When `useBias` is `false` (default), `createPhenotype` sets
 `trainableBiases: false` on the phenotype, so backprop skips bias updates even

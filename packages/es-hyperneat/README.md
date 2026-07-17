@@ -98,7 +98,7 @@ functions:
 - **`ESHyperNEATAlgorithm`**: An object conforming to the `Algorithm` interface,
   encapsulating the factory functions for creating ES-HyperNEAT specific
   configurations, genomes (which are CPPN genomes), phenotypes, and states.
-  Includes `writeBackWeights` for applying Lamarckian weight updates.
+  Includes `applyGenomeUpdate` for atomic root-CPPN Lamarckian updates.
 - **`eshyperneat(...)` function**: The main entry point for running the
   ES-HyperNEAT algorithm. It takes a `ReproducerFactory`, an `Evaluator`,
   `EvolutionOptions`, `NEATConfigOptions`, `PopulationOptions`, and
@@ -155,22 +155,17 @@ updates that are written back to the evolved CPPN genome). This allows the
 substrate network to be trained with gradient descent while preserving learned
 weights across evolutionary generations.
 
-The phenotype produced by `createPhenotype` exposes two methods for this:
-
-- **`chainBackward(gradients, lr)`** -- Routes substrate gradients back to the
-  CPPN. For each link in the substrate, the gradient is chained through the
-  CPPN coordinate mapping (x0, y0, x1, y1) to update CPPN weights. For each
-  node, bias gradients are routed similarly. Gradient averaging is applied so
-  the effective CPPN learning rate is independent of substrate size.
-
-- **`transformWriteback()`** -- Returns a `WritebackPayload` containing the
-  updated CPPN action weights after training. The algorithm's `writeBackWeights`
-  method applies these to the genome so the learned adjustments persist across
-  generations.
+With `enableBackprop: true`, the phenotype declares indirect ownership. Its
+transactional adapter routes every expressed link and non-input node gradient
+through the recorded CPPN coordinate, exposing stable root-CPPN owned
+gradients. It then proposes a generator update, reruns ES discovery, and commits
+only when the rebuilt topology and live generated values agree. Discovery
+boundary crossings roll back completely. `getGenomeUpdate()` returns the
+aggregate root-CPPN values for `ESHyperNEATAlgorithm.applyGenomeUpdate()`.
 
 ### `cppnLearningRate`
 
-By default, `chainBackward` uses the substrate learning rate passed to it. Set
+By default, the adapter uses the substrate learning rate passed to it. Set
 `cppnLearningRate` on the genome options to override this with a fixed rate for
 CPPN training. This is useful when the substrate learning rate is tuned for the
 task but the CPPN benefits from a different rate.

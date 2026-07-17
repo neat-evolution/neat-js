@@ -2,17 +2,13 @@ import type { Algorithm } from '@neat-evolution/core'
 import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-
+import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import { createConfig } from './createConfig.js'
 import { createGenome } from './createGenome.js'
 import { createPhenotype } from './createPhenotype.js'
 import { createState } from './createState.js'
 import type { NEATContext } from './NEATContext.js'
 import { defaultNEATGenomeOptions } from './NEATGenomeOptions.js'
-import {
-  applyGenomeUpdate,
-  writeBackWeights as writeNEATWeights,
-} from './writeBackWeights.js'
 
 export const NEATAlgorithm: Algorithm<NEATContext> &
   PopulationCreator<NEATContext> = {
@@ -25,9 +21,6 @@ export const NEATAlgorithm: Algorithm<NEATContext> &
   createGenome,
   createPhenotype,
   createState,
-  writeBackWeights(genome, payload) {
-    writeNEATWeights(genome, payload.actions)
-  },
   applyGenomeUpdate,
 
   createPopulation(

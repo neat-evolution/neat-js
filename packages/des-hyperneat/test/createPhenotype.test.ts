@@ -4,6 +4,7 @@ import {
   type InitConfig,
   type LinkKey,
   NodeType,
+  ownedParameterKey,
   PhenotypeActionType,
   toLinkKey,
   toNodeKey,
@@ -398,9 +399,12 @@ describe('createPhenotype', () => {
     const outputCoord = coordinateMap?.nodeCoords.find(
       (coord) => coord.actionIndex === outputActionIndex
     )
+    const adapter =
+      phenotype.parameterOwnership.kind === 'indirect'
+        ? phenotype.parameterOwnership.adapter
+        : undefined
     if (
-      phenotype.synchronizeBackward == null ||
-      phenotype.transformWriteback == null ||
+      adapter == null ||
       coordinateMap == null ||
       outputCoord?.sourceKey == null
     ) {
@@ -410,32 +414,108 @@ describe('createPhenotype', () => {
     const gradient = 1.25
     const gradients = new Float64Array(phenotype.actions.length)
     gradients[outputActionIndex] = gradient
-    const synchronized = phenotype.synchronizeBackward(gradients, 1)
+    const synchronized = adapter.applyOwnedGradients(
+      adapter.reduceGradients(gradients),
+      1
+    )
 
-    const payload = phenotype.transformWriteback(synchronized)
-    if (payload == null) throw new Error('Expected DES writeback payload')
+    const update = adapter.createGenomeUpdate()
     const coordinateCount =
       coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
     const expectedDelta = (-0.2 * gradient) / coordinateCount
-    const topologyDelta = payload.nodeBiasDeltas?.find(
-      ([nodeKey]) => nodeKey === outputTopologyKey
-    )?.[1]
-    const nodeCPPNActions = payload.auxiliary?.find(
-      ([sourceKey]) => sourceKey === outputCoord.sourceKey
-    )?.[1]
-    const trainedCPPNBias = nodeCPPNActions?.find(
-      (action) =>
-        action[0] === PhenotypeActionType.Activation &&
-        action[1] === createCPPNPhenotype(nodeCPPN).outputs[1]
-    )?.[2]
+    const originalTopologyBias = genome.getNodeByKey(outputTopologyKey)?.bias
+    const trainedTopologyBias = update.parameters.find(
+      ({ ownerId, parameterId }) =>
+        ownerId.kind === 'des-topology-node' &&
+        ownerId.nodeKey === outputTopologyKey &&
+        parameterId.kind === 'owner-scalar' &&
+        parameterId.name === 'bias'
+    )?.value
+    const trainedCPPNBias = update.parameters.find(
+      ({ ownerId, parameterId }) =>
+        ownerId.kind === 'des-node-cppn' &&
+        ownerId.nodeKey === outputTopologyKey &&
+        parameterId.kind === 'node-bias' &&
+        parameterId.nodeKey === toNodeKey(NodeType.Output, 1)
+    )?.value
 
-    expect(topologyDelta).toBeCloseTo(expectedDelta, 12)
+    expect(trainedTopologyBias).toBeCloseTo(
+      (originalTopologyBias ?? 0) + expectedDelta,
+      12
+    )
     expect(trainedCPPNBias).toBeCloseTo(originalCPPNBias + expectedDelta, 12)
-    DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
+    DESHyperNEATAlgorithm.applyGenomeUpdate(genome, update)
     expect(readDevelopedBias()).toBeCloseTo(
       synchronized[outputActionIndex]?.[2] as number,
       12
     )
+  })
+
+  test('matches complete loss-to-DES-owner finite differences', () => {
+    const genome = createBiasOwnershipGenome()
+    genome.genomeOptions.cppnLearningRate = 0
+    const phenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(phenotype)
+    const input = Float64Array.from(
+      { length: phenotype.inputs.length },
+      (_, index) => (index + 1) / (phenotype.inputs.length + 1)
+    )
+    const errors = Float64Array.from(
+      { length: phenotype.outputs.length },
+      (_, index) => (index + 1) / phenotype.outputs.length
+    )
+    executor.forward(input)
+    executor.accumulateBackward(errors)
+
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a DES genome update')
+    const analytic = new Map(
+      executor
+        .getOwnedGradients()
+        .map(({ ownerId, parameterId, value }) => [
+          ownedParameterKey(ownerId, parameterId),
+          value,
+        ])
+    )
+    const ownerKinds = new Set(
+      update.parameters.map(({ ownerId }) => ownerId.kind)
+    )
+    expect(ownerKinds).toEqual(
+      new Set([
+        'des-link-cppn',
+        'des-node-cppn',
+        'des-topology-link',
+        'des-topology-node',
+      ])
+    )
+    const epsilon = 1e-6
+
+    for (let index = 0; index < update.parameters.length; index++) {
+      const parameter = update.parameters[index]
+      if (parameter == null) throw new Error('Expected a DES parameter')
+      const evaluate = (delta: number): number => {
+        const candidate = genome.clone()
+        DESHyperNEATAlgorithm.applyGenomeUpdate(candidate, {
+          ...update,
+          parameters: update.parameters.map((value, candidateIndex) =>
+            candidateIndex === index
+              ? { ...value, value: value.value + delta }
+              : value
+          ),
+        })
+        const output = createTrainableExecutor(
+          createPhenotype(candidate)
+        ).forward(input)
+        let loss = 0
+        for (let outputIndex = 0; outputIndex < output.length; outputIndex++) {
+          loss += (output[outputIndex] ?? 0) * (errors[outputIndex] ?? 0)
+        }
+        return loss
+      }
+      const numerical = (evaluate(epsilon) - evaluate(-epsilon)) / (2 * epsilon)
+      const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
+      expect(analytic.get(key) ?? 0, key).toBeCloseTo(numerical, 4)
+    }
   })
 
   test('rebuilds the final node-bias target after multiple backward calls', () => {
@@ -450,10 +530,13 @@ describe('createPhenotype', () => {
     const nodeCoord = coordinateMap?.nodeCoords.find(
       (coord) => coord.actionIndex === outputActionIndex
     )
+    const adapter =
+      phenotype.parameterOwnership.kind === 'indirect'
+        ? phenotype.parameterOwnership.adapter
+        : undefined
 
     if (
-      phenotype.synchronizeBackward == null ||
-      phenotype.transformWriteback == null ||
+      adapter == null ||
       coordinateMap == null ||
       nodeCoord?.targetNodeKey == null
     ) {
@@ -462,21 +545,30 @@ describe('createPhenotype', () => {
 
     const gradients = new Float64Array(phenotype.actions.length)
     gradients[nodeCoord.actionIndex] = 1
-    phenotype.synchronizeBackward(gradients, 1)
-    const synchronized = phenotype.synchronizeBackward(gradients, 1)
+    const originalTopologyBias =
+      genome.getNodeByKey(nodeCoord.targetNodeKey)?.bias ?? 0
+    adapter.applyOwnedGradients(adapter.reduceGradients(gradients), 1)
+    const synchronized = adapter.applyOwnedGradients(
+      adapter.reduceGradients(gradients),
+      1
+    )
 
-    const payload = phenotype.transformWriteback(synchronized)
-    if (payload == null) {
-      throw new Error('Expected DES-HyperNEAT writeback payload')
-    }
+    const update = adapter.createGenomeUpdate()
     const coordinateCount =
       coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
-    const nodeBiasDelta = payload.nodeBiasDeltas?.find(
-      ([nodeKey]) => nodeKey === nodeCoord.targetNodeKey
-    )?.[1]
-    expect(nodeBiasDelta).toBeCloseTo((-2 * 0.2) / coordinateCount, 12)
+    const nodeBias = update.parameters.find(
+      ({ ownerId, parameterId }) =>
+        ownerId.kind === 'des-topology-node' &&
+        ownerId.nodeKey === nodeCoord.targetNodeKey &&
+        parameterId.kind === 'owner-scalar' &&
+        parameterId.name === 'bias'
+    )?.value
+    expect(nodeBias).toBeCloseTo(
+      originalTopologyBias + (-2 * 0.2) / coordinateCount,
+      12
+    )
 
-    DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
+    DESHyperNEATAlgorithm.applyGenomeUpdate(genome, update)
     const rebuilt = createPhenotype(genome).actions[nodeCoord.actionIndex]
     expect(rebuilt?.[0]).toBe(PhenotypeActionType.Activation)
     expect(rebuilt?.[2]).toBeCloseTo(
@@ -523,9 +615,12 @@ describe('createPhenotype', () => {
         coord.topologyFromNodeKey !== undefined &&
         coord.topologyToNodeKey !== undefined
     )
+    const adapter =
+      phenotype.parameterOwnership.kind === 'indirect'
+        ? phenotype.parameterOwnership.adapter
+        : undefined
     if (
-      phenotype.synchronizeBackward == null ||
-      phenotype.transformWriteback == null ||
+      adapter == null ||
       coordinateMap == null ||
       linkCoord?.subCPPNOutput == null ||
       linkCoord.linkWeight == null ||
@@ -606,39 +701,43 @@ describe('createPhenotype', () => {
     const gradients = new Float64Array(phenotype.actions.length)
     const gradient = 1.25
     gradients[linkCoord.actionIndex] = gradient
-    const synchronized = phenotype.synchronizeBackward(gradients, 1)
+    const synchronized = adapter.applyOwnedGradients(
+      adapter.reduceGradients(gradients),
+      1
+    )
 
-    const payload = phenotype.transformWriteback(synchronized)
-    if (payload == null) {
-      throw new Error('Expected DES-HyperNEAT writeback payload')
-    }
+    const update = adapter.createGenomeUpdate()
     const coordinateCount =
       coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
-    const topologyDelta = payload.topologyLinkWeightDeltas?.find(
-      ([from, to]) =>
-        from === linkCoord.topologyFromNodeKey &&
-        to === linkCoord.topologyToNodeKey
-    )?.[2]
-    expect(topologyDelta).toBeCloseTo(
-      (-cppnLearningRate * gradient * linkCoord.subCPPNOutput) /
-        coordinateCount,
+    const topologyWeight = update.parameters.find(
+      ({ ownerId, parameterId }) =>
+        ownerId.kind === 'des-topology-link' &&
+        ownerId.fromNodeKey === linkCoord.topologyFromNodeKey &&
+        ownerId.toNodeKey === linkCoord.topologyToNodeKey &&
+        parameterId.kind === 'owner-scalar' &&
+        parameterId.name === 'weight'
+    )?.value
+    expect(topologyWeight).toBeCloseTo(
+      topologyLink.weight +
+        (-cppnLearningRate * gradient * linkCoord.subCPPNOutput) /
+          coordinateCount,
       12
     )
-    const subCPPNActions = payload.auxiliary?.find(
-      ([key]) => key === linkCoord.sourceKey
-    )?.[1]
-    const trainedOutputBias = subCPPNActions?.find(
-      (action) =>
-        action[0] === PhenotypeActionType.Activation &&
-        action[1] === originalSubCPPN.outputs[0]
-    )?.[2]
+    const trainedOutputBias = update.parameters.find(
+      ({ ownerId, parameterId }) =>
+        ownerId.kind === 'des-link-cppn' &&
+        ownerId.fromNodeKey === linkCoord.topologyFromNodeKey &&
+        ownerId.toNodeKey === linkCoord.topologyToNodeKey &&
+        parameterId.kind === 'node-bias' &&
+        parameterId.nodeKey === toNodeKey(NodeType.Output, 0)
+    )?.value
     expect(trainedOutputBias).toBeCloseTo(
       originalOutputBias +
         (-cppnLearningRate * gradient * linkCoord.linkWeight) / coordinateCount,
       12
     )
 
-    DESHyperNEATAlgorithm.writeBackWeights(genome, payload)
+    DESHyperNEATAlgorithm.applyGenomeUpdate(genome, update)
     const rebuiltWeight = readDevelopedWeight()
     expect(rebuiltWeight).toBeCloseTo(
       synchronized[linkCoord.actionIndex]?.[3] as number,
@@ -646,7 +745,7 @@ describe('createPhenotype', () => {
     )
   })
 
-  test('returns an identity writeback before any DES backward call', () => {
+  test('returns an identity genome update before any DES backward call', () => {
     const genome = createTestGenome(
       getFirstFactoryOptions(),
       { inputs: 4, outputs: 3 },
@@ -654,9 +753,33 @@ describe('createPhenotype', () => {
     )
     const phenotype = createPhenotype(genome)
 
-    expect(phenotype.transformWriteback?.(phenotype.actions)).toEqual({
-      actions: [],
-    })
+    const adapter =
+      phenotype.parameterOwnership.kind === 'indirect'
+        ? phenotype.parameterOwnership.adapter
+        : undefined
+    const update = adapter?.createGenomeUpdate()
+    expect(update?.parameters.length).toBeGreaterThan(0)
+    expect(structuredClone(update)).toEqual(update)
+  })
+
+  test('skips DES regeneration for zero substrate gradients', () => {
+    const genome = createBiasOwnershipGenome()
+    const phenotype = createPhenotype(genome)
+    const adapter =
+      phenotype.parameterOwnership.kind === 'indirect'
+        ? phenotype.parameterOwnership.adapter
+        : undefined
+    if (adapter == null) throw new Error('Expected a DES parameter adapter')
+    const before = adapter.createGenomeUpdate()
+
+    const ownedGradients = adapter.reduceGradients(
+      new Float64Array(phenotype.actions.length)
+    )
+    const synchronized = adapter.applyOwnedGradients(ownedGradients, 1000)
+
+    expect(synchronized).toBe(phenotype.actions)
+    expect(ownedGradients).toEqual([])
+    expect(adapter.createGenomeUpdate()).toEqual(before)
   })
 
   test('trains through the production executor and writes DES-owned parameters', () => {
@@ -695,13 +818,9 @@ describe('createPhenotype', () => {
     executor.forward(probe)
     executor.backward(errors, 0.1)
     const trainedOutput = executor.forward(probe)[0] as number
-    const payload = executor.getUpdatedActions()
     const update = executor.getGenomeUpdate?.()
     if (update == null) throw new Error('Expected a DES genome update')
 
-    expect(payload.actions).toEqual([])
-    expect(payload.auxiliary?.length).toBeGreaterThan(0)
-    expect(payload.topologyLinkWeightDeltas?.length).toBeGreaterThan(0)
     expect(structuredClone(update)).toEqual(update)
     expect(
       update.parameters.some(({ ownerId }) => ownerId.kind === 'des-link-cppn')

@@ -81,8 +81,9 @@ export const matchStrategy: EvaluationStrategy = {
 ```
 
 A strategy that evaluates one genome more than once may do so in Baldwinian
-mode. It must not produce multiple Lamarckian writebacks for that genome in one
-generation because current writeback payloads are not mergeable.
+mode. It must not produce multiple Lamarckian updates for that genome in one
+generation: each `GenomeUpdate` targets the same source revision and is an
+exactly-once aggregate of one evaluation lifetime.
 
 ## License
 

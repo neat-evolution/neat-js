@@ -7,7 +7,7 @@
  *   to the genome. The genome's fitness reflects learned performance but the
  *   next generation starts from the unmodified genome. Fitness on validation.
  * - Lamarckian: backprop trains the phenotype AND writes weights back to the
- *   genome via WritebackPayload. Learned weights persist across generations.
+ *   genome via a revisioned GenomeUpdate. Learned weights persist across generations.
  *   Fitness on validation.
  *
  * DES-HyperNEAT is run twice: with useBias=false (default) and useBias=true.

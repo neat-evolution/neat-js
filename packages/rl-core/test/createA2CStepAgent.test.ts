@@ -34,10 +34,9 @@ function createMockTrainableExecutor(): TrainableExecutor & {
           batch.map((inputs) => this.forward(inputs)),
       }
     },
-    getUpdatedActions() {
-      return { actions: [] }
-    },
+    getParameterActions: () => [],
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
     getWeightGradients() {
       return new Float64Array(0)
     },

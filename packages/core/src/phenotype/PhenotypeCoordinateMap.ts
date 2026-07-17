@@ -35,7 +35,7 @@ export interface NodeCoord {
 /**
  * Maps substrate actions back to the CPPN query coordinates that produced them.
  * Populated by HyperNEAT createPhenotype when Lamarckian training is enabled.
- * Used by `chainBackward` to replay coordinates through the CPPN backward pass.
+ * Used by indirect parameter adapters to replay coordinates through CPPN backpropagation.
  */
 export interface PhenotypeCoordinateMap {
   linkCoords: LinkCoord[]

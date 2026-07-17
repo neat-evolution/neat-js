@@ -12,6 +12,8 @@ import {
   NodeType,
   nodeKeyToId,
   nodeKeyToType,
+  normalizeOwnedGradients,
+  type OwnedGradient,
   type OwnedParameterValue,
   ownedParameterValuesFromActions,
   type ParameterOwnerId,
@@ -19,12 +21,12 @@ import {
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
+  parameterOwnerKey,
   phenotypeStructuralSignature,
   resolveOutputActivation,
   resolveOutputActivationGroups,
   toLinkKey,
   toNodeKey,
-  type WritebackPayload,
 } from '@neat-evolution/core'
 import {
   type CPPNGenome,
@@ -42,11 +44,11 @@ import {
   type TrainableExecutor,
 } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
+import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
 import type { DESHyperNEATGenome } from './DESHyperNEATGenome.js'
 import type { DESHyperNEATLink } from './DESHyperNEATLink.js'
 import { parseNodes } from './developer/parseNodes.js'
-import { writeBackWeights } from './writeBackWeights.js'
 
 /** type NodePoint = [type: NodeType, id: number, x: number, y: number] */
 type NodePointId = number
@@ -652,7 +654,6 @@ export const createPhenotype: PhenotypeFactory<
     result.coordinateMap = { linkCoords, nodeCoords }
 
     const subCPPNExecutors = new Map<number, TrainableExecutor>()
-    const changedSubCPPNKeys = new Set<number>()
     const getSubCPPNExecutor = (key: number): TrainableExecutor => {
       let executor = subCPPNExecutors.get(key)
       if (executor == null) {
@@ -678,11 +679,15 @@ export const createPhenotype: PhenotypeFactory<
     }
     const topologyLinkStates = new Map<LinkKey, TopologyLinkState>()
     const topologyNodeBiasStates = new Map<NodeKey, TopologyNodeBiasState>()
-    let synchronizedActions: PhenotypeAction[] | undefined
     const coordinateCount = linkCoords.length + nodeCoords.length
     const learningRateScale = coordinateCount === 0 ? 1 : 1 / coordinateCount
     const linkError = new Float64Array(2)
     const nodeError = new Float64Array(2)
+    const coordinateInputs = new Float64Array(4)
+    const subCPPNOutputs = new Float64Array(2)
+    const activeSubCPPNKeys = new Set<number>()
+    const topologyLinkGradients = new Map<LinkKey, number>()
+    const topologyNodeBiasGradients = new Map<NodeKey, number>()
 
     const getTopologyLinkState = (coord: LinkCoord): TopologyLinkState => {
       if (
@@ -752,7 +757,7 @@ export const createPhenotype: PhenotypeFactory<
         }
         const executor = subCPPNExecutors.get(key)
         const currentActions =
-          executor?.getUpdatedActions().actions ?? phenotype.actions
+          executor?.getParameterActions() ?? phenotype.actions
         parameters.push(
           ...ownedParameterValuesFromActions(
             currentActions,
@@ -802,63 +807,75 @@ export const createPhenotype: PhenotypeFactory<
     if (result.parameterOwnership.kind !== 'indirect') {
       throw new Error('Expected DES indirect parameter ownership')
     }
-    result.parameterOwnership.createGenomeUpdate = () =>
+    const createDESGenomeUpdate = () =>
       createGenomeUpdate({
         algorithm: '@neat-evolution/des-hyperneat',
         sourceRevision: genome.revision,
         structuralSignature: phenotypeStructuralSignature(result),
         parameters: collectOwnedParameters(),
       })
-
-    const createWritebackPayload = (): WritebackPayload => {
-      const payload: WritebackPayload = { actions: [] }
-      if (changedSubCPPNKeys.size > 0) {
-        payload.auxiliary = Array.from(changedSubCPPNKeys, (key) => [
-          key,
-          getSubCPPNExecutor(key).getUpdatedActions().actions,
-        ])
+    const subCPPNKeyByOwner = new Map<string, number>()
+    for (const [key, ownerId] of subCPPNOwners ?? []) {
+      const ownerKey = parameterOwnerKey(ownerId)
+      if (subCPPNKeyByOwner.has(ownerKey)) {
+        throw new Error(`Duplicate DES sub-CPPN owner ${ownerKey}`)
       }
-      if (topologyNodeBiasStates.size > 0) {
-        payload.nodeBiasDeltas = Array.from(
-          topologyNodeBiasStates,
-          ([nodeKey, state]) => [nodeKey, state.current - state.original]
-        )
-      }
-      if (topologyLinkStates.size > 0) {
-        payload.topologyLinkWeightDeltas = Array.from(
-          topologyLinkStates.values(),
-          (state) => [
-            state.fromNodeKey,
-            state.toNodeKey,
-            state.current - state.original,
-          ]
-        )
-      }
-      return payload
+      subCPPNKeyByOwner.set(ownerKey, key)
     }
+    let currentSynchronizedActions = actions
+    let proposalActions = actions.map(
+      (action) => [...action] as PhenotypeAction
+    )
 
-    result.synchronizeBackward = (
-      gradients,
-      learningRate
-    ): PhenotypeAction[] => {
+    const reduceGradients = (gradients: Float64Array): OwnedGradient[] => {
+      let hasOwnedGradient = false
+      for (const coord of linkCoords) {
+        if (
+          coord.sourceKey != null &&
+          (gradients[coord.actionIndex] ?? 0) !== 0
+        ) {
+          hasOwnedGradient = true
+          break
+        }
+      }
+      if (!hasOwnedGradient) {
+        for (const coord of nodeCoords) {
+          if (
+            coord.sourceKey != null &&
+            (gradients[coord.actionIndex] ?? 0) !== 0
+          ) {
+            hasOwnedGradient = true
+            break
+          }
+        }
+      }
+      if (!hasOwnedGradient) {
+        for (const executor of subCPPNExecutors.values()) {
+          executor.zeroGradients()
+        }
+        return []
+      }
+
       for (const executor of subCPPNExecutors.values()) {
         executor.zeroGradients()
       }
-      const activeSubCPPNKeys = new Set<number>()
-      const topologyLinkGradients = new Map<LinkKey, number>()
-      const topologyNodeBiasGradients = new Map<NodeKey, number>()
+      activeSubCPPNKeys.clear()
+      topologyLinkGradients.clear()
+      topologyNodeBiasGradients.clear()
 
       for (const coord of linkCoords) {
         const gradient = gradients[coord.actionIndex] ?? 0
         if (gradient === 0 || coord.sourceKey == null) continue
 
         const executor = getSubCPPNExecutor(coord.sourceKey)
-        const rawOutput = executor.forward([
-          coord.x0,
-          coord.y0,
-          coord.x1,
-          coord.y1,
-        ])[0] as number
+        coordinateInputs[0] = coord.x0
+        coordinateInputs[1] = coord.y0
+        coordinateInputs[2] = coord.x1
+        coordinateInputs[3] = coord.y1
+        const output =
+          executor.forwardInto?.(coordinateInputs, subCPPNOutputs) ??
+          executor.forward(coordinateInputs)
+        const rawOutput = output[0] as number
         activeSubCPPNKeys.add(coord.sourceKey)
         linkError[0] =
           coord.sourceType === 'link'
@@ -882,7 +899,11 @@ export const createPhenotype: PhenotypeFactory<
         if (gradient === 0 || coord.sourceKey == null) continue
 
         const executor = getSubCPPNExecutor(coord.sourceKey)
-        executor.forward([0, 0, coord.x, coord.y])
+        coordinateInputs[0] = 0
+        coordinateInputs[1] = 0
+        coordinateInputs[2] = coord.x
+        coordinateInputs[3] = coord.y
+        executor.forwardInPlace?.(coordinateInputs)
         activeSubCPPNKeys.add(coord.sourceKey)
         nodeError[0] = 0
         nodeError[1] = gradient
@@ -894,6 +915,175 @@ export const createPhenotype: PhenotypeFactory<
             (topologyNodeBiasGradients.get(coord.targetNodeKey) ?? 0) + gradient
           )
         }
+      }
+
+      const proposedOwnedGradients: OwnedGradient[] = []
+      for (const key of activeSubCPPNKeys) {
+        const ownerId = subCPPNOwners?.get(key)
+        if (ownerId == null) {
+          throw new Error(`Missing DES sub-CPPN owner for key ${key}`)
+        }
+        for (const { parameterId, value } of getSubCPPNExecutor(
+          key
+        ).getOwnedGradients()) {
+          proposedOwnedGradients.push({ ownerId, parameterId, value })
+        }
+      }
+      for (const [key, value] of topologyLinkGradients) {
+        const state = topologyLinkStates.get(key)
+        if (state == null) {
+          throw new Error(`Missing DES topology-link state for key ${key}`)
+        }
+        proposedOwnedGradients.push({
+          ownerId: {
+            kind: 'des-topology-link',
+            fromNodeKey: state.fromNodeKey,
+            toNodeKey: state.toNodeKey,
+          },
+          parameterId: { kind: 'owner-scalar', name: 'weight' },
+          value,
+        })
+      }
+      for (const [nodeKey, value] of topologyNodeBiasGradients) {
+        proposedOwnedGradients.push({
+          ownerId: { kind: 'des-topology-node', nodeKey },
+          parameterId: { kind: 'owner-scalar', name: 'bias' },
+          value,
+        })
+      }
+      return normalizeOwnedGradients(proposedOwnedGradients)
+    }
+
+    const applyOwnedGradients = (
+      gradients: readonly OwnedGradient[],
+      learningRate: number
+    ): PhenotypeAction[] => {
+      const normalizedOwnedGradients = normalizeOwnedGradients(gradients)
+      activeSubCPPNKeys.clear()
+      topologyLinkGradients.clear()
+      topologyNodeBiasGradients.clear()
+      const subCPPNGradients = new Map<number, OwnedGradient[]>()
+
+      for (const gradient of normalizedOwnedGradients) {
+        const subCPPNKey = subCPPNKeyByOwner.get(
+          parameterOwnerKey(gradient.ownerId)
+        )
+        if (subCPPNKey != null) {
+          const phenotype = subCPPNPhenotypes.get(subCPPNKey)
+          if (phenotype?.parameterOwnership.kind !== 'direct') {
+            throw new Error(
+              `DES sub-CPPN ${subCPPNKey} does not expose direct ownership`
+            )
+          }
+          let owned = subCPPNGradients.get(subCPPNKey)
+          if (owned == null) {
+            owned = []
+            subCPPNGradients.set(subCPPNKey, owned)
+          }
+          owned.push({
+            ownerId: phenotype.parameterOwnership.ownerId,
+            parameterId: gradient.parameterId,
+            value: gradient.value,
+          })
+          if (gradient.value !== 0) activeSubCPPNKeys.add(subCPPNKey)
+          continue
+        }
+
+        if (gradient.ownerId.kind === 'des-topology-link') {
+          if (
+            gradient.parameterId.kind !== 'owner-scalar' ||
+            gradient.parameterId.name !== 'weight'
+          ) {
+            throw new Error(
+              `DES topology-link owner requires an owner-scalar weight`
+            )
+          }
+          const linkKey = toLinkKey(
+            gradient.ownerId.fromNodeKey,
+            gradient.ownerId.toNodeKey
+          )
+          const link = genome.links.get(linkKey)
+          if (link == null) {
+            throw new Error(
+              `Unknown DES topology-link owner ${parameterOwnerKey(gradient.ownerId)}`
+            )
+          }
+          if (!topologyLinkStates.has(linkKey)) {
+            topologyLinkStates.set(linkKey, {
+              fromNodeKey: link.from,
+              toNodeKey: link.to,
+              original: link.weight,
+              current: link.weight,
+            })
+          }
+          if (gradient.value !== 0) {
+            topologyLinkGradients.set(linkKey, gradient.value)
+            const key = subCPPNKeyByOwner.get(
+              parameterOwnerKey({
+                kind: 'des-link-cppn',
+                fromNodeKey: link.from,
+                toNodeKey: link.to,
+              })
+            )
+            if (key == null) {
+              throw new Error(`Missing DES link CPPN for topology link`)
+            }
+            activeSubCPPNKeys.add(key)
+          }
+          continue
+        }
+
+        if (gradient.ownerId.kind === 'des-topology-node') {
+          if (
+            gradient.parameterId.kind !== 'owner-scalar' ||
+            gradient.parameterId.name !== 'bias'
+          ) {
+            throw new Error(
+              `DES topology-node owner requires an owner-scalar bias`
+            )
+          }
+          const node = genome.getNodeByKey(gradient.ownerId.nodeKey)
+          const depth = genome.getDepth(gradient.ownerId.nodeKey)
+          const ownsBias =
+            node != null &&
+            useBias &&
+            (node.type !== NodeType.Input || (depth != null && depth > 0))
+          if (!ownsBias) {
+            throw new Error(
+              `Unknown DES topology-node owner ${parameterOwnerKey(gradient.ownerId)}`
+            )
+          }
+          getTopologyNodeBiasState(gradient.ownerId.nodeKey)
+          if (gradient.value !== 0) {
+            topologyNodeBiasGradients.set(
+              gradient.ownerId.nodeKey,
+              gradient.value
+            )
+            const key = subCPPNKeyByOwner.get(
+              parameterOwnerKey({
+                kind: 'des-node-cppn',
+                nodeKey: gradient.ownerId.nodeKey,
+              })
+            )
+            if (key == null) {
+              throw new Error(`Missing DES node CPPN for topology node`)
+            }
+            activeSubCPPNKeys.add(key)
+          }
+          continue
+        }
+
+        throw new Error(
+          `Unknown DES parameter owner ${parameterOwnerKey(gradient.ownerId)}`
+        )
+      }
+
+      for (const [key, owned] of subCPPNGradients) {
+        getSubCPPNExecutor(key).applyOwnedGradients(owned, 0)
+      }
+
+      if (activeSubCPPNKeys.size === 0) {
+        return currentSynchronizedActions
       }
 
       const scaledLearningRate =
@@ -922,12 +1112,15 @@ export const createPhenotype: PhenotypeFactory<
           state.current,
         ])
       )
-      const changedKeysSnapshot = new Set(changedSubCPPNKeys)
-
       try {
         for (const key of activeSubCPPNKeys) {
-          getSubCPPNExecutor(key).applyGradients(scaledLearningRate)
-          changedSubCPPNKeys.add(key)
+          const owned = subCPPNGradients.get(key)
+          if (owned != null) {
+            getSubCPPNExecutor(key).applyOwnedGradients(
+              owned,
+              scaledLearningRate
+            )
+          }
         }
         for (const [key, gradient] of topologyLinkGradients) {
           const state = topologyLinkStates.get(key)
@@ -938,42 +1131,76 @@ export const createPhenotype: PhenotypeFactory<
             scaledLearningRate * gradient
         }
 
-        const synchronized = actions.map(
-          (action) => [...action] as PhenotypeAction
-        )
+        const synchronized = proposalActions
+        for (
+          let actionIndex = 0;
+          actionIndex < synchronized.length;
+          actionIndex++
+        ) {
+          const current = currentSynchronizedActions[actionIndex]
+          const proposal = synchronized[actionIndex]
+          if (current == null || proposal == null) continue
+          if (
+            current[0] === PhenotypeActionType.Link &&
+            proposal[0] === PhenotypeActionType.Link
+          ) {
+            proposal[3] = current[3]
+          } else if (
+            current[0] === PhenotypeActionType.Activation &&
+            proposal[0] === PhenotypeActionType.Activation
+          ) {
+            proposal[2] = current[2]
+          }
+        }
         for (const coord of linkCoords) {
-          if (coord.sourceKey == null) continue
+          if (
+            coord.sourceKey == null ||
+            !activeSubCPPNKeys.has(coord.sourceKey)
+          ) {
+            continue
+          }
           const action = synchronized[coord.actionIndex]
           if (action?.[0] !== PhenotypeActionType.Link) {
             throw new Error(
               `Expected DES substrate link at index ${coord.actionIndex}`
             )
           }
-          const output = getSubCPPNExecutor(coord.sourceKey).forward([
-            coord.x0,
-            coord.y0,
-            coord.x1,
-            coord.y1,
-          ])[0] as number
+          coordinateInputs[0] = coord.x0
+          coordinateInputs[1] = coord.y0
+          coordinateInputs[2] = coord.x1
+          coordinateInputs[3] = coord.y1
+          const executor = getSubCPPNExecutor(coord.sourceKey)
+          const generatorOutput =
+            executor.forwardInto?.(coordinateInputs, subCPPNOutputs) ??
+            executor.forward(coordinateInputs)
+          const output = generatorOutput[0] as number
           action[3] =
             coord.sourceType === 'link'
               ? output * getCurrentTopologyLinkWeight(coord)
               : output
         }
         for (const coord of nodeCoords) {
-          if (coord.sourceKey == null) continue
+          if (
+            coord.sourceKey == null ||
+            !activeSubCPPNKeys.has(coord.sourceKey)
+          ) {
+            continue
+          }
           const action = synchronized[coord.actionIndex]
           if (action?.[0] !== PhenotypeActionType.Activation) {
             throw new Error(
               `Expected DES substrate activation at index ${coord.actionIndex}`
             )
           }
-          const cppnBias = getSubCPPNExecutor(coord.sourceKey).forward([
-            0,
-            0,
-            coord.x,
-            coord.y,
-          ])[1] as number
+          coordinateInputs[0] = 0
+          coordinateInputs[1] = 0
+          coordinateInputs[2] = coord.x
+          coordinateInputs[3] = coord.y
+          const executor = getSubCPPNExecutor(coord.sourceKey)
+          const generatorOutput =
+            executor.forwardInto?.(coordinateInputs, subCPPNOutputs) ??
+            executor.forward(coordinateInputs)
+          const cppnBias = generatorOutput[1] as number
           action[2] =
             cppnBias +
             (coord.targetNodeKey == null
@@ -982,13 +1209,14 @@ export const createPhenotype: PhenotypeFactory<
         }
 
         const candidate = genome.clone()
-        writeBackWeights(candidate, createWritebackPayload())
+        applyGenomeUpdate(candidate, createDESGenomeUpdate())
         assertSynchronizedPhenotype(
           synchronized,
           createPhenotype(candidate),
           'DES-HyperNEAT'
         )
-        synchronizedActions = synchronized
+        proposalActions = currentSynchronizedActions
+        currentSynchronizedActions = synchronized
         return synchronized
       } catch (error) {
         for (const [key, snapshot] of parameterSnapshots) {
@@ -996,24 +1224,14 @@ export const createPhenotype: PhenotypeFactory<
         }
         restoreScalarStates(topologyLinkStates, linkStateSnapshot)
         restoreScalarStates(topologyNodeBiasStates, nodeStateSnapshot)
-        changedSubCPPNKeys.clear()
-        for (const key of changedKeysSnapshot) changedSubCPPNKeys.add(key)
         throw error
       }
     }
 
-    result.transformWriteback = (): WritebackPayload => {
-      const payload = createWritebackPayload()
-      if (synchronizedActions != null) {
-        const candidate = genome.clone()
-        writeBackWeights(candidate, payload)
-        assertSynchronizedPhenotype(
-          synchronizedActions,
-          createPhenotype(candidate),
-          'DES-HyperNEAT'
-        )
-      }
-      return payload
+    result.parameterOwnership.adapter = {
+      reduceGradients,
+      applyOwnedGradients,
+      createGenomeUpdate: createDESGenomeUpdate,
     }
   }
 

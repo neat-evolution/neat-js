@@ -1,11 +1,14 @@
 import {
   Activation,
   createDirectGenomeUpdate,
+  normalizeOwnedGradients,
+  type OwnedGradient,
   ownedGradientsFromActions,
+  ownedParameterKey,
+  type ParameterId,
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
-  type WritebackPayload,
 } from '@neat-evolution/core'
 import type {
   BatchInputs,
@@ -40,13 +43,16 @@ export function createTrainableExecutor(
   }
   if (
     phenotype.parameterOwnership.kind === 'indirect' &&
-    (phenotype.synchronizeBackward == null ||
-      phenotype.transformWriteback == null)
+    phenotype.parameterOwnership.adapter == null
   ) {
     throw new Error(
-      'Indirect parameter ownership requires backward synchronization and writeback transformation'
+      'Indirect parameter ownership requires a transactional parameter adapter'
     )
   }
+  const indirectAdapter =
+    phenotype.parameterOwnership.kind === 'indirect'
+      ? phenotype.parameterOwnership.adapter
+      : undefined
 
   const nodeCount = phenotype.length
   const outputsCount = phenotype.outputs.length
@@ -115,6 +121,7 @@ export function createTrainableExecutor(
 
   // Per-action gradient storage (populated during backward, read via getWeightGradients)
   const weightGradients = new Float64Array(actionCount)
+  let reducedIndirectGradients: OwnedGradient[] | undefined
 
   // Per-node state for forward/backward passes
   const preActivation = new Float64Array(nodeCount)
@@ -122,7 +129,10 @@ export function createTrainableExecutor(
   const errors = new Float64Array(nodeCount)
   const softmaxProbs = new Float64Array(outputsCount)
 
-  const forward = (inputs: number[] | Float64Array): Float64Array => {
+  const forwardInto = (
+    inputs: number[] | Float64Array,
+    output: Float64Array
+  ): Float64Array => {
     // Clear state
     preActivation.fill(0)
     postActivation.fill(0)
@@ -157,7 +167,6 @@ export function createTrainableExecutor(
       }
     }
 
-    const output = new Float64Array(outputsCount)
     for (let i = 0; i < outputsCount; i++) {
       const o = phenotypeOutputs[i]
       if (o !== undefined) {
@@ -186,9 +195,12 @@ export function createTrainableExecutor(
     return output
   }
 
+  const forward = (inputs: number[] | Float64Array): Float64Array =>
+    forwardInto(inputs, new Float64Array(outputsCount))
+
   /**
    * Run the forward pass to populate internal state (preActivation, postActivation)
-   * without allocating an output array. Used by chainBackward where only the
+   * without allocating an output array. Used by generator adapters where only the
    * internal state is needed for the subsequent gradient computation.
    */
   const forwardInPlace = (inputs: number[] | Float64Array): void => {
@@ -312,6 +324,7 @@ export function createTrainableExecutor(
    * Does NOT zero weightGradients — caller decides whether to zero or accumulate.
    */
   const computeGradients = (outputErrors: Float64Array): void => {
+    reducedIndirectGradients = undefined
     // Initialize per-node errors to zero (not weightGradients — that's the caller's choice)
     errors.fill(0)
 
@@ -390,15 +403,127 @@ export function createTrainableExecutor(
     }
   }
 
+  const directOwnership =
+    phenotype.parameterOwnership.kind === 'direct'
+      ? phenotype.parameterOwnership
+      : undefined
+  const directActionIndexByParameter = new Map<string, number>()
+  const directExecutorParameterIds =
+    directOwnership == null
+      ? undefined
+      : new Array<ParameterId | undefined>(actionCount)
+  if (directOwnership != null) {
+    for (let index = 0; index < actionCount; index++) {
+      const action = phenotype.actions[index]
+      if (action == null) continue
+      const configuredParameterId = directOwnership.parameterIds?.[index]
+      if (
+        directOwnership.parameterIds != null &&
+        configuredParameterId == null
+      ) {
+        continue
+      }
+      const immutableActivation =
+        actionTypes[index] === ACTIVATION_ACTION &&
+        (!trainableBiases || trainableActionBiases[index] !== 1)
+      if (immutableActivation) {
+        if (configuredParameterId != null) {
+          throw new Error(
+            `Immutable activation at index ${index} cannot advertise a parameter ID`
+          )
+        }
+        continue
+      }
+      const parameterId: ParameterId =
+        configuredParameterId ??
+        (action[0] === PhenotypeActionType.Link
+          ? {
+              kind: 'link-weight',
+              fromNodeKey: action[1],
+              toNodeKey: action[2],
+            }
+          : { kind: 'node-bias', nodeKey: action[1] })
+      const key = ownedParameterKey(directOwnership.ownerId, parameterId)
+      if (directActionIndexByParameter.has(key)) {
+        throw new Error(`Duplicate executable parameter ${key}`)
+      }
+      directActionIndexByParameter.set(key, index)
+      if (directExecutorParameterIds != null) {
+        directExecutorParameterIds[index] = parameterId
+      }
+    }
+  }
+
+  const applyDirectOwnedGradients = (
+    gradients: readonly OwnedGradient[],
+    learningRate: number
+  ): void => {
+    const normalized = normalizeOwnedGradients(gradients)
+    const actionIndices = new Int32Array(normalized.length)
+    for (let index = 0; index < normalized.length; index++) {
+      const gradient = normalized[index]
+      if (gradient == null) continue
+      const key = ownedParameterKey(gradient.ownerId, gradient.parameterId)
+      const actionIndex = directActionIndexByParameter.get(key)
+      if (actionIndex == null) {
+        throw new Error(`Unknown executable parameter ${key}`)
+      }
+      actionIndices[index] = actionIndex
+    }
+    for (let index = 0; index < normalized.length; index++) {
+      const gradient = normalized[index]
+      if (gradient == null) continue
+      const actionIndex = actionIndices[index] as number
+      if (gradient.value === 0) continue
+      if (actionTypes[actionIndex] === ACTIVATION_ACTION) {
+        actionBiases[actionIndex] =
+          (actionBiases[actionIndex] as number) - learningRate * gradient.value
+      } else {
+        actionWeights[actionIndex] =
+          (actionWeights[actionIndex] as number) - learningRate * gradient.value
+      }
+    }
+  }
+
+  const reduceIndirectGradients = (): OwnedGradient[] => {
+    if (indirectAdapter == null) {
+      throw new Error('Expected an indirect parameter adapter')
+    }
+    reducedIndirectGradients ??=
+      indirectAdapter.reduceGradients(weightGradients)
+    return reducedIndirectGradients
+  }
+
+  const applyOwnedGradients = (
+    gradients: readonly OwnedGradient[],
+    learningRate: number
+  ): void => {
+    if (!Number.isFinite(learningRate)) {
+      throw new Error('Learning rate must be finite')
+    }
+    if (indirectAdapter != null) {
+      applySynchronizedActions(
+        indirectAdapter.applyOwnedGradients(gradients, learningRate)
+      )
+      return
+    }
+    if (directOwnership == null) {
+      throw new Error('Trainable executor is missing parameter ownership')
+    }
+    applyDirectOwnedGradients(gradients, learningRate)
+  }
+
   /** Apply accumulated gradients to weights/biases and zero the accumulator. */
   const applyGradients = (learningRate: number): void => {
-    if (phenotype.synchronizeBackward != null) {
+    if (!Number.isFinite(learningRate)) {
+      throw new Error('Learning rate must be finite')
+    }
+    if (indirectAdapter != null) {
       try {
-        applySynchronizedActions(
-          phenotype.synchronizeBackward(weightGradients, learningRate)
-        )
+        applyOwnedGradients(reduceIndirectGradients(), learningRate)
       } catch (error) {
         weightGradients.fill(0)
+        reducedIndirectGradients = undefined
         throw error
       }
     } else {
@@ -415,10 +540,12 @@ export function createTrainableExecutor(
       }
     }
     weightGradients.fill(0)
+    reducedIndirectGradients = undefined
   }
 
   const zeroGradients = (): void => {
     weightGradients.fill(0)
+    reducedIndirectGradients = undefined
   }
 
   /** Compute gradients and ADD to accumulator without updating weights. */
@@ -429,19 +556,22 @@ export function createTrainableExecutor(
   /**
    * Standard backward. Direct phenotypes update local parameters. Indirect
    * phenotypes update their generators and return exactly regenerated
-   * substrate parameters through synchronizeBackward.
+   * substrate parameters through their ownership adapter.
    */
   const backward = (outputErrors: Float64Array, learningRate: number): void => {
+    if (!Number.isFinite(learningRate)) {
+      throw new Error('Learning rate must be finite')
+    }
     weightGradients.fill(0)
+    reducedIndirectGradients = undefined
     computeGradients(outputErrors)
 
-    if (phenotype.synchronizeBackward != null) {
+    if (indirectAdapter != null) {
       try {
-        applySynchronizedActions(
-          phenotype.synchronizeBackward(weightGradients, learningRate)
-        )
+        applyOwnedGradients(reduceIndirectGradients(), learningRate)
       } catch (error) {
         weightGradients.fill(0)
+        reducedIndirectGradients = undefined
         throw error
       }
     } else {
@@ -456,13 +586,10 @@ export function createTrainableExecutor(
           actionWeights[i] = (actionWeights[i] as number) - learningRate * grad
         }
       }
-
-      // Legacy direct chaining observes gradients after the local update.
-      phenotype.chainBackward?.(weightGradients, learningRate)
     }
   }
 
-  const getRawUpdatedActions = (): PhenotypeAction[] => {
+  const getParameterActions = (): PhenotypeAction[] => {
     const actions: PhenotypeAction[] = new Array(actionCount)
     for (let i = 0; i < actionCount; i++) {
       const original = phenotype.actions[i]
@@ -488,43 +615,27 @@ export function createTrainableExecutor(
     return actions
   }
 
-  const getUpdatedActions = (): WritebackPayload => {
-    const trainedActions = getRawUpdatedActions()
-    if (phenotype.transformWriteback != null) {
-      const transformed = phenotype.transformWriteback(trainedActions)
-      if (transformed != null) return transformed
-    }
-    return { actions: trainedActions }
-  }
-
   const getWeightGradients = (): Float64Array => weightGradients
 
   const getOwnedGradients = () => {
-    if (phenotype.parameterOwnership.kind !== 'direct') {
-      throw new Error(
-        'Indirect substrate gradients must be reduced by their ownership adapter'
+    if (indirectAdapter != null) {
+      return reduceIndirectGradients()
+    }
+    if (phenotype.parameterOwnership.kind === 'direct') {
+      return ownedGradientsFromActions(
+        phenotype.actions,
+        weightGradients,
+        phenotype.parameterOwnership.ownerId,
+        directExecutorParameterIds
       )
     }
-    return ownedGradientsFromActions(
-      phenotype.actions,
-      weightGradients,
-      phenotype.parameterOwnership.ownerId,
-      phenotype.parameterOwnership.parameterIds
-    )
+    throw new Error('Trainable executor is missing parameter ownership')
   }
 
-  const directOwnership =
-    phenotype.parameterOwnership.kind === 'direct'
-      ? phenotype.parameterOwnership
-      : undefined
-  const indirectOwnership =
-    phenotype.parameterOwnership.kind === 'indirect'
-      ? phenotype.parameterOwnership
-      : undefined
   const updateSource = directOwnership?.updateSource
   const getGenomeUpdate =
-    indirectOwnership?.createGenomeUpdate != null
-      ? indirectOwnership.createGenomeUpdate
+    indirectAdapter != null
+      ? indirectAdapter.createGenomeUpdate
       : updateSource != null && directOwnership != null
         ? () =>
             createDirectGenomeUpdate(
@@ -532,49 +643,14 @@ export function createTrainableExecutor(
                 length: phenotype.length,
                 inputs: phenotype.inputs,
                 outputs: phenotype.outputs,
-                actions: getRawUpdatedActions(),
+                actions: getParameterActions(),
               },
               updateSource.algorithm,
               updateSource.revision,
               directOwnership.ownerId,
               directOwnership.parameterIds
             )
-        : indirectOwnership?.updateSource != null &&
-            phenotype.coordinateMap?.cppnPhenotype != null
-          ? () => {
-              const cppnPhenotype = phenotype.coordinateMap?.cppnPhenotype
-              if (cppnPhenotype == null) {
-                throw new Error(
-                  'Indirect genome update requires a CPPN phenotype'
-                )
-              }
-              const cppnOwnership = cppnPhenotype.parameterOwnership
-              if (cppnOwnership.kind !== 'direct') {
-                throw new Error(
-                  'Indirect CPPN must expose direct parameter IDs'
-                )
-              }
-              const payload = getUpdatedActions()
-              const source = indirectOwnership.updateSource
-              if (source == null) {
-                throw new Error(
-                  'Indirect genome update requires a source revision'
-                )
-              }
-              return createDirectGenomeUpdate(
-                {
-                  length: cppnPhenotype.length,
-                  inputs: cppnPhenotype.inputs,
-                  outputs: cppnPhenotype.outputs,
-                  actions: payload.actions,
-                },
-                source.algorithm,
-                source.revision,
-                { kind: 'root-cppn' },
-                cppnOwnership.parameterIds
-              )
-            }
-          : undefined
+        : undefined
 
   const forwardBatch = (batch: BatchInputs): BatchOutputs => {
     return batch.map((input) => forward(input))
@@ -607,15 +683,17 @@ export function createTrainableExecutor(
 
   return {
     forward,
+    forwardInto,
     forwardInPlace,
     forwardBatch,
     backward,
     accumulateBackward,
     applyGradients,
     zeroGradients,
-    getUpdatedActions,
+    getParameterActions,
     getWeightGradients,
     getOwnedGradients,
+    applyOwnedGradients,
     ...(getGenomeUpdate == null ? {} : { getGenomeUpdate }),
     createSnapshot,
     createParameterSnapshot,

@@ -45,7 +45,7 @@ interface EvaluationResult {
   speciesIndex: number
   organismIndex: number
   fitness: number
-  writeback?: WritebackPayload
+  writeback?: GenomeUpdate
   telemetry?: Readonly<Record<string, unknown>>
 }
 ```
@@ -55,10 +55,10 @@ them with `toFitnessData()`. The evaluator stages enrichment before returning a
 result to the strategy, so a custom schedule cannot accidentally strip a
 writeback by yielding only fitness.
 
-One genome may have at most one Lamarckian writeback per transaction. Current
-payloads mix absolute actions and keyed deltas and therefore cannot be merged
-safely. Ambiguous duplicate updates and updates targeting a genome outside the
-transaction are rejected.
+One genome may have at most one Lamarckian update per transaction. A
+`GenomeUpdate` contains a complete stable owned parameter set for one source
+revision, so ambiguous duplicates, stale revisions, foreign owners, and updates
+targeting a genome outside the transaction are rejected before commit.
 
 ## Local evaluation
 

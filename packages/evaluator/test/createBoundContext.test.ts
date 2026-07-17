@@ -23,14 +23,13 @@ function createRecordingExecutor(events: string[]): TrainableExecutor {
     createSnapshot() {
       return this
     },
-    getUpdatedActions() {
-      return { actions: [] }
-    },
+    getParameterActions: () => [],
     getGenomeUpdate() {
       events.push('writeback')
       return writeback
     },
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
   }
 }
 

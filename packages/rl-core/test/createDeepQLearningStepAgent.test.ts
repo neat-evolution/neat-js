@@ -48,10 +48,9 @@ function createMockTrainableExecutor(): TrainableExecutor & {
       backwardCalls.push({ errors: Array.from(outputErrors), learningRate })
     },
     createSnapshot,
-    getUpdatedActions() {
-      return { actions: [] }
-    },
+    getParameterActions: () => [],
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
     getWeightGradients() {
       return new Float64Array(0)
     },

@@ -94,8 +94,7 @@ functions:
 - **`DESHyperNEATAlgorithm`**: An object conforming to the `Algorithm`
   interface, encapsulating the factory functions for creating DES-HyperNEAT
   specific configurations, genomes, phenotypes, and states. Includes
-  `writeBackWeights` for applying Lamarckian weight updates to the top-level
-  genome, per-sub-CPPN auxiliary data, and per-node bias deltas.
+  `applyGenomeUpdate` for atomic, revisioned multi-owner Lamarckian updates.
 - **`deshyperneat(...)` function**: The main entry point for running the
   DES-HyperNEAT algorithm. It takes a `ReproducerFactory`, an `Evaluator`,
   `EvolutionOptions`, `TopologyConfigOptions`, `NEATConfigOptions` (for the
@@ -176,33 +175,18 @@ const genomeOptions = {
 
 ## Lamarckian Training
 
-DES-HyperNEAT supports Lamarckian training (backpropagation-driven weight
-updates written back to the evolved genome). This is more involved than in
-simpler algorithms because DES-HyperNEAT has a hierarchical CPPN structure:
-a top-level CPPN genome plus per-node and per-link sub-CPPNs that each
-generate portions of the substrate.
+DES-HyperNEAT supports Lamarckian training across several nested owners. Link
+gradients use the product rule for the owning link CPPN and topology-link
+scalar. Node-bias gradients update the owning node CPPN and topology-node bias
+scalar. Every gradient and value uses stable topology and CPPN gene IDs; no
+traversal ordinal crosses the adapter boundary.
 
-The phenotype produced by `createPhenotype` exposes two methods:
-
-- **`chainBackward(gradients, lr)`** -- Routes substrate gradients back through
-  the full CPPN hierarchy. Link gradients are chained to both the top-level
-  CPPN and the originating sub-CPPN (scaled by the link weight via chain rule).
-  Bias gradients are routed to the sub-CPPN that produced each node and
-  accumulated as per-node bias deltas on the target genome node. Gradient
-  averaging scales the learning rate by the inverse of the total coordinate
-  count, keeping the effective CPPN training rate independent of substrate size.
-
-- **`transformWriteback()`** -- Returns a `WritebackPayload` containing:
-  - `actions` -- Updated top-level CPPN weights.
-  - `auxiliary` -- An array of `[subCPPNKey, actions]` pairs, one per sub-CPPN
-    that received gradients.
-  - `nodeBiasDeltas` -- An array of `[nodeKey, delta]` pairs for genome node
-    bias updates.
-
-The algorithm's `writeBackWeights` method applies all three parts to the genome:
-top-level CPPN weights, per-sub-CPPN weights (walking the genome's topological
-order to match sub-CPPN keys), and node bias deltas (added directly to
-`node.bias`).
+The indirect adapter snapshots active generator parameters, proposes one
+multi-owner update, rebuilds the developed network, and commits only if the
+topology and regenerated values match the live proposal. A discovery boundary
+crossing restores CPPNs, topology scalars, live actions, and the previous owned
+gradient set. `getGenomeUpdate()` returns all link CPPN, node CPPN, topology
+link, and topology node values for `DESHyperNEATAlgorithm.applyGenomeUpdate()`.
 
 ### Enabling Lamarckian training
 
@@ -226,9 +210,9 @@ const genomeOptions = {
 
 ### `cppnLearningRate`
 
-By default, `chainBackward` uses the substrate learning rate passed to it. Set
-`cppnLearningRate` to override this with a fixed rate for all CPPN training
-(top-level and sub-CPPNs). This is useful when the substrate learning rate is
+By default, the adapter uses the substrate learning rate passed to it. Set
+`cppnLearningRate` to override this with a fixed rate for all sub-CPPN and
+topology-scalar training. This is useful when the substrate learning rate is
 tuned for the task but the CPPNs benefit from a different rate.
 
 ## Usage

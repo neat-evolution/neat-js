@@ -1,5 +1,6 @@
 import {
   Connections,
+  createDirectGenomeUpdate,
   indirectGenomeParameterOwnership,
   inferenceOnlyPhenotypeParameterOwnership,
   isActionEdge,
@@ -11,7 +12,6 @@ import {
   type PhenotypeFactory,
   resolveOutputActivation,
   resolveOutputActivationGroups,
-  type WritebackPayload,
 } from '@neat-evolution/core'
 import type {
   CPPNContext,
@@ -19,8 +19,8 @@ import type {
   CPPNGenomeOptions,
 } from '@neat-evolution/cppn'
 import {
+  applyGenomeUpdate as applyCPPNGenomeUpdate,
   createPhenotype as createCPPNPhenotype,
-  writeBackWeights as writeCPPNWeights,
 } from '@neat-evolution/cppn'
 import {
   assertSynchronizedPhenotype,
@@ -240,18 +240,36 @@ export const createPhenotype: PhenotypeFactory<
   if (enableBackprop && linkCoords != null && nodeCoords != null) {
     result.coordinateMap = { linkCoords, nodeCoords, cppnPhenotype }
     let controller: CPPNTrainingController | undefined
-    let synchronizedActions: PhenotypeAction[] | undefined
+    const cppnOwnership = cppnPhenotype.parameterOwnership
+    if (cppnOwnership.kind !== 'direct') {
+      throw new Error('ES-HyperNEAT root CPPN does not expose parameter IDs')
+    }
+    const createUpdate = (generatorActions: PhenotypeAction[]) =>
+      createDirectGenomeUpdate(
+        {
+          length: cppnPhenotype.length,
+          inputs: cppnPhenotype.inputs,
+          outputs: cppnPhenotype.outputs,
+          actions: generatorActions,
+        },
+        '@neat-evolution/es-hyperneat',
+        genome.revision,
+        { kind: 'root-cppn' },
+        cppnOwnership.parameterIds
+      )
     const getController = (): CPPNTrainingController => {
       controller ??= createCPPNTrainingController(
         cppnPhenotype,
         actions,
         linkCoords,
         nodeCoords,
-        (payload, synchronized) => {
+        (generatorActions, synchronized) => {
           const candidate = genome.clone()
-          writeCPPNWeights(
+          applyCPPNGenomeUpdate(
             candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
-            payload.actions
+            createUpdate(generatorActions),
+            '@neat-evolution/es-hyperneat',
+            { kind: 'root-cppn' }
           )
           assertSynchronizedPhenotype(
             synchronized,
@@ -263,34 +281,43 @@ export const createPhenotype: PhenotypeFactory<
       return controller
     }
 
-    result.synchronizeBackward = (
-      gradients,
-      learningRate
-    ): PhenotypeAction[] => {
-      synchronizedActions = getController().synchronize(
-        gradients,
-        genome.genomeOptions.cppnLearningRate ?? learningRate
-      )
-      return synchronizedActions
+    if (result.parameterOwnership.kind !== 'indirect') {
+      throw new Error('Expected ES-HyperNEAT indirect parameter ownership')
     }
-
-    result.transformWriteback = (): WritebackPayload => {
-      const payload = controller?.getUpdatedActions() ?? {
-        actions: cppnPhenotype.actions,
-      }
-      if (synchronizedActions != null) {
-        const candidate = genome.clone()
-        writeCPPNWeights(
-          candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
-          payload.actions
+    result.parameterOwnership.adapter = {
+      reduceGradients(gradients) {
+        return getController()
+          .reduceGradients(gradients)
+          .map(({ parameterId, value }) => ({
+            ownerId: { kind: 'root-cppn' },
+            parameterId,
+            value,
+          }))
+      },
+      applyOwnedGradients(gradients, learningRate) {
+        const effectiveLearningRate =
+          genome.genomeOptions.cppnLearningRate ?? learningRate
+        return getController().applyOwnedGradients(
+          gradients.map(({ ownerId, parameterId, value }) => {
+            if (ownerId.kind !== 'root-cppn') {
+              throw new Error(
+                `ES-HyperNEAT cannot apply gradients owned by ${ownerId.kind}`
+              )
+            }
+            return {
+              ownerId: cppnOwnership.ownerId,
+              parameterId,
+              value,
+            }
+          }),
+          effectiveLearningRate
         )
-        assertSynchronizedPhenotype(
-          synchronizedActions,
-          createPhenotype(candidate),
-          'ES-HyperNEAT'
+      },
+      createGenomeUpdate() {
+        return createUpdate(
+          controller?.getParameterActions() ?? cppnPhenotype.actions
         )
-      }
-      return payload
+      },
     }
   }
 

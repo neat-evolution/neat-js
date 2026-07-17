@@ -24,8 +24,10 @@ export function isTrainableExecutor(
     typeof executor === 'object' &&
     executor !== null &&
     'backward' in executor &&
-    'getUpdatedActions' in executor &&
+    'getParameterActions' in executor &&
     'getWeightGradients' in executor &&
+    'getOwnedGradients' in executor &&
+    'applyOwnedGradients' in executor &&
     'accumulateBackward' in executor &&
     'applyGradients' in executor
   )

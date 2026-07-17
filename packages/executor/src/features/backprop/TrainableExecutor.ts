@@ -1,17 +1,26 @@
 import type {
   GenomeUpdate,
   OwnedGradient,
-  WritebackPayload,
+  PhenotypeAction,
 } from '@neat-evolution/core'
 import type { StaticExecutor } from '../../Executor.js'
 
 export interface TrainableExecutor extends StaticExecutor {
   forward(inputs: number[] | Float64Array): Float64Array
   backward(outputErrors: Float64Array, learningRate: number): void
-  getUpdatedActions(): WritebackPayload
+  /** Current executor parameter values in executable action form. */
+  getParameterActions(): PhenotypeAction[]
   getWeightGradients(): Float64Array
   /** Stable direct-owner gradients. Indirect adapters expose owner gradients separately. */
   getOwnedGradients(): OwnedGradient[]
+  /**
+   * Apply a stable owned gradient set. This is the optimizer boundary: callers
+   * may inspect and transform `getOwnedGradients()` before applying it.
+   */
+  applyOwnedGradients(
+    gradients: readonly OwnedGradient[],
+    learningRate: number
+  ): void
   /** Versioned inheritable update for a genome-backed direct phenotype. */
   getGenomeUpdate?(): GenomeUpdate
   createSnapshot(): StaticExecutor
@@ -38,8 +47,9 @@ export interface TrainableExecutor extends StaticExecutor {
   accumulateBackward(outputErrors: Float64Array): void
 
   /**
-   * Apply accumulated gradients to weights/biases and zero the accumulator.
-   * Typically called after one or more `accumulateBackward()` calls.
+   * Apply accumulated gradients through the owned-parameter boundary and zero
+   * the accumulator. Typically called after one or more
+   * `accumulateBackward()` calls.
    */
   applyGradients(learningRate: number): void
 

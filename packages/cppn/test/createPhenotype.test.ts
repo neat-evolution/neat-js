@@ -139,21 +139,41 @@ describe('createPhenotype', () => {
     )
     const phenotype = createPhenotype(genome)
     const executor = createTrainableExecutor(phenotype)
+    const inputActionIndex = phenotype.actions.findIndex(
+      (action) =>
+        action[0] === PhenotypeActionType.Activation &&
+        action[1] === phenotype.inputs[0]
+    )
+    expect(phenotype.parameterOwnership.kind).toBe('direct')
+    if (phenotype.parameterOwnership.kind !== 'direct') {
+      throw new Error('Expected direct CPPN parameter ownership')
+    }
+    expect(
+      phenotype.parameterOwnership.parameterIds?.[inputActionIndex]
+    ).toBeUndefined()
 
     for (const value of [1, 2]) {
       executor.forward([value])
       executor.backward(new Float64Array([1]), 0.1)
     }
 
-    const payload = executor.getUpdatedActions()
-    const trainedBias = payload.actions.find(
+    const parameterActions = executor.getParameterActions()
+    const trainedBias = parameterActions.find(
       (action) =>
         action[0] === PhenotypeActionType.Activation &&
         action[1] === phenotype.outputs[0]
     )?.[2]
     expect(trainedBias).toBeCloseTo(0.1, 12)
 
-    CPPNAlgorithm.writeBackWeights(genome, payload)
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a CPPN genome update')
+    expect(
+      update.parameters.some(
+        ({ parameterId }) =>
+          parameterId.kind === 'node-bias' && parameterId.nodeKey === input
+      )
+    ).toBe(false)
+    CPPNAlgorithm.applyGenomeUpdate(genome, update)
     expect(genome.getBias(output)).toBeCloseTo(trainedBias as number, 12)
 
     const probe = [0.75]

@@ -177,7 +177,7 @@ describe('seeded executor differentials', () => {
       return value - (testCase.target[index] as number)
     })
     trainable.backward(errors, 1)
-    const updated = trainable.getUpdatedActions().actions
+    const updated = trainable.getParameterActions()
 
     for (let i = 0; i < testCase.phenotype.actions.length; i++) {
       const originalAction = testCase.phenotype.actions[i]

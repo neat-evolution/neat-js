@@ -1,10 +1,7 @@
 import type { Algorithm, InitConfig } from '@neat-evolution/core'
 import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { CPPNGenome, CPPNGenomeOptions } from '@neat-evolution/cppn'
-import {
-  applyGenomeUpdate as applyCPPNGenomeUpdate,
-  writeBackWeights as writeCPPNWeights,
-} from '@neat-evolution/cppn'
+import { applyGenomeUpdate as applyCPPNGenomeUpdate } from '@neat-evolution/cppn'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import {
@@ -29,12 +26,6 @@ export const HyperNEATAlgorithm: Algorithm<HyperNEATContext> &
   createPhenotype,
   createState: () => createNEATState(),
 
-  writeBackWeights(genome, payload) {
-    writeCPPNWeights(
-      genome as unknown as CPPNGenome<CPPNGenomeOptions>,
-      payload.actions
-    )
-  },
   applyGenomeUpdate(genome, update) {
     applyCPPNGenomeUpdate(
       genome as unknown as CPPNGenome<CPPNGenomeOptions>,

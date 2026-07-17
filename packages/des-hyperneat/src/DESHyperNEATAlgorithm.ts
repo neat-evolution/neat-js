@@ -1,7 +1,7 @@
 import type { Algorithm } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-
+import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import { createConfig } from './createConfig.js'
 import { createGenome } from './createGenome.js'
 import { createPhenotype } from './createPhenotype.js'
@@ -9,7 +9,6 @@ import { createState } from './createState.js'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
 import { defaultDESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
 import { topologyInitConfig } from './topology/topologyInitConfig.js'
-import { applyGenomeUpdate, writeBackWeights } from './writeBackWeights.js'
 
 export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   PopulationCreator<DESHyperNEATContext> = {
@@ -23,7 +22,6 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   createPhenotype,
   createState,
 
-  writeBackWeights,
   applyGenomeUpdate,
 
   createPopulation(

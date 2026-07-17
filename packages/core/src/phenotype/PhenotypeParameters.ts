@@ -12,7 +12,7 @@ import { type PhenotypeAction, PhenotypeActionType } from './PhenotypeAction.js'
 
 export function phenotypeStructuralSignature(
   phenotype: Pick<Phenotype, 'length' | 'inputs' | 'outputs' | 'actions'>,
-  parameterIds?: readonly ParameterId[]
+  parameterIds?: readonly (ParameterId | undefined)[]
 ): string {
   assertParameterIds(phenotype.actions, parameterIds)
   const actionKeys = phenotype.actions.map((action, index) =>
@@ -35,23 +35,29 @@ export function phenotypeStructuralSignature(
 export function ownedParameterValuesFromActions(
   actions: readonly PhenotypeAction[],
   ownerId: ParameterOwnerId,
-  parameterIds?: readonly ParameterId[]
+  parameterIds?: readonly (ParameterId | undefined)[]
 ): OwnedParameterValue[] {
   assertParameterIds(actions, parameterIds)
-  return normalizeOwnedParameterValues(
-    actions.map((action, index) => ({
+  const values: OwnedParameterValue[] = []
+  for (let index = 0; index < actions.length; index++) {
+    const action = actions[index]
+    if (action == null) continue
+    const parameterId = parameterIds?.[index]
+    if (parameterIds != null && parameterId == null) continue
+    values.push({
       ownerId,
-      parameterId: parameterIds?.[index] ?? inferParameterIdFromAction(action),
+      parameterId: parameterId ?? inferParameterIdFromAction(action),
       value: action[0] === PhenotypeActionType.Link ? action[3] : action[2],
-    }))
-  )
+    })
+  }
+  return normalizeOwnedParameterValues(values)
 }
 
 export function ownedGradientsFromActions(
   actions: readonly PhenotypeAction[],
   gradients: Float64Array,
   ownerId: ParameterOwnerId,
-  parameterIds?: readonly ParameterId[]
+  parameterIds?: readonly (ParameterId | undefined)[]
 ): OwnedGradient[] {
   if (gradients.length !== actions.length) {
     throw new Error(
@@ -59,13 +65,19 @@ export function ownedGradientsFromActions(
     )
   }
   assertParameterIds(actions, parameterIds)
-  return normalizeOwnedGradients(
-    actions.map((action, index) => ({
+  const values: OwnedGradient[] = []
+  for (let index = 0; index < actions.length; index++) {
+    const action = actions[index]
+    if (action == null) continue
+    const parameterId = parameterIds?.[index]
+    if (parameterIds != null && parameterId == null) continue
+    values.push({
       ownerId,
-      parameterId: parameterIds?.[index] ?? inferParameterIdFromAction(action),
+      parameterId: parameterId ?? inferParameterIdFromAction(action),
       value: gradients[index] ?? 0,
-    }))
-  )
+    })
+  }
+  return normalizeOwnedGradients(values)
 }
 
 export function createDirectGenomeUpdate(
@@ -73,7 +85,7 @@ export function createDirectGenomeUpdate(
   algorithm: string,
   sourceRevision: number,
   ownerId: ParameterOwnerId,
-  parameterIds?: readonly ParameterId[]
+  parameterIds?: readonly (ParameterId | undefined)[]
 ): GenomeUpdate {
   return createGenomeUpdate({
     algorithm,
@@ -116,7 +128,7 @@ function inferParameterIdFromAction(action: PhenotypeAction): ParameterId {
 
 function assertParameterIds(
   actions: readonly PhenotypeAction[],
-  parameterIds?: readonly ParameterId[]
+  parameterIds?: readonly (ParameterId | undefined)[]
 ): void {
   if (parameterIds == null) return
   if (parameterIds.length !== actions.length) {
@@ -127,9 +139,8 @@ function assertParameterIds(
   for (let index = 0; index < actions.length; index++) {
     const action = actions[index]
     const parameterId = parameterIds[index]
-    if (action == null || parameterId == null) {
-      throw new Error(`Missing action parameter ID at index ${index}`)
-    }
+    if (action == null) throw new Error(`Missing action at index ${index}`)
+    if (parameterId == null) continue
     const valid =
       (action[0] === PhenotypeActionType.Link &&
         parameterId.kind === 'link-weight') ||

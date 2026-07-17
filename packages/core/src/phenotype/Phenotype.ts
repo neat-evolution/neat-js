@@ -1,5 +1,4 @@
 import type { OutputActivationGroup } from '../OutputActivation.js'
-import type { WritebackPayload } from '../WritebackPayload.js'
 import type { PhenotypeAction } from './PhenotypeAction.js'
 import type { PhenotypeCoordinateMap } from './PhenotypeCoordinateMap.js'
 import type { PhenotypeParameterOwnership } from './PhenotypeParameterOwnership.js'
@@ -29,36 +28,6 @@ export interface Phenotype {
    * @default true
    */
   trainableBiases?: boolean
-
-  /**
-   * Called after `TrainableExecutor.backward()` computes substrate gradients.
-   * Legacy phenotypes may use this after the executor's local parameter update.
-   * Generator-owned phenotypes should use `synchronizeBackward` instead.
-   */
-  chainBackward?: (gradients: Float64Array, learningRate: number) => void
-
-  /**
-   * Generator-primary backward hook for indirect phenotypes. It receives the
-   * substrate gradients, updates the owning generators, and returns substrate
-   * actions regenerated exactly from those updated generators. When present,
-   * the executor does not apply an independent local parameter update.
-   */
-  synchronizeBackward?: (
-    gradients: Float64Array,
-    learningRate: number
-  ) => PhenotypeAction[]
-
-  /**
-   * Called by `TrainableExecutor.getUpdatedActions()` to transform the writeback.
-   * Receives the current substrate actions. Indirect algorithms return the
-   * updated generator actions instead of substrate-shaped actions.
-   * Indirect phenotypes must return an identity genome-shaped payload before
-   * the first backward call so substrate actions can never be mistaken for
-   * genome actions.
-   */
-  transformWriteback?: (
-    trainedActions: PhenotypeAction[]
-  ) => WritebackPayload | undefined
 
   /**
    * Coordinate metadata mapping substrate actions to CPPN query coordinates.

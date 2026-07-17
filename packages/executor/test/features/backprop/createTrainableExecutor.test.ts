@@ -1,5 +1,6 @@
 import {
   Activation,
+  createGenomeUpdate,
   directPhenotypeParameterOwnership,
   type OutputActivationGroup,
   type Phenotype,
@@ -8,6 +9,14 @@ import {
 import { describe, expect, it } from 'vitest'
 
 import { createTrainableExecutor } from '../../../src/features/backprop/createTrainableExecutor.js'
+
+const createEmptyGenomeUpdate = () =>
+  createGenomeUpdate({
+    algorithm: 'test',
+    sourceRevision: 0,
+    structuralSignature: 'test',
+    parameters: [],
+  })
 
 /**
  * Helper: build a simple phenotype from a description.
@@ -97,6 +106,24 @@ describe('createTrainableExecutor', () => {
       expect(output[0]).toBeCloseTo(6.0)
     })
 
+    it('writes forward results into caller-owned output storage', () => {
+      const executor = createTrainableExecutor(
+        makePhenotype({
+          inputs: 1,
+          hiddenCount: 0,
+          outputs: 1,
+          links: [[0, 1, 2]],
+          outputActivation: Activation.Linear,
+        })
+      )
+      const output = new Float64Array(1)
+
+      const result = executor.forwardInto?.([3], output)
+
+      expect(result).toBe(output)
+      expect(output[0]).toBe(6)
+    })
+
     it('should produce correct output with sigmoid activation', () => {
       // 1 input → 1 output, weight=0, sigmoid → output should be sigmoid(0) = 0.5
       const phenotype = makePhenotype({
@@ -158,7 +185,7 @@ describe('createTrainableExecutor', () => {
       executor.backward(new Float64Array([-1.5]), 0.1)
 
       // Check weight was updated
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       const linkAction = actions.find((a) => a[0] === PhenotypeActionType.Link)
       expect(linkAction?.[3]).toBeCloseTo(0.95)
     })
@@ -195,7 +222,7 @@ describe('createTrainableExecutor', () => {
       const executor2 = createTrainableExecutor(makeNet(weights))
       executor2.forward(input)
       executor2.backward(new Float64Array([error]), 1.0)
-      const { actions: updatedActions } = executor2.getUpdatedActions()
+      const updatedActions = executor2.getParameterActions()
 
       // Extract analytical gradients (gradient = original - updated when lr=1)
       const analyticalGrads: number[] = []
@@ -328,8 +355,8 @@ describe('createTrainableExecutor', () => {
       executor.backward(new Float64Array([1]), 0.1)
 
       const inputActivation = executor
-        .getUpdatedActions()
-        .actions.find(
+        .getParameterActions()
+        .find(
           (action) =>
             action[0] === PhenotypeActionType.Activation && action[1] === 0
         )
@@ -360,7 +387,7 @@ describe('createTrainableExecutor', () => {
       }
 
       // Biases should remain at 0
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       for (const action of actions) {
         if (action[0] === PhenotypeActionType.Activation) {
           expect(action[2]).toBe(0)
@@ -387,13 +414,13 @@ describe('createTrainableExecutor', () => {
       executor.forward([2.0])
       executor.backward(new Float64Array([1.0]), 0.1)
 
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       const act = actions.find((a) => a[0] === PhenotypeActionType.Activation)
       expect(act?.[2]).not.toBe(0)
     })
   })
 
-  describe('getUpdatedActions', () => {
+  describe('getParameterActions', () => {
     it('should return actions with updated weights and biases', () => {
       const phenotype = makePhenotype({
         inputs: 1,
@@ -410,7 +437,7 @@ describe('createTrainableExecutor', () => {
       // error: 2.5 - 1.0 = 1.5
       executor.backward(new Float64Array([1.5]), 0.1)
 
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       expect(actions).toHaveLength(2) // 1 link + 1 activation
 
       // Link weight should have changed
@@ -437,7 +464,7 @@ describe('createTrainableExecutor', () => {
       })
 
       const executor = createTrainableExecutor(phenotype)
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
 
       // Before any training, actions should match original phenotype
       expect(actions).toHaveLength(phenotype.actions.length)
@@ -587,8 +614,8 @@ describe('createTrainableExecutor', () => {
 
       executor.backward(errors, 1)
       const updatedLinks = executor
-        .getUpdatedActions()
-        .actions.filter((action) => action[0] === PhenotypeActionType.Link)
+        .getParameterActions()
+        .filter((action) => action[0] === PhenotypeActionType.Link)
       const gradients = [1, 0, -1, -2].map(
         (weight, index) => weight - (updatedLinks[index]?.[3] as number)
       )
@@ -635,7 +662,7 @@ describe('createTrainableExecutor', () => {
       const executor2 = createTrainableExecutor(makeNet(weights))
       executor2.forward(input)
       executor2.backward(outputErrors, 1.0)
-      const { actions: updatedActions } = executor2.getUpdatedActions()
+      const updatedActions = executor2.getParameterActions()
 
       // Extract analytical gradients
       const analyticalGrads: number[] = []
@@ -826,8 +853,8 @@ describe('createTrainableExecutor', () => {
     })
   })
 
-  describe('phenotype closures', () => {
-    it('should call chainBackward during backward when set', () => {
+  describe('indirect parameter adapter', () => {
+    it('exposes indirect gradients before applying an optimizer transform', () => {
       const phenotype = makePhenotype({
         inputs: 1,
         hiddenCount: 0,
@@ -835,70 +862,61 @@ describe('createTrainableExecutor', () => {
         links: [[0, 1, 0.5]],
         outputActivation: Activation.Linear,
       })
-
-      let receivedGradients: Float64Array | undefined
-      let receivedLr: number | undefined
-
-      phenotype.chainBackward = (gradients, lr) => {
-        receivedGradients = Float64Array.from(gradients)
-        receivedLr = lr
-      }
-
-      const executor = createTrainableExecutor(phenotype)
-      executor.forward([3.0])
-      executor.backward(new Float64Array([2.0]), 0.1)
-
-      expect(receivedGradients).toBeDefined()
-      expect(receivedLr).toBe(0.1)
-      // Link gradient: errorTo * postActivation[from] = 2.0 * 3.0 = 6.0
-      const linkGrad = receivedGradients?.[0]
-      expect(linkGrad).toBeCloseTo(6.0)
-    })
-
-    it('should not fail when chainBackward is not set', () => {
-      const phenotype = makePhenotype({
-        inputs: 1,
-        hiddenCount: 0,
-        outputs: 1,
-        links: [[0, 1, 0.5]],
-        outputActivation: Activation.Linear,
-      })
-
-      const executor = createTrainableExecutor(phenotype)
-      executor.forward([3.0])
-      // Should not throw
-      executor.backward(new Float64Array([1.0]), 0.1)
-    })
-
-    it('uses generator-synchronized actions instead of a local substrate update', () => {
-      const phenotype = makePhenotype({
-        inputs: 1,
-        hiddenCount: 0,
-        outputs: 1,
-        links: [[0, 1, 0.5]],
-        outputActivation: Activation.Linear,
-      })
-      const synchronizingPhenotype = phenotype as Phenotype & {
-        synchronizeBackward: (
-          gradients: Float64Array,
-          learningRate: number
-        ) => Phenotype['actions']
-      }
-      synchronizingPhenotype.synchronizeBackward = (gradients) => {
-        expect(gradients[0]).toBeCloseTo(2)
-        return [
-          [PhenotypeActionType.Link, 0, 1, 0.25],
-          [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
-        ]
+      phenotype.parameterOwnership = {
+        kind: 'indirect',
+        adapter: {
+          reduceGradients(gradients) {
+            expect(gradients[0]).toBeCloseTo(2)
+            return [
+              {
+                ownerId: { kind: 'ephemeral-model', id: 'generator' },
+                parameterId: {
+                  kind: 'link-weight',
+                  fromNodeKey: 0,
+                  toNodeKey: 1,
+                },
+                value: 4,
+              },
+            ]
+          },
+          applyOwnedGradients(gradients) {
+            expect(gradients).toEqual([
+              {
+                ownerId: { kind: 'ephemeral-model', id: 'generator' },
+                parameterId: {
+                  kind: 'link-weight',
+                  fromNodeKey: 0,
+                  toNodeKey: 1,
+                },
+                value: 2,
+              },
+            ])
+            return [
+              [PhenotypeActionType.Link, 0, 1, 0.25],
+              [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
+            ]
+          },
+          createGenomeUpdate: createEmptyGenomeUpdate,
+        },
       }
 
       const executor = createTrainableExecutor(phenotype)
       executor.forward([2])
-      executor.backward(new Float64Array([1]), 0.1)
+      executor.accumulateBackward(new Float64Array([1]))
+      const gradients = executor.getOwnedGradients()
+
+      expect(executor.getParameterActions()[0]?.[3]).toBeCloseTo(0.5, 12)
+      executor.applyOwnedGradients(
+        gradients.map((gradient) => ({
+          ...gradient,
+          value: gradient.value / 2,
+        })),
+        0.1
+      )
 
       // A direct substrate update would produce 0.3; the generator owns 0.25.
       expect(executor.forward([2])[0]).toBeCloseTo(0.5, 12)
-      expect(executor.getUpdatedActions().actions[0]?.[3]).toBeCloseTo(0.25, 12)
+      expect(executor.getParameterActions()[0]?.[3]).toBeCloseTo(0.25, 12)
     })
 
     it('synchronizes accumulated gradients when they are applied', () => {
@@ -909,12 +927,31 @@ describe('createTrainableExecutor', () => {
         links: [[0, 1, 0.5]],
         outputActivation: Activation.Linear,
       })
-      phenotype.synchronizeBackward = (gradients) => {
-        expect(gradients[0]).toBeCloseTo(3)
-        return [
-          [PhenotypeActionType.Link, 0, 1, 0.2],
-          [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
-        ]
+      phenotype.parameterOwnership = {
+        kind: 'indirect',
+        adapter: {
+          reduceGradients(gradients) {
+            expect(gradients[0]).toBeCloseTo(3)
+            return [
+              {
+                ownerId: { kind: 'ephemeral-model', id: 'generator' },
+                parameterId: {
+                  kind: 'link-weight',
+                  fromNodeKey: 0,
+                  toNodeKey: 1,
+                },
+                value: gradients[0] as number,
+              },
+            ]
+          },
+          applyOwnedGradients() {
+            return [
+              [PhenotypeActionType.Link, 0, 1, 0.2],
+              [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
+            ]
+          },
+          createGenomeUpdate: createEmptyGenomeUpdate,
+        },
       }
 
       const executor = createTrainableExecutor(phenotype)
@@ -927,43 +964,7 @@ describe('createTrainableExecutor', () => {
       expect(executor.forward([2])[0]).toBeCloseTo(0.4, 12)
     })
 
-    it('should use transformWriteback in getUpdatedActions when set', () => {
-      const phenotype = makePhenotype({
-        inputs: 1,
-        hiddenCount: 0,
-        outputs: 1,
-        links: [[0, 1, 0.5]],
-        outputActivation: Activation.Linear,
-      })
-
-      phenotype.transformWriteback = () => ({
-        actions: [[PhenotypeActionType.Link, 0, 1, 99.0]],
-      })
-
-      const executor = createTrainableExecutor(phenotype)
-      const { actions } = executor.getUpdatedActions()
-      expect(actions[0]?.[3]).toBe(99.0)
-    })
-
-    it('should fall back to raw actions when transformWriteback returns undefined', () => {
-      const phenotype = makePhenotype({
-        inputs: 1,
-        hiddenCount: 0,
-        outputs: 1,
-        links: [[0, 1, 0.5]],
-        outputActivation: Activation.Linear,
-      })
-
-      phenotype.transformWriteback = () => undefined
-
-      const executor = createTrainableExecutor(phenotype)
-      const { actions } = executor.getUpdatedActions()
-      // Should return normal substrate actions (weight = 0.5)
-      const link = actions.find((a) => a[0] === PhenotypeActionType.Link)
-      expect(link?.[3]).toBeCloseTo(0.5)
-    })
-
-    it('should return raw actions when transformWriteback is not set', () => {
+    it('returns current executable parameters without a writeback transform', () => {
       const phenotype = makePhenotype({
         inputs: 1,
         hiddenCount: 0,
@@ -975,7 +976,7 @@ describe('createTrainableExecutor', () => {
       const executor = createTrainableExecutor(phenotype)
       executor.forward([2.0])
       executor.backward(new Float64Array([1.0]), 0.1)
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       const link = actions.find((a) => a[0] === PhenotypeActionType.Link)
       // Weight should have changed from 0.5
       expect(link?.[3]).not.toBe(0.5)
@@ -983,6 +984,62 @@ describe('createTrainableExecutor', () => {
   })
 
   describe('gradient accumulation (accumulateBackward / applyGradients / zeroGradients)', () => {
+    it('omits immutable direct activation biases from owned gradients', () => {
+      const phenotype = makePhenotype({
+        inputs: 1,
+        hiddenCount: 0,
+        outputs: 1,
+        links: [[0, 1, 0.5]],
+        outputActivation: Activation.Linear,
+      })
+      phenotype.trainableBiases = false
+      const executor = createTrainableExecutor(phenotype)
+
+      expect(
+        executor.getOwnedGradients().map(({ parameterId }) => parameterId.kind)
+      ).toEqual(['link-weight'])
+    })
+
+    it('applies transformed direct gradients atomically by stable identity', () => {
+      const phenotype = makePhenotype({
+        inputs: 1,
+        hiddenCount: 0,
+        outputs: 1,
+        links: [[0, 1, 0.5]],
+        outputActivation: Activation.Linear,
+      })
+      const executor = createTrainableExecutor(phenotype)
+      executor.forward([2])
+      executor.accumulateBackward(new Float64Array([1]))
+      const transformed = executor
+        .getOwnedGradients()
+        .filter(({ parameterId }) => parameterId.kind === 'link-weight')
+        .map((gradient) => ({ ...gradient, value: gradient.value / 2 }))
+
+      executor.applyOwnedGradients(transformed, 0.1)
+
+      expect(executor.getParameterActions()[0]?.[3]).toBeCloseTo(0.4, 12)
+      const beforeRejectedUpdate = executor.getParameterActions()
+      expect(() =>
+        executor.applyOwnedGradients(
+          [
+            ...transformed,
+            {
+              ownerId: { kind: 'ephemeral-model', id: 'anonymous' },
+              parameterId: {
+                kind: 'link-weight',
+                fromNodeKey: 99,
+                toNodeKey: 100,
+              },
+              value: 1,
+            },
+          ],
+          0.1
+        )
+      ).toThrow(/Unknown executable parameter/)
+      expect(executor.getParameterActions()).toEqual(beforeRejectedUpdate)
+    })
+
     it('should accumulate gradients across multiple backward calls', () => {
       const phenotype = makePhenotype({
         inputs: 1,
@@ -1029,7 +1086,7 @@ describe('createTrainableExecutor', () => {
       // Apply with lr=0.1: weight = 0.5 - 0.1 * (2.0 + 3.0) = 0.5 - 0.5 = 0.0
       executor.applyGradients(0.1)
 
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       const link = actions.find((a) => a[0] === PhenotypeActionType.Link)
       expect(link?.[3]).toBeCloseTo(0.0)
     })
@@ -1058,7 +1115,7 @@ describe('createTrainableExecutor', () => {
       }
 
       // Weight should be unchanged
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       const link = actions.find((a) => a[0] === PhenotypeActionType.Link)
       expect(link?.[3]).toBeCloseTo(0.5)
     })
@@ -1092,7 +1149,7 @@ describe('createTrainableExecutor', () => {
         execA.accumulateBackward(new Float64Array([error]))
       }
       execA.applyGradients(lr / samples.length)
-      const { actions: actionsA } = execA.getUpdatedActions()
+      const actionsA = execA.getParameterActions()
 
       // Path B: sequential backward with scaled lr
       const execB = createTrainableExecutor(phenotype)
@@ -1100,7 +1157,7 @@ describe('createTrainableExecutor', () => {
         execB.forward(input)
         execB.backward(new Float64Array([error]), lr / samples.length)
       }
-      const { actions: actionsB } = execB.getUpdatedActions()
+      const actionsB = execB.getParameterActions()
 
       // Both should have the same final weights (within floating point tolerance)
       // Note: they won't be exactly equal because Path B applies after each sample
@@ -1136,7 +1193,7 @@ describe('createTrainableExecutor', () => {
       // Bias gradients accumulate: 1.0 + 1.0 = 2.0 (linear activation derivative = 1)
       executor.applyGradients(0.1)
 
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       const act = actions.find((a) => a[0] === PhenotypeActionType.Activation)
       // bias = 0.5 - 0.1 * 2.0 = 0.3
       expect(act?.[2]).toBeCloseTo(0.3)
@@ -1161,7 +1218,7 @@ describe('createTrainableExecutor', () => {
       executor.accumulateBackward(new Float64Array([1.0]))
       executor.applyGradients(0.1)
 
-      const { actions } = executor.getUpdatedActions()
+      const actions = executor.getParameterActions()
       const act = actions.find((a) => a[0] === PhenotypeActionType.Activation)
       expect(act?.[2]).toBe(0.5) // bias unchanged
     })

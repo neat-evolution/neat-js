@@ -53,11 +53,10 @@ function createExecutor(id: number): TrainableExecutor {
     createSnapshot() {
       return this
     },
-    getUpdatedActions() {
-      return { actions: [] }
-    },
+    getParameterActions: () => [],
     getGenomeUpdate: () => createWriteback(id),
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
   }
 }
 

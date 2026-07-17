@@ -1,6 +1,7 @@
 import {
   Activation,
   defaultNEATConfigOptions,
+  ownedParameterKey,
   PhenotypeActionType,
 } from '@neat-evolution/core'
 import {
@@ -108,18 +109,23 @@ describe('ES-HyperNEAT production writeback', () => {
     expect(inputActivation[2]).toBe(0)
   })
 
-  test('returns an identity CPPN payload before any backward call', () => {
+  test('returns an identity CPPN update before any backward call', () => {
     const { genome, phenotype } = createBackpropCandidate()
-    const payload = createTrainableExecutor(phenotype).getUpdatedActions()
-
-    expect(payload.actions).toEqual(
-      phenotype.coordinateMap?.cppnPhenotype?.actions
-    )
-    expect(payload.actions).not.toEqual(phenotype.actions)
+    const update = createTrainableExecutor(phenotype).getGenomeUpdate?.()
+    if (update == null)
+      throw new Error('Expected an ES-HyperNEAT genome update')
 
     const before = genome.toFactoryOptions()
-    ESHyperNEATAlgorithm.writeBackWeights(genome, payload)
-    expect(genome.toFactoryOptions()).toEqual(before)
+    const beforeCPPN = phenotype.coordinateMap?.cppnPhenotype?.actions
+    ESHyperNEATAlgorithm.applyGenomeUpdate(genome, update)
+    expect(genome.revision).toBe(1)
+    expect(
+      createPhenotype(genome).coordinateMap?.cppnPhenotype?.actions
+    ).toEqual(beforeCPPN)
+    expect({ ...genome.toFactoryOptions(), revision: undefined }).toEqual({
+      ...before,
+      revision: undefined,
+    })
   })
 
   test('trains through the production substrate and writes back CPPN actions', () => {
@@ -127,28 +133,81 @@ describe('ES-HyperNEAT production writeback', () => {
     const originalCPPN = phenotype.coordinateMap?.cppnPhenotype
     if (originalCPPN == null) throw new Error('Expected CPPN metadata')
     const executor = createTrainableExecutor(phenotype)
+    const originalUpdate = executor.getGenomeUpdate?.()
 
     executor.forward([0.5])
     executor.backward(new Float64Array([1]), 0.1)
     const trainedOutput = executor.forward([0.5])[0] as number
-    const payload = executor.getUpdatedActions()
     const update = executor.getGenomeUpdate?.()
     if (update == null)
       throw new Error('Expected an ES-HyperNEAT genome update')
 
-    expect(payload.actions).toHaveLength(originalCPPN.actions.length)
-    expect(payload.actions).not.toEqual(originalCPPN.actions)
+    expect(originalCPPN.parameterOwnership.kind).toBe('direct')
+    const trainableParameterCount =
+      originalCPPN.parameterOwnership.kind === 'direct'
+        ? (originalCPPN.parameterOwnership.parameterIds?.filter(
+            (parameterId) => parameterId != null
+          ).length ?? originalCPPN.actions.length)
+        : 0
+    expect(update.parameters).toHaveLength(trainableParameterCount)
+    expect(update.parameters).not.toEqual(originalUpdate?.parameters)
 
-    ESHyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    ESHyperNEATAlgorithm.applyGenomeUpdate(genome, update)
     expect(genome.revision).toBe(1)
     const rebuiltPhenotype = createPhenotype(genome)
-    const rebuiltCPPN = rebuiltPhenotype.coordinateMap?.cppnPhenotype
     const rebuiltOutput = createTrainableExecutor(rebuiltPhenotype).forward([
       0.5,
     ])[0] as number
-    expect(rebuiltCPPN?.actions).toEqual(payload.actions)
+    const rebuiltUpdate =
+      createTrainableExecutor(rebuiltPhenotype).getGenomeUpdate?.()
+    expect(rebuiltUpdate?.parameters).toEqual(update.parameters)
     expect(rebuiltPhenotype.actions).toHaveLength(phenotype.actions.length)
     expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
+  })
+
+  test('matches complete loss-to-root-CPPN finite differences', () => {
+    const { genome } = createBackpropCandidate()
+    genome.genomeOptions.cppnLearningRate = 0
+    const phenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(phenotype)
+    const input = [0.5]
+    executor.forward(input)
+    executor.accumulateBackward(new Float64Array([1]))
+
+    const update = executor.getGenomeUpdate?.()
+    if (update == null)
+      throw new Error('Expected an ES-HyperNEAT genome update')
+    const analytic = new Map(
+      executor
+        .getOwnedGradients()
+        .map(({ ownerId, parameterId, value }) => [
+          ownedParameterKey(ownerId, parameterId),
+          value,
+        ])
+    )
+    const epsilon = 1e-6
+
+    for (let index = 0; index < update.parameters.length; index++) {
+      const parameter = update.parameters[index]
+      if (parameter == null) throw new Error('Expected a CPPN parameter')
+      const evaluate = (delta: number): number => {
+        const candidate = genome.clone()
+        ESHyperNEATAlgorithm.applyGenomeUpdate(candidate, {
+          ...update,
+          parameters: update.parameters.map((value, candidateIndex) =>
+            candidateIndex === index
+              ? { ...value, value: value.value + delta }
+              : value
+          ),
+        })
+        return createTrainableExecutor(createPhenotype(candidate)).forward(
+          input
+        )[0] as number
+      }
+      const numerical = (evaluate(epsilon) - evaluate(-epsilon)) / (2 * epsilon)
+      const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
+      expect(analytic.get(key) ?? 0, key).toBeCloseTo(numerical, 4)
+    }
   })
 
   test('rolls back an ES proposal that crosses a discovery boundary', () => {

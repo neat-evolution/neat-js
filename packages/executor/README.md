@@ -15,7 +15,7 @@ The primary purpose of the `@neat-evolution/executor` package is to:
 - **Train Neural Networks:** Provide backpropagation-based training via
   `createTrainableExecutor`.
 - **Support Lamarckian Evolution:** Enable gradient-based weight updates that
-  can be written back to genomes via `WritebackPayload`.
+  produce revisioned `GenomeUpdate` values for inherited genomes.
 - **Gradient Chaining:** Support CPPN gradient chaining for HyperNEAT variants
   via `accumulateBackward` and `applyGradients`.
 - **Support Synchronous and Asynchronous Execution:** Define interfaces for both
@@ -32,12 +32,10 @@ The primary purpose of the `@neat-evolution/executor` package is to:
 The `executor` package is a fundamental utility that is consumed by evaluators
 and other components that need to run neural networks.
 
-- **`@neat-evolution/core`**: Executors operate on `Phenotype` objects, which
-  are generated from `Genome`s defined in the `core` package. It also uses the
-  `Activation` enum. Trainable executors use `WritebackPayload` for writing
-  trained weights back to genomes, and read `trainableBiases` and
-  `chainBackward` from the phenotype. Algorithms call `writeBackWeights` with
-  the payload from `getUpdatedActions()`.
+- **`@neat-evolution/core`**: Executors operate on `Phenotype` objects and use
+  their explicit direct, indirect, or inference-only parameter ownership.
+  Direct executors expose stable owned gradients; indirect executors delegate
+  generator reduction and atomic synchronization to the ownership adapter.
 
 - **`@neat-evolution/evaluator`**: Evaluators (e.g., from
   `@neat-evolution/evaluator` or `@neat-evolution/worker-evaluator`) use
@@ -135,17 +133,29 @@ The `executor` package exposes the following key types and functions:
   Extends `StaticExecutor` with training methods:
 
   - `forward(inputs)` — forward pass, returns `Float64Array`
+  - `forwardInto(inputs, output)` — forward pass into caller-owned storage
   - `backward(outputErrors, learningRate)` — full backward pass: zeros
     gradients, computes, applies, chains to CPPN
   - `accumulateBackward(outputErrors)` — accumulate gradients without updating
     (for multi-coordinate CPPN chaining)
   - `applyGradients(learningRate)` — apply accumulated gradients
   - `zeroGradients()` — zero the accumulator
-  - `getUpdatedActions(): WritebackPayload` — extract trained weights/biases
-    for writeback. Calls `transformWriteback` if available (HyperNEAT).
+  - `getParameterActions()` — current executable parameter values
+  - `getOwnedGradients()` — reduce current gradients to stable owner/parameter
+    identities without changing parameters
+  - `applyOwnedGradients(gradients, learningRate)` — apply a validated owned
+    gradient set after an optimizer has inspected or transformed it
+  - `getGenomeUpdate?()` — revisioned inheritable parameter update
   - `getWeightGradients()` — access raw gradients
   - `createSnapshot(): StaticExecutor` — freeze current weights/biases as an
     immutable executor
+
+Indirect algorithms use this same two-phase owned-gradient boundary. HyperNEAT
+and ES-HyperNEAT reduce substrate errors to their root CPPN. DES-HyperNEAT
+reduces them to its link CPPNs, node CPPNs, topology-link scalars, and
+topology-node bias scalars before any generator parameter changes. The built-in
+`applyGradients()` path is stateless SGD over that public boundary; stateful
+optimizers can transform the owned set and call `applyOwnedGradients()`.
 
 - **`StaticExecutor` interface**:
 
@@ -246,9 +256,9 @@ for (const { input, target } of trainingData) {
   executor.backward(error, 0.01); // learning rate
 }
 
-// Extract trained weights for writeback to genome
-const payload = executor.getUpdatedActions();
-algorithm.writeBackWeights(genome, payload);
+// Atomically inherit trained parameters when this phenotype is genome-backed
+const update = executor.getGenomeUpdate?.();
+if (update != null) algorithm.applyGenomeUpdate?.(genome, update);
 ```
 
 ## License

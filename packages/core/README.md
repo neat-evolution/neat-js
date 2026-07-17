@@ -26,10 +26,9 @@ The primary purpose of the `@neat-evolution/core` package is to:
 - **Enable Extensibility:** Define generic interfaces (`Algorithm`, `Genome`,
   `Phenotype`, etc.) that allow for the implementation of various NEAT-based
   algorithms (e.g., CPPN, HyperNEAT) while reusing core functionalities.
-- **Support Lamarckian Writeback:** Define `WritebackPayload` and the
-  `Phenotype` hooks (`trainableBiases`, `chainBackward`, `transformWriteback`)
-  that enable backprop-trained weights and biases to be written back into
-  genomes between generations.
+- **Define Trainable Ownership:** Provide stable `ParameterOwnerId` and
+  `ParameterId` identities, explicit phenotype trainability capabilities, and
+  revisioned `GenomeUpdate` transactions for inheritable training.
 - **Manage Network Topology:** Handle the dynamic creation and modification of
   neural network connections, including cycle detection and topological sorting.
 
@@ -50,7 +49,7 @@ implementations that other specialized NEAT algorithms build upon. For instance:
 - **`@neat-evolution/evaluator`**: Works with genomes defined in `core` to
   evaluate their fitness.
 - **`@neat-evolution/executor`**: Provides `createTrainableExecutor()` for
-  backprop, consuming the `Phenotype` hooks defined here.
+  backprop, consuming the direct or indirect ownership contract defined here.
 
 Essentially, `core` provides the "what" and "how" of NEAT's genetic
 representation and evolution, while other packages provide the "which algorithm"
@@ -99,7 +98,7 @@ The `core` package exposes several important components:
   `Sigmoid`, `ReLU`, `Tanh`) that can be applied to neural network nodes.
 - **`Algorithm<...>`**: A generic interface that outlines the structure for any
   NEAT-based algorithm, specifying how to create configurations, genomes,
-  phenotypes, and states. Includes `writeBackWeights` for Lamarckian writeback.
+  phenotypes, and states. Trainable algorithms expose `applyGenomeUpdate`.
 - **`Connections<N, E>`**: A class for managing the graph of connections between
   nodes. It handles adding/removing connections, checking for cycles, and
   providing topological information.
@@ -121,14 +120,15 @@ The `core` package exposes several important components:
 - **`Phenotype`**: The decoded network ready for execution. Key fields:
   - `trainableBiases?: boolean` -- whether backprop should train biases
     (default `true`; NEAT sets `false` unless `useBias` is enabled).
-  - `chainBackward?` -- chains gradient signal through to the underlying CPPN
-    (set by HyperNEAT variants).
-  - `transformWriteback?` -- transforms substrate gradients into CPPN-level
-    writeback actions.
+  - `parameterOwnership` -- declares direct, indirect, or inference-only
+    parameter ownership. Indirect ownership includes the transactional adapter
+    used by generator-based algorithms.
   - `coordinateMap?` -- substrate-to-CPPN coordinate metadata.
-- **`WritebackPayload`**: Algorithm-agnostic payload for Lamarckian writeback.
-  Carries `actions` (link weight updates), optional `auxiliary` per-sub-CPPN
-  writebacks, and optional `nodeBiasDeltas` for direct bias updates.
+- **`GenomeUpdate`**: Structured-cloneable, algorithm-scoped, revisioned owned
+  parameter values. Application validates the full parameter set and
+  structural signature before mutating a genome.
+- **`OwnedGradient`**: A gradient paired with stable owner and parameter IDs,
+  independent of action positions and worker scheduling.
 
 ## Usage
 
@@ -143,7 +143,8 @@ import {
   Activation,
   CoreGenome,
   defaultNEATConfigOptions,
-  type WritebackPayload,
+  type GenomeUpdate,
+  type OwnedGradient,
   type Phenotype,
 } from "@neat-evolution/core";
 // ... other imports and setup for config, state, nodeFactory, linkFactory, genomeFactory

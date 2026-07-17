@@ -24,8 +24,8 @@ coordinates the other packages:
 
 - **`@neat-evolution/evolution`**: Provides `Population`, `Organism`, `evolve`,
   and reproduction primitives that the manager orchestrates.
-- **`@neat-evolution/core`**: Defines `Genome`, `Algorithm`, and
-  `WritebackPayload` interfaces that the manager consumes.
+- **`@neat-evolution/core`**: Defines `Genome`, `Algorithm`, stable parameter
+  ownership, and revisioned `GenomeUpdate` interfaces that the manager consumes.
 - **`@neat-evolution/neat`, `@neat-evolution/cppn`, `@neat-evolution/hyperneat`,
   `@neat-evolution/es-hyperneat`, `@neat-evolution/des-hyperneat`**: Algorithm
   packages registered as built-in algorithms.

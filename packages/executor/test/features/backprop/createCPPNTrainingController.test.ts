@@ -43,13 +43,15 @@ describe('createCPPNTrainingController', () => {
       nodeCoords
     )
 
-    const synchronized = controller.synchronize(
-      new Float64Array([1, -2, 0.5]),
-      0.1
+    const before = controller.getParameterActions()
+    const ownedGradients = controller.reduceGradients(
+      new Float64Array([1, -2, 0.5])
     )
+    expect(controller.getParameterActions()).toEqual(before)
+    const synchronized = controller.applyOwnedGradients(ownedGradients, 0.1)
     const updatedCPPN = createTrainableExecutor({
       ...cppn,
-      actions: controller.getUpdatedActions().actions,
+      actions: controller.getParameterActions(),
     })
 
     expect(synchronized[0]?.[3]).toBeCloseTo(
@@ -64,6 +66,10 @@ describe('createCPPNTrainingController', () => {
       updatedCPPN.forward([0, 0, 0, 1])[1] as number,
       12
     )
+    expect(ownedGradients.some(({ value }) => value !== 0)).toBe(true)
+    expect(
+      ownedGradients.every(({ ownerId }) => ownerId.kind === 'ephemeral-model')
+    ).toBe(true)
   })
 
   test('does not independently preserve incompatible substrate targets', () => {
@@ -82,12 +88,38 @@ describe('createCPPNTrainingController', () => {
       []
     )
 
-    const synchronized = controller.synchronize(new Float64Array([1, -1]), 0.1)
+    const ownedGradients = controller.reduceGradients(new Float64Array([1, -1]))
+    const synchronized = controller.applyOwnedGradients(ownedGradients, 0.1)
 
     // This CPPN produces the same value at both coordinates. Conflicting
     // gradients cancel in generator space instead of inventing a fitted pair.
     expect(synchronized[0]?.[3]).toBe(synchronized[1]?.[3])
     expect(synchronized[0]?.[3]).toBeCloseTo(0.5, 12)
+  })
+
+  test('skips generator updates and regeneration for zero substrate gradients', () => {
+    const cppn = createLinearCPPN()
+    const substrateActions: PhenotypeAction[] = [
+      [PhenotypeActionType.Link, 0, 1, 0.5],
+      [PhenotypeActionType.Activation, 1, 0.25, Activation.Linear],
+    ]
+    let validationCount = 0
+    const controller = createCPPNTrainingController(
+      cppn,
+      substrateActions,
+      [{ actionIndex: 0, x0: 0, y0: 0, x1: 0, y1: 1 }],
+      [{ actionIndex: 1, x: 0, y: 1 }],
+      () => {
+        validationCount++
+      }
+    )
+
+    const ownedGradients = controller.reduceGradients(new Float64Array(2))
+    const synchronized = controller.applyOwnedGradients(ownedGradients, 1)
+
+    expect(synchronized).toBe(substrateActions)
+    expect(ownedGradients).toEqual([])
+    expect(validationCount).toBe(0)
   })
 
   test('rejects a writeback that would rebuild different topology', () => {

@@ -22,8 +22,9 @@ function createRecordingExecutor(): TrainableExecutor & {
     createSnapshot() {
       return this
     },
-    getUpdatedActions: () => ({ actions: [] }),
+    getParameterActions: () => [],
     getOwnedGradients: () => [],
+    applyOwnedGradients: () => {},
   }
 }
 
