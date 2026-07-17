@@ -8,7 +8,7 @@ import {
   toNodeKey,
 } from '@neat-evolution/core'
 import { createTrainableExecutor } from '@neat-evolution/executor'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import {
   createConfig,
@@ -279,21 +279,40 @@ describe('HyperNEAT production writeback', () => {
     expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
   })
 
-  test('rejects a writeback when CPPN training crosses an expression boundary', () => {
+  test('defers full genome cloning and rebuilding until final writeback', () => {
+    const genome = createSynchronizationGenome()
+    const clone = vi.spyOn(genome, 'clone')
+    const executor = createTrainableExecutor(createPhenotype(genome))
+
+    for (let step = 0; step < 3; step++) {
+      executor.forward([1, 0])
+      executor.backward(new Float64Array([1]), 0.1)
+    }
+    expect(clone).not.toHaveBeenCalled()
+
+    expect(executor.getGenomeUpdate?.()).toBeDefined()
+    expect(clone).toHaveBeenCalledTimes(1)
+  })
+
+  test('backtracks a CPPN update that would cross an expression boundary', () => {
     const genome = createSynchronizationGenome(0.525)
     const executor = createTrainableExecutor(createPhenotype(genome))
     const genomeBefore = genome.toFactoryOptions()
     const updateBefore = executor.getGenomeUpdate?.()
     const outputBefore = executor.forward([1, 0])
 
-    expect(() => executor.backward(new Float64Array([1]), 0.1)).toThrow(
-      /changed substrate topology/
-    )
-    expect(executor.getGenomeUpdate?.()).toEqual(updateBefore)
-    expect(executor.forward([1, 0])).toEqual(outputBefore)
+    executor.backward(new Float64Array([1]), 0.1)
+
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a HyperNEAT genome update')
+    expect(update).not.toEqual(updateBefore)
+    expect(executor.forward([1, 0])).not.toEqual(outputBefore)
     expect(genome.toFactoryOptions()).toEqual(genomeBefore)
-    expect(Array.from(executor.getWeightGradients())).toEqual(
-      Array.from(new Float64Array(executor.getWeightGradients().length))
+    HyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    const rebuilt = createTrainableExecutor(createPhenotype(genome))
+    expect(rebuilt.forward([1, 0])).toEqual(executor.forward([1, 0]))
+    expect(rebuilt.getParameterActions()).toEqual(
+      executor.getParameterActions()
     )
   })
 })

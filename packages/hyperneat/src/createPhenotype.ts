@@ -21,6 +21,7 @@ import {
 } from '@neat-evolution/cppn'
 import {
   assertSynchronizedPhenotype,
+  type CPPNExpressionConstraint,
   type CPPNTrainingController,
   createCPPNTrainingController,
   createExecutor,
@@ -43,6 +44,10 @@ export const createPhenotype: PhenotypeFactory<
     throw new Error('initConfig is required')
   }
   const enableBackprop = genome.genomeOptions.enableBackprop === true
+  const cppnLearningRateScale = genome.genomeOptions.cppnLearningRate ?? 1
+  if (!Number.isFinite(cppnLearningRateScale) || cppnLearningRateScale < 0) {
+    throw new RangeError('cppnLearningRate must be finite and non-negative')
+  }
   const substrate = load(
     initConfig.inputs,
     initConfig.outputs,
@@ -51,6 +56,8 @@ export const createPhenotype: PhenotypeFactory<
   const actions: PhenotypeAction[] = []
   const linkCoords: LinkCoord[] | undefined = enableBackprop ? [] : undefined
   const nodeCoords: NodeCoord[] | undefined = enableBackprop ? [] : undefined
+  const expressionConstraints: CPPNExpressionConstraint[] | undefined =
+    enableBackprop ? [] : undefined
   let actionIndex = 0
 
   for (const action of substrate.actions) {
@@ -60,7 +67,17 @@ export const createPhenotype: PhenotypeFactory<
         weight: number,
         bias: number,
       ]
-      if (Math.abs(weight) > genome.genomeOptions.weightThreshold) {
+      const expressed = Math.abs(weight) > genome.genomeOptions.weightThreshold
+      expressionConstraints?.push({
+        x0,
+        y0,
+        x1,
+        y1,
+        outputIndex: 0,
+        threshold: genome.genomeOptions.weightThreshold,
+        expressed,
+      })
+      if (expressed) {
         if (linkCoords != null) {
           linkCoords.push({ actionIndex, x0, y0, x1, y1 })
         }
@@ -117,7 +134,12 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // Backprop infrastructure — only when enableBackprop is true
-  if (enableBackprop && linkCoords != null && nodeCoords != null) {
+  if (
+    enableBackprop &&
+    linkCoords != null &&
+    nodeCoords != null &&
+    expressionConstraints != null
+  ) {
     result.coordinateMap = { linkCoords, nodeCoords, cppnPhenotype }
     let controller: CPPNTrainingController | undefined
     const cppnOwnership = cppnPhenotype.parameterOwnership
@@ -143,19 +165,13 @@ export const createPhenotype: PhenotypeFactory<
         actions,
         linkCoords,
         nodeCoords,
-        (generatorActions, synchronized) => {
-          const candidate = genome.clone()
-          applyCPPNGenomeUpdate(
-            candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
-            createUpdate(generatorActions),
-            '@neat-evolution/hyperneat',
-            { kind: 'root-cppn' }
-          )
-          assertSynchronizedPhenotype(
-            synchronized,
-            createPhenotype(candidate),
-            'HyperNEAT'
-          )
+        undefined,
+        {
+          expressionConstraints,
+          topologyBacktracking: {
+            factor: 0.5,
+            maxBacktracks: 24,
+          },
         }
       )
       return controller
@@ -175,8 +191,6 @@ export const createPhenotype: PhenotypeFactory<
           }))
       },
       applyOwnedGradients(gradients, learningRate) {
-        const effectiveLearningRate =
-          genome.genomeOptions.cppnLearningRate ?? learningRate
         return getController().applyOwnedGradients(
           gradients.map(({ ownerId, parameterId, value }) => {
             if (ownerId.kind !== 'root-cppn') {
@@ -190,13 +204,28 @@ export const createPhenotype: PhenotypeFactory<
               value,
             }
           }),
-          effectiveLearningRate
+          learningRate * cppnLearningRateScale
         )
       },
       createGenomeUpdate() {
-        return createUpdate(
+        const update = createUpdate(
           controller?.getParameterActions() ?? cppnPhenotype.actions
         )
+        if (controller != null) {
+          const candidate = genome.clone()
+          applyCPPNGenomeUpdate(
+            candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
+            update,
+            '@neat-evolution/hyperneat',
+            { kind: 'root-cppn' }
+          )
+          assertSynchronizedPhenotype(
+            controller.getSubstrateActions(),
+            createPhenotype(candidate),
+            'HyperNEAT'
+          )
+        }
+        return update
       },
     }
   }

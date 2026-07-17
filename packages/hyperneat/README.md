@@ -131,7 +131,7 @@ substrate-specific configuration.
 | `hiddenLayerSizes` | `number[]` | `[4, 4]` | Number of nodes per substrate hidden layer |
 | `hiddenLayers` | `Point[][] \| null` | `null` | Explicit hidden layer coordinates (overrides `hiddenLayerSizes`) |
 | `resolution` | `number` | `1048576` | Coordinate resolution for ES-HyperNEAT quadtree subdivision |
-| `cppnLearningRate` | `number \| undefined` | `undefined` | Override learning rate for CPPN training during Lamarckian writeback |
+| `cppnLearningRate` | `number \| undefined` | `undefined` | Multiplier applied to the optimizer/executor learning rate at the CPPN boundary |
 | `initConfig` | `InitConfig \| undefined` | `undefined` | Captured from environment description at population creation |
 
 All `CPPNGenomeOptions` fields (bias mutation probabilities, activation pools,
@@ -164,26 +164,35 @@ regenerates the live substrate from the CPPN.
    Gradients are accumulated (not applied individually) so the CPPN receives
    one coherent update across all coordinates.
 
-4. **Gradient averaging.** The effective CPPN learning rate is scaled by
+4. **Gradient averaging.** The effective CPPN update is scaled by
    `1 / coordinateCount` (the total number of link + node coordinates). This
-   ensures the CPPN training rate is independent of substrate size. If
-   `cppnLearningRate` is set, it replaces the substrate learning rate as the
-   base before scaling.
+   ensures the CPPN training rate is independent of substrate size.
+   `cppnLearningRate` is an additional multiplier, so it has the same meaning
+   whether updates come directly from `backward()` or through an optimizer.
 
-5. **Atomic synchronization and inheritance.** The adapter proposes the CPPN
-   update, regenerates the fixed-topology substrate, and rejects expression
-   boundary crossings without changing live state. `getGenomeUpdate()` returns
-   one stable root-owner update for `HyperNEATAlgorithm.applyGenomeUpdate()`.
+5. **Topology-constrained synchronization.** Backpropagation is continuous
+   optimization inside the substrate topology expressed at the start of the
+   lifetime. The adapter checks the complete expressed/unexpressed link mask.
+   If a proposal crosses a weight-expression threshold, it transactionally
+   halves the step until the mask is preserved; a direction with no nonzero
+   feasible step becomes an identity update. Evolution, not backpropagation,
+   owns discrete structural change.
+
+6. **Exact inheritance.** Expressed weights and node biases are regenerated
+   directly from the accepted CPPN after every update. Baldwinian evaluation
+   discards that lifetime state. Lamarckian finalization creates one stable
+   root-owner update and performs one full clone/rebuild comparison before the
+   evaluation transaction commits it. The inherited phenotype is therefore
+   exactly the phenotype that earned fitness.
 
 ### `cppnLearningRate`
 
-By default, the adapter uses the substrate's learning rate for CPPN updates.
-Setting `cppnLearningRate` in `HyperNEATGenomeOptions` overrides this,
-allowing the CPPN to train at a different rate than the substrate. This is
-useful because the CPPN is a compact network whose parameters have outsized
-influence -- a single CPPN weight change affects many substrate connections.
-A lower CPPN learning rate prevents overshoot while still allowing the
-substrate to train at its own pace.
+By default, the adapter uses the optimizer/executor update unchanged before
+coordinate-count averaging. Setting `cppnLearningRate` multiplies that update.
+For example, `0.1` makes generator learning ten times smaller. A multiplier is
+used instead of an absolute override because optimizer-owned gradients already
+contain SGD/Adam learning-rate and moment transformations. This gives the field
+one consistent meaning on both direct `backward()` and optimizer paths.
 
 ## Usage
 
