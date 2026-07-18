@@ -17,6 +17,7 @@ export interface ScreenComponent {
 }
 
 export const PLAYER_SPRITE_COLOR = [240, 128, 128] as const
+export const PLAYER_MISSILE_SPRITE_COLOR = [117, 181, 239] as const
 export const ASTEROID_SPRITE_COLORS = [
   [180, 122, 48],
   [104, 72, 198],

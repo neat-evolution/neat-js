@@ -66,6 +66,9 @@ if (compositeScene.player != null)
 for (const asteroid of compositeScene.asteroids) {
   drawEntity(overlay, asteroid, [0, 255, 255])
 }
+for (const missile of compositeScene.playerMissiles) {
+  drawEntity(overlay, missile, [255, 255, 0])
+}
 await writeFile(
   resolve(outputDirectory, 'frame-61-62-composite.png'),
   encodePNG(ASTEROIDS_SCREEN_WIDTH, 210, composite)
@@ -77,7 +80,7 @@ await writeFile(
 
 const encoder = new AsteroidsRamSceneEncoder()
 const trace = {
-  schema: 'asteroids-ram-scene-validation-v1',
+  schema: 'asteroids-ram-scene-validation-v2',
   reviewed: '2026-07-18',
   sources: {
     atariARI: {
@@ -87,6 +90,9 @@ const trace = {
     ocAtari: {
       sha: '79198ff30277ae0420502673d3fe22800a4858ef',
       url: 'https://github.com/k4ntz/OC_Atari/blob/master/ocatari/ram/asteroids.py',
+    },
+    disassembly: {
+      url: 'https://computerarcheology.com/Atari2600/Asteroids/Code.html',
     },
   },
   ale: {

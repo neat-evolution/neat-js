@@ -1,6 +1,6 @@
 import type { Point } from '@neat-evolution/hyperneat'
 
-export const ASTEROIDS_INPUT_ENCODING = 'ram-egocentric-v2'
+export const ASTEROIDS_INPUT_ENCODING = 'ram-egocentric-v3'
 export const ASTEROIDS_RAM_SIZE = 128
 export const ASTEROIDS_SCREEN_WIDTH = 160
 export const ASTEROIDS_PLAYFIELD_TOP = 18
@@ -8,12 +8,17 @@ export const ASTEROIDS_PLAYFIELD_HEIGHT = 177
 export const ASTEROIDS_SECTOR_COUNT = 8
 export const ASTEROIDS_ASTEROIDS_PER_SECTOR = 2
 export const ASTEROIDS_SHIP_FEATURE_COUNT = 2
-export const ASTEROIDS_FEATURES_PER_ASTEROID = 4
-export const ASTEROIDS_SCENE_INPUT_COUNT =
+export const ASTEROIDS_FEATURES_PER_ASTEROID = 5
+export const ASTEROIDS_PLAYER_MISSILE_COUNT = 2
+export const ASTEROIDS_FEATURES_PER_PLAYER_MISSILE = 5
+export const ASTEROIDS_PLAYER_MISSILE_FEATURE_OFFSET =
   ASTEROIDS_SHIP_FEATURE_COUNT +
   ASTEROIDS_SECTOR_COUNT *
     ASTEROIDS_ASTEROIDS_PER_SECTOR *
     ASTEROIDS_FEATURES_PER_ASTEROID
+export const ASTEROIDS_SCENE_INPUT_COUNT =
+  ASTEROIDS_PLAYER_MISSILE_FEATURE_OFFSET +
+  ASTEROIDS_PLAYER_MISSILE_COUNT * ASTEROIDS_FEATURES_PER_PLAYER_MISSILE
 
 const SUBSTRATE_RESOLUTION = 1_048_576
 const PLAYER_X_INDEX = 73
@@ -28,12 +33,18 @@ const ASTEROID_Y_INDICES = [
 const ASTEROID_X_INDICES = [
   21, 22, 23, 24, 25, 26, 27, 30, 31, 32, 33, 34, 35, 36, 37,
 ] as const
+const PLAYER_MISSILE_X_INDICES = [83, 84] as const
+const PLAYER_MISSILE_Y_INDICES = [86, 87] as const
 
 interface SceneObject {
   proximity: number
   bearing: number
   relativeVelocityRight: number
   relativeVelocityForward: number
+}
+
+interface AsteroidSceneObject extends SceneObject {
+  sizeScale: number
 }
 
 export interface AsteroidsSceneEntity {
@@ -46,10 +57,18 @@ export interface AsteroidsSceneEntity {
   centerY: number
 }
 
+export type AsteroidSize = 'large' | 'medium' | 'small'
+
+export interface AsteroidsAsteroidEntity extends AsteroidsSceneEntity {
+  size: AsteroidSize
+  sizeScale: number
+}
+
 export interface AsteroidsDecodedRamScene {
   player: AsteroidsSceneEntity | undefined
   heading: number
-  asteroids: AsteroidsSceneEntity[]
+  asteroids: AsteroidsAsteroidEntity[]
+  playerMissiles: AsteroidsSceneEntity[]
 }
 
 /**
@@ -60,10 +79,10 @@ export interface AsteroidsDecodedRamScene {
  * doubled Y coordinate, presence bits, sizes, and heading map to rendered
  * sprites. This adapter decodes those screen-space values before producing a
  * fixed egocentric scene: ship velocity followed by two nearest asteroids in
- * each of eight angular sectors. Asteroid features are proximity, bearing,
- * and relative velocity.
+ * each of eight angular sectors, followed by the two player-missile slots.
+ * Asteroid features are proximity, bearing, relative velocity, and size.
+ * Missile features are presence, proximity, bearing, and relative velocity.
  *
- * Size determines the sprite center but is not itself emitted as a feature.
  * The committed ALE validation exercises the actual ROM and rendered pixels,
  * rather than constructing synthetic RAM from these same assumptions.
  */
@@ -120,7 +139,7 @@ export class AsteroidsRamSceneEncoder {
     observation[0] = playerVelocity.right
     observation[1] = playerVelocity.forward
 
-    const sectors: SceneObject[][] = Array.from(
+    const sectors: AsteroidSceneObject[][] = Array.from(
       { length: ASTEROIDS_SECTOR_COUNT },
       () => []
     )
@@ -178,6 +197,7 @@ export class AsteroidsRamSceneEncoder {
         bearing,
         relativeVelocityRight: clampUnit(relativeVelocity.right),
         relativeVelocityForward: clampUnit(relativeVelocity.forward),
+        sizeScale: asteroid.sizeScale,
       })
     }
 
@@ -197,7 +217,60 @@ export class AsteroidsRamSceneEncoder {
         observation[offset + 1] = object.bearing
         observation[offset + 2] = object.relativeVelocityRight
         observation[offset + 3] = object.relativeVelocityForward
+        observation[offset + 4] = object.sizeScale
       }
+    }
+
+    const previousMissiles = new Map(
+      previous?.playerMissiles.map((missile) => [missile.slot, missile]) ?? []
+    )
+    for (const missile of scene.playerMissiles) {
+      const relativePosition = rotateToShipFrame(
+        wrappedDelta(player.centerX, missile.centerX, ASTEROIDS_SCREEN_WIDTH) /
+          (ASTEROIDS_SCREEN_WIDTH / 2),
+        wrappedDelta(
+          player.centerY,
+          missile.centerY,
+          ASTEROIDS_PLAYFIELD_HEIGHT
+        ) /
+          (ASTEROIDS_PLAYFIELD_HEIGHT / 2),
+        cosine,
+        sine
+      )
+      const distance = Math.min(
+        1,
+        Math.hypot(relativePosition.right, relativePosition.forward) /
+          Math.SQRT2
+      )
+      const previousMissile = previousMissiles.get(missile.slot)
+      const missileDelta =
+        previousMissile == null
+          ? { x: 0, y: 0 }
+          : plausibleDelta(
+              wrappedDelta(
+                previousMissile.centerX,
+                missile.centerX,
+                ASTEROIDS_SCREEN_WIDTH
+              ),
+              wrappedDelta(
+                previousMissile.centerY,
+                missile.centerY,
+                ASTEROIDS_PLAYFIELD_HEIGHT
+              )
+            )
+      const relativeVelocity = rotateToShipFrame(
+        (missileDelta.x - playerDelta.x) / (ASTEROIDS_SCREEN_WIDTH / 2),
+        (missileDelta.y - playerDelta.y) / (ASTEROIDS_PLAYFIELD_HEIGHT / 2),
+        cosine,
+        sine
+      )
+      const offset = playerMissileFeatureOffset(missile.slot)
+      observation[offset] = 1
+      observation[offset + 1] = 1 - distance
+      observation[offset + 2] =
+        Math.atan2(relativePosition.right, relativePosition.forward) / Math.PI
+      observation[offset + 3] = clampUnit(relativeVelocity.right)
+      observation[offset + 4] = clampUnit(relativeVelocity.forward)
     }
 
     this.previousScene = scene
@@ -235,7 +308,7 @@ export function decodeAsteroidsRamScene(
           centerX: playerX + 2.5,
           centerY: 23 + decodeSignedByte(playerY) * 2,
         })
-  const asteroids: AsteroidsSceneEntity[] = []
+  const asteroids: AsteroidsAsteroidEntity[] = []
   for (let slot = 0; slot < ASTEROID_X_INDICES.length; slot++) {
     const xIndex = ASTEROID_X_INDICES[slot]
     const yIndex = ASTEROID_Y_INDICES[slot]
@@ -245,17 +318,39 @@ export function decodeAsteroidsRamScene(
     if (packedX === 0 || (packedY & 0x80) !== 0) continue
     const sizeByte = ram[yIndex + 36] as number
     const dimensions = decodeAsteroidDimensions(sizeByte)
-    asteroids.push(
-      createSceneEntity({
+    asteroids.push({
+      ...createSceneEntity({
         slot,
         x: decodeTIAHorizontalPosition(packedX),
         y: 24 + packedY * 2,
         width: dimensions.width,
         height: dimensions.height,
+      }),
+      size: dimensions.size,
+      sizeScale: dimensions.sizeScale,
+    })
+  }
+  const playerMissiles: AsteroidsSceneEntity[] = []
+  for (let slot = 0; slot < PLAYER_MISSILE_X_INDICES.length; slot++) {
+    const xIndex = PLAYER_MISSILE_X_INDICES[slot]
+    const yIndex = PLAYER_MISSILE_Y_INDICES[slot]
+    if (xIndex == null || yIndex == null) continue
+    const packedX = ram[xIndex] as number
+    const packedY = ram[yIndex] as number
+    if (packedX === 0 || (packedY & 0x80) !== 0) continue
+    playerMissiles.push(
+      createSceneEntity({
+        slot,
+        x: decodeTIAHorizontalPosition(packedX) + 1,
+        y: 17 + packedY * 2,
+        width: 1,
+        height: 2,
+        centerX: decodeTIAHorizontalPosition(packedX) + 1,
+        centerY: 17.5 + packedY * 2,
       })
     )
   }
-  return { player, heading, asteroids }
+  return { player, heading, asteroids, playerMissiles }
 }
 
 export function decodeTIAHorizontalPosition(value: number): number {
@@ -305,11 +400,13 @@ function decodeSignedByte(value: number): number {
 function decodeAsteroidDimensions(sizeByte: number): {
   width: number
   height: number
+  size: AsteroidSize
+  sizeScale: number
 } {
   const size = sizeByte & 0x7f
-  if (size < 32) return { width: 16, height: 28 }
-  if (size < 48) return { width: 8, height: 15 }
-  return { width: 4, height: 8 }
+  if (size < 32) return { width: 16, height: 28, size: 'large', sizeScale: 1 }
+  if (size < 48) return { width: 8, height: 15, size: 'medium', sizeScale: 0.5 }
+  return { width: 4, height: 8, size: 'small', sizeScale: 0.25 }
 }
 
 /** Geometry for every indirect algorithm, not a special screen-only path. */
@@ -335,6 +432,19 @@ export function createAsteroidsSceneInputPoints(): Point[] {
       }
     }
   }
+  for (let slot = 0; slot < ASTEROIDS_PLAYER_MISSILE_COUNT; slot++) {
+    const x = (slot === 0 ? -1 : 1) * (SUBSTRATE_RESOLUTION / 4)
+    for (
+      let feature = 0;
+      feature < ASTEROIDS_FEATURES_PER_PLAYER_MISSILE;
+      feature++
+    ) {
+      points.push([
+        Math.round(x),
+        Math.round(((feature - 2) / 8) * SUBSTRATE_RESOLUTION),
+      ])
+    }
+  }
   return points
 }
 
@@ -343,6 +453,13 @@ function objectFeatureOffset(sector: number, rank: number): number {
     ASTEROIDS_SHIP_FEATURE_COUNT +
     (sector * ASTEROIDS_ASTEROIDS_PER_SECTOR + rank) *
       ASTEROIDS_FEATURES_PER_ASTEROID
+  )
+}
+
+function playerMissileFeatureOffset(slot: number): number {
+  return (
+    ASTEROIDS_PLAYER_MISSILE_FEATURE_OFFSET +
+    slot * ASTEROIDS_FEATURES_PER_PLAYER_MISSILE
   )
 }
 

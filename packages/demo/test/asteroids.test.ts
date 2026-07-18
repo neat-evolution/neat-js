@@ -12,6 +12,8 @@ import {
 } from '../src/features/asteroids/AsteroidsEnvironment.js'
 import {
   ASTEROIDS_FEATURES_PER_ASTEROID,
+  ASTEROIDS_FEATURES_PER_PLAYER_MISSILE,
+  ASTEROIDS_PLAYER_MISSILE_FEATURE_OFFSET,
   ASTEROIDS_PLAYFIELD_HEIGHT,
   ASTEROIDS_SHIP_FEATURE_COUNT,
   AsteroidsRamSceneEncoder,
@@ -31,6 +33,7 @@ import {
   findColorComponents,
   findColorPixels,
   loadAsteroidsROMQuietly,
+  PLAYER_MISSILE_SPRITE_COLOR,
   PLAYER_SPRITE_COLOR,
   roundObservation,
   screenDistance,
@@ -127,8 +130,11 @@ describe('Asteroids ALE environment', () => {
         height: 28,
         centerX: 50,
         centerY: 72,
+        size: 'large',
+        sizeScale: 1,
       },
     ])
+    expect(decoded.playerMissiles).toEqual([])
 
     const firstObservation = encoder.encode(first)
     expect(firstObservation).toHaveLength(ASTEROIDS_SCENE_INPUT_COUNT)
@@ -144,6 +150,54 @@ describe('Asteroids ALE environment', () => {
     const secondObservation = encoder.encode(second)
     const moved = populatedAsteroidFeatures(secondObservation)
     expect(moved[0]?.[2]).toBeGreaterThan(0)
+  })
+
+  test('emits asteroid size and both player-missile slots', () => {
+    const encoder = new AsteroidsRamSceneEncoder()
+    const first = emptyAsteroidsRam()
+    first[60] = 64
+    first[73] = 29
+    first[74] = 41
+    first[3] = 17
+    first[21] = 231
+    first[39] = 32
+    first[84] = 29
+    first[87] = 40
+
+    const scene = decodeAsteroidsRamScene(first)
+    expect(scene.asteroids[0]).toMatchObject({
+      size: 'medium',
+      sizeScale: 0.5,
+      width: 8,
+      height: 15,
+    })
+    expect(scene.playerMissiles).toEqual([
+      {
+        slot: 1,
+        x: 85,
+        y: 97,
+        width: 1,
+        height: 2,
+        centerX: 85,
+        centerY: 97.5,
+      },
+    ])
+
+    const firstObservation = encoder.encode(first)
+    const asteroidFeatures = populatedAsteroidFeatures(firstObservation)
+    expect(asteroidFeatures[0]?.[4]).toBe(0.5)
+    const missileOffset =
+      ASTEROIDS_PLAYER_MISSILE_FEATURE_OFFSET +
+      ASTEROIDS_FEATURES_PER_PLAYER_MISSILE
+    expect(firstObservation[missileOffset]).toBe(1)
+    expect(firstObservation[missileOffset + 1]).toBeGreaterThan(0.9)
+    expect(firstObservation[missileOffset + 3]).toBe(0)
+    expect(firstObservation[missileOffset + 4]).toBe(0)
+
+    const second = Uint8Array.from(first)
+    second[87] = 36
+    const secondObservation = encoder.encode(second)
+    expect(secondObservation[missileOffset + 4]).toBeGreaterThan(0)
   })
 
   test('matches decoded RAM entities to independently rendered ALE sprites', async () => {
@@ -260,6 +314,53 @@ describe('Asteroids ALE environment', () => {
     }
   })
 
+  test('matches a decoded player missile to real rendered ALE pixels', async () => {
+    const module = await loadALEModule()
+    const ale = new module.ALEInterface()
+    ale.setInt('random_seed', 1234)
+    ale.setInt('frame_skip', 1)
+    ale.setFloat('repeat_action_probability', 0)
+    ale.setBool('color_averaging', false)
+    loadAsteroidsROMQuietly(ale)
+    const encoder = new AsteroidsRamSceneEncoder()
+    try {
+      ale.resetGame()
+      for (let frame = 1; frame <= 20; frame++) {
+        ale.act(frame === 20 ? 1 : 0)
+      }
+      const firstRAM = Uint8Array.from(ale.getRAM())
+      const firstScene = decodeAsteroidsRamScene(firstRAM)
+      const firstObservation = encoder.encode(firstRAM)
+      expect(firstScene.playerMissiles).toHaveLength(1)
+      const missile = firstScene.playerMissiles[0]
+      if (missile == null) throw new Error('Expected a rendered player missile')
+      const pixels = findColorPixels(
+        ale.getScreenRGB(),
+        PLAYER_MISSILE_SPRITE_COLOR
+      )
+      expect(pixels).toEqual([
+        { x: missile.x, y: missile.y },
+        { x: missile.x, y: missile.y + 1 },
+      ])
+      const missileOffset =
+        ASTEROIDS_PLAYER_MISSILE_FEATURE_OFFSET +
+        missile.slot * ASTEROIDS_FEATURES_PER_PLAYER_MISSILE
+      expect(firstObservation[missileOffset]).toBe(1)
+
+      ale.act(0)
+      ale.act(0)
+      const movedRAM = Uint8Array.from(ale.getRAM())
+      const movedScene = decodeAsteroidsRamScene(movedRAM)
+      const movedMissile = movedScene.playerMissiles[0]
+      if (movedMissile == null) throw new Error('Expected a moving missile')
+      expect(movedMissile.y).toBe(missile.y - 8)
+      const movedObservation = encoder.encode(movedRAM)
+      expect(movedObservation[missileOffset + 4]).toBeGreaterThan(0)
+    } finally {
+      disposeALE(ale)
+    }
+  })
+
   test('keeps the real ship trajectory continuous across vertical wrap', async () => {
     const module = await loadALEModule()
     const ale = new module.ALEInterface()
@@ -365,7 +466,12 @@ describe('Asteroids ALE environment', () => {
       const mediumAsteroid = splitScene.asteroids.find(
         (asteroid) => asteroid.slot === 8
       )
-      expect(mediumAsteroid).toMatchObject({ width: 8, height: 15 })
+      expect(mediumAsteroid).toMatchObject({
+        width: 8,
+        height: 15,
+        size: 'medium',
+        sizeScale: 0.5,
+      })
       if (mediumAsteroid == null) {
         throw new Error('Expected the split medium asteroid')
       }
@@ -462,7 +568,7 @@ describe('Asteroids ALE environment', () => {
     expect(result.status).toBe('completed')
     expect(Number.isFinite(result.selectionFitness)).toBe(true)
     expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)
-    expect(result.inputEncoding).toBe('ram-egocentric-v2')
+    expect(result.inputEncoding).toBe('ram-egocentric-v3')
     expect(result.ppoLearningBudget?.epochsPerBatch).toBe(4)
     expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
@@ -483,11 +589,15 @@ function populatedAsteroidFeatures(observation: Float64Array): number[][] {
   const populated: number[][] = []
   for (
     let offset = ASTEROIDS_SHIP_FEATURE_COUNT;
-    offset < observation.length;
+    offset < ASTEROIDS_PLAYER_MISSILE_FEATURE_OFFSET;
     offset += ASTEROIDS_FEATURES_PER_ASTEROID
   ) {
     if (observation[offset] === 0) continue
-    populated.push(Array.from(observation.slice(offset, offset + 4)))
+    populated.push(
+      Array.from(
+        observation.slice(offset, offset + ASTEROIDS_FEATURES_PER_ASTEROID)
+      )
+    )
   }
   return populated
 }
