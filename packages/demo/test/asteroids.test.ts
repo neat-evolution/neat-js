@@ -12,14 +12,31 @@ import {
 } from '../src/features/asteroids/AsteroidsEnvironment.js'
 import {
   ASTEROIDS_FEATURES_PER_ASTEROID,
+  ASTEROIDS_PLAYFIELD_HEIGHT,
   ASTEROIDS_SHIP_FEATURE_COUNT,
   AsteroidsRamSceneEncoder,
   createAsteroidsSceneInputPoints,
+  decodeAsteroidsRamScene,
 } from '../src/features/asteroids/AsteroidsRamScene.js'
 import { runAsteroidsBaselines } from '../src/features/asteroids/asteroidsBaselines.js'
 import { runAsteroidsOracleCase } from '../src/features/asteroids/asteroidsOracle.js'
-import { loadALEModule } from '../src/features/asteroids/loadALE.js'
+import { disposeALE, loadALEModule } from '../src/features/asteroids/loadALE.js'
 import { createPolicyAlgorithmOptions } from '../src/features/harness/createPolicyAlgorithmOptions.js'
+import validationTrace from './fixtures/asteroids-ram-scene/trace.json' with {
+  type: 'json',
+}
+import {
+  ASTEROID_SPRITE_COLORS,
+  expectEntitiesToMatchSprites,
+  findColorComponents,
+  findColorPixels,
+  loadAsteroidsROMQuietly,
+  PLAYER_SPRITE_COLOR,
+  roundObservation,
+  screenDistance,
+  screenSHA256,
+  wrappedScreenDelta,
+} from './support/asteroidsValidation.js'
 
 describe('Asteroids ALE environment', () => {
   test('loads the official embedded ROM and expected minimal action set', async () => {
@@ -82,14 +99,36 @@ describe('Asteroids ALE environment', () => {
     ])
   })
 
-  test('encodes toroidal asteroid geometry and temporal relative velocity', () => {
+  test('decodes packed TIA geometry before encoding relative velocity', () => {
     const encoder = new AsteroidsRamSceneEncoder()
     const first = emptyAsteroidsRam()
-    first[60] = 0
-    first[73] = 250
-    first[74] = 100
-    first[3] = 100
-    first[21] = 5
+    first[60] = 64
+    first[73] = 29
+    first[74] = 41
+    first[3] = 17
+    first[21] = 231
+    first[39] = 0
+
+    const decoded = decodeAsteroidsRamScene(first)
+    expect(decoded.player).toMatchObject({
+      x: 84,
+      y: 100,
+      width: 5,
+      height: 10,
+      centerX: 86.5,
+      centerY: 105,
+    })
+    expect(decoded.asteroids).toEqual([
+      {
+        slot: 0,
+        x: 42,
+        y: 58,
+        width: 16,
+        height: 28,
+        centerX: 50,
+        centerY: 72,
+      },
+    ])
 
     const firstObservation = encoder.encode(first)
     expect(firstObservation).toHaveLength(ASTEROIDS_SCENE_INPUT_COUNT)
@@ -98,13 +137,259 @@ describe('Asteroids ALE environment', () => {
     expect(firstObservation[1]).toBe(0)
     const populated = populatedAsteroidFeatures(firstObservation)
     expect(populated).toHaveLength(1)
-    expect(populated[0]?.[0]).toBeGreaterThan(0.9)
+    expect(populated[0]?.[0]).toBeGreaterThan(0.5)
 
     const second = Uint8Array.from(first)
-    second[21] = 7
+    second[21] = 199
     const secondObservation = encoder.encode(second)
     const moved = populatedAsteroidFeatures(secondObservation)
     expect(moved[0]?.[2]).toBeGreaterThan(0)
+  })
+
+  test('matches decoded RAM entities to independently rendered ALE sprites', async () => {
+    const module = await loadALEModule()
+    const ale = new module.ALEInterface()
+    ale.setInt('random_seed', 1234)
+    ale.setInt('frame_skip', 1)
+    ale.setFloat('repeat_action_probability', 0)
+    ale.setBool('color_averaging', false)
+    loadAsteroidsROMQuietly(ale)
+    try {
+      ale.resetGame()
+      for (let frame = 0; frame < 30; frame++) ale.act(0)
+      ale.act(1)
+      for (let frame = 0; frame < 30; frame++) ale.act(0)
+
+      expect(ale.getFrameNumber()).toBe(61)
+      const frame61 = validationTrace.captures.find(
+        (capture) => capture.frame === 61
+      )
+      if (frame61 == null) throw new Error('Expected frame 61 fixture')
+      const frame61RAM = Uint8Array.from(ale.getRAM())
+      const frame61RGB = ale.getScreenRGB()
+      expect(Array.from(frame61RAM)).toEqual(frame61.ram)
+      expect(screenSHA256(frame61RGB)).toBe(frame61.screenSHA256)
+      const fixtureEncoder = new AsteroidsRamSceneEncoder()
+      expect(roundObservation(fixtureEncoder.encode(frame61RAM))).toEqual(
+        frame61.observation
+      )
+      const asteroidScene = decodeAsteroidsRamScene(frame61RAM)
+      const asteroidSprites = findColorComponents(
+        frame61RGB,
+        ASTEROID_SPRITE_COLORS
+      )
+      expect(asteroidScene.asteroids).toHaveLength(4)
+      expect(asteroidSprites).toHaveLength(4)
+      expectEntitiesToMatchSprites(asteroidScene.asteroids, asteroidSprites)
+
+      ale.act(0)
+      expect(ale.getFrameNumber()).toBe(62)
+      const frame62 = validationTrace.captures.find(
+        (capture) => capture.frame === 62
+      )
+      if (frame62 == null) throw new Error('Expected frame 62 fixture')
+      const frame62RAM = Uint8Array.from(ale.getRAM())
+      const frame62RGB = ale.getScreenRGB()
+      expect(Array.from(frame62RAM)).toEqual(frame62.ram)
+      expect(screenSHA256(frame62RGB)).toBe(frame62.screenSHA256)
+      expect(roundObservation(fixtureEncoder.encode(frame62RAM))).toEqual(
+        frame62.observation
+      )
+      const playerScene = decodeAsteroidsRamScene(frame62RAM)
+      const player = playerScene.player
+      if (player == null)
+        throw new Error('Expected a rendered Asteroids player')
+      const playerSprites = findColorComponents(frame62RGB, [
+        PLAYER_SPRITE_COLOR,
+      ])
+      expect(playerSprites).toHaveLength(1)
+      expectEntitiesToMatchSprites([player], playerSprites)
+
+      ale.act(0)
+      expect(ale.getFrameNumber()).toBe(63)
+      const frame63 = validationTrace.captures.find(
+        (capture) => capture.frame === 63
+      )
+      if (frame63 == null) throw new Error('Expected frame 63 fixture')
+      const frame63RAM = Uint8Array.from(ale.getRAM())
+      const frame63RGB = ale.getScreenRGB()
+      expect(Array.from(frame63RAM)).toEqual(frame63.ram)
+      expect(screenSHA256(frame63RGB)).toBe(frame63.screenSHA256)
+      expect(roundObservation(fixtureEncoder.encode(frame63RAM))).toEqual(
+        frame63.observation
+      )
+      const movedAsteroidScene = decodeAsteroidsRamScene(frame63RAM)
+      const movedAsteroidSprites = findColorComponents(
+        frame63RGB,
+        ASTEROID_SPRITE_COLORS
+      )
+      expectEntitiesToMatchSprites(
+        movedAsteroidScene.asteroids,
+        movedAsteroidSprites
+      )
+      expect(
+        populatedAsteroidFeatures(Float64Array.from(frame63.observation)).some(
+          (features) => features[3] !== 0
+        )
+      ).toBe(true)
+
+      for (let frame = 0; frame < 20; frame++) {
+        ale.act(3)
+        if (((ale.getRAM()[60] as number) & 0x0f) === 14) break
+      }
+      const rotatedScene = decodeAsteroidsRamScene(ale.getRAM())
+      expect((ale.getRAM()[60] as number) & 0x0f).toBe(14)
+      expect(Math.sin(rotatedScene.heading)).toBeGreaterThan(0)
+      expect(-Math.cos(rotatedScene.heading)).toBeLessThan(0)
+      const rotatedPlayer = rotatedScene.player
+      if (rotatedPlayer == null) {
+        throw new Error('Expected the rotated Asteroids player')
+      }
+      const playerPixels = findColorPixels(
+        ale.getScreenRGB(),
+        PLAYER_SPRITE_COLOR
+      )
+      const topY = Math.min(...playerPixels.map((pixel) => pixel.y))
+      const tipPixels = playerPixels.filter((pixel) => pixel.y === topY)
+      expect(tipPixels).not.toHaveLength(0)
+      expect(
+        tipPixels.reduce((sum, pixel) => sum + pixel.x, 0) / tipPixels.length
+      ).toBeGreaterThan(rotatedPlayer.centerX)
+    } finally {
+      disposeALE(ale)
+    }
+  })
+
+  test('keeps the real ship trajectory continuous across vertical wrap', async () => {
+    const module = await loadALEModule()
+    const ale = new module.ALEInterface()
+    ale.setInt('random_seed', 7)
+    ale.setInt('frame_skip', 1)
+    ale.setFloat('repeat_action_probability', 0)
+    ale.setBool('color_averaging', false)
+    loadAsteroidsROMQuietly(ale)
+    const encoder = new AsteroidsRamSceneEncoder()
+    let previousY: number | undefined
+    let sawHighByte = false
+    let largestWrappedStep = 0
+    let frame156Player: { centerX: number; centerY: number } | undefined
+    try {
+      ale.resetGame()
+      for (let frame = 1; frame <= 156; frame++) {
+        const action = frame <= 30 ? 0 : frame <= 100 ? 2 : 0
+        ale.act(action)
+        const ram = Uint8Array.from(ale.getRAM())
+        const scene = decodeAsteroidsRamScene(ram)
+        const player = scene.player
+        if (player == null) continue
+        const observation = encoder.encode(ram)
+        if (frame >= 130) {
+          sawHighByte ||= (ram[74] as number) >= 0x80
+          expect(observation[1]).toBeGreaterThanOrEqual(0)
+          if (previousY != null) {
+            largestWrappedStep = Math.max(
+              largestWrappedStep,
+              Math.abs(
+                wrappedScreenDelta(
+                  previousY,
+                  player.centerY,
+                  ASTEROIDS_PLAYFIELD_HEIGHT
+                )
+              )
+            )
+          }
+          previousY = player.centerY
+        }
+        if (frame === 156) frame156Player = player
+      }
+
+      expect(sawHighByte).toBe(true)
+      expect(largestWrappedStep).toBeLessThanOrEqual(4)
+      if (frame156Player == null) {
+        throw new Error('Expected the post-wrap Asteroids player')
+      }
+      const playerSprites = findColorComponents(ale.getScreenRGB(), [
+        PLAYER_SPRITE_COLOR,
+      ])
+      expect(playerSprites).toHaveLength(1)
+      expectEntitiesToMatchSprites([frame156Player], playerSprites)
+    } finally {
+      disposeALE(ale)
+    }
+  })
+
+  test('validates a scored split, life loss, and respawn in a real trace', async () => {
+    const module = await loadALEModule()
+    const ale = new module.ALEInterface()
+    ale.setInt('random_seed', 2026)
+    ale.setInt('frame_skip', 1)
+    ale.setFloat('repeat_action_probability', 0)
+    ale.setBool('color_averaging', false)
+    loadAsteroidsROMQuietly(ale)
+    const encoder = new AsteroidsRamSceneEncoder()
+    let actionState = 123_456_789
+    let totalReward = 0
+    let splitScene: ReturnType<typeof decodeAsteroidsRamScene> | undefined
+    let splitRGB: Uint8ClampedArray | undefined
+    let deathObservation: Float64Array | undefined
+    let respawnScene: ReturnType<typeof decodeAsteroidsRamScene> | undefined
+    let respawnObservation: Float64Array | undefined
+    try {
+      ale.resetGame()
+      for (let frame = 1; frame <= 1_943; frame++) {
+        actionState = (Math.imul(actionState, 1_664_525) + 1_013_904_223) >>> 0
+        totalReward += ale.act(actionState % ASTEROIDS_ACTION_COUNT)
+        const ram = Uint8Array.from(ale.getRAM())
+        const scene = decodeAsteroidsRamScene(ram)
+        const observation = encoder.encode(ram)
+        if (frame === 371) {
+          splitScene = scene
+          splitRGB = Uint8ClampedArray.from(ale.getScreenRGB())
+        }
+        if (frame === 1_684) {
+          expect(ale.lives()).toBe(3)
+          expect(scene.player).toBeUndefined()
+          deathObservation = observation
+        }
+        if (frame === 1_943) {
+          expect(ale.lives()).toBe(3)
+          respawnScene = scene
+          respawnObservation = observation
+        }
+      }
+
+      expect(totalReward).toBe(680)
+      if (splitScene == null || splitRGB == null) {
+        throw new Error('Expected the scored split fixture')
+      }
+      const mediumAsteroid = splitScene.asteroids.find(
+        (asteroid) => asteroid.slot === 8
+      )
+      expect(mediumAsteroid).toMatchObject({ width: 8, height: 15 })
+      if (mediumAsteroid == null) {
+        throw new Error('Expected the split medium asteroid')
+      }
+      const splitSprites = findColorComponents(splitRGB, ASTEROID_SPRITE_COLORS)
+      expect(
+        Math.min(
+          ...splitSprites.map((sprite) =>
+            screenDistance(mediumAsteroid, sprite)
+          )
+        )
+      ).toBeLessThanOrEqual(3)
+
+      expect(
+        Array.from(deathObservation ?? []).every((value) => value === 0)
+      ).toBe(true)
+      expect(respawnScene?.player).toBeDefined()
+      expect(respawnObservation?.[0]).toBe(0)
+      expect(respawnObservation?.[1]).toBe(0)
+      expect(Array.from(respawnObservation ?? []).every(Number.isFinite)).toBe(
+        true
+      )
+    } finally {
+      disposeALE(ale)
+    }
   })
 
   test('records a distinct deterministic ALE seed for every shared game', async () => {
@@ -177,7 +462,7 @@ describe('Asteroids ALE environment', () => {
     expect(result.status).toBe('completed')
     expect(Number.isFinite(result.selectionFitness)).toBe(true)
     expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)
-    expect(result.inputEncoding).toBe('ram-egocentric-v1')
+    expect(result.inputEncoding).toBe('ram-egocentric-v2')
     expect(result.ppoLearningBudget?.epochsPerBatch).toBe(4)
     expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)

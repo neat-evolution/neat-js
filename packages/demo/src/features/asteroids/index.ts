@@ -3,6 +3,10 @@ import {
   ASTEROIDS_ACHIEVEMENT_SCORE,
   ASTEROIDS_STANDARD_MAX_DECISION_STEPS,
 } from './AsteroidsEnvironment.js'
+import {
+  ASTEROIDS_INPUT_ENCODING,
+  ASTEROIDS_SCENE_INPUT_COUNT,
+} from './AsteroidsRamScene.js'
 import { runAsteroidsBaselines } from './asteroidsBaselines.js'
 import {
   type AsteroidsMode,
@@ -41,7 +45,7 @@ console.log(
   `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
 )
 console.log(
-  `  observation=ram-egocentric-v1 (66 features); 14-way categorical action; fitness=clamp(mean native score/${ASTEROIDS_ACHIEVEMENT_SCORE}, 0, 1)`
+  `  observation=${ASTEROIDS_INPUT_ENCODING} (${ASTEROIDS_SCENE_INPUT_COUNT} features); 14-way categorical action; fitness=clamp(mean native score/${ASTEROIDS_ACHIEVEMENT_SCORE}, 0, 1)`
 )
 console.log(
   '  every genome shares the same ordered, independently seeded games; each generation gets a fresh game pack'
