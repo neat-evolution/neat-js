@@ -6,6 +6,7 @@ import {
 
 import {
   type CPPNNodeOptions,
+  defaultBackpropCPPNNodeOptions,
   defaultCPPNNodeOptions,
 } from './CPPNNodeOptions.js'
 
@@ -34,4 +35,10 @@ export const defaultCPPNGenomeOptions: CPPNGenomeOptions = {
   mutateOutputBiasSize: 0.03,
   mutateOutputActivationProbability: 0.1,
   padMissingOutputs: false,
+}
+
+/** CPPN defaults for direct or generator learning with scalar backpropagation. */
+export const defaultBackpropCPPNGenomeOptions: CPPNGenomeOptions = {
+  ...defaultCPPNGenomeOptions,
+  ...defaultBackpropCPPNNodeOptions,
 }
