@@ -83,6 +83,11 @@ export type NormalizedOptimizerConfig =
 export interface OptimizerSlotState {
   ownerId: ParameterOwnerId
   parameterId: ParameterId
+  /**
+   * Parameter-local Adam bias-correction age. Legacy states omit this and use
+   * the optimizer-wide updateStep.
+   */
+  updateStep?: number
   accumulatedGradient: number
   firstMoment: number
   secondMoment: number

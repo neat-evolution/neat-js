@@ -108,6 +108,7 @@ function resolveParameterManifest(
   const proposed = parameters.map((parameter) => ({
     ownerId: structuredClone(parameter.ownerId),
     parameterId: structuredClone(parameter.parameterId),
+    updateStep: 0,
     accumulatedGradient: 0,
     firstMoment: 0,
     secondMoment: 0,
@@ -173,6 +174,7 @@ interface UpdatePlan {
   metrics: OptimizerUpdateMetrics
   firstMoments?: Float64Array
   secondMoments?: Float64Array
+  slotUpdateSteps?: number[]
 }
 
 /** Compute a rollback-safe update without cloning the high-volume slot tree. */
@@ -225,10 +227,6 @@ function createUpdate(
     state.updateStep
   )
   const nextUpdateStep = state.updateStep + 1
-  const beta1Power =
-    state.config.kind === 'adam' ? 1 - state.config.beta1 ** nextUpdateStep : 1
-  const beta2Power =
-    state.config.kind === 'adam' ? 1 - state.config.beta2 ** nextUpdateStep : 1
 
   const transformed: OwnedGradient[] = []
   const firstMoments =
@@ -238,6 +236,10 @@ function createUpdate(
   const secondMoments =
     state.config.kind === 'adam'
       ? new Float64Array(identities.length)
+      : undefined
+  const slotUpdateSteps =
+    state.config.kind === 'adam'
+      ? new Array<number>(identities.length)
       : undefined
   for (let index = 0; index < identities.length; index++) {
     const slot = identities[index]
@@ -250,6 +252,10 @@ function createUpdate(
       if (secondMoments != null) {
         secondMoments[index] = state.slots[index]?.secondMoment ?? 0
       }
+      if (slotUpdateSteps != null) {
+        slotUpdateSteps[index] =
+          state.slots[index]?.updateStep ?? state.updateStep
+      }
       continue
     }
     const clipped =
@@ -258,6 +264,8 @@ function createUpdate(
     const ownerScale = policy?.learningRateScale ?? 1
     let transformedValue: number
     if (state.config.kind === 'adam') {
+      const nextSlotUpdateStep =
+        (state.slots[index]?.updateStep ?? state.updateStep) + 1
       const firstMoment =
         state.config.beta1 * (state.slots[index]?.firstMoment ?? 0) +
         (1 - state.config.beta1) * clipped
@@ -267,8 +275,14 @@ function createUpdate(
       if (firstMoments == null || secondMoments == null) {
         throw new Error('Adam optimizer moment buffers are missing')
       }
+      if (slotUpdateSteps == null) {
+        throw new Error('Adam optimizer slot ages are missing')
+      }
       firstMoments[index] = firstMoment
       secondMoments[index] = secondMoment
+      slotUpdateSteps[index] = nextSlotUpdateStep
+      const beta1Power = 1 - state.config.beta1 ** nextSlotUpdateStep
+      const beta2Power = 1 - state.config.beta2 ** nextSlotUpdateStep
       const correctedFirst = firstMoment / beta1Power
       const correctedSecond = secondMoment / beta2Power
       transformedValue =
@@ -307,6 +321,7 @@ function createUpdate(
     },
     ...(firstMoments == null ? {} : { firstMoments }),
     ...(secondMoments == null ? {} : { secondMoments }),
+    ...(slotUpdateSteps == null ? {} : { slotUpdateSteps }),
   }
 }
 
@@ -340,6 +355,9 @@ function commitUpdate(
     }
     if (plan.secondMoments != null) {
       slot.secondMoment = plan.secondMoments[index] as number
+    }
+    if (plan.slotUpdateSteps != null) {
+      slot.updateStep = plan.slotUpdateSteps[index] as number
     }
   }
   state.parameterSetInitialized = true
@@ -500,7 +518,9 @@ function validateAndCloneState(state: OptimizerState): OptimizerState {
     if (slot.secondMoment < 0) {
       throw new Error('Optimizer second moment must be non-negative')
     }
-    return cloneSerializableSlot(slot)
+    const slotUpdateStep = slot.updateStep ?? state.updateStep
+    assertNonnegativeInteger(slotUpdateStep, 'Optimizer slot updateStep')
+    return cloneSerializableSlot({ ...slot, updateStep: slotUpdateStep })
   })
   ownedParameterSetSignature(slots)
   return {
@@ -518,6 +538,7 @@ function cloneSerializableSlot(slot: OptimizerSlotState): OptimizerSlotState {
   return {
     ownerId: structuredClone(slot.ownerId),
     parameterId: structuredClone(slot.parameterId),
+    ...(slot.updateStep == null ? {} : { updateStep: slot.updateStep }),
     accumulatedGradient: slot.accumulatedGradient,
     firstMoment: slot.firstMoment,
     secondMoment: slot.secondMoment,

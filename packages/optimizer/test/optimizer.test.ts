@@ -267,6 +267,51 @@ describe('owned-parameter optimizer', () => {
     expect(uninterruptedTarget.applied).toEqual(resumedTarget.applied)
   })
 
+  test('uses parameter-local Adam age for inherited and newly added slots', () => {
+    const source = createOptimizer({
+      kind: 'adam',
+      learningRate: 0.01,
+      beta1: 0.9,
+      beta2: 0.999,
+      epsilon: 1e-8,
+    })
+    const sourceTarget = new FixtureTarget()
+    sourceTarget.gradients = gradients(1, 1)
+    source.update(sourceTarget)
+    sourceTarget.gradients = gradients(1, 1)
+    source.update(sourceTarget)
+
+    const inherited = source.toJSON()
+    const retained = inherited.slots[0]
+    if (retained == null) {
+      throw new Error('Expected retained Adam slot')
+    }
+    inherited.slots = [
+      retained,
+      {
+        ownerId: nestedOwner,
+        parameterId: bias,
+        updateStep: 0,
+        accumulatedGradient: 0,
+        firstMoment: 0,
+        secondMoment: 0,
+      },
+    ]
+    const resumed = restoreOptimizer(inherited)
+    const resumedTarget = new FixtureTarget()
+    resumedTarget.gradients = gradients(1, 1)
+
+    resumed.update(resumedTarget)
+
+    const state = resumed.toJSON()
+    expect(state.updateStep).toBe(3)
+    expect(state.slots.map((slot) => slot.updateStep)).toEqual([3, 1])
+    expect(appliedValues(resumedTarget, 0)).toEqual([
+      expect.closeTo(0.0099999999, 15),
+      expect.closeTo(0.0099999999, 15),
+    ])
+  })
+
   test('does not advance optimizer state when parameter application rolls back', () => {
     const optimizer = createOptimizer({
       kind: 'adam',
