@@ -16,11 +16,18 @@ import {
   isTrainableExecutor,
   type StaticExecutor,
 } from '@neat-evolution/executor'
-
+import { oneHotAccuracy } from './accuracy.js'
 import type { Dataset } from './Dataset.js'
 import { datasetToSharedBuffer } from './datasetToSharedBuffer.js'
 import { crossentropy, mse } from './error.js'
 import type { Matrix } from './types.js'
+
+export type DatasetSelectionSplit = 'training' | 'validation'
+
+export interface DatasetEnvironmentOptions {
+  /** Split used for canonical evolutionary fitness. Defaults to training. */
+  selectionSplit?: DatasetSelectionSplit
+}
 
 export class DatasetEnvironment
   implements
@@ -33,8 +40,13 @@ export class DatasetEnvironment
   private readonly runtimeOptions:
     | EnvironmentRuntimeOptions<TrainerFactory, TrainerFactoryOptions>
     | undefined
+  private readonly options: DatasetEnvironmentOptions
 
-  constructor(dataset: Dataset, runtimeOptions?: EnvironmentRuntimeOptions) {
+  constructor(
+    dataset: Dataset,
+    runtimeOptions?: EnvironmentRuntimeOptions,
+    options: DatasetEnvironmentOptions = {}
+  ) {
     this.dataset = dataset
     this.description = {
       inputs: dataset.dimensions.inputs,
@@ -43,6 +55,7 @@ export class DatasetEnvironment
     this.runtimeOptions = runtimeOptions as
       | EnvironmentRuntimeOptions<TrainerFactory, TrainerFactoryOptions>
       | undefined
+    this.options = validateEnvironmentOptions(options)
   }
 
   evaluate(
@@ -59,33 +72,49 @@ export class DatasetEnvironment
         context
       )
       trainer.train(this.getTrainingData())
-      const selection = this.getLearnedSelectionData()
+      const selection = this.getSelectionData()
       if (!isTrainableExecutor(executor)) {
         throw new Error(
           'A learned dataset evaluation requires a trainable executor'
         )
       }
-      const onlineAdaptationScore = this.scoreData(executor, selection)
-      return finalizeLearningEvaluation({
+      const online = this.scoreData(executor, selection)
+      const finalized = finalizeLearningEvaluation({
         executor,
         context,
-        onlineAdaptationScore,
+        onlineAdaptationScore: online.fitness,
         finalizeAdaptation: () => {},
         scoreCandidate: (candidateExecutor) => {
-          const score = this.scoreData(candidateExecutor, selection)
-          return { score, result: score }
+          const result = this.scoreData(candidateExecutor, selection)
+          return { score: result.fitness, result }
         },
-      }).redevelopedFinalScore
+      })
+      context?.recordTelemetry?.(
+        executor,
+        'dataset-selection',
+        finalized.result
+      )
+      return finalized.redevelopedFinalScore
     }
-    // Direct: no training, score on training split
-    return this.scoreData(executor, this.getTrainingData())
+    const result = this.scoreData(executor, this.getSelectionData())
+    context?.recordTelemetry?.(executor, 'dataset-selection', result)
+    return result.fitness
   }
 
-  private scoreData(executor: StaticExecutor, data: TrainingData): number {
+  private scoreData(
+    executor: StaticExecutor,
+    data: TrainingData
+  ): { fitness: number; accuracy: number | null } {
     const predictions = executor.forwardBatch(
       data.inputs as (number[] | Float64Array)[]
     )
-    return this.computeFitness(data.targets, predictions)
+    return {
+      fitness: this.computeFitness(data.targets, predictions),
+      accuracy:
+        this.dataset.isClassification && this.dataset.oneHotOutput
+          ? oneHotAccuracy(data.targets as Matrix, predictions as Matrix)
+          : null,
+    }
   }
 
   async evaluateAsync(
@@ -154,23 +183,47 @@ export class DatasetEnvironment
   }
 
   toFactoryOptions(): SharedArrayBuffer {
-    return datasetToSharedBuffer(this.dataset)
+    const buffer = datasetToSharedBuffer(this.dataset)
+    const metadata = new Int32Array(buffer, 0, 9)
+    metadata[8] = this.options.selectionSplit === 'validation' ? 1 : 0
+    return buffer
   }
 
-  private getLearnedSelectionData(): TrainingData {
+  private getSelectionData(): TrainingData {
     const rawOptions = this.runtimeOptions?.agentOptions
-    const selectionSplit =
+    const learnerSelectionSplit =
       typeof rawOptions === 'object' &&
       rawOptions !== null &&
       'selectionSplit' in rawOptions
         ? rawOptions.selectionSplit
         : undefined
-    if (selectionSplit == null || selectionSplit === 'validation') {
+    const selectionSplit = learnerSelectionSplit ?? this.options.selectionSplit
+    if (selectionSplit === 'validation') {
+      if (this.dataset.validationCount === 0) {
+        throw new Error('Dataset validation selection requires validation data')
+      }
       return this.getValidationData()
     }
-    if (selectionSplit === 'training') return this.getTrainingData()
+    if (selectionSplit == null || selectionSplit === 'training') {
+      return this.getTrainingData()
+    }
     throw new Error(
       'Dataset learner selectionSplit must be "training" or "validation"'
     )
   }
+}
+
+function validateEnvironmentOptions(
+  options: DatasetEnvironmentOptions
+): DatasetEnvironmentOptions {
+  if (
+    options.selectionSplit != null &&
+    options.selectionSplit !== 'training' &&
+    options.selectionSplit !== 'validation'
+  ) {
+    throw new Error(
+      'Dataset environment selectionSplit must be "training" or "validation"'
+    )
+  }
+  return { ...options }
 }

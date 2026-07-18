@@ -108,11 +108,41 @@ describe('DatasetEnvironment', () => {
       environment = new DatasetEnvironment(dataset)
     })
 
-    test('should convert a dataset to a SharedArrayBuffer', () => {
-      const sharedBuffer = environment.toFactoryOptions()
-      const restoredDataset = datasetFromSharedBuffer(sharedBuffer)
+    test('should serialize the dataset and evaluation options', () => {
+      const buffer = environment.toFactoryOptions()
+      const restoredDataset = datasetFromSharedBuffer(buffer)
       expect(restoredDataset).toEqual(dataset)
+      expect(new Int32Array(buffer, 0, 9)[8]).toBe(0)
     })
+  })
+
+  test('uses one declared validation selection split for vanilla evaluation', () => {
+    const dataset: Dataset = {
+      dimensions: { inputs: 1, outputs: 2 },
+      isClassification: true,
+      oneHotOutput: true,
+      trainingInputs: [[0]],
+      trainingTargets: [[1, 0]],
+      validationInputs: [[1]],
+      validationTargets: [[0, 1]],
+      testInputs: [],
+      testTargets: [],
+      totalCount: 2,
+      trainingCount: 1,
+      validationCount: 1,
+      testCount: 0,
+    }
+    const environment = new DatasetEnvironment(dataset, undefined, {
+      selectionSplit: 'validation',
+    })
+    const executor = {
+      forward: () => new Float64Array([0.1, 0.9]),
+      forwardBatch: (inputs: ReadonlyArray<number[] | Float64Array>) =>
+        inputs.map(() => new Float64Array([0.1, 0.9])),
+    }
+
+    expect(environment.evaluate(executor)).toBeCloseTo(0.9, 12)
+    expect(new Int32Array(environment.toFactoryOptions(), 0, 9)[8]).toBe(1)
   })
 
   describe('batch evaluation', () => {
