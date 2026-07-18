@@ -38,11 +38,8 @@ import {
   exploreSubstrate,
 } from '@neat-evolution/es-hyperneat'
 import {
-  assertSynchronizedPhenotype,
   createExecutor,
   createTrainableExecutor,
-  defaultCPPNTopologyBacktrackingOptions,
-  PhenotypeTopologyChangeError,
   type TrainableExecutor,
 } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
@@ -695,6 +692,10 @@ export const createPhenotype: PhenotypeFactory<
     const activeSubCPPNKeys = new Set<number>()
     const topologyLinkGradients = new Map<LinkKey, number>()
     const topologyNodeBiasGradients = new Map<NodeKey, number>()
+    let numericRefreshCount = 0
+    let zeroGradientUpdateCount = 0
+    let zeroDisplacementUpdateCount = 0
+    let numericRefreshTimeMs = 0
 
     const getTopologyLinkState = (coord: LinkCoord): TopologyLinkState => {
       if (
@@ -1090,6 +1091,7 @@ export const createPhenotype: PhenotypeFactory<
       }
 
       if (activeSubCPPNKeys.size === 0) {
+        zeroGradientUpdateCount++
         return currentSynchronizedActions
       }
 
@@ -1125,137 +1127,155 @@ export const createPhenotype: PhenotypeFactory<
         restoreScalarStates(topologyLinkStates, linkStateSnapshot)
         restoreScalarStates(topologyNodeBiasStates, nodeStateSnapshot)
       }
-      const { maxBacktracks, factor: backtrackingFactor } =
-        defaultCPPNTopologyBacktrackingOptions
-      for (let attempt = 0; attempt <= maxBacktracks; attempt++) {
-        if (attempt > 0) restoreProposal()
-        const attemptLearningRate =
-          scaledLearningRate * backtrackingFactor ** attempt
-        try {
-          for (const key of activeSubCPPNKeys) {
-            const owned = subCPPNGradients.get(key)
-            if (owned != null) {
-              getSubCPPNExecutor(key).applyOwnedGradients(
-                owned,
-                attemptLearningRate
-              )
-            }
+      const refreshStartedAt = performance.now()
+      try {
+        for (const key of activeSubCPPNKeys) {
+          const owned = subCPPNGradients.get(key)
+          if (owned != null) {
+            getSubCPPNExecutor(key).applyOwnedGradients(
+              owned,
+              scaledLearningRate
+            )
           }
-          for (const [key, gradient] of topologyLinkGradients) {
-            const state = topologyLinkStates.get(key)
-            if (state != null) state.current -= attemptLearningRate * gradient
-          }
-          for (const [nodeKey, gradient] of topologyNodeBiasGradients) {
-            getTopologyNodeBiasState(nodeKey).current -=
-              attemptLearningRate * gradient
-          }
-
-          const synchronized = proposalActions
-          for (
-            let actionIndex = 0;
-            actionIndex < synchronized.length;
-            actionIndex++
-          ) {
-            const current = currentSynchronizedActions[actionIndex]
-            const proposal = synchronized[actionIndex]
-            if (current == null || proposal == null) continue
-            if (
-              current[0] === PhenotypeActionType.Link &&
-              proposal[0] === PhenotypeActionType.Link
-            ) {
-              proposal[3] = current[3]
-            } else if (
-              current[0] === PhenotypeActionType.Activation &&
-              proposal[0] === PhenotypeActionType.Activation
-            ) {
-              proposal[2] = current[2]
-            }
-          }
-          for (const coord of linkCoords) {
-            if (
-              coord.sourceKey == null ||
-              !activeSubCPPNKeys.has(coord.sourceKey)
-            ) {
-              continue
-            }
-            const action = synchronized[coord.actionIndex]
-            if (action?.[0] !== PhenotypeActionType.Link) {
-              throw new Error(
-                `Expected DES substrate link at index ${coord.actionIndex}`
-              )
-            }
-            coordinateInputs[0] = coord.x0
-            coordinateInputs[1] = coord.y0
-            coordinateInputs[2] = coord.x1
-            coordinateInputs[3] = coord.y1
-            const executor = getSubCPPNExecutor(coord.sourceKey)
-            const generatorOutput =
-              executor.forwardInto?.(coordinateInputs, subCPPNOutputs) ??
-              executor.forward(coordinateInputs)
-            const output = generatorOutput[0] as number
-            action[3] =
-              coord.sourceType === 'link'
-                ? output * getCurrentTopologyLinkWeight(coord)
-                : output
-          }
-          for (const coord of nodeCoords) {
-            if (
-              coord.sourceKey == null ||
-              !activeSubCPPNKeys.has(coord.sourceKey)
-            ) {
-              continue
-            }
-            const action = synchronized[coord.actionIndex]
-            if (action?.[0] !== PhenotypeActionType.Activation) {
-              throw new Error(
-                `Expected DES substrate activation at index ${coord.actionIndex}`
-              )
-            }
-            coordinateInputs[0] = 0
-            coordinateInputs[1] = 0
-            coordinateInputs[2] = coord.x
-            coordinateInputs[3] = coord.y
-            const executor = getSubCPPNExecutor(coord.sourceKey)
-            const generatorOutput =
-              executor.forwardInto?.(coordinateInputs, subCPPNOutputs) ??
-              executor.forward(coordinateInputs)
-            const cppnBias = generatorOutput[1] as number
-            action[2] =
-              cppnBias +
-              (coord.targetNodeKey == null
-                ? 0
-                : getCurrentTopologyNodeBias(coord.targetNodeKey))
-          }
-
-          const candidate = genome.clone()
-          applyGenomeUpdate(candidate, createDESGenomeUpdate())
-          assertSynchronizedPhenotype(
-            synchronized,
-            createPhenotype(candidate),
-            'DES-HyperNEAT'
-          )
-          proposalActions = currentSynchronizedActions
-          currentSynchronizedActions = synchronized
-          return synchronized
-        } catch (error) {
-          if (error instanceof PhenotypeTopologyChangeError) {
-            if (attempt < maxBacktracks) continue
-            restoreProposal()
-            return currentSynchronizedActions
-          }
-          restoreProposal()
-          throw error
         }
-      }
+        for (const [key, gradient] of topologyLinkGradients) {
+          const state = topologyLinkStates.get(key)
+          if (state != null) state.current -= scaledLearningRate * gradient
+        }
+        for (const [nodeKey, gradient] of topologyNodeBiasGradients) {
+          getTopologyNodeBiasState(nodeKey).current -=
+            scaledLearningRate * gradient
+        }
 
-      restoreProposal()
-      throw new Error('DES topology backtracking exhausted unexpectedly')
+        const synchronized = proposalActions
+        for (
+          let actionIndex = 0;
+          actionIndex < synchronized.length;
+          actionIndex++
+        ) {
+          const current = currentSynchronizedActions[actionIndex]
+          const proposal = synchronized[actionIndex]
+          if (current == null || proposal == null) continue
+          if (
+            current[0] === PhenotypeActionType.Link &&
+            proposal[0] === PhenotypeActionType.Link
+          ) {
+            proposal[3] = current[3]
+          } else if (
+            current[0] === PhenotypeActionType.Activation &&
+            proposal[0] === PhenotypeActionType.Activation
+          ) {
+            proposal[2] = current[2]
+          }
+        }
+        for (const coord of linkCoords) {
+          if (
+            coord.sourceKey == null ||
+            !activeSubCPPNKeys.has(coord.sourceKey)
+          ) {
+            continue
+          }
+          const action = synchronized[coord.actionIndex]
+          if (action?.[0] !== PhenotypeActionType.Link) {
+            throw new Error(
+              `Expected DES substrate link at index ${coord.actionIndex}`
+            )
+          }
+          coordinateInputs[0] = coord.x0
+          coordinateInputs[1] = coord.y0
+          coordinateInputs[2] = coord.x1
+          coordinateInputs[3] = coord.y1
+          const executor = getSubCPPNExecutor(coord.sourceKey)
+          const generatorOutput =
+            executor.forwardInto?.(coordinateInputs, subCPPNOutputs) ??
+            executor.forward(coordinateInputs)
+          const output = generatorOutput[0] as number
+          action[3] =
+            coord.sourceType === 'link'
+              ? output * getCurrentTopologyLinkWeight(coord)
+              : output
+        }
+        for (const coord of nodeCoords) {
+          if (
+            coord.sourceKey == null ||
+            !activeSubCPPNKeys.has(coord.sourceKey)
+          ) {
+            continue
+          }
+          const action = synchronized[coord.actionIndex]
+          if (action?.[0] !== PhenotypeActionType.Activation) {
+            throw new Error(
+              `Expected DES substrate activation at index ${coord.actionIndex}`
+            )
+          }
+          coordinateInputs[0] = 0
+          coordinateInputs[1] = 0
+          coordinateInputs[2] = coord.x
+          coordinateInputs[3] = coord.y
+          const executor = getSubCPPNExecutor(coord.sourceKey)
+          const generatorOutput =
+            executor.forwardInto?.(coordinateInputs, subCPPNOutputs) ??
+            executor.forward(coordinateInputs)
+          const cppnBias = generatorOutput[1] as number
+          action[2] =
+            cppnBias +
+            (coord.targetNodeKey == null
+              ? 0
+              : getCurrentTopologyNodeBias(coord.targetNodeKey))
+        }
+
+        proposalActions = currentSynchronizedActions
+        currentSynchronizedActions = synchronized
+        numericRefreshCount++
+        numericRefreshTimeMs += performance.now() - refreshStartedAt
+        let displaced = false
+        for (const [key, snapshot] of parameterSnapshots) {
+          const current = getSubCPPNExecutor(key).createParameterSnapshot?.()
+          if (current != null && !parameterSnapshotsEqual(snapshot, current)) {
+            displaced = true
+            break
+          }
+        }
+        if (!displaced) {
+          for (const [key, before] of linkStateSnapshot) {
+            if (topologyLinkStates.get(key)?.current !== before) {
+              displaced = true
+              break
+            }
+          }
+        }
+        if (!displaced) {
+          for (const [key, before] of nodeStateSnapshot) {
+            if (topologyNodeBiasStates.get(key)?.current !== before) {
+              displaced = true
+              break
+            }
+          }
+        }
+        if (!displaced) zeroDisplacementUpdateCount++
+        return synchronized
+      } catch (error) {
+        restoreProposal()
+        throw error
+      }
     }
 
     result.parameterOwnership.adapter = {
       reduceGradients,
       applyOwnedGradients,
       createGenomeUpdate: createDESGenomeUpdate,
+      createRedevelopedPhenotype() {
+        const update = createDESGenomeUpdate()
+        const candidate = genome.clone()
+        applyGenomeUpdate(candidate, update)
+        return { phenotype: createPhenotype(candidate), update }
+      },
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount,
+        zeroGradientUpdateCount,
+        zeroDisplacementUpdateCount,
+        numericRefreshTimeMs,
+      }),
     }
   }
 
@@ -1273,4 +1293,23 @@ function restoreScalarStates<K, S extends { current: number }>(
     const state = states.get(key)
     if (state != null) state.current = current
   }
+}
+
+function parameterSnapshotsEqual(
+  left: { weights: Float64Array; biases: Float64Array },
+  right: { weights: Float64Array; biases: Float64Array }
+): boolean {
+  if (
+    left.weights.length !== right.weights.length ||
+    left.biases.length !== right.biases.length
+  ) {
+    return false
+  }
+  for (let index = 0; index < left.weights.length; index++) {
+    if (left.weights[index] !== right.weights[index]) return false
+  }
+  for (let index = 0; index < left.biases.length; index++) {
+    if (left.biases[index] !== right.biases[index]) return false
+  }
+  return true
 }

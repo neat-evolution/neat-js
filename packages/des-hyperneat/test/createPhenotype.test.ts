@@ -6,6 +6,7 @@ import {
   NodeType,
   ownedParameterKey,
   PhenotypeActionType,
+  phenotypeStructuralSignature,
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
@@ -14,7 +15,7 @@ import {
   createExecutor,
   createTrainableExecutor,
 } from '@neat-evolution/executor'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 
 import {
   createConfig,
@@ -846,8 +847,8 @@ describe('createPhenotype', () => {
     expect(genome.toFactoryOptions()).toEqual(committed)
   })
 
-  test('backtracks a DES proposal that crosses a discovery boundary', () => {
-    let verifiedBoundaryBacktrack = false
+  test('holds DES discovery fixed and redevelops once at the boundary', () => {
+    let verifiedTopologyEpoch = false
 
     for (const { factoryOptions } of testCases) {
       for (const learningRate of [1, 10, 100, 1000]) {
@@ -871,30 +872,32 @@ describe('createPhenotype', () => {
         const errors = new Float64Array(phenotype.outputs.length)
         errors[0] = 1
         const genomeBefore = genome.toFactoryOptions()
-        const clone = vi.spyOn(genome, 'clone')
 
         executor.forward(probe)
         executor.backward(errors, learningRate)
-        if (clone.mock.calls.length <= 1) continue
-
-        const update = executor.getGenomeUpdate?.()
-        if (update == null) {
-          throw new Error('Expected a DES-HyperNEAT genome update')
-        }
-        const trainedOutput = executor.forward(probe)
         expect(genome.toFactoryOptions()).toEqual(genomeBefore)
-        DESHyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
-        const rebuilt = createTrainableExecutor(createPhenotype(genome))
-        expect(rebuilt.forward(probe)).toEqual(trainedOutput)
-        expect(rebuilt.getParameterActions()).toEqual(
-          executor.getParameterActions()
+        expect(executor.getParameterActions()).toHaveLength(
+          phenotype.actions.length
         )
-        verifiedBoundaryBacktrack = true
+
+        const candidate = executor.createRedevelopedCandidate()
+        DESHyperNEATAlgorithm.applyGenomeUpdate?.(genome, candidate.update)
+        const redeveloped = createPhenotype(genome)
+        if (
+          phenotypeStructuralSignature(redeveloped) ===
+          phenotypeStructuralSignature(phenotype)
+        ) {
+          continue
+        }
+        expect(candidate.executor.forward(probe)).toEqual(
+          createTrainableExecutor(redeveloped).forward(probe)
+        )
+        verifiedTopologyEpoch = true
         break
       }
-      if (verifiedBoundaryBacktrack) break
+      if (verifiedTopologyEpoch) break
     }
 
-    expect(verifiedBoundaryBacktrack).toBe(true)
+    expect(verifiedTopologyEpoch).toBe(true)
   })
 })
