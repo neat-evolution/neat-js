@@ -803,6 +803,9 @@ export function createTrainableExecutor(
       fullRedevelopmentTimeMs,
       fixedNodeCount: nodeCount,
       fixedActionCount: actionCount,
+      fixedLinkCount: fixedStructure.links.size,
+      fixedLinkQueryCount: fixedStructure.linkQueryCount,
+      fixedNodeQueryCount: fixedStructure.nodeQueryCount,
       ...(redevelopedNodeCount == null ? {} : { redevelopedNodeCount }),
       ...(redevelopedActionCount == null ? {} : { redevelopedActionCount }),
       ...(indirectAdapter == null
@@ -816,6 +819,9 @@ export function createTrainableExecutor(
         : {
             redevelopedTopologyHash: redevelopedStructure.topologyHash,
             redevelopedQueryMapHash: redevelopedStructure.queryMapHash,
+            redevelopedLinkCount: redevelopedStructure.links.size,
+            redevelopedLinkQueryCount: redevelopedStructure.linkQueryCount,
+            redevelopedNodeQueryCount: redevelopedStructure.nodeQueryCount,
             addedNodeCount: differenceCount(
               redevelopedStructure.nodes,
               fixedStructure.nodes
@@ -890,6 +896,8 @@ interface PhenotypeStructure {
   queryMapHash: string
   nodes: ReadonlySet<string>
   links: ReadonlySet<string>
+  linkQueryCount: number
+  nodeQueryCount: number
 }
 
 function describePhenotypeStructure(phenotype: Phenotype): PhenotypeStructure {
@@ -928,6 +936,8 @@ function describePhenotypeStructure(phenotype: Phenotype): PhenotypeStructure {
     queryMapHash: hashParts(queryParts),
     nodes,
     links,
+    linkQueryCount: coordinateMap?.linkCoords.length ?? 0,
+    nodeQueryCount: coordinateMap?.nodeCoords.length ?? 0,
   }
 }
 

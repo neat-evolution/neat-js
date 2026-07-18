@@ -25,8 +25,14 @@ export interface DevelopmentEpochMetrics {
   fullRedevelopmentTimeMs?: number
   fixedNodeCount?: number
   fixedActionCount?: number
+  fixedLinkCount?: number
+  fixedLinkQueryCount?: number
+  fixedNodeQueryCount?: number
   redevelopedNodeCount?: number
   redevelopedActionCount?: number
+  redevelopedLinkCount?: number
+  redevelopedLinkQueryCount?: number
+  redevelopedNodeQueryCount?: number
   fixedTopologyHash?: string
   redevelopedTopologyHash?: string
   fixedQueryMapHash?: string
