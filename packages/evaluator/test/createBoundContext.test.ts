@@ -39,6 +39,7 @@ function createRecordingExecutor(events: string[]): TrainableExecutor {
       zeroDisplacementUpdateCount: 0,
     }),
     getParameterActions: () => [],
+    getOwnedParameters: () => [],
     getGenomeUpdate() {
       events.push('writeback')
       return writeback
