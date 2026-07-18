@@ -191,7 +191,7 @@ export const createPhenotype: PhenotypeFactory<
   const connectionProvenance = enableBackprop
     ? new Map<string, ConnectionProv>()
     : undefined
-  const nodeBiasSources = useBias
+  const nodeCPPNSourceByNodeKey = useBias
     ? new Map<
         NodeKey,
         {
@@ -200,6 +200,28 @@ export const createPhenotype: PhenotypeFactory<
         }
       >()
     : undefined
+
+  const getOrCreateNodeCPPNSource = (nodeKey: NodeKey) => {
+    const existing = nodeCPPNSourceByNodeKey?.get(nodeKey)
+    if (existing != null) return existing
+    const phenotype = createCPPNPhenotype(
+      genome.getNodeCPPN(nodeKey) as CPPNGenome<CPPNGenomeOptions>
+    )
+    const subCPPNKey = subCPPNPhenotypes == null ? -1 : nextSubCPPNKey++
+    if (subCPPNPhenotypes != null) {
+      subCPPNPhenotypes.set(subCPPNKey, phenotype)
+      subCPPNOwners?.set(subCPPNKey, {
+        kind: 'des-node-cppn',
+        nodeKey,
+      })
+    }
+    const source = {
+      subCPPNKey,
+      executor: createExecutor(phenotype),
+    }
+    nodeCPPNSourceByNodeKey?.set(nodeKey, source)
+    return source
+  }
 
   const createSubstratePointBucket = (): SubstratePointBucket => ({
     pointById: new Map<number, Point>(),
@@ -368,24 +390,9 @@ export const createPhenotype: PhenotypeFactory<
       const ownsDevelopedBias =
         useBias && (nodeType !== NodeType.Input || developsStructure)
       if (developsStructure || ownsDevelopedBias) {
-        const nodeCPPNPhenotype = createCPPNPhenotype(
-          genome.getNodeCPPN(nodeKey) as CPPNGenome<CPPNGenomeOptions>
-        )
-        const nodeSubKey = subCPPNPhenotypes == null ? -1 : nextSubCPPNKey++
-        if (subCPPNPhenotypes != null) {
-          subCPPNPhenotypes.set(nodeSubKey, nodeCPPNPhenotype)
-          subCPPNOwners?.set(nodeSubKey, {
-            kind: 'des-node-cppn',
-            nodeKey,
-          })
-        }
-        const cppn = createExecutor(nodeCPPNPhenotype)
-        if (ownsDevelopedBias && nodeBiasSources != null) {
-          nodeBiasSources.set(nodeKey, {
-            subCPPNKey: nodeSubKey,
-            executor: cppn,
-          })
-        }
+        const source = getOrCreateNodeCPPNSource(nodeKey)
+        const nodeSubKey = source.subCPPNKey
+        const cppn = source.executor
 
         if (developsStructure) {
           let layers: Point[][]
@@ -582,7 +589,7 @@ export const createPhenotype: PhenotypeFactory<
         const biasSource =
           topologyNodeKey === undefined
             ? undefined
-            : nodeBiasSources?.get(topologyNodeKey)
+            : getOrCreateNodeCPPNSource(topologyNodeKey)
         if (
           topologyNodeKey === undefined ||
           point === undefined ||
