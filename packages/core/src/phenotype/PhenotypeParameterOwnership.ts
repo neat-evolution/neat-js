@@ -19,6 +19,12 @@ export interface DirectPhenotypeParameterOwnership {
   /** Action-aligned stable IDs. Undefined entries are immutable actions. */
   parameterIds?: readonly (ParameterId | undefined)[]
   updateSource?: GenomeUpdateSource
+  /** Rebuild a detached learned genome through its ordinary phenotype factory. */
+  adapter?: DirectParameterAdapter
+}
+
+export interface DirectParameterAdapter {
+  createRedevelopedPhenotype(update: GenomeUpdate): Phenotype
 }
 
 export interface IndirectParameterAdapter {
