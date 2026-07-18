@@ -162,6 +162,33 @@ describe('createTrainableExecutor', () => {
       const expected = 1 / (1 + Math.exp(-1.0))
       expect(output[0]).toBeCloseTo(expected)
     })
+
+    it('saturates unrepresentable intermediates before optimizer clipping', () => {
+      const executor = createTrainableExecutor(
+        makePhenotype({
+          inputs: 1,
+          hiddenCount: 1,
+          outputs: 1,
+          links: [
+            [0, 1, Number.MAX_VALUE],
+            [1, 2, Number.MAX_VALUE],
+          ],
+          hiddenActivation: Activation.Linear,
+          outputActivation: Activation.Linear,
+        })
+      )
+
+      const output = executor.forward([Number.MAX_VALUE])
+      executor.zeroGradients()
+      executor.accumulateBackward(new Float64Array([Number.MAX_VALUE]))
+
+      expect(output[0]).toBe(Number.MAX_VALUE)
+      expect(
+        executor
+          .getOwnedGradients()
+          .every(({ value }) => Number.isFinite(value))
+      ).toBe(true)
+    })
   })
 
   describe('backward pass — gradient verification', () => {

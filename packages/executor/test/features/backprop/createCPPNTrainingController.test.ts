@@ -6,10 +6,6 @@ import {
   PhenotypeActionType,
 } from '@neat-evolution/core'
 import { describe, expect, test } from 'vitest'
-import {
-  assertSynchronizedPhenotype,
-  PhenotypeTopologyChangeError,
-} from '../../../src/features/backprop/assertSynchronizedPhenotype.js'
 import { createCPPNTrainingController } from '../../../src/features/backprop/createCPPNTrainingController.js'
 import { createTrainableExecutor } from '../../../src/features/backprop/createTrainableExecutor.js'
 
@@ -73,6 +69,16 @@ describe('createCPPNTrainingController', () => {
     expect(
       ownedGradients.every(({ ownerId }) => ownerId.kind === 'ephemeral-model')
     ).toBe(true)
+    expect(controller.getParameterActions()[0]?.[3]).toBeCloseTo(0.4, 12)
+    expect(controller.getParameterActions()[1]?.[2]).toBeCloseTo(0.6, 12)
+    expect(controller.getParameterActions()[3]?.[2]).toBeCloseTo(-0.05, 12)
+    expect(controller.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 1,
+      materializedVersion: 1,
+      initialMaterializationCount: 1,
+      numericRefreshCount: 1,
+      numericRefreshCacheHitCount: 0,
+    })
   })
 
   test('does not independently preserve incompatible substrate targets', () => {
@@ -106,15 +112,11 @@ describe('createCPPNTrainingController', () => {
       [PhenotypeActionType.Link, 0, 1, 0.5],
       [PhenotypeActionType.Activation, 1, 0.25, Activation.Linear],
     ]
-    let validationCount = 0
     const controller = createCPPNTrainingController(
       cppn,
       substrateActions,
       [{ actionIndex: 0, x0: 0, y0: 0, x1: 0, y1: 1 }],
-      [{ actionIndex: 1, x: 0, y: 1 }],
-      () => {
-        validationCount++
-      }
+      [{ actionIndex: 1, x: 0, y: 1 }]
     )
 
     const ownedGradients = controller.reduceGradients(new Float64Array(2))
@@ -122,49 +124,12 @@ describe('createCPPNTrainingController', () => {
 
     expect(synchronized).toBe(substrateActions)
     expect(ownedGradients).toEqual([])
-    expect(validationCount).toBe(0)
-  })
-
-  test('uses an identity update when every proposal leaves the current topology', () => {
-    const cppn = createLinearCPPN()
-    const substrateActions: PhenotypeAction[] = [
-      [PhenotypeActionType.Link, 0, 1, 0.5],
-    ]
-    let validationCount = 0
-    const controller = createCPPNTrainingController(
-      cppn,
-      substrateActions,
-      [{ actionIndex: 0, x0: 0, y0: 0, x1: 0, y1: 1 }],
-      [],
-      () => {
-        validationCount++
-        throw new PhenotypeTopologyChangeError('fixture boundary crossing')
-      },
-      { topologyBacktracking: { factor: 0.5, maxBacktracks: 3 } }
-    )
-    const before = controller.getParameterActions()
-    const gradients = controller.reduceGradients(new Float64Array([1]))
-
-    expect(controller.applyOwnedGradients(gradients, 1)).toBe(substrateActions)
-    expect(controller.getParameterActions()).toEqual(before)
-    expect(validationCount).toBe(4)
-  })
-
-  test('rejects a writeback that would rebuild different topology', () => {
-    const liveActions: PhenotypeAction[] = [
-      [PhenotypeActionType.Link, 0, 1, 0.5],
-      [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
-    ]
-    const rebuilt: Phenotype = {
-      length: 2,
-      inputs: [0],
-      outputs: [1],
-      parameterOwnership: directPhenotypeParameterOwnership,
-      actions: [[PhenotypeActionType.Activation, 1, 0, Activation.Linear]],
-    }
-
-    expect(() =>
-      assertSynchronizedPhenotype(liveActions, rebuilt, 'HyperNEAT')
-    ).toThrow(/changed substrate topology/)
+    expect(controller.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 0,
+      materializedVersion: 0,
+      numericRefreshCount: 0,
+      numericRefreshCacheHitCount: 1,
+      zeroGradientUpdateCount: 1,
+    })
   })
 })

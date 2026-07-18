@@ -1,4 +1,3 @@
-export * from './assertSynchronizedPhenotype.js'
 export * from './createCPPNTrainingController.js'
 export * from './createTrainableExecutor.js'
 export * from './TrainableExecutor.js'

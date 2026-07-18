@@ -36,6 +36,20 @@ import { toActivationDerivative } from './toActivationDerivative.js'
 
 const LINK_ACTION = 0
 const ACTIVATION_ACTION = 1
+const MAX_FINITE = Number.MAX_VALUE
+
+function saturatingProduct(left: number, right: number): number {
+  const result = left * right
+  if (Number.isFinite(result)) return result
+  if (left === 0 || right === 0) return 0
+  return Math.sign(left) === Math.sign(right) ? MAX_FINITE : -MAX_FINITE
+}
+
+function saturatingSum(left: number, right: number): number {
+  const result = left + right
+  if (Number.isFinite(result)) return result
+  return result > 0 ? MAX_FINITE : -MAX_FINITE
+}
 
 export function createTrainableExecutor(
   phenotype: Phenotype
@@ -63,6 +77,10 @@ export function createTrainableExecutor(
   let fullRedevelopmentTimeMs = 0
   let redevelopedNodeCount: number | undefined
   let redevelopedActionCount: number | undefined
+  const fixedStructure = describePhenotypeStructure(phenotype)
+  let redevelopedStructure:
+    | ReturnType<typeof describePhenotypeStructure>
+    | undefined
 
   const nodeCount = phenotype.length
   const outputsCount = phenotype.outputs.length
@@ -164,14 +182,15 @@ export function createTrainableExecutor(
         const from = actionNodeOrFrom[i] as number
         const to = actionTo[i] as number
         const weight = actionWeights[i] as number
-        preActivation[to] =
-          (preActivation[to] as number) +
-          (postActivation[from] as number) * weight
+        preActivation[to] = saturatingSum(
+          preActivation[to] as number,
+          saturatingProduct(postActivation[from] as number, weight)
+        )
       } else {
         const node = actionNodeOrFrom[i] as number
         const fn = activationFns[i] as ActivationFunction
         const bias = actionBiases[i] as number
-        const z = (preActivation[node] as number) + bias
+        const z = saturatingSum(preActivation[node] as number, bias)
         preActivation[node] = z
         postActivation[node] = fn(z)
       }
@@ -232,14 +251,15 @@ export function createTrainableExecutor(
         const from = actionNodeOrFrom[i] as number
         const to = actionTo[i] as number
         const weight = actionWeights[i] as number
-        preActivation[to] =
-          (preActivation[to] as number) +
-          (postActivation[from] as number) * weight
+        preActivation[to] = saturatingSum(
+          preActivation[to] as number,
+          saturatingProduct(postActivation[from] as number, weight)
+        )
       } else {
         const node = actionNodeOrFrom[i] as number
         const fn = activationFns[i] as ActivationFunction
         const bias = actionBiases[i] as number
-        const z = (preActivation[node] as number) + bias
+        const z = saturatingSum(preActivation[node] as number, bias)
         preActivation[node] = z
         postActivation[node] = fn(z)
       }
@@ -287,14 +307,15 @@ export function createTrainableExecutor(
           const from = actionNodeOrFrom[i] as number
           const to = actionTo[i] as number
           const weight = snapshotWeights[i] as number
-          snapshotPreActivation[to] =
-            (snapshotPreActivation[to] as number) +
-            (snapshotPostActivation[from] as number) * weight
+          snapshotPreActivation[to] = saturatingSum(
+            snapshotPreActivation[to] as number,
+            saturatingProduct(snapshotPostActivation[from] as number, weight)
+          )
         } else {
           const node = actionNodeOrFrom[i] as number
           const fn = activationFns[i] as ActivationFunction
           const bias = snapshotBiases[i] as number
-          const z = (snapshotPreActivation[node] as number) + bias
+          const z = saturatingSum(snapshotPreActivation[node] as number, bias)
           snapshotPreActivation[node] = z
           snapshotPostActivation[node] = fn(z)
         }
@@ -371,19 +392,31 @@ export function createTrainableExecutor(
         const dfn = derivativeFns[i] as ActivationDerivative
         const z = preActivation[node] as number
         const a = postActivation[node] as number
-        const preError = (errors[node] as number) * dfn(z, a)
+        const preError = saturatingProduct(errors[node] as number, dfn(z, a))
         errors[node] = preError
         if (trainableBiases && trainableActionBiases[i] === 1) {
-          weightGradients[i] = (weightGradients[i] as number) + preError
+          weightGradients[i] = saturatingSum(
+            weightGradients[i] as number,
+            preError
+          )
         }
       } else {
         const from = actionNodeOrFrom[i] as number
         const to = actionTo[i] as number
         const weight = actionWeights[i] as number
         const errorTo = errors[to] as number
-        const weightGrad = errorTo * (postActivation[from] as number)
-        weightGradients[i] = (weightGradients[i] as number) + weightGrad
-        errors[from] = (errors[from] as number) + errorTo * weight
+        const weightGrad = saturatingProduct(
+          errorTo,
+          postActivation[from] as number
+        )
+        weightGradients[i] = saturatingSum(
+          weightGradients[i] as number,
+          weightGrad
+        )
+        errors[from] = saturatingSum(
+          errors[from] as number,
+          saturatingProduct(errorTo, weight)
+        )
       }
     }
   }
@@ -735,6 +768,9 @@ export function createTrainableExecutor(
             }
     redevelopedNodeCount = developed?.phenotype.length ?? nodeCount
     redevelopedActionCount = developed?.phenotype.actions.length ?? actionCount
+    redevelopedStructure = describePhenotypeStructure(
+      developed?.phenotype ?? phenotype
+    )
     const candidateExecutor =
       developed == null ? createSnapshot() : createExecutor(developed.phenotype)
     fullRedevelopmentTimeMs = performance.now() - redevelopmentStartedAt
@@ -749,7 +785,13 @@ export function createTrainableExecutor(
   const getDevelopmentMetrics = () => {
     const indirect = indirectAdapter?.getDevelopmentMetrics?.()
     return {
+      generatorVersion: indirect?.generatorVersion ?? 0,
+      materializedVersion: indirect?.materializedVersion ?? 0,
+      initialMaterializationCount:
+        indirect?.initialMaterializationCount ??
+        (indirectAdapter == null ? 0 : 1),
       numericRefreshCount: indirect?.numericRefreshCount ?? 0,
+      numericRefreshCacheHitCount: indirect?.numericRefreshCacheHitCount ?? 0,
       fullRedevelopmentCount:
         (indirectAdapter != null || directOwnership?.adapter != null) &&
         redevelopedCandidate != null
@@ -763,6 +805,40 @@ export function createTrainableExecutor(
       fixedActionCount: actionCount,
       ...(redevelopedNodeCount == null ? {} : { redevelopedNodeCount }),
       ...(redevelopedActionCount == null ? {} : { redevelopedActionCount }),
+      ...(indirectAdapter == null
+        ? {}
+        : {
+            fixedTopologyHash: fixedStructure.topologyHash,
+            fixedQueryMapHash: fixedStructure.queryMapHash,
+          }),
+      ...(redevelopedStructure == null || indirectAdapter == null
+        ? {}
+        : {
+            redevelopedTopologyHash: redevelopedStructure.topologyHash,
+            redevelopedQueryMapHash: redevelopedStructure.queryMapHash,
+            addedNodeCount: differenceCount(
+              redevelopedStructure.nodes,
+              fixedStructure.nodes
+            ),
+            removedNodeCount: differenceCount(
+              fixedStructure.nodes,
+              redevelopedStructure.nodes
+            ),
+            addedLinkCount: differenceCount(
+              redevelopedStructure.links,
+              fixedStructure.links
+            ),
+            removedLinkCount: differenceCount(
+              fixedStructure.links,
+              redevelopedStructure.links
+            ),
+            expressionFlipCount:
+              differenceCount(
+                redevelopedStructure.links,
+                fixedStructure.links
+              ) +
+              differenceCount(fixedStructure.links, redevelopedStructure.links),
+          }),
     }
   }
 
@@ -807,4 +883,74 @@ export function createTrainableExecutor(
     createParameterSnapshot,
     restoreParameterSnapshot,
   }
+}
+
+interface PhenotypeStructure {
+  topologyHash: string
+  queryMapHash: string
+  nodes: ReadonlySet<string>
+  links: ReadonlySet<string>
+}
+
+function describePhenotypeStructure(phenotype: Phenotype): PhenotypeStructure {
+  const nodes = new Set<string>()
+  const links = new Set<string>()
+  const topologyParts: string[] = [
+    `length:${phenotype.length}`,
+    `inputs:${phenotype.inputs.join(',')}`,
+    `outputs:${phenotype.outputs.join(',')}`,
+  ]
+  for (const action of phenotype.actions) {
+    if (action[0] === PhenotypeActionType.Link) {
+      const identity = `${action[1]}>${action[2]}`
+      links.add(identity)
+      topologyParts.push(`link:${identity}`)
+    } else {
+      const identity = `${action[1]}`
+      nodes.add(identity)
+      topologyParts.push(`node:${identity}:${action[3]}`)
+    }
+  }
+  const coordinateMap = phenotype.coordinateMap
+  const queryParts: string[] = []
+  if (coordinateMap != null) {
+    for (const coord of coordinateMap.linkCoords) {
+      queryParts.push(
+        `link:${coord.actionIndex}:${coord.x0}:${coord.y0}:${coord.x1}:${coord.y1}`
+      )
+    }
+    for (const coord of coordinateMap.nodeCoords) {
+      queryParts.push(`node:${coord.actionIndex}:${coord.x}:${coord.y}`)
+    }
+  }
+  return {
+    topologyHash: hashParts(topologyParts),
+    queryMapHash: hashParts(queryParts),
+    nodes,
+    links,
+  }
+}
+
+function differenceCount(
+  left: ReadonlySet<string>,
+  right: ReadonlySet<string>
+): number {
+  let count = 0
+  for (const value of left) {
+    if (!right.has(value)) count++
+  }
+  return count
+}
+
+function hashParts(parts: readonly string[]): string {
+  let hash = 0x811c9dc5
+  for (const part of parts) {
+    for (let index = 0; index < part.length; index++) {
+      hash ^= part.charCodeAt(index)
+      hash = Math.imul(hash, 0x01000193)
+    }
+    hash ^= 0xff
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
 }

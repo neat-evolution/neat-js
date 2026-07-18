@@ -13,7 +13,11 @@ export interface RedevelopedExecutorCandidate {
 }
 
 export interface DevelopmentEpochMetrics {
+  generatorVersion?: number
+  materializedVersion?: number
+  initialMaterializationCount?: number
   numericRefreshCount: number
+  numericRefreshCacheHitCount?: number
   fullRedevelopmentCount: number
   zeroGradientUpdateCount: number
   zeroDisplacementUpdateCount: number
@@ -23,6 +27,15 @@ export interface DevelopmentEpochMetrics {
   fixedActionCount?: number
   redevelopedNodeCount?: number
   redevelopedActionCount?: number
+  fixedTopologyHash?: string
+  redevelopedTopologyHash?: string
+  fixedQueryMapHash?: string
+  redevelopedQueryMapHash?: string
+  addedNodeCount?: number
+  removedNodeCount?: number
+  addedLinkCount?: number
+  removedLinkCount?: number
+  expressionFlipCount?: number
 }
 
 export interface TrainableExecutor extends StaticExecutor {
