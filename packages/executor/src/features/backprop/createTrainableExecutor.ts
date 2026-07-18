@@ -649,6 +649,12 @@ export function createTrainableExecutor(
     }
     throw new Error('Trainable executor is missing parameter ownership')
   }
+  const initialOwnedParameterContentSignature = ownedParameterContentSignature(
+    getOwnedParameters()
+  )
+  const hasParameterChanges = (): boolean =>
+    ownedParameterContentSignature(getOwnedParameters()) !==
+    initialOwnedParameterContentSignature
 
   const getOwnedGradients = () => {
     if (indirectAdapter != null) {
@@ -794,6 +800,7 @@ export function createTrainableExecutor(
     getOwnedGradients,
     applyOwnedGradients,
     ...(getGenomeUpdate == null ? {} : { getGenomeUpdate }),
+    hasParameterChanges,
     createSnapshot,
     createRedevelopedCandidate,
     getDevelopmentMetrics,

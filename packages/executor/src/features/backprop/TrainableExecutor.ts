@@ -45,6 +45,8 @@ export interface TrainableExecutor extends StaticExecutor {
   ): void
   /** Versioned inheritable update for a genome-backed direct phenotype. */
   getGenomeUpdate?(): GenomeUpdate
+  /** Whether owned parameter content differs from the start of this lifetime. */
+  hasParameterChanges?(): boolean
   createSnapshot(): StaticExecutor
   /** Freeze the learned direct model or fully redevelop an indirect model. */
   createRedevelopedCandidate(): RedevelopedExecutorCandidate
