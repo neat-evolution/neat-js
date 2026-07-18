@@ -1,5 +1,6 @@
 import {
   type GenomeUpdate,
+  ownedParameterContentSignature,
   ownedParameterSetSignature,
   ownedParameterValuesFromActions,
   type ParameterOwnerId,
@@ -39,6 +40,8 @@ export const applyGenomeUpdate = (
     revision: genome.revision,
     structuralSignature: phenotypeStructuralSignature(phenotype, parameterIds),
     parameterSignature: ownedParameterSetSignature(currentParameters),
+    parameterContentSignature:
+      ownedParameterContentSignature(currentParameters),
   })
 
   const linkUpdates: Array<{
