@@ -865,6 +865,17 @@ describe('createTrainableExecutor', () => {
       phenotype.parameterOwnership = {
         kind: 'indirect',
         adapter: {
+          getOwnedParameters: () => [
+            {
+              ownerId: { kind: 'ephemeral-model', id: 'generator' },
+              parameterId: {
+                kind: 'link-weight',
+                fromNodeKey: 0,
+                toNodeKey: 1,
+              },
+              value: 0.5,
+            },
+          ],
           reduceGradients(gradients) {
             expect(gradients[0]).toBeCloseTo(2)
             return [
@@ -934,6 +945,17 @@ describe('createTrainableExecutor', () => {
       phenotype.parameterOwnership = {
         kind: 'indirect',
         adapter: {
+          getOwnedParameters: () => [
+            {
+              ownerId: { kind: 'ephemeral-model', id: 'generator' },
+              parameterId: {
+                kind: 'link-weight',
+                fromNodeKey: 0,
+                toNodeKey: 1,
+              },
+              value: 0.5,
+            },
+          ],
           reduceGradients(gradients) {
             expect(gradients[0]).toBeCloseTo(3)
             return [

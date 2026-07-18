@@ -5,7 +5,9 @@ import {
   normalizeOwnedGradients,
   type OwnedGradient,
   ownedGradientsFromActions,
+  ownedParameterContentSignature,
   ownedParameterKey,
+  ownedParameterValuesFromActions,
   type ParameterId,
   type Phenotype,
   type PhenotypeAction,
@@ -634,6 +636,20 @@ export function createTrainableExecutor(
 
   const getWeightGradients = (): Float64Array => weightGradients
 
+  const getOwnedParameters = () => {
+    if (indirectAdapter != null) {
+      return indirectAdapter.getOwnedParameters()
+    }
+    if (directOwnership != null) {
+      return ownedParameterValuesFromActions(
+        getParameterActions(),
+        directOwnership.ownerId,
+        directOwnership.parameterIds
+      )
+    }
+    throw new Error('Trainable executor is missing parameter ownership')
+  }
+
   const getOwnedGradients = () => {
     if (indirectAdapter != null) {
       return reduceIndirectGradients()
@@ -650,6 +666,16 @@ export function createTrainableExecutor(
   }
 
   const updateSource = directOwnership?.updateSource
+  const directSourceParameterContentSignature =
+    directOwnership == null
+      ? undefined
+      : ownedParameterContentSignature(
+          ownedParameterValuesFromActions(
+            phenotype.actions,
+            directOwnership.ownerId,
+            directOwnership.parameterIds
+          )
+        )
   const getGenomeUpdate =
     indirectAdapter != null
       ? () =>
@@ -666,7 +692,8 @@ export function createTrainableExecutor(
               updateSource.algorithm,
               updateSource.revision,
               directOwnership.ownerId,
-              directOwnership.parameterIds
+              directOwnership.parameterIds,
+              directSourceParameterContentSignature
             )
         : undefined
 
@@ -753,6 +780,7 @@ export function createTrainableExecutor(
     zeroGradients,
     getParameterActions,
     getWeightGradients,
+    getOwnedParameters,
     getOwnedGradients,
     applyOwnedGradients,
     ...(getGenomeUpdate == null ? {} : { getGenomeUpdate }),

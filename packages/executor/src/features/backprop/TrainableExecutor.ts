@@ -1,6 +1,7 @@
 import type {
   GenomeUpdate,
   OwnedGradient,
+  OwnedParameterValue,
   PhenotypeAction,
 } from '@neat-evolution/core'
 import type { StaticExecutor } from '../../Executor.js'
@@ -30,6 +31,8 @@ export interface TrainableExecutor extends StaticExecutor {
   /** Current executor parameter values in executable action form. */
   getParameterActions(): PhenotypeAction[]
   getWeightGradients(): Float64Array
+  /** Complete, fixed owned-parameter manifest for this topology epoch. */
+  getOwnedParameters(): OwnedParameterValue[]
   /** Stable direct-owner gradients. Indirect adapters expose owner gradients separately. */
   getOwnedGradients(): OwnedGradient[]
   /**

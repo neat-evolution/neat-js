@@ -25,6 +25,7 @@ export function isTrainableExecutor(
     executor !== null &&
     'backward' in executor &&
     'getParameterActions' in executor &&
+    'getOwnedParameters' in executor &&
     'getWeightGradients' in executor &&
     'getOwnedGradients' in executor &&
     'applyOwnedGradients' in executor &&
