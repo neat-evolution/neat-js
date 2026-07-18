@@ -142,8 +142,9 @@ etc.) are also available and use the same defaults. See the
 
 With `enableBackprop: true`, HyperNEAT phenotypes declare indirect parameter
 ownership and install a transactional root-CPPN adapter. Substrate gradients
-are reduced to stable root-CPPN parameter IDs, and every successful update
-regenerates the live substrate from the CPPN.
+are reduced to stable root-CPPN parameter IDs. The developed topology and its
+coordinate-query map remain fixed for one learning lifetime; successful
+updates rematerialize only the existing substrate weights and biases.
 
 ### How it works
 
@@ -164,31 +165,29 @@ regenerates the live substrate from the CPPN.
    Gradients are accumulated (not applied individually) so the CPPN receives
    one coherent update across all coordinates.
 
-4. **Gradient averaging.** The effective CPPN update is scaled by
-   `1 / coordinateCount` (the total number of link + node coordinates). This
-   ensures the CPPN training rate is independent of substrate size.
-   `cppnLearningRate` is an additional multiplier, so it has the same meaning
-   whether updates come directly from `backward()` or through an optimizer.
+4. **Exact generator gradient.** Contributions from all generated weights and
+   biases are summed into the CPPN vector-Jacobian product. The runtime does
+   not divide by substrate coordinate count: the configured loss reduction
+   and optimizer learning rate define the update. `cppnLearningRate` is an
+   optional explicit multiplier.
 
-5. **Topology-constrained synchronization.** Backpropagation is continuous
-   optimization inside the substrate topology expressed at the start of the
-   lifetime. The adapter checks the complete expressed/unexpressed link mask.
-   If a proposal crosses a weight-expression threshold, it transactionally
-   halves the step until the mask is preserved; a direction with no nonzero
-   feasible step becomes an identity update. Evolution, not backpropagation,
-   owns discrete structural change.
+5. **Versioned numeric refresh.** Backpropagation optimizes the continuous
+   fixed-topology surrogate expressed at the start of the lifetime. An applied
+   CPPN update advances the generator version and refreshes the generated
+   numeric buffers once before their next use. It does not rerun structural
+   discovery or reject updates that cross a future expression threshold.
 
-6. **Exact inheritance.** Expressed weights and node biases are regenerated
-   directly from the accepted CPPN after every update. Baldwinian evaluation
-   discards that lifetime state. Lamarckian finalization creates one stable
-   root-owner update and performs one full clone/rebuild comparison before the
-   evaluation transaction commits it. The inherited phenotype is therefore
-   exactly the phenotype that earned fitness.
+6. **Final ordinary development.** Lamarckian finalization applies the learned
+   CPPN values to a detached candidate and performs one complete ordinary
+   development. That fresh phenotype receives canonical fitness and is the
+   candidate eligible for commit. A topology change is scored as-is and
+   reported; it is not hidden by backtracking. Baldwinian evaluation scores
+   the same learned candidate but discards its update.
 
 ### `cppnLearningRate`
 
-By default, the adapter uses the optimizer/executor update unchanged before
-coordinate-count averaging. Setting `cppnLearningRate` multiplies that update.
+By default, the adapter uses the optimizer/executor update unchanged. Setting
+`cppnLearningRate` multiplies that update.
 For example, `0.1` makes generator learning ten times smaller. A multiplier is
 used instead of an absolute override because optimizer-owned gradients already
 contain SGD/Adam learning-rate and moment transformations. This gives the field

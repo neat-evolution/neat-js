@@ -7,6 +7,7 @@ import {
 } from '@neat-evolution/core'
 import {
   type CPPNGenomeOptions,
+  defaultBackpropCPPNGenomeOptions,
   defaultCPPNGenomeOptions,
 } from '@neat-evolution/cppn'
 
@@ -46,4 +47,11 @@ export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
   hiddenLayerSizes: [4, 4],
   hiddenLayers: null,
   resolution: 1048576,
+}
+
+/** HyperNEAT defaults whose generator activations support repeated gradients. */
+export const defaultBackpropHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
+  ...defaultHyperNEATGenomeOptions,
+  ...defaultBackpropCPPNGenomeOptions,
+  enableBackprop: true,
 }

@@ -273,14 +273,51 @@ describe('HyperNEAT production writeback', () => {
     executor.backward(new Float64Array([1]), 0.1)
     const trainedOutput = executor.forward(probe)[0] as number
 
-    const update = executor.getGenomeUpdate?.()
-    if (update == null) throw new Error('Expected a HyperNEAT genome update')
-    HyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
+    const candidate = executor.createRedevelopedCandidate()
+    HyperNEATAlgorithm.applyGenomeUpdate?.(genome, candidate.update)
     const rebuiltOutput = createTrainableExecutor(
       createPhenotype(genome)
     ).forward(probe)[0] as number
 
     expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
+    expect(candidate.executor.forward(probe)[0]).toBeCloseTo(trainedOutput, 12)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 1,
+      materializedVersion: 1,
+      numericRefreshCount: 1,
+      fullRedevelopmentCount: 1,
+      expressionFlipCount: 0,
+    })
+    const metrics = executor.getDevelopmentMetrics()
+    expect(metrics.redevelopedTopologyHash).toBe(metrics.fixedTopologyHash)
+    expect(metrics.redevelopedQueryMapHash).toBe(metrics.fixedQueryMapHash)
+
+    const inherited = genome.clone()
+    expect(
+      createTrainableExecutor(createPhenotype(inherited)).forward(probe)
+    ).toEqual(candidate.executor.forward(probe))
+  })
+
+  test('lowers frozen-topology loss with one exact SGD step', () => {
+    const genome = createSynchronizationGenome(1, 0.1)
+    const executor = createTrainableExecutor(createPhenotype(genome))
+    const input = [1, 0]
+    const target = 0
+    const before = executor.forward(input)[0] as number
+    const beforeLoss = 0.5 * (before - target) ** 2
+
+    executor.backward(new Float64Array([before - target]), 0.01)
+
+    const after = executor.forward(input)[0] as number
+    const afterLoss = 0.5 * (after - target) ** 2
+    expect(afterLoss).toBeLessThan(beforeLoss)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 1,
+      materializedVersion: 1,
+      initialMaterializationCount: 1,
+      numericRefreshCount: 1,
+      numericRefreshCacheHitCount: 0,
+    })
   })
 
   test('defers full genome cloning and rebuilding until final writeback', () => {
@@ -295,6 +332,8 @@ describe('HyperNEAT production writeback', () => {
     }
     expect(clone).not.toHaveBeenCalled()
     expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 3,
+      materializedVersion: 3,
       numericRefreshCount: 3,
       fullRedevelopmentCount: 0,
       fixedNodeCount: phenotype.length,
@@ -349,5 +388,12 @@ describe('HyperNEAT production writeback', () => {
     expect(candidate.executor.forward([1, 0])).toEqual(
       createTrainableExecutor(redeveloped).forward([1, 0])
     )
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      fullRedevelopmentCount: 1,
+      expressionFlipCount: expect.any(Number),
+    })
+    const metrics = executor.getDevelopmentMetrics()
+    expect(metrics.expressionFlipCount ?? 0).toBeGreaterThan(0)
+    expect(metrics.redevelopedTopologyHash).not.toBe(metrics.fixedTopologyHash)
   })
 })
