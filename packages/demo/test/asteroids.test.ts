@@ -95,6 +95,9 @@ describe('Asteroids ALE environment', () => {
     expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)
     expect(result.inputEncoding).toBe('ram-egocentric-v1')
     expect(result.ppoLearningBudget?.epochsPerBatch).toBe(4)
+    expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
+    expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
+    expect(result.learningWork.fullRedevelopments).toBe(1)
   }, 30_000)
 })
 

@@ -13,6 +13,7 @@ import {
   type StaticExecutor,
 } from '@neat-evolution/executor'
 import {
+  createFrozenStepAgent,
   createVanillaStepAgent,
   type StepAgent,
   type StepAgentFactory,
@@ -128,11 +129,8 @@ export class AsteroidsEnvironment
     const options = (this.runtimeOptions?.agentOptions ??
       {}) as StepAgentFactoryOptions
     const agent = factory(executor, options, context)
-    const adaptation = this.runEpisodes(
-      module,
-      agent,
-      this.createPhaseRNG(context, 'adaptation')
-    )
+    const adaptationRng = this.createPhaseRNG(context, 'adaptation')
+    const adaptation = this.runEpisodes(module, agent, adaptationRng)
 
     let scored = adaptation
     if (this.options.scoreAfterLearning) {
@@ -147,7 +145,7 @@ export class AsteroidsEnvironment
         onlineAdaptationScore: this.toFitness(adaptation.meanReturn),
         finalizeAdaptation: () => agent.finalize(),
         scoreCandidate: (candidateExecutor) => {
-          const frozenAgent = createVanillaStepAgent(candidateExecutor)
+          const frozenAgent = createFrozenStepAgent(agent, candidateExecutor)
           const result = this.runEpisodes(
             module,
             frozenAgent,
@@ -188,7 +186,13 @@ export class AsteroidsEnvironment
         'asteroids.adaptationMeanRawReturn',
         adaptation.meanReturn
       )
+      context?.recordTelemetry?.(
+        executor,
+        'asteroids.adaptationSeedPack',
+        adaptation.seedPack
+      )
     }
+    context?.recordTelemetry?.(executor, 'asteroids.seedPack', scored.seedPack)
     return this.toFitness(scored.meanReturn)
   }
 
@@ -197,7 +201,8 @@ export class AsteroidsEnvironment
     agent: StepAgent,
     rng: RNG
   ): AsteroidsEpisodeBatch {
-    const ale = this.createALE(module, rng)
+    const aleSeed = rng.derive('ale').genIntRange(0, 0x7fffffff)
+    const ale = this.createALE(module, aleSeed)
     const actions = ale.getMinimalActionSet()
     if (actions.length !== ASTEROIDS_ACTION_COUNT) {
       disposeALE(ale)
@@ -210,6 +215,7 @@ export class AsteroidsEnvironment
     let totalSteps = 0
     let totalRewardEvents = 0
     let totalActiveAsteroids = 0
+    const episodeSeeds: string[] = []
     try {
       for (
         let episodeIndex = 0;
@@ -217,7 +223,8 @@ export class AsteroidsEnvironment
         episodeIndex++
       ) {
         ale.resetGame()
-        const episodeRNG = rng.deriveInt(episodeIndex)
+        const episodeRNG = rng.derive('episodes').deriveInt(episodeIndex)
+        episodeSeeds.push(episodeRNG.toSeed())
         const noopCount =
           this.options.maxNoops === 0
             ? 0
@@ -297,12 +304,13 @@ export class AsteroidsEnvironment
       meanRewardEvents: totalRewardEvents / this.options.episodes,
       meanActiveAsteroids:
         totalSteps === 0 ? 0 : totalActiveAsteroids / totalSteps,
+      seedPack: { aleSeed, episodeSeeds },
     }
   }
 
-  private createALE(module: ALEModule, rng: RNG): ALEInterface {
+  private createALE(module: ALEModule, randomSeed: number): ALEInterface {
     const ale = new module.ALEInterface()
-    ale.setInt('random_seed', rng.genIntRange(0, 0x7fffffff))
+    ale.setInt('random_seed', randomSeed)
     ale.setInt('frame_skip', this.options.frameSkip)
     ale.setFloat('repeat_action_probability', 0.25)
     ale.setBool('color_averaging', true)
@@ -330,6 +338,10 @@ interface AsteroidsEpisodeBatch {
   meanDecisionSteps: number
   meanRewardEvents: number
   meanActiveAsteroids: number
+  seedPack: {
+    aleSeed: number
+    episodeSeeds: string[]
+  }
 }
 
 function argmax(values: Float64Array, count: number): number {

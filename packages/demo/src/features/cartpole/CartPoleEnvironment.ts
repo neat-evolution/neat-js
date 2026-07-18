@@ -12,6 +12,7 @@ import {
   type StaticExecutor,
 } from '@neat-evolution/executor'
 import {
+  createFrozenStepAgent,
   createVanillaStepAgent,
   type StepAgent,
   type StepAgentFactory,
@@ -156,7 +157,7 @@ export class CartPoleEnvironment
         onlineAdaptationScore: this.toFitness(adaptation),
         finalizeAdaptation: () => agent.finalize(),
         scoreCandidate: (candidateExecutor) => {
-          const frozenAgent = createVanillaStepAgent(candidateExecutor)
+          const frozenAgent = createFrozenStepAgent(agent, candidateExecutor)
           const result = this.runEpisodes(frozenAgent, context, 'score', false)
           frozenAgent.finalize()
           return { score: this.toFitness(result), result }
@@ -179,6 +180,11 @@ export class CartPoleEnvironment
           'cartpole.adaptationMeanReturn',
           adaptation.meanReturn
         )
+        context.recordTelemetry?.(
+          executor,
+          'cartpole.adaptationSeedPack',
+          adaptation.episodeSeeds
+        )
       }
       context.recordTelemetry?.(
         executor,
@@ -194,6 +200,11 @@ export class CartPoleEnvironment
         executor,
         'cartpole.terminationRate',
         scored.terminationRate
+      )
+      context.recordTelemetry?.(
+        executor,
+        'cartpole.seedPack',
+        scored.episodeSeeds
       )
     }
     return this.toFitness(scored)
@@ -215,6 +226,7 @@ export class CartPoleEnvironment
     const simulator = new CartPole(this.options.maxEpisodeSteps)
     let totalReturn = 0
     let terminationCount = 0
+    const episodeSeeds: string[] = []
 
     for (
       let episodeIndex = 0;
@@ -222,6 +234,7 @@ export class CartPoleEnvironment
       episodeIndex++
     ) {
       const startRng = this.createStartRNG(context, phase, episodeIndex)
+      episodeSeeds.push(startRng.toSeed())
       let observation = simulator.reset(startRng, this.options.startProfile)
       let episodeReturn = 0
       agent.startEpisode({
@@ -280,6 +293,7 @@ export class CartPoleEnvironment
       episodeReturns,
       meanReturn: totalReturn / this.options.episodes,
       terminationRate: terminationCount / this.options.episodes,
+      episodeSeeds,
     }
   }
 
@@ -305,6 +319,7 @@ interface CartPoleEpisodeBatch {
   episodeReturns: Float64Array
   meanReturn: number
   terminationRate: number
+  episodeSeeds: string[]
 }
 
 function releaseOutput(output: Float64Array): void {

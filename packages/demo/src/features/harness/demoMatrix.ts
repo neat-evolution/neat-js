@@ -70,7 +70,7 @@ export function parseDemoMatrixArgs(
     algorithms,
     modes: [],
     seed: `demo:${task}`,
-    strict: false,
+    strict: true,
     fixedWork: false,
   }
 
@@ -81,6 +81,8 @@ export function parseDemoMatrixArgs(
       args.full = true
     } else if (arg === '--strict') {
       args.strict = true
+    } else if (arg === '--allow-failures') {
+      args.strict = false
     } else if (arg === '--fixed-work') {
       args.fixedWork = true
     } else if (arg === '--vanilla') {
@@ -314,5 +316,8 @@ export function printDemoHelp(task: DemoTask): void {
       '  --epochs N --batch-transitions N --minibatch-size N --rollout-length N'
     )
   }
-  console.log('  --seed VALUE --threads N --tasks N --strict')
+  console.log('  --seed VALUE --threads N --tasks N')
+  console.log(
+    '  --allow-failures                report failures without a nonzero exit'
+  )
 }

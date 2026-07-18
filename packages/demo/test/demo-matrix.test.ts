@@ -10,6 +10,14 @@ describe('demo matrix CLI', () => {
     expect(args.algorithms).toEqual(['NEAT', 'HyperNEAT'])
     expect(args.modes).toEqual(DEMO_TASK_MODES.iris)
     expect(args.full).toBe(false)
+    expect(args.strict).toBe(true)
+  })
+
+  test('requires an explicit option to allow supported-case failures', () => {
+    expect(parseDemoMatrixArgs('asteroids', []).strict).toBe(true)
+    expect(parseDemoMatrixArgs('asteroids', ['--allow-failures']).strict).toBe(
+      false
+    )
   })
 
   test('accepts ergonomic comma-separated methods and inheritance filters', () => {

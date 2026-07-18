@@ -60,8 +60,9 @@ for (const result of results) {
     result.firstTargetGeneration == null
       ? 'not-solved'
       : `solved-gen=${result.firstTargetGeneration}`
+  const work = result.learningWork
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} ${solved} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
 }
 

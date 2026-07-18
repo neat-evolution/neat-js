@@ -17,6 +17,10 @@ import { createDemoAlgorithmConfig, type Methods } from '../../demo.js'
 import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
+  type LearningWorkSummary,
+  summarizeLearningWork,
+} from '../harness/summarizeLearningWork.js'
+import {
   createIrisBackpropAlgorithmOptions,
   createIrisBackpropLearner,
 } from '../iris-backprop/irisBackpropDemo.js'
@@ -46,6 +50,7 @@ export interface IrisOracleCompletedResult
   inheritedTestFitness: number
   populationSize: number
   initialMutations: number
+  learningWork: LearningWorkSummary
 }
 
 export interface IrisOracleFailedResult {
@@ -123,6 +128,7 @@ export async function runIrisOracleCase(
       : {}),
     rng: createRNG(`${seed}:evolution:${options.algorithm}`),
   })
+  let learningWork: LearningWorkSummary | undefined
 
   const experiment = await runIndependentEvolutionExperiment<
     AlgorithmContext,
@@ -136,11 +142,18 @@ export async function runIrisOracleCase(
       : { stopOnTarget: options.stopOnTarget }),
     label: 'Iris',
     evaluateChampion: ({ champion, session: activeSession }) => {
+      learningWork = summarizeLearningWork(
+        activeSession.currentPopulation?.evaluator,
+        champion.genome
+      )
       const executor = activeSession.organismToExecutor(champion)
       const predictions = executor.forwardBatch(dataset.testInputs)
       return environment.computeFitness(dataset.testTargets, predictions)
     },
   })
+  if (learningWork == null) {
+    throw new Error('Iris experiment did not summarize champion work')
+  }
 
   return {
     algorithm: options.algorithm,
@@ -150,6 +163,7 @@ export async function runIrisOracleCase(
     inheritedTestFitness: experiment.heldOut,
     populationSize,
     initialMutations,
+    learningWork,
   }
 }
 

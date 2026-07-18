@@ -17,6 +17,10 @@ import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOp
 import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
+  type LearningWorkSummary,
+  summarizeLearningWork,
+} from '../harness/summarizeLearningWork.js'
+import {
   ASTEROIDS_ACTION_COUNT,
   AsteroidsEnvironment,
   type AsteroidsFactoryOptions,
@@ -69,6 +73,7 @@ export interface AsteroidsOracleCompletedResult
   testEpisodes: number
   maxEpisodeSteps: number
   ppoLearningBudget?: AsteroidsPPOLearningBudget
+  learningWork: LearningWorkSummary
 }
 
 export interface AsteroidsOracleFailedResult {
@@ -116,6 +121,7 @@ export async function runAsteroidsOracleCase(
     scoreAfterLearning: ppo,
   }
   const environment = new AsteroidsEnvironment(environmentOptions)
+  let learningWork: LearningWorkSummary | undefined
   const session = new EvolutionSession({
     algorithm: createPolicyAlgorithmOptions({
       algorithm: options.algorithm,
@@ -168,6 +174,10 @@ export async function runAsteroidsOracleCase(
       : { stopOnTarget: options.stopOnTarget }),
     label: 'Asteroids',
     evaluateChampion: async ({ champion, session: activeSession }) => {
+      learningWork = summarizeLearningWork(
+        activeSession.currentPopulation?.evaluator,
+        champion.genome
+      )
       const inheritedEnvironment = new AsteroidsEnvironment({
         ...environmentOptions,
         episodes: testEpisodes,
@@ -180,6 +190,9 @@ export async function runAsteroidsOracleCase(
       )
     },
   })
+  if (learningWork == null) {
+    throw new Error('Asteroids experiment did not summarize champion work')
+  }
 
   return {
     algorithm: options.algorithm,
@@ -197,6 +210,7 @@ export async function runAsteroidsOracleCase(
     trainingEpisodes: episodes,
     testEpisodes,
     maxEpisodeSteps,
+    learningWork,
     ...(ppo
       ? {
           ppoLearningBudget: resolvePPOLearningBudget(

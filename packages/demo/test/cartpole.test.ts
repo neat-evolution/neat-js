@@ -230,6 +230,7 @@ describe('CartPole-v1 oracle environment', () => {
       forwardBatch: () => [],
       backward() {},
       getParameterActions: () => [],
+      getOwnedParameters: () => [],
       getWeightGradients: () => new Float64Array(0),
       getOwnedGradients: () => [],
       applyOwnedGradients() {},
