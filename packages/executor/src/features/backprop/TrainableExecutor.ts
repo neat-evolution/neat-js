@@ -5,6 +5,25 @@ import type {
 } from '@neat-evolution/core'
 import type { StaticExecutor } from '../../Executor.js'
 
+export interface RedevelopedExecutorCandidate {
+  id: string
+  executor: StaticExecutor
+  update: GenomeUpdate
+}
+
+export interface DevelopmentEpochMetrics {
+  numericRefreshCount: number
+  fullRedevelopmentCount: number
+  zeroGradientUpdateCount: number
+  zeroDisplacementUpdateCount: number
+  numericRefreshTimeMs?: number
+  fullRedevelopmentTimeMs?: number
+  fixedNodeCount?: number
+  fixedActionCount?: number
+  redevelopedNodeCount?: number
+  redevelopedActionCount?: number
+}
+
 export interface TrainableExecutor extends StaticExecutor {
   forward(inputs: number[] | Float64Array): Float64Array
   backward(outputErrors: Float64Array, learningRate: number): void
@@ -24,6 +43,9 @@ export interface TrainableExecutor extends StaticExecutor {
   /** Versioned inheritable update for a genome-backed direct phenotype. */
   getGenomeUpdate?(): GenomeUpdate
   createSnapshot(): StaticExecutor
+  /** Freeze the learned direct model or fully redevelop an indirect model. */
+  createRedevelopedCandidate(): RedevelopedExecutorCandidate
+  getDevelopmentMetrics(): DevelopmentEpochMetrics
   /** Internal transaction support for generator-owned executors. */
   createParameterSnapshot?(): TrainableParameterSnapshot
   /** Internal transaction support for generator-owned executors. */

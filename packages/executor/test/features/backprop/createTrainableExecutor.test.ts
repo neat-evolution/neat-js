@@ -897,6 +897,10 @@ describe('createTrainableExecutor', () => {
             ]
           },
           createGenomeUpdate: createEmptyGenomeUpdate,
+          createRedevelopedPhenotype: () => ({
+            phenotype,
+            update: createEmptyGenomeUpdate(),
+          }),
         },
       }
 
@@ -951,6 +955,10 @@ describe('createTrainableExecutor', () => {
             ]
           },
           createGenomeUpdate: createEmptyGenomeUpdate,
+          createRedevelopedPhenotype: () => ({
+            phenotype,
+            update: createEmptyGenomeUpdate(),
+          }),
         },
       }
 

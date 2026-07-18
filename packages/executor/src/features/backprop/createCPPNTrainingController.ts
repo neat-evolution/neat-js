@@ -1,4 +1,5 @@
 import {
+  type IndirectDevelopmentMetrics,
   type LinkCoord,
   type NodeCoord,
   type OwnedGradient,
@@ -18,6 +19,7 @@ export interface CPPNTrainingController {
   ): PhenotypeAction[]
   getParameterActions(): PhenotypeAction[]
   getSubstrateActions(): PhenotypeAction[]
+  getDevelopmentMetrics(): IndirectDevelopmentMetrics
 }
 
 export type ValidateCPPNTrainingProposal = (
@@ -109,6 +111,10 @@ export const createCPPNTrainingController = (
   let proposalActions = substrateActions.map(
     (action) => [...action] as PhenotypeAction
   )
+  let numericRefreshCount = 0
+  let zeroGradientUpdateCount = 0
+  let zeroDisplacementUpdateCount = 0
+  let numericRefreshTimeMs = 0
 
   const reduceGradients = (
     substrateGradients: Float64Array
@@ -168,6 +174,7 @@ export const createCPPNTrainingController = (
     learningRate: number
   ): PhenotypeAction[] => {
     if (!gradients.some(({ value }) => value !== 0)) {
+      zeroGradientUpdateCount++
       executor.applyOwnedGradients(gradients, 0)
       return currentSubstrateActions
     }
@@ -180,6 +187,7 @@ export const createCPPNTrainingController = (
       )
     }
     const snapshot = createParameterSnapshot()
+    const refreshStartedAt = performance.now()
 
     const maxBacktracks = topologyBacktracking?.maxBacktracks ?? 0
     const backtrackingFactor = topologyBacktracking?.factor ?? 1
@@ -243,6 +251,12 @@ export const createCPPNTrainingController = (
           }
         }
         validateProposal?.(executor.getParameterActions(), synchronized)
+        numericRefreshCount++
+        numericRefreshTimeMs += performance.now() - refreshStartedAt
+        const applied = executor.createParameterSnapshot?.()
+        if (applied != null && snapshotsEqual(snapshot, applied)) {
+          zeroDisplacementUpdateCount++
+        }
         proposalActions = currentSubstrateActions
         currentSubstrateActions = synchronized
         return synchronized
@@ -257,6 +271,7 @@ export const createCPPNTrainingController = (
           // the phenotype topology. The constrained continuous update is then
           // the identity; evolution remains responsible for structural moves.
           restoreParameterSnapshot(snapshot)
+          zeroDisplacementUpdateCount++
           return currentSubstrateActions
         }
         restoreParameterSnapshot(snapshot)
@@ -273,5 +288,30 @@ export const createCPPNTrainingController = (
     applyOwnedGradients,
     getParameterActions: executor.getParameterActions,
     getSubstrateActions: () => currentSubstrateActions,
+    getDevelopmentMetrics: () => ({
+      numericRefreshCount,
+      zeroGradientUpdateCount,
+      zeroDisplacementUpdateCount,
+      numericRefreshTimeMs,
+    }),
   }
+}
+
+function snapshotsEqual(
+  left: { weights: Float64Array; biases: Float64Array },
+  right: { weights: Float64Array; biases: Float64Array }
+): boolean {
+  if (
+    left.weights.length !== right.weights.length ||
+    left.biases.length !== right.biases.length
+  ) {
+    return false
+  }
+  for (let index = 0; index < left.weights.length; index++) {
+    if (left.weights[index] !== right.weights[index]) return false
+  }
+  for (let index = 0; index < left.biases.length; index++) {
+    if (left.biases[index] !== right.biases[index]) return false
+  }
+  return true
 }

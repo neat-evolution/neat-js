@@ -1,6 +1,7 @@
 import {
   Activation,
   createDirectGenomeUpdate,
+  genomeUpdateIdentity,
   normalizeOwnedGradients,
   type OwnedGradient,
   ownedGradientsFromActions,
@@ -10,6 +11,7 @@ import {
   type PhenotypeAction,
   PhenotypeActionType,
 } from '@neat-evolution/core'
+import { createExecutor } from '../../createExecutor.js'
 import type {
   BatchInputs,
   BatchOutputs,
@@ -53,6 +55,12 @@ export function createTrainableExecutor(
     phenotype.parameterOwnership.kind === 'indirect'
       ? phenotype.parameterOwnership.adapter
       : undefined
+  let redevelopedCandidate:
+    | ReturnType<TrainableExecutor['createRedevelopedCandidate']>
+    | undefined
+  let fullRedevelopmentTimeMs = 0
+  let redevelopedNodeCount: number | undefined
+  let redevelopedActionCount: number | undefined
 
   const nodeCount = phenotype.length
   const outputsCount = phenotype.outputs.length
@@ -494,10 +502,17 @@ export function createTrainableExecutor(
     return reducedIndirectGradients
   }
 
+  const assertLearningOpen = (): void => {
+    if (redevelopedCandidate != null) {
+      throw new Error('Cannot update an executor after candidate redevelopment')
+    }
+  }
+
   const applyOwnedGradients = (
     gradients: readonly OwnedGradient[],
     learningRate: number
   ): void => {
+    assertLearningOpen()
     if (!Number.isFinite(learningRate)) {
       throw new Error('Learning rate must be finite')
     }
@@ -515,6 +530,7 @@ export function createTrainableExecutor(
 
   /** Apply accumulated gradients to weights/biases and zero the accumulator. */
   const applyGradients = (learningRate: number): void => {
+    assertLearningOpen()
     if (!Number.isFinite(learningRate)) {
       throw new Error('Learning rate must be finite')
     }
@@ -559,6 +575,7 @@ export function createTrainableExecutor(
    * substrate parameters through their ownership adapter.
    */
   const backward = (outputErrors: Float64Array, learningRate: number): void => {
+    assertLearningOpen()
     if (!Number.isFinite(learningRate)) {
       throw new Error('Learning rate must be finite')
     }
@@ -635,7 +652,8 @@ export function createTrainableExecutor(
   const updateSource = directOwnership?.updateSource
   const getGenomeUpdate =
     indirectAdapter != null
-      ? indirectAdapter.createGenomeUpdate
+      ? () =>
+          redevelopedCandidate?.update ?? indirectAdapter.createGenomeUpdate()
       : updateSource != null && directOwnership != null
         ? () =>
             createDirectGenomeUpdate(
@@ -661,6 +679,49 @@ export function createTrainableExecutor(
       Float64Array.from(actionWeights),
       Float64Array.from(actionBiases)
     )
+
+  const createRedevelopedCandidate = () => {
+    if (redevelopedCandidate != null) return redevelopedCandidate
+    const redevelopmentStartedAt = performance.now()
+    const developed =
+      indirectAdapter == null
+        ? undefined
+        : indirectAdapter.createRedevelopedPhenotype()
+    const update = developed?.update ?? getGenomeUpdate?.()
+    if (update == null) {
+      throw new Error(
+        'Candidate redevelopment requires a genome-backed trainable executor'
+      )
+    }
+    redevelopedNodeCount = developed?.phenotype.length ?? nodeCount
+    redevelopedActionCount = developed?.phenotype.actions.length ?? actionCount
+    const candidateExecutor =
+      developed == null ? createSnapshot() : createExecutor(developed.phenotype)
+    fullRedevelopmentTimeMs = performance.now() - redevelopmentStartedAt
+    redevelopedCandidate = {
+      id: genomeUpdateIdentity(update),
+      executor: candidateExecutor,
+      update,
+    }
+    return redevelopedCandidate
+  }
+
+  const getDevelopmentMetrics = () => {
+    const indirect = indirectAdapter?.getDevelopmentMetrics?.()
+    return {
+      numericRefreshCount: indirect?.numericRefreshCount ?? 0,
+      fullRedevelopmentCount:
+        indirectAdapter != null && redevelopedCandidate != null ? 1 : 0,
+      zeroGradientUpdateCount: indirect?.zeroGradientUpdateCount ?? 0,
+      zeroDisplacementUpdateCount: indirect?.zeroDisplacementUpdateCount ?? 0,
+      numericRefreshTimeMs: indirect?.numericRefreshTimeMs ?? 0,
+      fullRedevelopmentTimeMs,
+      fixedNodeCount: nodeCount,
+      fixedActionCount: actionCount,
+      ...(redevelopedNodeCount == null ? {} : { redevelopedNodeCount }),
+      ...(redevelopedActionCount == null ? {} : { redevelopedActionCount }),
+    }
+  }
 
   const createParameterSnapshot = (): TrainableParameterSnapshot => ({
     weights: Float64Array.from(actionWeights),
@@ -696,6 +757,8 @@ export function createTrainableExecutor(
     applyOwnedGradients,
     ...(getGenomeUpdate == null ? {} : { getGenomeUpdate }),
     createSnapshot,
+    createRedevelopedCandidate,
+    getDevelopmentMetrics,
     createParameterSnapshot,
     restoreParameterSnapshot,
   }

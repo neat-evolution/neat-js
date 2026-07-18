@@ -29,6 +29,8 @@ export function isTrainableExecutor(
     'getOwnedGradients' in executor &&
     'applyOwnedGradients' in executor &&
     'accumulateBackward' in executor &&
-    'applyGradients' in executor
+    'applyGradients' in executor &&
+    'createRedevelopedCandidate' in executor &&
+    'getDevelopmentMetrics' in executor
   )
 }
