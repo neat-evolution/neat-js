@@ -1,3 +1,4 @@
+import { createGenomeUpdate } from '@neat-evolution/core'
 import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import type { StepAgent } from '@neat-evolution/rl-core'
@@ -184,6 +185,25 @@ describe('CartPole-v1 oracle environment', () => {
     const telemetry = new Map<string, unknown>()
     const startDerivations: string[] = []
     const zeroRng = createZeroRNG()
+    const candidateUpdate = createGenomeUpdate({
+      algorithm: 'cartpole-test',
+      sourceRevision: 0,
+      structuralSignature: 'cartpole-test',
+      parameters: [],
+    })
+    const phaseScores: Array<{
+      onlineAdaptationScore: number
+      redevelopedFinalScore: number
+    }> = []
+    const frozenExecutor: StaticExecutor = {
+      forward(observation) {
+        const action = cartPoleTeacherAction(Float64Array.from(observation))
+        return action === 0
+          ? new Float64Array([1, 0])
+          : new Float64Array([0, 1])
+      },
+      forwardBatch: () => [],
+    }
     const context: PartialEvaluationContext = {
       rng: {
         ...zeroRng,
@@ -195,15 +215,14 @@ describe('CartPole-v1 oracle environment', () => {
       recordTelemetry: (_executor, metric, value) => {
         telemetry.set(metric, value)
       },
-    }
-    const frozenExecutor: StaticExecutor = {
-      forward(observation) {
-        const action = cartPoleTeacherAction(Float64Array.from(observation))
-        return action === 0
-          ? new Float64Array([1, 0])
-          : new Float64Array([0, 1])
+      createRedevelopedCandidate: () => ({
+        id: 'cartpole-candidate',
+        executor: frozenExecutor,
+        update: candidateUpdate,
+      }),
+      recordLearningPhaseScores: (_executor, scores) => {
+        phaseScores.push(scores)
       },
-      forwardBatch: () => [],
     }
     const trainableExecutor = {
       forward: () => new Float64Array([1, 0]),
@@ -217,6 +236,17 @@ describe('CartPole-v1 oracle environment', () => {
       applyGradients() {},
       zeroGradients() {},
       createSnapshot: () => frozenExecutor,
+      createRedevelopedCandidate: () => ({
+        id: 'cartpole-candidate',
+        executor: frozenExecutor,
+        update: candidateUpdate,
+      }),
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount: 0,
+        fullRedevelopmentCount: 0,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      }),
     } as StaticExecutor
     const adaptingAgent: StepAgent = {
       act: () => new Float64Array([1, 0]),
@@ -232,6 +262,12 @@ describe('CartPole-v1 oracle environment', () => {
     expect(telemetry.get('cartpole.adaptationMeanReturn')).toBeLessThan(32)
     expect(telemetry.get('cartpole.meanReturn')).toBe(32)
     expect(telemetry.get('cartpole.episodeReturns')).toEqual([32, 32, 32])
+    expect(phaseScores).toEqual([
+      {
+        onlineAdaptationScore: telemetry.get('cartpole.adaptationMeanReturn'),
+        redevelopedFinalScore: 32,
+      },
+    ])
     expect(startDerivations).toEqual([
       'cartpole-start:0',
       'cartpole-start:1',

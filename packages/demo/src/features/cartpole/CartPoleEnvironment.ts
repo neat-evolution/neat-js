@@ -6,6 +6,7 @@ import type {
   EnvironmentRuntimeOptions,
   PartialEvaluationContext,
 } from '@neat-evolution/evaluation-runtime'
+import { finalizeLearningEvaluation } from '@neat-evolution/evaluation-runtime'
 import {
   isTrainableExecutor,
   type StaticExecutor,
@@ -39,9 +40,10 @@ export interface CartPoleFactoryOptions {
   startSource?: 'fixed' | 'evaluation'
   normalizeFitness?: boolean
   /**
-   * Adapt with the configured learner, then score its frozen final policy on a
-   * separate shared start minibatch. Required when fitness must describe the
-   * phenotype selected or written back rather than its learning trajectory.
+   * Adapt with the configured learner, redevelop indirect encodings, then
+   * score the frozen candidate on a separate shared start minibatch. Required
+   * when fitness must describe the phenotype selected or written back rather
+   * than its learning trajectory.
    */
   scoreAfterLearning?: boolean
 }
@@ -140,7 +142,6 @@ export class CartPoleEnvironment
     executor?: StaticExecutor
   ): number {
     const adaptation = this.runEpisodes(agent, context, 'adaptation', true)
-    agent.finalize()
 
     let scored = adaptation
     if (this.options.scoreAfterLearning) {
@@ -149,9 +150,21 @@ export class CartPoleEnvironment
           'CartPole post-learning scoring requires a trainable executor'
         )
       }
-      const frozenAgent = createVanillaStepAgent(executor.createSnapshot())
-      scored = this.runEpisodes(frozenAgent, context, 'score', false)
-      frozenAgent.finalize()
+      const finalization = finalizeLearningEvaluation({
+        executor,
+        context,
+        onlineAdaptationScore: this.toFitness(adaptation),
+        finalizeAdaptation: () => agent.finalize(),
+        scoreCandidate: (candidateExecutor) => {
+          const frozenAgent = createVanillaStepAgent(candidateExecutor)
+          const result = this.runEpisodes(frozenAgent, context, 'score', false)
+          frozenAgent.finalize()
+          return { score: this.toFitness(result), result }
+        },
+      })
+      scored = finalization.result
+    } else {
+      agent.finalize()
     }
 
     if (context != null && executor != null) {
@@ -183,9 +196,13 @@ export class CartPoleEnvironment
         scored.terminationRate
       )
     }
+    return this.toFitness(scored)
+  }
+
+  private toFitness(batch: CartPoleEpisodeBatch): number {
     return this.options.normalizeFitness
-      ? scored.meanReturn / this.options.maxEpisodeSteps
-      : scored.meanReturn
+      ? batch.meanReturn / this.options.maxEpisodeSteps
+      : batch.meanReturn
   }
 
   private runEpisodes(

@@ -174,7 +174,7 @@ function printResult(result: CartPoleOracleResult): void {
     console.log(
       result.mode === 'vanilla'
         ? `  selection=${result.trainingEpisodes} fresh shared starts/generation; test=${result.testEpisodes} fixed unseen starts`
-        : `  adaptation=${result.trainingEpisodes} fresh shared starts + frozen score=${result.trainingEpisodes} separate shared starts/generation; test=${result.testEpisodes} fixed unseen starts`
+        : `  adaptation=${result.trainingEpisodes} fresh shared starts + redeveloped frozen score=${result.trainingEpisodes} separate shared starts/generation; test=${result.testEpisodes} fixed unseen starts`
     )
     let bestObjective = -Infinity
     for (let i = 0; i < result.generations.length; i++) {
@@ -259,7 +259,7 @@ console.log(
   '  generation 0 is the primed population; later generations follow selection/reproduction'
 )
 console.log(
-  '  learner fitness scores the frozen post-adaptation policy; final inherited testing runs once'
+  '  learner fitness scores the redeveloped post-adaptation policy; final inherited testing runs once'
 )
 console.log(
   '  stability fitness adds centered, low-velocity feedback; v1 remains an unmodified test score'
