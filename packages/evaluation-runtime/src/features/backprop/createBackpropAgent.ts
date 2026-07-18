@@ -51,7 +51,7 @@ function isBackpropTrainerFactoryOptions(
  * Creates a Trainer that runs a forward/backward loop on a trainable
  * executor. One optimizer persists for this evaluation lifetime and is not
  * inherited into the genome. Schedules Lamarckian parameter writeback via
- * context.
+ * context only when training changed owned parameter content.
  */
 export const createAgent: TrainerFactory = (
   executor: StaticExecutor,
@@ -98,10 +98,6 @@ export const createAgent: TrainerFactory = (
     }
     pendingSamples = 0
     pendingLoss = 0
-  }
-
-  if (inheritance === 'lamarckian' && context != null) {
-    context.scheduleWriteback?.(executor)
   }
 
   const trainer: Trainer = {
@@ -159,6 +155,13 @@ export const createAgent: TrainerFactory = (
       }
       const tailMetrics = optimizer.flush(executor)
       if (tailMetrics != null) recordUpdate(tailMetrics)
+      if (
+        inheritance === 'lamarckian' &&
+        context != null &&
+        (executor.hasParameterChanges?.() ?? true)
+      ) {
+        context.scheduleWriteback?.(executor)
+      }
       context?.recordTelemetry?.(executor, 'learner-updates', [
         ...learnerUpdates,
       ])

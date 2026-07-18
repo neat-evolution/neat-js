@@ -29,6 +29,7 @@ describe('backprop learner entrypoint', () => {
       getOwnedGradients: (): OwnedGradient[] => [
         { ownerId, parameterId, value: accumulatedGradient },
       ],
+      hasParameterChanges: () => true,
       applyOwnedGradients: (gradients, scale) => {
         applied.push((gradients[0]?.value ?? 0) * scale)
       },
@@ -54,6 +55,7 @@ describe('backprop learner entrypoint', () => {
     }
     const record = vi.fn()
     const telemetry = vi.fn()
+    const scheduleWriteback = vi.fn()
     const trainer = createAgent(
       executor,
       {
@@ -75,6 +77,7 @@ describe('backprop learner entrypoint', () => {
           toJSON: () => ({ wantedMetrics: ['learner-update'] }),
         },
         recordTelemetry: telemetry,
+        scheduleWriteback,
       }
     )
 
@@ -103,6 +106,7 @@ describe('backprop learner entrypoint', () => {
       'learner-updates',
       expect.any(Array)
     )
+    expect(scheduleWriteback).toHaveBeenCalledOnce()
   })
 
   test('uses one mean-reduced optimizer update for a full batch', () => {
@@ -126,6 +130,7 @@ describe('backprop learner entrypoint', () => {
         ownedGradientReads++
         return [{ ownerId, parameterId, value: accumulatedGradient }]
       },
+      hasParameterChanges: () => false,
       applyOwnedGradients: (gradients, scale) => {
         applied.push((gradients[0]?.value ?? 0) * scale)
       },
@@ -147,10 +152,15 @@ describe('backprop learner entrypoint', () => {
         accumulatedGradient = 0
       },
     }
-    const trainer = createAgent(executor, {
-      optimizer: { kind: 'sgd', learningRate: 0.1, reduction: 'mean' },
-      epochs: 1,
-    })
+    const scheduleWriteback = vi.fn()
+    const trainer = createAgent(
+      executor,
+      {
+        optimizer: { kind: 'sgd', learningRate: 0.1, reduction: 'mean' },
+        epochs: 1,
+      },
+      { rng: createRNG('no-op-writeback'), scheduleWriteback }
+    )
 
     trainer.train({
       inputs: [[1], [2]],
@@ -161,6 +171,7 @@ describe('backprop learner entrypoint', () => {
 
     expect(applied).toEqual([expect.closeTo(-0.4, 12)])
     expect(ownedGradientReads).toBe(1)
+    expect(scheduleWriteback).not.toHaveBeenCalled()
   })
 
   test('applies one update per batch and uses the actual tail size', () => {
