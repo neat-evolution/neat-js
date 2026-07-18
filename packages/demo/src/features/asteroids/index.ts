@@ -1,6 +1,8 @@
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
 import {
   ASTEROIDS_ACHIEVEMENT_SCORE,
+  ASTEROIDS_FITNESS_NORMALIZER_SCORE,
+  ASTEROIDS_LEARNING_REWARD_SCALE,
   ASTEROIDS_STANDARD_MAX_DECISION_STEPS,
 } from './AsteroidsEnvironment.js'
 import {
@@ -45,7 +47,7 @@ console.log(
   `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
 )
 console.log(
-  `  observation=${ASTEROIDS_INPUT_ENCODING} (${ASTEROIDS_SCENE_INPUT_COUNT} features); 14-way categorical action; fitness=clamp(mean native score/${ASTEROIDS_ACHIEVEMENT_SCORE}, 0, 1)`
+  `  observation=${ASTEROIDS_INPUT_ENCODING} (${ASTEROIDS_SCENE_INPUT_COUNT} features); 14-way categorical action; fitness=clamp(mean native score/${ASTEROIDS_FITNESS_NORMALIZER_SCORE}, 0, 1); achievement=${ASTEROIDS_ACHIEVEMENT_SCORE}`
 )
 console.log(
   '  every genome shares the same ordered, independently seeded games; each generation gets a fresh game pack'
@@ -55,7 +57,7 @@ console.log(
 )
 if (args.modes.some((mode) => mode.startsWith('ppo-'))) {
   console.log(
-    '  PPO retains zero-reward transitions; --epochs repeats each rollout batch inside one organism lifetime'
+    `  PPO reward=native score delta/${ASTEROIDS_LEARNING_REWARD_SCALE}; zero-reward transitions retained; --epochs repeats each rollout batch inside one organism lifetime`
   )
 }
 

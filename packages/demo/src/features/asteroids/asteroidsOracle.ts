@@ -104,7 +104,9 @@ export type AsteroidsOracleResult =
   | AsteroidsOracleCompletedResult
   | AsteroidsOracleFailedResult
 
-const ASTEROIDS_TARGET_FITNESS = 1
+const ASTEROIDS_TARGET_FITNESS = asteroidsReturnToFitness(
+  ASTEROIDS_ACHIEVEMENT_SCORE
+)
 
 export interface AsteroidsPPOLearningBudget {
   epochsPerBatch: number

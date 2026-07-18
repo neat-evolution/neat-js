@@ -5,9 +5,12 @@ import { describe, expect, test } from 'vitest'
 import {
   ASTEROIDS_ACHIEVEMENT_SCORE,
   ASTEROIDS_ACTION_COUNT,
+  ASTEROIDS_FITNESS_NORMALIZER_SCORE,
+  ASTEROIDS_LEARNING_REWARD_SCALE,
   ASTEROIDS_RAM_SIZE,
   ASTEROIDS_SCENE_INPUT_COUNT,
   AsteroidsEnvironment,
+  asteroidsRawRewardToLearningReward,
   asteroidsReturnToFitness,
 } from '../src/features/asteroids/AsteroidsEnvironment.js'
 import {
@@ -72,11 +75,25 @@ describe('Asteroids ALE environment', () => {
     )
   })
 
-  test('uses a linear 10,000-point achievement reference', () => {
+  test('separates linear score normalization from the achievement threshold', () => {
+    expect(ASTEROIDS_FITNESS_NORMALIZER_SCORE).toBe(100_000)
+    expect(ASTEROIDS_ACHIEVEMENT_SCORE).toBe(95_000)
     expect(asteroidsReturnToFitness(0)).toBe(0)
-    expect(asteroidsReturnToFitness(ASTEROIDS_ACHIEVEMENT_SCORE / 2)).toBe(0.5)
-    expect(asteroidsReturnToFitness(ASTEROIDS_ACHIEVEMENT_SCORE)).toBe(1)
-    expect(asteroidsReturnToFitness(ASTEROIDS_ACHIEVEMENT_SCORE * 2)).toBe(1)
+    expect(asteroidsReturnToFitness(1_000)).toBe(0.01)
+    expect(asteroidsReturnToFitness(10_000)).toBe(0.1)
+    expect(asteroidsReturnToFitness(ASTEROIDS_ACHIEVEMENT_SCORE)).toBe(0.95)
+    expect(asteroidsReturnToFitness(ASTEROIDS_FITNESS_NORMALIZER_SCORE)).toBe(1)
+    expect(asteroidsReturnToFitness(200_000)).toBe(1)
+  })
+
+  test('preserves native point ratios in the PPO learning reward', () => {
+    expect(ASTEROIDS_LEARNING_REWARD_SCALE).toBe(100)
+    expect(asteroidsRawRewardToLearningReward(0)).toBe(0)
+    expect(asteroidsRawRewardToLearningReward(20)).toBe(0.2)
+    expect(asteroidsRawRewardToLearningReward(50)).toBe(0.5)
+    expect(asteroidsRawRewardToLearningReward(100)).toBe(1)
+    expect(asteroidsRawRewardToLearningReward(200)).toBe(2)
+    expect(asteroidsRawRewardToLearningReward(1_000)).toBe(10)
   })
 
   test.each([

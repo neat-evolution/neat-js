@@ -31,21 +31,28 @@ import { disposeALE, loadALEModule } from './loadALE.js'
 export const ASTEROIDS_ACTION_COUNT = 14
 export { ASTEROIDS_RAM_SIZE, ASTEROIDS_SCENE_INPUT_COUNT }
 
-/**
- * A deliberately demanding demo achievement reference. Published ALE tables
- * put random Asteroids near 700-1,000 and human play near 47,000, so 10,000 is
- * meaningful without pretending to be the game's maximum score.
- */
-export const ASTEROIDS_ACHIEVEMENT_SCORE = 10_000
+/** Atari 2600 Asteroids rolls its displayed score after this value. */
+export const ASTEROIDS_FITNESS_NORMALIZER_SCORE = 100_000
+/** Stop short of rollover so the observed mean remains unambiguous. */
+export const ASTEROIDS_ACHIEVEMENT_SCORE = 95_000
+/** Preserve native point ratios while keeping PPO value targets manageable. */
+export const ASTEROIDS_LEARNING_REWARD_SCALE = 100
 /** ALE's conventional 108,000-frame evaluation cap at frame skip four. */
 export const ASTEROIDS_STANDARD_MAX_DECISION_STEPS = 27_000
 
 export function asteroidsReturnToFitness(meanReturn: number): number {
-  return Math.min(1, Math.max(0, meanReturn) / ASTEROIDS_ACHIEVEMENT_SCORE)
+  return Math.min(
+    1,
+    Math.max(0, meanReturn) / ASTEROIDS_FITNESS_NORMALIZER_SCORE
+  )
 }
 
 export function asteroidsFitnessToReturn(fitness: number): number {
-  return Math.min(1, Math.max(0, fitness)) * ASTEROIDS_ACHIEVEMENT_SCORE
+  return Math.min(1, Math.max(0, fitness)) * ASTEROIDS_FITNESS_NORMALIZER_SCORE
+}
+
+export function asteroidsRawRewardToLearningReward(rawReward: number): number {
+  return rawReward / ASTEROIDS_LEARNING_REWARD_SCALE
 }
 
 export interface AsteroidsFactoryOptions {
@@ -279,7 +286,7 @@ export class AsteroidsEnvironment
           const truncated =
             ale.gameTruncated() || step + 1 >= this.options.maxEpisodeSteps
           agent.completeStep({
-            reward: Math.sign(rawReward),
+            reward: asteroidsRawRewardToLearningReward(rawReward),
             nextState: nextObservation,
             terminated,
             truncated,
