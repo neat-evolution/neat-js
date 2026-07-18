@@ -4,6 +4,7 @@ import {
   NodeType,
   ownedParameterKey,
   PhenotypeActionType,
+  phenotypeStructuralSignature,
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
@@ -56,7 +57,10 @@ const createBackpropGenome = () => {
   )
 }
 
-const createSynchronizationGenome = (cppnLearningRate = 0.1) => {
+const createSynchronizationGenome = (
+  cppnLearningRate = 0.1,
+  weightThreshold = 0.1
+) => {
   const input0 = toNodeKey(NodeType.Input, 0)
   const weightOutput = toNodeKey(NodeType.Output, 0)
   const biasOutput = toNodeKey(NodeType.Output, 1)
@@ -72,7 +76,7 @@ const createSynchronizationGenome = (cppnLearningRate = 0.1) => {
     hiddenLayers: [],
     hiddenActivation: Activation.Linear,
     outputActivation: Activation.Linear,
-    weightThreshold: 0.1,
+    weightThreshold,
     enableBackprop: true,
     cppnLearningRate,
   }
@@ -282,37 +286,68 @@ describe('HyperNEAT production writeback', () => {
   test('defers full genome cloning and rebuilding until final writeback', () => {
     const genome = createSynchronizationGenome()
     const clone = vi.spyOn(genome, 'clone')
-    const executor = createTrainableExecutor(createPhenotype(genome))
+    const phenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(phenotype)
 
     for (let step = 0; step < 3; step++) {
       executor.forward([1, 0])
       executor.backward(new Float64Array([1]), 0.1)
     }
     expect(clone).not.toHaveBeenCalled()
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      numericRefreshCount: 3,
+      fullRedevelopmentCount: 0,
+      fixedNodeCount: phenotype.length,
+      fixedActionCount: phenotype.actions.length,
+    })
+    expect(
+      executor.getDevelopmentMetrics().numericRefreshTimeMs
+    ).toBeGreaterThanOrEqual(0)
 
     expect(executor.getGenomeUpdate?.()).toBeDefined()
+    expect(clone).not.toHaveBeenCalled()
+
+    expect(executor.createRedevelopedCandidate()).toBeDefined()
     expect(clone).toHaveBeenCalledTimes(1)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      numericRefreshCount: 3,
+      fullRedevelopmentCount: 1,
+      redevelopedNodeCount: expect.any(Number),
+      redevelopedActionCount: expect.any(Number),
+    })
+    expect(
+      executor.getDevelopmentMetrics().fullRedevelopmentTimeMs
+    ).toBeGreaterThanOrEqual(0)
   })
 
-  test('backtracks a CPPN update that would cross an expression boundary', () => {
-    const genome = createSynchronizationGenome(0.525)
-    const executor = createTrainableExecutor(createPhenotype(genome))
+  test('holds the live mask fixed and redevelops an expression crossing once', () => {
+    const genome = createSynchronizationGenome(1, 0.5)
+    const initialPhenotype = createPhenotype(genome)
+    const executor = createTrainableExecutor(initialPhenotype)
     const genomeBefore = genome.toFactoryOptions()
-    const updateBefore = executor.getGenomeUpdate?.()
-    const outputBefore = executor.forward([1, 0])
+    const initialUpdate = executor.getGenomeUpdate?.()
+    const weightOutputBias = initialUpdate?.parameters.find(
+      ({ parameterId, value }) =>
+        parameterId.kind === 'node-bias' && value === 0.5
+    )
+    if (weightOutputBias == null) {
+      throw new Error('Expected the weight-output bias parameter')
+    }
 
-    executor.backward(new Float64Array([1]), 0.1)
+    executor.applyOwnedGradients([{ ...weightOutputBias, value: -2 }], 1)
 
-    const update = executor.getGenomeUpdate?.()
-    if (update == null) throw new Error('Expected a HyperNEAT genome update')
-    expect(update).not.toEqual(updateBefore)
-    expect(executor.forward([1, 0])).not.toEqual(outputBefore)
     expect(genome.toFactoryOptions()).toEqual(genomeBefore)
-    HyperNEATAlgorithm.applyGenomeUpdate?.(genome, update)
-    const rebuilt = createTrainableExecutor(createPhenotype(genome))
-    expect(rebuilt.forward([1, 0])).toEqual(executor.forward([1, 0]))
-    expect(rebuilt.getParameterActions()).toEqual(
-      executor.getParameterActions()
+    expect(executor.getParameterActions()).toHaveLength(
+      initialPhenotype.actions.length
+    )
+    const candidate = executor.createRedevelopedCandidate()
+    HyperNEATAlgorithm.applyGenomeUpdate?.(genome, candidate.update)
+    const redeveloped = createPhenotype(genome)
+    expect(phenotypeStructuralSignature(redeveloped)).not.toBe(
+      phenotypeStructuralSignature(initialPhenotype)
+    )
+    expect(candidate.executor.forward([1, 0])).toEqual(
+      createTrainableExecutor(redeveloped).forward([1, 0])
     )
   })
 })

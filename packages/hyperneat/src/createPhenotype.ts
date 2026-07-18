@@ -20,12 +20,9 @@ import {
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
 import {
-  assertSynchronizedPhenotype,
-  type CPPNExpressionConstraint,
   type CPPNTrainingController,
   createCPPNTrainingController,
   createExecutor,
-  defaultCPPNTopologyBacktrackingOptions,
 } from '@neat-evolution/executor'
 
 import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.js'
@@ -57,8 +54,6 @@ export const createPhenotype: PhenotypeFactory<
   const actions: PhenotypeAction[] = []
   const linkCoords: LinkCoord[] | undefined = enableBackprop ? [] : undefined
   const nodeCoords: NodeCoord[] | undefined = enableBackprop ? [] : undefined
-  const expressionConstraints: CPPNExpressionConstraint[] | undefined =
-    enableBackprop ? [] : undefined
   let actionIndex = 0
 
   for (const action of substrate.actions) {
@@ -69,15 +64,6 @@ export const createPhenotype: PhenotypeFactory<
         bias: number,
       ]
       const expressed = Math.abs(weight) > genome.genomeOptions.weightThreshold
-      expressionConstraints?.push({
-        x0,
-        y0,
-        x1,
-        y1,
-        outputIndex: 0,
-        threshold: genome.genomeOptions.weightThreshold,
-        expressed,
-      })
       if (expressed) {
         if (linkCoords != null) {
           linkCoords.push({ actionIndex, x0, y0, x1, y1 })
@@ -135,12 +121,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // Backprop infrastructure — only when enableBackprop is true
-  if (
-    enableBackprop &&
-    linkCoords != null &&
-    nodeCoords != null &&
-    expressionConstraints != null
-  ) {
+  if (enableBackprop && linkCoords != null && nodeCoords != null) {
     result.coordinateMap = { linkCoords, nodeCoords, cppnPhenotype }
     let controller: CPPNTrainingController | undefined
     const cppnOwnership = cppnPhenotype.parameterOwnership
@@ -165,14 +146,7 @@ export const createPhenotype: PhenotypeFactory<
         cppnPhenotype,
         actions,
         linkCoords,
-        nodeCoords,
-        undefined,
-        {
-          expressionConstraints,
-          topologyBacktracking: {
-            ...defaultCPPNTopologyBacktrackingOptions,
-          },
-        }
+        nodeCoords
       )
       return controller
     }
@@ -208,24 +182,31 @@ export const createPhenotype: PhenotypeFactory<
         )
       },
       createGenomeUpdate() {
+        return createUpdate(
+          controller?.getParameterActions() ?? cppnPhenotype.actions
+        )
+      },
+      createRedevelopedPhenotype() {
         const update = createUpdate(
           controller?.getParameterActions() ?? cppnPhenotype.actions
         )
-        if (controller != null) {
-          const candidate = genome.clone()
-          applyCPPNGenomeUpdate(
-            candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
-            update,
-            '@neat-evolution/hyperneat',
-            { kind: 'root-cppn' }
-          )
-          assertSynchronizedPhenotype(
-            controller.getSubstrateActions(),
-            createPhenotype(candidate),
-            'HyperNEAT'
-          )
-        }
-        return update
+        const candidate = genome.clone()
+        applyCPPNGenomeUpdate(
+          candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
+          update,
+          '@neat-evolution/hyperneat',
+          { kind: 'root-cppn' }
+        )
+        return { phenotype: createPhenotype(candidate), update }
+      },
+      getDevelopmentMetrics() {
+        return (
+          controller?.getDevelopmentMetrics() ?? {
+            numericRefreshCount: 0,
+            zeroGradientUpdateCount: 0,
+            zeroDisplacementUpdateCount: 0,
+          }
+        )
       },
     }
   }
