@@ -1,5 +1,6 @@
 export * from './actions.js'
 export * from './createEvaluator.js'
+export * from './WorkerEvaluationPerformance.js'
 export * from './WorkerEvaluator.js'
 export * from './WorkerEvaluatorOptions.js'
 export * from './worker/GenomeFactoryConfig.js'

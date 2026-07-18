@@ -43,6 +43,11 @@ import {
   requestEvaluateIndependentBatch,
   terminate as terminateAction,
 } from './actions.js'
+import {
+  summarizeWorkerEvaluationPerformance,
+  type WorkerEvaluationPageSummary,
+  type WorkerEvaluationPerformanceSummary,
+} from './WorkerEvaluationPerformance.js'
 import type { WorkerEvaluatorOptions } from './WorkerEvaluatorOptions.js'
 
 export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
@@ -74,6 +79,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     readonly EvaluationTelemetryRecord[]
   >()
   private readonly stats: MetricSink | undefined
+  private lastPerformanceSummary: WorkerEvaluationPerformanceSummary | undefined
 
   /**
    * Evaluation schedule determining how genomes are evaluated.
@@ -242,12 +248,18 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
 
   evaluate(genomeEntries: GenomeEntries, rng: RNG) {
     const entries = Array.from(genomeEntries)
+    const startedAt = performance.now()
+    const pagePerformance: WorkerEvaluationPageSummary[] = []
     const accumulator = new EvaluationAccumulator(
       this.algorithm,
       entries,
       this.telemetryByGenome
     )
-    const context = this.createEvaluationContext(accumulator, rng)
+    const context = this.createEvaluationContext(
+      accumulator,
+      rng,
+      pagePerformance
+    )
     const schedule = this.schedule
     const initPromise = this.initPromise
 
@@ -256,7 +268,14 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         await initPromise
         yield* schedule.evaluate(context, entries)
       },
-      onCommit: () => accumulator.commit(),
+      onCommit: () => {
+        accumulator.commit()
+        this.lastPerformanceSummary = summarizeWorkerEvaluationPerformance(
+          pagePerformance,
+          performance.now() - startedAt,
+          this.threadCount
+        )
+      },
       onAbort: () => accumulator.abort(),
     })
   }
@@ -270,7 +289,8 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
 
   private createEvaluationContext(
     accumulator: EvaluationAccumulator,
-    rng: RNG
+    rng: RNG,
+    pagePerformance: WorkerEvaluationPageSummary[]
   ): EvaluationSchedulerContext {
     return {
       parallelism: this.threadCount,
@@ -280,6 +300,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         return this.stageOne(accumulator, entry, outcome, evaluationIndex)
       },
       evaluateIndependentBatch: async (entries, seeds) => {
+        const pageStartedAt = performance.now()
         const evaluationIndexes = entries.map(() =>
           accumulator.beginEvaluation()
         )
@@ -297,6 +318,10 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
             }),
             this.callOptions
           )
+        pagePerformance.push({
+          ...result.performance,
+          roundTripMs: performance.now() - pageStartedAt,
+        })
         return entries.map((entry, index) => {
           const outcome = result.outcomes[index]
           const evaluationIndex = evaluationIndexes[index]
@@ -322,6 +347,11 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       ...(this.stats != null ? { stats: this.stats } : {}),
       rng,
     }
+  }
+
+  /** Performance of the latest committed evaluation transaction. */
+  getLastPerformanceSummary(): WorkerEvaluationPerformanceSummary | undefined {
+    return this.lastPerformanceSummary
   }
 
   private stageOne(

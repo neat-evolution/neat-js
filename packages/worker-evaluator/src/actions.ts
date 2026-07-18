@@ -71,7 +71,23 @@ export interface EvaluateEntriesResult {
   outcomes: EvaluationOutcome[]
 }
 
-export type EvaluateIndependentBatchResult = EvaluateEntriesResult
+export interface WorkerEvaluationPagePerformance {
+  itemCount: number
+  executorCreationMs: number
+  evaluationMs: number
+  finalizationMs: number
+  elapsedMs: number
+  rssStartBytes: number
+  rssEndBytes: number
+  maxObservedRssBytes: number
+  heapUsedStartBytes: number
+  heapUsedEndBytes: number
+  maxObservedHeapUsedBytes: number
+}
+
+export interface EvaluateIndependentBatchResult extends EvaluateEntriesResult {
+  performance: WorkerEvaluationPagePerformance
+}
 export type EvaluateGroupPayload = EvaluateEntriesPayload
 export type EvaluateGroupResult = EvaluateEntriesResult
 

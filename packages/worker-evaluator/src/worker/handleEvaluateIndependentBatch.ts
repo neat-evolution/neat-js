@@ -16,6 +16,8 @@ export type HandleEvaluateIndependentBatchFn = (
 
 export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
   async (options, context) => {
+    const startedAt = performance.now()
+    const memoryAtStart = process.memoryUsage()
     const { genomeOptions, seed, seeds } = options
     if (context.threadInfo == null) {
       throw new Error(
@@ -37,11 +39,14 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
     }
 
     const { environment } = context.threadInfo
+    const executorCreationStartedAt = performance.now()
     const executors = genomeOptions.map(
       (factoryOptions) =>
         createCachedExecutorEntry(factoryOptions, context, { cache: false })
           .executor
     )
+    const executorCreationMs = performance.now() - executorCreationStartedAt
+    const memoryAfterCreation = process.memoryUsage()
     const boundContexts = executors.map((executor, index) => {
       const boundContext = createBoundContext({
         stats: context.stats,
@@ -53,6 +58,7 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
       return boundContext
     })
 
+    const evaluationStartedAt = performance.now()
     let fitnessScores: number[]
     if (environment.isAsync) {
       fitnessScores =
@@ -76,6 +82,9 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
         `Expected ${executors.length} independent fitness scores, received ${fitnessScores.length}`
       )
     }
+    const evaluationMs = performance.now() - evaluationStartedAt
+    const memoryAfterEvaluation = process.memoryUsage()
+    const finalizationStartedAt = performance.now()
     const outcomes = await Promise.all(
       boundContexts.map(async (boundContext, index) => {
         const fitness = fitnessScores[index]
@@ -89,5 +98,32 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
         return outcome
       })
     )
-    return { outcomes }
+    const finalizationMs = performance.now() - finalizationStartedAt
+    const memoryAtEnd = process.memoryUsage()
+    return {
+      outcomes,
+      performance: {
+        itemCount: executors.length,
+        executorCreationMs,
+        evaluationMs,
+        finalizationMs,
+        elapsedMs: performance.now() - startedAt,
+        rssStartBytes: memoryAtStart.rss,
+        rssEndBytes: memoryAtEnd.rss,
+        maxObservedRssBytes: Math.max(
+          memoryAtStart.rss,
+          memoryAfterCreation.rss,
+          memoryAfterEvaluation.rss,
+          memoryAtEnd.rss
+        ),
+        heapUsedStartBytes: memoryAtStart.heapUsed,
+        heapUsedEndBytes: memoryAtEnd.heapUsed,
+        maxObservedHeapUsedBytes: Math.max(
+          memoryAtStart.heapUsed,
+          memoryAfterCreation.heapUsed,
+          memoryAfterEvaluation.heapUsed,
+          memoryAtEnd.heapUsed
+        ),
+      },
+    }
   }
