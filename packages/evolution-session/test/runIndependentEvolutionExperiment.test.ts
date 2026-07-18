@@ -66,4 +66,20 @@ describe('runIndependentEvolutionExperiment', () => {
     expect(Number.isFinite(result.heldOut)).toBe(true)
     expect(session.currentPopulation).toBeUndefined()
   })
+
+  test('can require evolved achievement after generation zero', async () => {
+    const session = createSession()
+    const result = await runIndependentEvolutionExperiment({
+      session,
+      maxGenerations: 1,
+      targetFitness: 0,
+      minimumTargetGeneration: 1,
+      evaluateChampion: ({ champion }) => champion.fitness ?? 0,
+    })
+
+    expect(result.generations[0]?.targetReached).toBe(false)
+    expect(result.generations[1]?.targetReached).toBe(true)
+    expect(result.summary.firstTargetGeneration).toBe(1)
+    expect(result.summary.evolvedGenerations).toBe(1)
+  })
 })

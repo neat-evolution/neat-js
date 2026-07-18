@@ -50,6 +50,8 @@ export interface IndependentExperimentOptions<
   session: EvolutionSession<Ctx>
   maxGenerations: number
   targetFitness: number
+  /** Earliest generation that may count as achievement. Defaults to zero. */
+  minimumTargetGeneration?: number
   stopOnTarget?: boolean
   label?: string
   createGeneration?: (
@@ -87,6 +89,15 @@ export async function runIndependentEvolutionExperiment<
   if (!Number.isFinite(options.targetFitness)) {
     throw new Error('Experiment targetFitness must be finite')
   }
+  const minimumTargetGeneration = options.minimumTargetGeneration ?? 0
+  if (
+    !Number.isInteger(minimumTargetGeneration) ||
+    minimumTargetGeneration < 0
+  ) {
+    throw new Error(
+      'Experiment minimumTargetGeneration must be a non-negative integer'
+    )
+  }
 
   const startedAt = performance.now()
   const stopOnTarget = options.stopOnTarget ?? true
@@ -100,7 +111,9 @@ export async function runIndependentEvolutionExperiment<
     const base: IndependentExperimentGeneration = {
       generation,
       selectionFitness,
-      targetReached: selectionFitness >= options.targetFitness,
+      targetReached:
+        generation >= minimumTargetGeneration &&
+        selectionFitness >= options.targetFitness,
       elapsedMs: performance.now() - startedAt,
     }
     return options.createGeneration == null
