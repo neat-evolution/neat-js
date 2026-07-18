@@ -1,6 +1,7 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { describe, expect, it } from 'vitest'
 import { createPPOStepAgent } from '../src/features/step-agent/ppo/createPPOStepAgent.js'
+import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 interface RecordingTrainableExecutor extends TrainableExecutor {
   backwardCalls: Array<{ errors: number[]; learningRate: number }>
@@ -17,6 +18,7 @@ function createMockTrainableExecutor(): RecordingTrainableExecutor {
   ])
 
   return {
+    ...createStubDevelopmentEpoch(),
     backwardCalls,
     accumulatedErrors: [],
     appliedLearningRates: [],
@@ -77,6 +79,7 @@ function createMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
   ])
 
   return {
+    ...createStubDevelopmentEpoch(),
     backwardCalls,
     accumulatedErrors: [],
     appliedLearningRates: [],
@@ -138,6 +141,7 @@ function createChangingMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
   let forwardCallCount = 0
 
   return {
+    ...createStubDevelopmentEpoch(),
     backwardCalls,
     accumulatedErrors: [],
     appliedLearningRates: [],

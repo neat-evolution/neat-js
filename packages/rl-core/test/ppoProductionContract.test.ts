@@ -6,6 +6,7 @@ import {
   createPPOStepAgent,
   type PPOStepAgentConfig,
 } from '../src/features/step-agent/ppo/createPPOStepAgent.js'
+import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 interface RecordingExecutor extends TrainableExecutor {
   inputs: number[][]
@@ -19,6 +20,7 @@ function createRecordingExecutor(
 ): RecordingExecutor {
   let call = 0
   return {
+    ...createStubDevelopmentEpoch(),
     inputs: [],
     errors: [],
     updates: [],

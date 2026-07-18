@@ -1,6 +1,7 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { describe, expect, it } from 'vitest'
 import { createA2CStepAgent } from '../src/features/actor-critic/createA2CStepAgent.js'
+import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 function createMockTrainableExecutor(): TrainableExecutor & {
   backwardCalls: Array<{ errors: number[]; learningRate: number }>
@@ -12,6 +13,7 @@ function createMockTrainableExecutor(): TrainableExecutor & {
   ])
 
   return {
+    ...createStubDevelopmentEpoch(),
     backwardCalls,
     forward(inputs: number[] | Float64Array): Float64Array {
       const key = Array.from(inputs).join(',')

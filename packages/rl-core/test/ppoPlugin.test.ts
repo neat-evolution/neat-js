@@ -9,6 +9,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import type { StepAgentContext } from '../src/features/step-agent/core/StepAgent.js'
 import { createStepAgent } from '../src/features/step-agent/ppo/plugin.js'
+import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 function createRecordingExecutor(
   outputForCall: (call: number) => Float64Array = () =>
@@ -18,6 +19,7 @@ function createRecordingExecutor(
 } {
   let forwardCalls = 0
   return {
+    ...createStubDevelopmentEpoch(),
     accumulatedErrors: [],
     forward: () => Float64Array.from(outputForCall(forwardCalls++)),
     forwardBatch: (batch) => batch.map(() => outputForCall(forwardCalls++)),

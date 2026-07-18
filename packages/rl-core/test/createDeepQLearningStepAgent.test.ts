@@ -4,6 +4,7 @@ import type {
 } from '@neat-evolution/executor'
 import { describe, expect, it } from 'vitest'
 import { createDeepQLearningStepAgent } from '../src/features/q-learning/createDeepQLearningStepAgent.js'
+import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 function createMockTrainableExecutor(): TrainableExecutor & {
   backwardCalls: Array<{ errors: number[]; learningRate: number }>
@@ -36,6 +37,7 @@ function createMockTrainableExecutor(): TrainableExecutor & {
   }
 
   return {
+    ...createStubDevelopmentEpoch(),
     backwardCalls,
     get snapshotCalls() {
       return snapshotCalls

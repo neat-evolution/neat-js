@@ -2,12 +2,14 @@ import type { TrainableExecutor } from '@neat-evolution/executor'
 import { bench, describe } from 'vitest'
 
 import { createPPOStepAgent } from '../src/features/step-agent/ppo/createPPOStepAgent.js'
+import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 const TRANSITION_COUNT = 128
 
 function createBenchmarkExecutor(): TrainableExecutor {
   let gradient = 0
   return {
+    ...createStubDevelopmentEpoch(),
     forward: () => new Float64Array([0.55, 0.45, 0.1]),
     forwardBatch: (batch) =>
       batch.map(() => new Float64Array([0.55, 0.45, 0.1])),

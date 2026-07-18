@@ -3,6 +3,7 @@ import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import { createStepAgent } from '../src/features/step-agent/behavior-cloning/plugin.js'
 import type { StepAgentContext } from '../src/features/step-agent/core/StepAgent.js'
+import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 function createRecordingExecutor(): TrainableExecutor & {
   accumulatedErrors: number[][]
@@ -10,6 +11,7 @@ function createRecordingExecutor(): TrainableExecutor & {
 } {
   let gradient = 0
   return {
+    ...createStubDevelopmentEpoch(),
     accumulatedErrors: [],
     appliedUpdates: [],
     forward: () => new Float64Array([0.75, 0.25]),
