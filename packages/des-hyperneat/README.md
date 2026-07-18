@@ -181,14 +181,15 @@ scalar. Node-bias gradients update the owning node CPPN and topology-node bias
 scalar. Every gradient and value uses stable topology and CPPN gene IDs; no
 traversal ordinal crosses the adapter boundary.
 
-The indirect adapter snapshots active generator parameters, proposes one
-multi-owner update, rebuilds the developed network, and commits only if the
-topology and regenerated values match the live proposal. A discovery-boundary
-crossing backtracks the coordinated CPPN and topology-scalar step to the
-largest topology-preserving update it can validate. If none is valid, the
-transaction restores CPPNs, topology scalars, and live actions completely.
-`getGenomeUpdate()` returns all link CPPN, node CPPN, topology-link, and
-topology-node values for `DESHyperNEATAlgorithm.applyGenomeUpdate()`.
+The indirect adapter snapshots active generator parameters and applies one
+multi-owner update while keeping the developed topology and coordinate-query
+map fixed for the learning lifetime. It refreshes the existing numeric actions
+without rerunning structural discovery. Finalization applies all learned
+owners to a detached candidate, performs one complete ordinary DES
+development, and scores that fresh phenotype as-is even when it crosses a
+discovery boundary. `getGenomeUpdate()` returns all link CPPN, node CPPN,
+topology-link, and topology-node values for
+`DESHyperNEATAlgorithm.applyGenomeUpdate()`.
 
 ### Enabling Lamarckian training
 

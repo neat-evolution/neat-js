@@ -683,9 +683,6 @@ export const createPhenotype: PhenotypeFactory<
     }
     const topologyLinkStates = new Map<LinkKey, TopologyLinkState>()
     const topologyNodeBiasStates = new Map<NodeKey, TopologyNodeBiasState>()
-    const coordinateCount = linkCoords.length + nodeCoords.length
-    const gradientAveragingScale =
-      coordinateCount === 0 ? 1 : 1 / coordinateCount
     const linkError = new Float64Array(2)
     const nodeError = new Float64Array(2)
     const coordinateInputs = new Float64Array(4)
@@ -1100,8 +1097,7 @@ export const createPhenotype: PhenotypeFactory<
         return currentSynchronizedActions
       }
 
-      const scaledLearningRate =
-        learningRate * cppnLearningRateScale * gradientAveragingScale
+      const scaledLearningRate = learningRate * cppnLearningRateScale
       const parameterSnapshots = new Map<
         number,
         ReturnType<NonNullable<TrainableExecutor['createParameterSnapshot']>>
@@ -1277,7 +1273,11 @@ export const createPhenotype: PhenotypeFactory<
         return { phenotype: createPhenotype(candidate), update }
       },
       getDevelopmentMetrics: () => ({
+        generatorVersion: numericRefreshCount,
+        materializedVersion: numericRefreshCount,
+        initialMaterializationCount: 1,
         numericRefreshCount,
+        numericRefreshCacheHitCount: zeroGradientUpdateCount,
         zeroGradientUpdateCount,
         zeroDisplacementUpdateCount,
         numericRefreshTimeMs,

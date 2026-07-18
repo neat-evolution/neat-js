@@ -421,9 +421,7 @@ describe('createPhenotype', () => {
     )
 
     const update = adapter.createGenomeUpdate()
-    const coordinateCount =
-      coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
-    const expectedDelta = (-0.2 * gradient) / coordinateCount
+    const expectedDelta = -0.2 * gradient
     const originalTopologyBias = genome.getNodeByKey(outputTopologyKey)?.bias
     const trainedTopologyBias = update.parameters.find(
       ({ ownerId, parameterId }) =>
@@ -555,8 +553,6 @@ describe('createPhenotype', () => {
     )
 
     const update = adapter.createGenomeUpdate()
-    const coordinateCount =
-      coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
     const nodeBias = update.parameters.find(
       ({ ownerId, parameterId }) =>
         ownerId.kind === 'des-topology-node' &&
@@ -564,10 +560,7 @@ describe('createPhenotype', () => {
         parameterId.kind === 'owner-scalar' &&
         parameterId.name === 'bias'
     )?.value
-    expect(nodeBias).toBeCloseTo(
-      originalTopologyBias + (-2 * 0.2) / coordinateCount,
-      12
-    )
+    expect(nodeBias).toBeCloseTo(originalTopologyBias + -2 * 0.2, 12)
 
     DESHyperNEATAlgorithm.applyGenomeUpdate(genome, update)
     const rebuilt = createPhenotype(genome).actions[nodeCoord.actionIndex]
@@ -708,8 +701,6 @@ describe('createPhenotype', () => {
     )
 
     const update = adapter.createGenomeUpdate()
-    const coordinateCount =
-      coordinateMap.linkCoords.length + coordinateMap.nodeCoords.length
     const topologyWeight = update.parameters.find(
       ({ ownerId, parameterId }) =>
         ownerId.kind === 'des-topology-link' &&
@@ -720,8 +711,7 @@ describe('createPhenotype', () => {
     )?.value
     expect(topologyWeight).toBeCloseTo(
       topologyLink.weight +
-        (-cppnLearningRate * gradient * linkCoord.subCPPNOutput) /
-          coordinateCount,
+        -cppnLearningRate * gradient * linkCoord.subCPPNOutput,
       12
     )
     const trainedOutputBias = update.parameters.find(
@@ -733,8 +723,7 @@ describe('createPhenotype', () => {
         parameterId.nodeKey === toNodeKey(NodeType.Output, 0)
     )?.value
     expect(trainedOutputBias).toBeCloseTo(
-      originalOutputBias +
-        (-cppnLearningRate * gradient * linkCoord.linkWeight) / coordinateCount,
+      originalOutputBias + -cppnLearningRate * gradient * linkCoord.linkWeight,
       12
     )
 
