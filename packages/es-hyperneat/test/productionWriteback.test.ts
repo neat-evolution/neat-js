@@ -9,13 +9,14 @@ import {
   createExecutor,
   createTrainableExecutor,
 } from '@neat-evolution/executor'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import {
   createConfig,
   createGenome,
   createPhenotype,
   createState,
+  defaultBackpropESHyperNEATGenomeOptions,
   defaultESHyperNEATGenomeOptions,
   ESHyperNEATAlgorithm,
 } from '../src/index.js'
@@ -30,6 +31,27 @@ const withDifferentiableCPPN = <
   for (const rawNode of [...clone.hiddenNodes, ...clone.outputs]) {
     const node = rawNode as [number, number, Activation]
     node[2] = Activation.Linear
+  }
+  return clone
+}
+
+const withStableDifferentiableCPPN = <
+  T extends {
+    hiddenNodes: unknown[]
+    outputs: unknown[]
+    links: unknown[]
+  },
+>(
+  factoryOptions: T
+): T => {
+  const clone = withDifferentiableCPPN(factoryOptions)
+  for (const rawNode of [...clone.hiddenNodes, ...clone.outputs]) {
+    const node = rawNode as [number, number, Activation]
+    node[1] *= 0.1
+  }
+  for (const rawLink of clone.links) {
+    const link = rawLink as [number, number, number]
+    link[2] *= 0.1
   }
   return clone
 }
@@ -68,6 +90,74 @@ const createBackpropCandidate = () => {
     }
   }
   throw new Error('Expected an ES-HyperNEAT fixture with a nonzero bias output')
+}
+
+const classificationInput = [0.6, -0.35, 0.2, 0.9]
+const classificationTarget = [0, 1, 0]
+
+const categoricalCrossEntropy = (
+  output: Float64Array,
+  target: readonly number[]
+): number => {
+  let loss = 0
+  for (let index = 0; index < target.length; index++) {
+    loss -=
+      (target[index] as number) *
+      Math.log(Math.max(output[index] as number, 1e-7))
+  }
+  return loss
+}
+
+const categoricalCrossEntropyGradient = (
+  output: Float64Array,
+  target: readonly number[]
+): Float64Array => {
+  const gradient = new Float64Array(output.length)
+  for (let index = 0; index < output.length; index++) {
+    const expected = target[index] as number
+    gradient[index] =
+      expected === 0 ? 0 : -expected / Math.max(output[index] as number, 1e-7)
+  }
+  return gradient
+}
+
+const createClassificationCandidate = () => {
+  for (const { factoryOptions } of testCases) {
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      {
+        ...defaultBackpropESHyperNEATGenomeOptions,
+        initConfig: { inputs: 4, outputs: 3 },
+        hiddenActivation: Activation.Tanh,
+        outputActivation: [[3, Activation.Softmax]],
+        cppnLearningRate: 1,
+        varianceThreshold: 0.02,
+        divisionThreshold: 0.02,
+        bandThreshold: 0.03,
+      },
+      { inputs: 4, outputs: 2 },
+      withStableDifferentiableCPPN(factoryOptions)
+    )
+    const phenotype = createPhenotype(genome)
+    if (
+      phenotype.outputs.length !== 3 ||
+      (phenotype.coordinateMap?.linkCoords.length ?? 0) === 0 ||
+      (phenotype.coordinateMap?.nodeCoords.length ?? 0) < 3
+    ) {
+      continue
+    }
+    const output =
+      createTrainableExecutor(phenotype).forward(classificationInput)
+    if (
+      output.every(Number.isFinite) &&
+      output.every((value) => value > 0.01 && value < 0.98) &&
+      Math.abs(output.reduce((sum, value) => sum + value, 0) - 1) < 1e-12
+    ) {
+      return { genome, phenotype }
+    }
+  }
+  throw new Error('Expected a connected ES-HyperNEAT classification fixture')
 }
 
 describe('ES-HyperNEAT production writeback', () => {
@@ -177,6 +267,129 @@ describe('ES-HyperNEAT production writeback', () => {
     expect(rebuiltUpdate?.parameters).toEqual(update.parameters)
     expect(rebuiltPhenotype.actions).toHaveLength(phenotype.actions.length)
     expect(rebuiltOutput).toBeCloseTo(trainedOutput, 12)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 1,
+      materializedVersion: 1,
+      initialMaterializationCount: 1,
+      numericRefreshCount: 1,
+      fullRedevelopmentCount: 0,
+      fixedLinkCount: phenotype.coordinateMap?.linkCoords.length,
+      fixedLinkQueryCount: phenotype.coordinateMap?.linkCoords.length,
+      fixedNodeQueryCount: phenotype.coordinateMap?.nodeCoords.length,
+    })
+  })
+
+  test('matches grouped-Softmax cross-entropy finite differences for every root parameter', () => {
+    const { genome, phenotype } = createClassificationCandidate()
+    const fixedSignature = phenotypeStructuralSignature(phenotype)
+    const executor = createTrainableExecutor(phenotype)
+    const output = executor.forward(classificationInput)
+    executor.accumulateBackward(
+      categoricalCrossEntropyGradient(output, classificationTarget)
+    )
+
+    const update = executor.getGenomeUpdate?.()
+    if (update == null)
+      throw new Error('Expected an ES-HyperNEAT genome update')
+    const analytic = new Map(
+      executor
+        .getOwnedGradients()
+        .map(({ ownerId, parameterId, value }) => [
+          ownedParameterKey(ownerId, parameterId),
+          value,
+        ])
+    )
+    const epsilon = 1e-6
+
+    for (let index = 0; index < update.parameters.length; index++) {
+      const parameter = update.parameters[index]
+      if (parameter == null) throw new Error('Expected a CPPN parameter')
+      const evaluate = (delta: number): number => {
+        const candidate = genome.clone()
+        ESHyperNEATAlgorithm.applyGenomeUpdate(candidate, {
+          ...update,
+          parameters: update.parameters.map((value, candidateIndex) =>
+            candidateIndex === index
+              ? { ...value, value: value.value + delta }
+              : value
+          ),
+        })
+        const developed = createPhenotype(candidate)
+        expect(
+          phenotypeStructuralSignature(developed),
+          `finite difference crossed discovery for parameter ${index}`
+        ).toBe(fixedSignature)
+        return categoricalCrossEntropy(
+          createTrainableExecutor(developed).forward(classificationInput),
+          classificationTarget
+        )
+      }
+      const numerical = (evaluate(epsilon) - evaluate(-epsilon)) / (2 * epsilon)
+      const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
+      expect(analytic.get(key) ?? 0, key).toBeCloseTo(numerical, 4)
+    }
+  })
+
+  test('lowers fixed-discovery cross-entropy with one exact SGD step', () => {
+    const { phenotype } = createClassificationCandidate()
+    const executor = createTrainableExecutor(phenotype)
+    const beforeOutput = executor.forward(classificationInput)
+    const beforeLoss = categoricalCrossEntropy(
+      beforeOutput,
+      classificationTarget
+    )
+
+    executor.backward(
+      categoricalCrossEntropyGradient(beforeOutput, classificationTarget),
+      0.0001
+    )
+
+    const afterLoss = categoricalCrossEntropy(
+      executor.forward(classificationInput),
+      classificationTarget
+    )
+    expect(afterLoss).toBeLessThan(beforeLoss)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 1,
+      materializedVersion: 1,
+      initialMaterializationCount: 1,
+      numericRefreshCount: 1,
+      numericRefreshCacheHitCount: 0,
+      fullRedevelopmentCount: 0,
+    })
+  })
+
+  test('reuses one fixed discovery plan until final redevelopment', () => {
+    const { genome, phenotype } = createClassificationCandidate()
+    const clone = vi.spyOn(genome, 'clone')
+    const executor = createTrainableExecutor(phenotype)
+
+    for (let step = 0; step < 3; step++) {
+      const output = executor.forward(classificationInput)
+      executor.backward(
+        categoricalCrossEntropyGradient(output, classificationTarget),
+        0.0001
+      )
+    }
+
+    expect(clone).not.toHaveBeenCalled()
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 3,
+      materializedVersion: 3,
+      numericRefreshCount: 3,
+      fullRedevelopmentCount: 0,
+      fixedNodeCount: phenotype.length,
+      fixedActionCount: phenotype.actions.length,
+    })
+
+    executor.createRedevelopedCandidate()
+    expect(clone).toHaveBeenCalledTimes(1)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      numericRefreshCount: 3,
+      fullRedevelopmentCount: 1,
+      redevelopedNodeCount: expect.any(Number),
+      redevelopedActionCount: expect.any(Number),
+    })
   })
 
   test('matches complete loss-to-root-CPPN finite differences', () => {
@@ -269,6 +482,19 @@ describe('ES-HyperNEAT production writeback', () => {
         expect(candidate.executor.forward([0.5])).toEqual(
           createTrainableExecutor(redeveloped).forward([0.5])
         )
+        const inherited = genome.clone()
+        expect(createPhenotype(inherited).actions).toEqual(redeveloped.actions)
+        const metrics = executor.getDevelopmentMetrics()
+        expect(metrics.fullRedevelopmentCount).toBe(1)
+        expect(metrics.redevelopedTopologyHash).not.toBe(
+          metrics.fixedTopologyHash
+        )
+        expect(
+          (metrics.addedNodeCount ?? 0) +
+            (metrics.removedNodeCount ?? 0) +
+            (metrics.addedLinkCount ?? 0) +
+            (metrics.removedLinkCount ?? 0)
+        ).toBeGreaterThan(0)
         verifiedTopologyEpoch = true
         break
       }

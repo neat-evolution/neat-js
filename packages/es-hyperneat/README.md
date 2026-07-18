@@ -148,6 +148,16 @@ ES-HyperNEAT inherits the CPPN bias mutation defaults
 (`mutateHiddenBiasProbability: 0.8`, `mutateOutputBiasProbability: 0.8`), which
 means CPPN node biases are mutated during evolution by default.
 
+Use `defaultBackpropESHyperNEATGenomeOptions` when a generator will receive
+repeated gradients. It preserves the ordinary ES discovery defaults while
+using the complete backprop-safe CPPN activation palette. Vanilla and learned
+arms in one experiment should both use this profile; `enableBackprop` is the
+only mode-specific difference.
+
+`createESHyperNEATSearchProfile(inputs, outputs, options)` returns the explicit
+discovery limits, thresholds, layouts, and a stable hash. Experiment reports
+can use this manifest to prevent silent changes to the ES search policy.
+
 ## Lamarckian Training
 
 ES-HyperNEAT supports Lamarckian training (backpropagation-driven weight

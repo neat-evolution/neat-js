@@ -6,7 +6,10 @@ import {
   type OutputActivationSpec,
 } from '@neat-evolution/core'
 import type { CPPNGenomeOptions } from '@neat-evolution/cppn'
-import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
+import {
+  defaultBackpropCPPNGenomeOptions,
+  defaultCPPNGenomeOptions,
+} from '@neat-evolution/cppn'
 import type { IOConfig } from '@neat-evolution/hyperneat'
 
 export interface ESHyperNEATGenomeOptions
@@ -59,3 +62,11 @@ export const defaultESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions = {
   medianVariance: false,
   onlyLeafVariance: true,
 }
+
+/** ES-HyperNEAT defaults whose generator activations support repeated gradients. */
+export const defaultBackpropESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions =
+  {
+    ...defaultESHyperNEATGenomeOptions,
+    ...defaultBackpropCPPNGenomeOptions,
+    enableBackprop: true,
+  }
