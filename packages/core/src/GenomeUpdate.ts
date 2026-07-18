@@ -1,11 +1,12 @@
 import {
   normalizeOwnedParameterValues,
   type OwnedParameterValue,
+  ownedParameterContentSignature,
   ownedParameterKey,
   ownedParameterSetSignature,
 } from './TrainableParameter.js'
 
-export const GENOME_UPDATE_VERSION = 1 as const
+export const GENOME_UPDATE_VERSION = 2 as const
 
 export interface GenomeUpdate {
   version: typeof GENOME_UPDATE_VERSION
@@ -14,6 +15,7 @@ export interface GenomeUpdate {
   successorRevision: number
   structuralSignature: string
   parameterSignature: string
+  sourceParameterContentSignature: string
   parameters: OwnedParameterValue[]
 }
 
@@ -22,6 +24,7 @@ export interface CreateGenomeUpdateOptions {
   sourceRevision: number
   structuralSignature: string
   parameters: readonly OwnedParameterValue[]
+  sourceParameterContentSignature?: string
 }
 
 export interface GenomeUpdateTarget {
@@ -29,6 +32,7 @@ export interface GenomeUpdateTarget {
   revision: number
   structuralSignature: string
   parameterSignature: string
+  parameterContentSignature: string
 }
 
 /** Deterministic identity for the exact revisioned values in an update. */
@@ -41,13 +45,14 @@ export function genomeUpdateIdentity(update: GenomeUpdate): string {
     `successor:${update.successorRevision}`,
     `structure:${update.structuralSignature}`,
     `parameter-set:${update.parameterSignature}`,
+    `source-content:${update.sourceParameterContentSignature}`,
   ]
   for (const parameter of parameters) {
     parts.push(
       `${ownedParameterKey(parameter.ownerId, parameter.parameterId)}=${numberIdentity(parameter.value)}`
     )
   }
-  return `genome-update/v1:${hashIdentityParts(parts)}`
+  return `genome-update/v2:${hashIdentityParts(parts)}`
 }
 
 export function createGenomeUpdate(
@@ -64,6 +69,9 @@ export function createGenomeUpdate(
     successorRevision: options.sourceRevision + 1,
     structuralSignature: options.structuralSignature,
     parameterSignature: ownedParameterSetSignature(parameters),
+    sourceParameterContentSignature:
+      options.sourceParameterContentSignature ??
+      ownedParameterContentSignature(parameters),
     parameters,
   }
 }
@@ -85,6 +93,10 @@ export function validateGenomeUpdate(
   }
   assertNonempty(update.structuralSignature, 'structural signature')
   assertNonempty(update.parameterSignature, 'parameter signature')
+  assertNonempty(
+    update.sourceParameterContentSignature,
+    'source parameter content signature'
+  )
 
   const parameters = normalizeOwnedParameterValues(update.parameters)
   const parameterSignature = ownedParameterSetSignature(parameters)
@@ -110,6 +122,13 @@ export function validateGenomeUpdate(
   }
   if (update.parameterSignature !== target.parameterSignature) {
     throw new Error('Genome update parameter set does not match its target')
+  }
+  if (
+    update.sourceParameterContentSignature !== target.parameterContentSignature
+  ) {
+    throw new Error(
+      'Genome update source parameter content does not match its target'
+    )
   }
 }
 

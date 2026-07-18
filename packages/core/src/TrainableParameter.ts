@@ -102,6 +102,31 @@ export function ownedParameterSetSignature(
   return `owned-parameters/v1\n${keys.join('\n')}`
 }
 
+/** Deterministic fingerprint of both owned identities and their exact values. */
+export function ownedParameterContentSignature(
+  values: readonly OwnedParameterValue[]
+): string {
+  const normalized = normalizeOwnedParameterValues(values)
+  let hash = 0x811c9dc5
+  for (const parameter of normalized) {
+    const identity = `${ownedParameterKey(parameter.ownerId, parameter.parameterId)}=${numberIdentity(parameter.value)}`
+    for (let index = 0; index < identity.length; index++) {
+      hash = Math.imul(hash ^ identity.charCodeAt(index), 0x01000193)
+    }
+    hash = Math.imul(hash ^ 10, 0x01000193)
+  }
+  return `owned-parameter-content/v1:${(hash >>> 0).toString(16).padStart(8, '0')}`
+}
+
+function numberIdentity(value: number): string {
+  const view = new DataView(new ArrayBuffer(8))
+  view.setFloat64(0, value, false)
+  return `${view.getUint32(0, false).toString(16).padStart(8, '0')}${view
+    .getUint32(4, false)
+    .toString(16)
+    .padStart(8, '0')}`
+}
+
 function normalizeOwnedValues<T extends OwnedParameterValue>(
   values: readonly T[],
   valueKind: 'gradient' | 'parameter value'

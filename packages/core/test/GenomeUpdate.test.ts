@@ -4,6 +4,7 @@ import {
   type GenomeUpdate,
   genomeUpdateIdentity,
   type OwnedParameterValue,
+  ownedParameterContentSignature,
   ownedParameterSetSignature,
   validateGenomeUpdate,
 } from '../src/index.js'
@@ -54,6 +55,7 @@ describe('GenomeUpdate', () => {
       revision: update.sourceRevision,
       structuralSignature: update.structuralSignature,
       parameterSignature: update.parameterSignature,
+      parameterContentSignature: ownedParameterContentSignature(parameters),
     }
 
     expect(() => validateGenomeUpdate(update, target)).not.toThrow()
@@ -81,6 +83,35 @@ describe('GenomeUpdate', () => {
     expect(() => validateGenomeUpdate(incomplete, target)).toThrow(
       /parameter signature/
     )
+  })
+
+  test('rejects a same-revision sibling with different source values', () => {
+    const update = createGenomeUpdate({
+      algorithm: '@neat-evolution/neat',
+      sourceRevision: 4,
+      structuralSignature: 'structure',
+      parameters: parameters.map((parameter) => ({
+        ...parameter,
+        value: parameter.value + 1,
+      })),
+      sourceParameterContentSignature:
+        ownedParameterContentSignature(parameters),
+    })
+    const siblingParameters = parameters.map((parameter) => ({
+      ...parameter,
+      value: parameter.value + 2,
+    }))
+
+    expect(() =>
+      validateGenomeUpdate(update, {
+        algorithm: update.algorithm,
+        revision: update.sourceRevision,
+        structuralSignature: update.structuralSignature,
+        parameterSignature: update.parameterSignature,
+        parameterContentSignature:
+          ownedParameterContentSignature(siblingParameters),
+      })
+    ).toThrow('source parameter content')
   })
 
   test('identifies exact candidate values deterministically', () => {

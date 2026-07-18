@@ -125,8 +125,9 @@ The `core` package exposes several important components:
     used by generator-based algorithms.
   - `coordinateMap?` -- substrate-to-CPPN coordinate metadata.
 - **`GenomeUpdate`**: Structured-cloneable, algorithm-scoped, revisioned owned
-  parameter values. Application validates the full parameter set and
-  structural signature before mutating a genome.
+  parameter values. Application validates the full parameter set, structural
+  signature, and exact source parameter-content fingerprint before mutating a
+  genome, so a same-topology sibling cannot accept another genome's update.
 - **`OwnedGradient`**: A gradient paired with stable owner and parameter IDs,
   independent of action positions and worker scheduling.
 

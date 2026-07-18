@@ -1,6 +1,7 @@
 import type { GenomeUpdate } from '../GenomeUpdate.js'
 import type {
   OwnedGradient,
+  OwnedParameterValue,
   ParameterId,
   ParameterOwnerId,
 } from '../TrainableParameter.js'
@@ -21,6 +22,8 @@ export interface DirectPhenotypeParameterOwnership {
 }
 
 export interface IndirectParameterAdapter {
+  /** Complete, fixed generator-parameter manifest for this topology epoch. */
+  getOwnedParameters(): OwnedParameterValue[]
   /** Reduce executable substrate gradients into stable generator-owner IDs. */
   reduceGradients(substrateGradients: Float64Array): OwnedGradient[]
   /** Apply an owned gradient proposal and return the regenerated substrate. */

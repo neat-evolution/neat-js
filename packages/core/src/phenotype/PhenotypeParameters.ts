@@ -4,6 +4,7 @@ import {
   normalizeOwnedParameterValues,
   type OwnedGradient,
   type OwnedParameterValue,
+  ownedParameterContentSignature,
   type ParameterId,
   type ParameterOwnerId,
 } from '../TrainableParameter.js'
@@ -85,7 +86,8 @@ export function createDirectGenomeUpdate(
   algorithm: string,
   sourceRevision: number,
   ownerId: ParameterOwnerId,
-  parameterIds?: readonly (ParameterId | undefined)[]
+  parameterIds?: readonly (ParameterId | undefined)[],
+  sourceParameterContentSignature?: string
 ): GenomeUpdate {
   return createGenomeUpdate({
     algorithm,
@@ -96,6 +98,15 @@ export function createDirectGenomeUpdate(
       ownerId,
       parameterIds
     ),
+    sourceParameterContentSignature:
+      sourceParameterContentSignature ??
+      ownedParameterContentSignature(
+        ownedParameterValuesFromActions(
+          phenotype.actions,
+          ownerId,
+          parameterIds
+        )
+      ),
   })
 }
 
