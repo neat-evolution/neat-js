@@ -182,6 +182,11 @@ describe('createBoundContext', () => {
             zeroGradientUpdateCount: 0,
             zeroDisplacementUpdateCount: 0,
           },
+          'learning-phases': {
+            onlineAdaptationScore: 3,
+            redevelopedFinalScore: 7,
+            candidateId: candidate.id,
+          },
         },
       },
     ])

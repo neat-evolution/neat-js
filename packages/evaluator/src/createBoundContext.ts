@@ -118,6 +118,15 @@ export function createBoundContext(
         candidateId: candidate.id,
         candidateUpdate: candidate.update,
       })
+      const telemetry = telemetryByExecutor.get(executor)
+      telemetryByExecutor.set(executor, {
+        ...telemetry,
+        'learning-phases': {
+          onlineAdaptationScore: scores.onlineAdaptationScore,
+          redevelopedFinalScore: scores.redevelopedFinalScore,
+          candidateId: candidate.id,
+        },
+      })
     },
 
     onFitness(executor: StaticExecutor, callback: (fitness: number) => void) {
