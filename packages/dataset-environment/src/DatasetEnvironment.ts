@@ -50,7 +50,7 @@ export class DatasetEnvironment
     context?: PartialEvaluationContext
   ): number {
     if (this.runtimeOptions?.createAgent != null) {
-      // Supervised: train on training split, score on validation split
+      // Supervised: train on training split, then score the declared selection split.
       const options = (this.runtimeOptions.agentOptions ??
         {}) as TrainerFactoryOptions
       const trainer = this.runtimeOptions.createAgent(
@@ -59,20 +59,20 @@ export class DatasetEnvironment
         context
       )
       trainer.train(this.getTrainingData())
-      const validation = this.getValidationData()
+      const selection = this.getLearnedSelectionData()
       if (!isTrainableExecutor(executor)) {
         throw new Error(
           'A learned dataset evaluation requires a trainable executor'
         )
       }
-      const onlineAdaptationScore = this.scoreData(executor, validation)
+      const onlineAdaptationScore = this.scoreData(executor, selection)
       return finalizeLearningEvaluation({
         executor,
         context,
         onlineAdaptationScore,
         finalizeAdaptation: () => {},
         scoreCandidate: (candidateExecutor) => {
-          const score = this.scoreData(candidateExecutor, validation)
+          const score = this.scoreData(candidateExecutor, selection)
           return { score, result: score }
         },
       }).redevelopedFinalScore
@@ -120,6 +120,7 @@ export class DatasetEnvironment
       inputs: this.dataset.trainingInputs,
       targets: this.dataset.trainingTargets,
       count: this.dataset.trainingCount,
+      loss: this.getLossConfig(),
     }
   }
 
@@ -128,14 +129,14 @@ export class DatasetEnvironment
       inputs: this.dataset.validationInputs,
       targets: this.dataset.validationTargets,
       count: this.dataset.validationCount,
+      loss: this.getLossConfig(),
     }
   }
 
   getLossConfig(): LossConfig {
-    return {
-      isClassification: this.dataset.isClassification,
-      oneHotOutput: this.dataset.oneHotOutput,
-    }
+    return this.dataset.isClassification && this.dataset.oneHotOutput
+      ? { kind: 'categorical-cross-entropy' }
+      : { kind: 'mean-squared-error' }
   }
 
   computeFitness(
@@ -154,5 +155,22 @@ export class DatasetEnvironment
 
   toFactoryOptions(): SharedArrayBuffer {
     return datasetToSharedBuffer(this.dataset)
+  }
+
+  private getLearnedSelectionData(): TrainingData {
+    const rawOptions = this.runtimeOptions?.agentOptions
+    const selectionSplit =
+      typeof rawOptions === 'object' &&
+      rawOptions !== null &&
+      'selectionSplit' in rawOptions
+        ? rawOptions.selectionSplit
+        : undefined
+    if (selectionSplit == null || selectionSplit === 'validation') {
+      return this.getValidationData()
+    }
+    if (selectionSplit === 'training') return this.getTrainingData()
+    throw new Error(
+      'Dataset learner selectionSplit must be "training" or "validation"'
+    )
   }
 }

@@ -62,7 +62,7 @@ describe('DatasetEnvironment', () => {
       trainingInputs: [[0]],
       trainingTargets: [[1, 0]],
       validationInputs: [[1]],
-      validationTargets: [[1, 0]],
+      validationTargets: [[0, 1]],
       testInputs: [],
       testTargets: [],
       totalCount: 2,
@@ -73,6 +73,7 @@ describe('DatasetEnvironment', () => {
     const train = vi.fn()
     const environment = new DatasetEnvironment(dataset, {
       createAgent: () => ({ train }),
+      agentOptions: { selectionSplit: 'training' },
     })
 
     expect(environment.evaluate(executor)).toBeCloseTo(0.9, 12)
