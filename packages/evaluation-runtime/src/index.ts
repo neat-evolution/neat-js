@@ -1,3 +1,4 @@
+export * from './features/backprop/supervisedLoss.js'
 export * from './features/runtime/EnvironmentRuntimeOptions.js'
 export * from './features/runtime/EvaluationAgentFactory.js'
 export * from './features/runtime/EvaluationContext.js'

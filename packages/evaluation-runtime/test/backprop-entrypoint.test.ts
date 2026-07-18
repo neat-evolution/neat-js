@@ -65,6 +65,7 @@ describe('backprop learner entrypoint', () => {
           accumulationSteps: 2,
         },
         epochs: 1,
+        batchSize: 1,
       },
       {
         rng: createRNG('backprop-optimizer'),
@@ -81,9 +82,10 @@ describe('backprop learner entrypoint', () => {
       inputs: [new Float64Array([1]), new Float64Array([2])],
       targets: [new Float64Array([1]), new Float64Array([3])],
       count: 2,
+      loss: { kind: 'mean-squared-error' },
     })
 
-    expect(applied).toEqual([expect.closeTo(-0.0999999995, 10)])
+    expect(applied).toEqual([expect.closeTo(-0.1, 9)])
     expect(record).toHaveBeenCalledWith(
       'learner-update',
       expect.objectContaining({
@@ -101,5 +103,163 @@ describe('backprop learner entrypoint', () => {
       'learner-updates',
       expect.any(Array)
     )
+  })
+
+  test('uses one mean-reduced optimizer update for a full batch', () => {
+    const ownerId = { kind: 'direct-genome' } as const
+    const parameterId = {
+      kind: 'link-weight',
+      fromNodeKey: 0,
+      toNodeKey: 1,
+    } as const
+    let accumulatedGradient = 0
+    let ownedGradientReads = 0
+    const applied: number[] = []
+    const executor: TrainableExecutor = {
+      forward: () => new Float64Array([0]),
+      forwardBatch: () => [],
+      backward: () => {},
+      getParameterActions: () => [],
+      getWeightGradients: () => new Float64Array([accumulatedGradient]),
+      getOwnedParameters: () => [{ ownerId, parameterId, value: 0 }],
+      getOwnedGradients: () => {
+        ownedGradientReads++
+        return [{ ownerId, parameterId, value: accumulatedGradient }]
+      },
+      applyOwnedGradients: (gradients, scale) => {
+        applied.push((gradients[0]?.value ?? 0) * scale)
+      },
+      createSnapshot: () => ({ forward: () => [], forwardBatch: () => [] }),
+      createRedevelopedCandidate: () => {
+        throw new Error('Redevelopment is outside this batching test')
+      },
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount: 0,
+        fullRedevelopmentCount: 0,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      }),
+      accumulateBackward: (errors) => {
+        accumulatedGradient += errors[0] ?? 0
+      },
+      applyGradients: () => {},
+      zeroGradients: () => {
+        accumulatedGradient = 0
+      },
+    }
+    const trainer = createAgent(executor, {
+      optimizer: { kind: 'sgd', learningRate: 0.1, reduction: 'mean' },
+      epochs: 1,
+    })
+
+    trainer.train({
+      inputs: [[1], [2]],
+      targets: [[1], [3]],
+      count: 2,
+      loss: { kind: 'mean-squared-error' },
+    })
+
+    expect(applied).toEqual([expect.closeTo(-0.4, 12)])
+    expect(ownedGradientReads).toBe(1)
+  })
+
+  test('applies one update per batch and uses the actual tail size', () => {
+    const ownerId = { kind: 'direct-genome' } as const
+    const parameterId = {
+      kind: 'link-weight',
+      fromNodeKey: 0,
+      toNodeKey: 1,
+    } as const
+    let accumulatedGradient = 0
+    let gradientReads = 0
+    const applied: number[] = []
+    const executor: TrainableExecutor = {
+      forward: () => new Float64Array([0]),
+      forwardBatch: () => [],
+      backward: () => {},
+      getParameterActions: () => [],
+      getWeightGradients: () => new Float64Array([accumulatedGradient]),
+      getOwnedParameters: () => [{ ownerId, parameterId, value: 0 }],
+      getOwnedGradients: () => {
+        gradientReads++
+        return [{ ownerId, parameterId, value: accumulatedGradient }]
+      },
+      applyOwnedGradients: (gradients, scale) => {
+        applied.push((gradients[0]?.value ?? 0) * scale)
+      },
+      createSnapshot: () => ({ forward: () => [], forwardBatch: () => [] }),
+      createRedevelopedCandidate: () => {
+        throw new Error('Redevelopment is outside this batching test')
+      },
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount: 0,
+        fullRedevelopmentCount: 0,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      }),
+      accumulateBackward: (errors) => {
+        accumulatedGradient += errors[0] ?? 0
+      },
+      applyGradients: () => {},
+      zeroGradients: () => {
+        accumulatedGradient = 0
+      },
+    }
+    const trainer = createAgent(executor, {
+      optimizer: { kind: 'sgd', learningRate: 0.1, reduction: 'mean' },
+      epochs: 2,
+      batchSize: 2,
+    })
+
+    trainer.train({
+      inputs: [[1], [2], [3], [4], [5]],
+      targets: [[1], [1], [1], [1], [3]],
+      count: 5,
+      loss: { kind: 'mean-squared-error' },
+    })
+
+    expect(gradientReads).toBe(6)
+    expect(applied).toHaveLength(6)
+    expect(applied[2]).toBeCloseTo(-0.6, 12)
+    expect(applied[5]).toBeCloseTo(-0.6, 12)
+  })
+
+  test('rejects empty training data', () => {
+    const executor: TrainableExecutor = {
+      forward: () => new Float64Array([0]),
+      forwardBatch: () => [],
+      backward: () => {},
+      getParameterActions: () => [],
+      getWeightGradients: () => new Float64Array(),
+      getOwnedParameters: () => [],
+      getOwnedGradients: () => [],
+      applyOwnedGradients: () => {},
+      createSnapshot: () => ({ forward: () => [], forwardBatch: () => [] }),
+      createRedevelopedCandidate: () => {
+        throw new Error('Redevelopment is outside this validation test')
+      },
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount: 0,
+        fullRedevelopmentCount: 0,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      }),
+      accumulateBackward: () => {},
+      applyGradients: () => {},
+      zeroGradients: () => {},
+    }
+    const trainer = createAgent(executor, {
+      optimizer: { kind: 'sgd', learningRate: 0.1 },
+      epochs: 1,
+    })
+
+    expect(() =>
+      trainer.train({
+        inputs: [],
+        targets: [],
+        count: 0,
+        loss: { kind: 'mean-squared-error' },
+      })
+    ).toThrow(/positive integer/)
   })
 })
