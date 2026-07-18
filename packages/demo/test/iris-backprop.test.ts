@@ -1,4 +1,5 @@
 import { Activation } from '@neat-evolution/core'
+import { defaultBackpropHiddenActivations } from '@neat-evolution/cppn'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import { Methods } from '../src/demo.js'
@@ -63,7 +64,7 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(learned.learningWork.learnerUpdates).toBe(2)
   }, 30_000)
 
-  test('standalone CPPN uses the bounded differentiable Iris profile', () => {
+  test('standalone CPPN uses the complete backprop-safe Iris palette', () => {
     const profile = createIrisAlgorithmOptions(Methods.CPPN, {
       enableBackprop: true,
     })
@@ -71,8 +72,12 @@ describe.sequential('Iris backprop integration demo', () => {
       | Record<string, unknown>
       | undefined
 
-    expect(genomeOptions?.hiddenActivations).toEqual([Activation.Tanh])
-    expect(genomeOptions?.outputActivations).toEqual([Activation.Linear])
+    expect(genomeOptions?.hiddenActivations).toEqual(
+      defaultBackpropHiddenActivations
+    )
+    expect(genomeOptions?.outputActivations).toEqual(
+      defaultBackpropHiddenActivations
+    )
     expect(genomeOptions?.standaloneOutputActivation).toEqual([
       [3, Activation.Softmax],
     ])

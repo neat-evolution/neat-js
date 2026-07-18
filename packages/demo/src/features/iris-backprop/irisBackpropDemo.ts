@@ -1,6 +1,6 @@
 import type { AlgorithmContext } from '@neat-evolution/core'
 import { Activation } from '@neat-evolution/core'
-import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
+import { defaultBackpropCPPNGenomeOptions } from '@neat-evolution/cppn'
 import { defaultBackpropDESHyperNEATGenomeOptions } from '@neat-evolution/des-hyperneat'
 import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
 import type { Organism } from '@neat-evolution/evolution'
@@ -40,9 +40,7 @@ export function createIrisAlgorithmOptions(
     case Methods.CPPN:
       return {
         genomeOptions: {
-          ...defaultCPPNGenomeOptions,
-          hiddenActivations: [Activation.Tanh],
-          outputActivations: [Activation.Linear],
+          ...defaultBackpropCPPNGenomeOptions,
           standaloneOutputActivation: outputActivation,
         },
       }
