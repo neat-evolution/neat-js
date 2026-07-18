@@ -69,6 +69,7 @@ function createExecutor(id: number): TrainableExecutor {
       zeroDisplacementUpdateCount: 0,
     }),
     getParameterActions: () => [],
+    getOwnedParameters: () => [],
     getGenomeUpdate: () => createWriteback(id),
     getOwnedGradients: () => [],
     applyOwnedGradients: () => {},
