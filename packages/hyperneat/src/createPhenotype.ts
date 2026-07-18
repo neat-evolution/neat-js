@@ -5,6 +5,8 @@ import {
   inferenceOnlyPhenotypeParameterOwnership,
   type LinkCoord,
   type NodeCoord,
+  ownedParameterContentSignature,
+  ownedParameterValuesFromActions,
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
@@ -128,6 +130,13 @@ export const createPhenotype: PhenotypeFactory<
     if (cppnOwnership.kind !== 'direct') {
       throw new Error('HyperNEAT root CPPN does not expose parameter IDs')
     }
+    const sourceParameterContentSignature = ownedParameterContentSignature(
+      ownedParameterValuesFromActions(
+        cppnPhenotype.actions,
+        { kind: 'root-cppn' },
+        cppnOwnership.parameterIds
+      )
+    )
     const createUpdate = (generatorActions: PhenotypeAction[]) =>
       createDirectGenomeUpdate(
         {
@@ -139,7 +148,8 @@ export const createPhenotype: PhenotypeFactory<
         '@neat-evolution/hyperneat',
         genome.revision,
         { kind: 'root-cppn' },
-        cppnOwnership.parameterIds
+        cppnOwnership.parameterIds,
+        sourceParameterContentSignature
       )
     const getController = (): CPPNTrainingController => {
       controller ??= createCPPNTrainingController(
@@ -155,6 +165,13 @@ export const createPhenotype: PhenotypeFactory<
       throw new Error('Expected HyperNEAT indirect parameter ownership')
     }
     result.parameterOwnership.adapter = {
+      getOwnedParameters() {
+        return ownedParameterValuesFromActions(
+          controller?.getParameterActions() ?? cppnPhenotype.actions,
+          { kind: 'root-cppn' },
+          cppnOwnership.parameterIds
+        )
+      },
       reduceGradients(gradients) {
         return getController()
           .reduceGradients(gradients)
