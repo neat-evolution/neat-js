@@ -1,9 +1,11 @@
 import type {
   EvaluationOutcome,
   EvaluationTelemetry,
+  LearningEvaluation,
 } from '@neat-evolution/core'
 import type { EvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type {
+  RedevelopedExecutorCandidate,
   StaticExecutor,
   TrainableExecutor,
 } from '@neat-evolution/executor'
@@ -37,6 +39,8 @@ export function createBoundContext(
     Array<(fitness: number) => void>
   >()
   const telemetryByExecutor = new Map<StaticExecutor, EvaluationTelemetry>()
+  const candidates = new Map<StaticExecutor, RedevelopedExecutorCandidate>()
+  const learningByExecutor = new Map<StaticExecutor, LearningEvaluation>()
   let finalized = false
 
   const executorEntries = (): Array<[StaticExecutor, number]> => {
@@ -76,6 +80,44 @@ export function createBoundContext(
         evaluationFinalizers.set(executor, finalizers)
       }
       finalizers.add(callback)
+    },
+
+    createRedevelopedCandidate(executor: StaticExecutor) {
+      const existing = candidates.get(executor)
+      if (existing != null) return existing
+      if (!isTrainableExecutor(executor)) {
+        throw new Error('Candidate redevelopment requires a trainable executor')
+      }
+      const candidate = executor.createRedevelopedCandidate()
+      candidates.set(executor, candidate)
+      const development = executor.getDevelopmentMetrics()
+      const telemetry = telemetryByExecutor.get(executor)
+      telemetryByExecutor.set(executor, {
+        ...telemetry,
+        'development-epoch': development,
+      })
+      return candidate
+    },
+
+    recordLearningPhaseScores(executor, scores) {
+      if (
+        !Number.isFinite(scores.onlineAdaptationScore) ||
+        !Number.isFinite(scores.redevelopedFinalScore)
+      ) {
+        throw new Error('Learning phase scores must be finite')
+      }
+      const candidate = candidates.get(executor)
+      if (candidate == null) {
+        throw new Error('Learning phase scores require a redeveloped candidate')
+      }
+      if (learningByExecutor.has(executor)) {
+        throw new Error('Learning phase scores already recorded')
+      }
+      learningByExecutor.set(executor, {
+        ...scores,
+        candidateId: candidate.id,
+        candidateUpdate: candidate.update,
+      })
     },
 
     onFitness(executor: StaticExecutor, callback: (fitness: number) => void) {
@@ -125,11 +167,25 @@ export function createBoundContext(
           throw new Error(`Fitness must be finite at evaluation index ${index}`)
         }
         const outcome: EvaluationOutcome = { fitness }
+        const learning = learningByExecutor.get(executor)
+        if (learning != null) {
+          if (fitness !== learning.redevelopedFinalScore) {
+            throw new Error(
+              'Canonical fitness must equal the redeveloped final score'
+            )
+          }
+          outcome.learning = learning
+        } else if (candidates.has(executor)) {
+          throw new Error(
+            'Redeveloped candidate is missing learning phase scores'
+          )
+        }
         if (
           scheduledWritebacks.has(executor) &&
           isTrainableExecutor(executor)
         ) {
-          const update = executor.getGenomeUpdate?.()
+          const update =
+            candidates.get(executor)?.update ?? executor.getGenomeUpdate?.()
           if (update == null) {
             throw new Error(
               'Scheduled Lamarckian writeback requires a genome-backed trainable executor'
@@ -158,6 +214,8 @@ export function createBoundContext(
       scheduledWritebacks.clear()
       fitnessCallbacks.clear()
       telemetryByExecutor.clear()
+      candidates.clear()
+      learningByExecutor.clear()
       return outcomes
     },
   }

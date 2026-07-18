@@ -6,6 +6,7 @@ import type {
   GenomeEntry,
   GenomeUpdate,
 } from '@neat-evolution/core'
+import { genomeUpdateIdentity } from '@neat-evolution/core'
 import type { AnyAlgorithm } from './types.js'
 
 export class EvaluationAccumulator {
@@ -76,6 +77,38 @@ export class EvaluationAccumulator {
       }
 
       const genome = entry[2]
+      if (outcome.learning != null) {
+        const learning = outcome.learning
+        if (
+          !Number.isFinite(learning.onlineAdaptationScore) ||
+          !Number.isFinite(learning.redevelopedFinalScore)
+        ) {
+          throw new Error('Learning phase scores must be finite')
+        }
+        if (outcome.fitness !== learning.redevelopedFinalScore) {
+          throw new Error(
+            'Canonical fitness must equal the redeveloped final score'
+          )
+        }
+        const candidateId = genomeUpdateIdentity(learning.candidateUpdate)
+        if (candidateId !== learning.candidateId) {
+          throw new Error(
+            'Learning candidate identity does not match its genome update'
+          )
+        }
+        this.algorithm.applyGenomeUpdate(
+          genome.clone(),
+          learning.candidateUpdate
+        )
+        if (
+          outcome.writeback != null &&
+          genomeUpdateIdentity(outcome.writeback) !== candidateId
+        ) {
+          throw new Error(
+            'Lamarckian writeback does not match the scored learned candidate'
+          )
+        }
+      }
       if (outcome.writeback != null) {
         if (!this.entryOrder.has(genome)) {
           throw new Error(

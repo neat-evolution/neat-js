@@ -1,3 +1,4 @@
+import { createGenomeUpdate, genomeUpdateIdentity } from '@neat-evolution/core'
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
@@ -23,6 +24,20 @@ function createRecordingExecutor(events: string[]): TrainableExecutor {
     createSnapshot() {
       return this
     },
+    createRedevelopedCandidate() {
+      events.push('redevelop')
+      return {
+        id: genomeUpdateIdentity(writeback),
+        executor: this,
+        update: writeback,
+      }
+    },
+    getDevelopmentMetrics: () => ({
+      numericRefreshCount: 0,
+      fullRedevelopmentCount: 1,
+      zeroGradientUpdateCount: 0,
+      zeroDisplacementUpdateCount: 0,
+    }),
     getParameterActions: () => [],
     getGenomeUpdate() {
       events.push('writeback')
@@ -135,6 +150,55 @@ describe('createBoundContext', () => {
     await expect(context.finalize([1])).rejects.toThrow('finalizer failed')
     expect(events).toEqual([])
   })
-})
 
-import { createGenomeUpdate } from '@neat-evolution/core'
+  test('binds canonical fitness and writeback to a redeveloped candidate', async () => {
+    const context = createBoundContext({ rng: createRNG('phase-scores') })
+    const events: string[] = []
+    const executor = createRecordingExecutor(events)
+    context.executorMap.set(executor, 0)
+    context.scheduleWriteback(executor)
+
+    const candidate = context.createRedevelopedCandidate(executor)
+    context.recordLearningPhaseScores(executor, {
+      onlineAdaptationScore: 3,
+      redevelopedFinalScore: 7,
+    })
+
+    await expect(context.finalize([7])).resolves.toEqual([
+      {
+        fitness: 7,
+        learning: {
+          onlineAdaptationScore: 3,
+          redevelopedFinalScore: 7,
+          candidateId: candidate.id,
+          candidateUpdate: writeback,
+        },
+        writeback,
+        telemetry: {
+          'development-epoch': {
+            numericRefreshCount: 0,
+            fullRedevelopmentCount: 1,
+            zeroGradientUpdateCount: 0,
+            zeroDisplacementUpdateCount: 0,
+          },
+        },
+      },
+    ])
+    expect(events).toEqual(['redevelop'])
+  })
+
+  test('rejects a pre-redevelopment score as canonical fitness', async () => {
+    const context = createBoundContext({ rng: createRNG('wrong-score') })
+    const executor = createRecordingExecutor([])
+    context.executorMap.set(executor, 0)
+    context.createRedevelopedCandidate(executor)
+    context.recordLearningPhaseScores(executor, {
+      onlineAdaptationScore: 3,
+      redevelopedFinalScore: 7,
+    })
+
+    await expect(context.finalize([3])).rejects.toThrow(
+      'Canonical fitness must equal'
+    )
+  })
+})

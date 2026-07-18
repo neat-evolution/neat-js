@@ -3,7 +3,7 @@ import type {
   EvaluationTelemetryRecord,
   GenomeEntry,
 } from '@neat-evolution/core'
-import { createGenomeUpdate } from '@neat-evolution/core'
+import { createGenomeUpdate, genomeUpdateIdentity } from '@neat-evolution/core'
 import { describe, expect, test, vi } from 'vitest'
 
 import { EvaluationAccumulator } from '../src/EvaluationAccumulator.js'
@@ -181,5 +181,28 @@ describe('EvaluationAccumulator', () => {
         ([genome]) => genome === first || genome === second
       )
     ).toBe(false)
+  })
+
+  test('rejects fitness or writeback that does not match the learned candidate', () => {
+    const { accumulator, entries } = createHarness()
+    const firstEntry = entries[0]
+    if (firstEntry == null) throw new Error('Missing fixture entry')
+    const candidateUpdate = writeback(1)
+    const learning = {
+      onlineAdaptationScore: 2,
+      redevelopedFinalScore: 3,
+      candidateId: genomeUpdateIdentity(candidateUpdate),
+      candidateUpdate,
+    }
+
+    expect(() =>
+      accumulator.stage([firstEntry], [{ fitness: 2, learning }])
+    ).toThrow('Canonical fitness must equal')
+    expect(() =>
+      accumulator.stage(
+        [firstEntry],
+        [{ fitness: 3, learning, writeback: writeback(2) }]
+      )
+    ).toThrow('writeback does not match')
   })
 })
