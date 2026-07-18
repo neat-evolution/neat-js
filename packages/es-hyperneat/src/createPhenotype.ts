@@ -23,11 +23,9 @@ import {
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
 import {
-  assertSynchronizedPhenotype,
   type CPPNTrainingController,
   createCPPNTrainingController,
   createExecutor,
-  defaultCPPNTopologyBacktrackingOptions,
 } from '@neat-evolution/executor'
 import { type Point, parseNodes } from '@neat-evolution/hyperneat'
 
@@ -267,26 +265,7 @@ export const createPhenotype: PhenotypeFactory<
         cppnPhenotype,
         actions,
         linkCoords,
-        nodeCoords,
-        (generatorActions, synchronized) => {
-          const candidate = genome.clone()
-          applyCPPNGenomeUpdate(
-            candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
-            createUpdate(generatorActions),
-            '@neat-evolution/es-hyperneat',
-            { kind: 'root-cppn' }
-          )
-          assertSynchronizedPhenotype(
-            synchronized,
-            createPhenotype(candidate),
-            'ES-HyperNEAT'
-          )
-        },
-        {
-          topologyBacktracking: {
-            ...defaultCPPNTopologyBacktrackingOptions,
-          },
-        }
+        nodeCoords
       )
       return controller
     }
@@ -324,6 +303,28 @@ export const createPhenotype: PhenotypeFactory<
       createGenomeUpdate() {
         return createUpdate(
           controller?.getParameterActions() ?? cppnPhenotype.actions
+        )
+      },
+      createRedevelopedPhenotype() {
+        const update = createUpdate(
+          controller?.getParameterActions() ?? cppnPhenotype.actions
+        )
+        const candidate = genome.clone()
+        applyCPPNGenomeUpdate(
+          candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
+          update,
+          '@neat-evolution/es-hyperneat',
+          { kind: 'root-cppn' }
+        )
+        return { phenotype: createPhenotype(candidate), update }
+      },
+      getDevelopmentMetrics() {
+        return (
+          controller?.getDevelopmentMetrics() ?? {
+            numericRefreshCount: 0,
+            zeroGradientUpdateCount: 0,
+            zeroDisplacementUpdateCount: 0,
+          }
         )
       },
     }

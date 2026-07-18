@@ -3,12 +3,13 @@ import {
   defaultNEATConfigOptions,
   ownedParameterKey,
   PhenotypeActionType,
+  phenotypeStructuralSignature,
 } from '@neat-evolution/core'
 import {
   createExecutor,
   createTrainableExecutor,
 } from '@neat-evolution/executor'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 
 import {
   createConfig,
@@ -19,6 +20,19 @@ import {
   ESHyperNEATAlgorithm,
 } from '../src/index.js'
 import { testCases } from './fixtures/find_connections/index.js'
+
+const withDifferentiableCPPN = <
+  T extends { hiddenNodes: unknown[]; outputs: unknown[] },
+>(
+  factoryOptions: T
+): T => {
+  const clone = structuredClone(factoryOptions)
+  for (const rawNode of [...clone.hiddenNodes, ...clone.outputs]) {
+    const node = rawNode as [number, number, Activation]
+    node[2] = Activation.Linear
+  }
+  return clone
+}
 
 const createBackpropCandidate = () => {
   for (const { factoryOptions } of testCases) {
@@ -210,8 +224,8 @@ describe('ES-HyperNEAT production writeback', () => {
     }
   })
 
-  test('backtracks an ES proposal that crosses a discovery boundary', () => {
-    let verifiedBoundaryBacktrack = false
+  test('holds ES discovery fixed and redevelops once at the boundary', () => {
+    let verifiedTopologyEpoch = false
 
     for (const { factoryOptions } of testCases) {
       for (const learningRate of [1, 10, 100, 1000]) {
@@ -227,7 +241,7 @@ describe('ES-HyperNEAT production writeback', () => {
             cppnLearningRate: 1,
           },
           { inputs: 4, outputs: 2 },
-          factoryOptions
+          withDifferentiableCPPN(factoryOptions)
         )
         const phenotype = createPhenotype(genome)
         if (phenotype.actions.length === 0 || phenotype.outputs.length === 0) {
@@ -235,30 +249,32 @@ describe('ES-HyperNEAT production writeback', () => {
         }
         const executor = createTrainableExecutor(phenotype)
         const genomeBefore = genome.toFactoryOptions()
-        const clone = vi.spyOn(genome, 'clone')
 
         executor.forward([0.5])
         executor.backward(new Float64Array([1]), learningRate)
-        if (clone.mock.calls.length <= 1) continue
-
-        const update = executor.getGenomeUpdate?.()
-        if (update == null) {
-          throw new Error('Expected an ES-HyperNEAT genome update')
-        }
-        const trainedOutput = executor.forward([0.5])
         expect(genome.toFactoryOptions()).toEqual(genomeBefore)
-        ESHyperNEATAlgorithm.applyGenomeUpdate(genome, update)
-        const rebuilt = createTrainableExecutor(createPhenotype(genome))
-        expect(rebuilt.forward([0.5])).toEqual(trainedOutput)
-        expect(rebuilt.getParameterActions()).toEqual(
-          executor.getParameterActions()
+        expect(executor.getParameterActions()).toHaveLength(
+          phenotype.actions.length
         )
-        verifiedBoundaryBacktrack = true
+
+        const candidate = executor.createRedevelopedCandidate()
+        ESHyperNEATAlgorithm.applyGenomeUpdate(genome, candidate.update)
+        const redeveloped = createPhenotype(genome)
+        if (
+          phenotypeStructuralSignature(redeveloped) ===
+          phenotypeStructuralSignature(phenotype)
+        ) {
+          continue
+        }
+        expect(candidate.executor.forward([0.5])).toEqual(
+          createTrainableExecutor(redeveloped).forward([0.5])
+        )
+        verifiedTopologyEpoch = true
         break
       }
-      if (verifiedBoundaryBacktrack) break
+      if (verifiedTopologyEpoch) break
     }
 
-    expect(verifiedBoundaryBacktrack).toBe(true)
+    expect(verifiedTopologyEpoch).toBe(true)
   })
 })
