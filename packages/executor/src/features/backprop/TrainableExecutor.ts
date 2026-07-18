@@ -28,11 +28,20 @@ export interface DevelopmentEpochMetrics {
   fixedLinkCount?: number
   fixedLinkQueryCount?: number
   fixedNodeQueryCount?: number
+  fixedOwnerCount?: number
+  fixedOwnedParameterCount?: number
+  activeOwnerCount?: number
   redevelopedNodeCount?: number
   redevelopedActionCount?: number
   redevelopedLinkCount?: number
   redevelopedLinkQueryCount?: number
   redevelopedNodeQueryCount?: number
+  redevelopedOwnerCount?: number
+  redevelopedOwnedParameterCount?: number
+  addedOwnerCount?: number
+  removedOwnerCount?: number
+  addedOwnedParameterCount?: number
+  removedOwnedParameterCount?: number
   fixedTopologyHash?: string
   redevelopedTopologyHash?: string
   fixedQueryMapHash?: string

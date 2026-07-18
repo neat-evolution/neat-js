@@ -4,6 +4,7 @@ import {
   genomeUpdateIdentity,
   normalizeOwnedGradients,
   type OwnedGradient,
+  type OwnedParameterValue,
   ownedGradientsFromActions,
   ownedParameterContentSignature,
   ownedParameterKey,
@@ -12,6 +13,7 @@ import {
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
+  parameterOwnerKey,
 } from '@neat-evolution/core'
 import { createExecutor } from '../../createExecutor.js'
 import type {
@@ -78,6 +80,11 @@ export function createTrainableExecutor(
   let redevelopedNodeCount: number | undefined
   let redevelopedActionCount: number | undefined
   const fixedStructure = describePhenotypeStructure(phenotype)
+  const fixedOwnershipManifest =
+    indirectAdapter == null
+      ? undefined
+      : describeOwnedParameterManifest(indirectAdapter.getOwnedParameters())
+  let redevelopedOwnershipManifest: OwnedParameterManifest | undefined
   let redevelopedStructure:
     | ReturnType<typeof describePhenotypeStructure>
     | undefined
@@ -771,6 +778,14 @@ export function createTrainableExecutor(
     redevelopedStructure = describePhenotypeStructure(
       developed?.phenotype ?? phenotype
     )
+    const redevelopedOwnership = developed?.phenotype.parameterOwnership
+    redevelopedOwnershipManifest =
+      redevelopedOwnership?.kind === 'indirect' &&
+      redevelopedOwnership.adapter != null
+        ? describeOwnedParameterManifest(
+            redevelopedOwnership.adapter.getOwnedParameters()
+          )
+        : undefined
     const candidateExecutor =
       developed == null ? createSnapshot() : createExecutor(developed.phenotype)
     fullRedevelopmentTimeMs = performance.now() - redevelopmentStartedAt
@@ -806,6 +821,13 @@ export function createTrainableExecutor(
       fixedLinkCount: fixedStructure.links.size,
       fixedLinkQueryCount: fixedStructure.linkQueryCount,
       fixedNodeQueryCount: fixedStructure.nodeQueryCount,
+      ...(fixedOwnershipManifest == null
+        ? {}
+        : {
+            fixedOwnerCount: fixedOwnershipManifest.owners.size,
+            fixedOwnedParameterCount: fixedOwnershipManifest.parameters.size,
+            activeOwnerCount: indirect?.activeOwnerCount ?? 0,
+          }),
       ...(redevelopedNodeCount == null ? {} : { redevelopedNodeCount }),
       ...(redevelopedActionCount == null ? {} : { redevelopedActionCount }),
       ...(indirectAdapter == null
@@ -822,6 +844,31 @@ export function createTrainableExecutor(
             redevelopedLinkCount: redevelopedStructure.links.size,
             redevelopedLinkQueryCount: redevelopedStructure.linkQueryCount,
             redevelopedNodeQueryCount: redevelopedStructure.nodeQueryCount,
+            ...(fixedOwnershipManifest == null ||
+            redevelopedOwnershipManifest == null
+              ? {}
+              : {
+                  redevelopedOwnerCount:
+                    redevelopedOwnershipManifest.owners.size,
+                  redevelopedOwnedParameterCount:
+                    redevelopedOwnershipManifest.parameters.size,
+                  addedOwnerCount: differenceCount(
+                    redevelopedOwnershipManifest.owners,
+                    fixedOwnershipManifest.owners
+                  ),
+                  removedOwnerCount: differenceCount(
+                    fixedOwnershipManifest.owners,
+                    redevelopedOwnershipManifest.owners
+                  ),
+                  addedOwnedParameterCount: differenceCount(
+                    redevelopedOwnershipManifest.parameters,
+                    fixedOwnershipManifest.parameters
+                  ),
+                  removedOwnedParameterCount: differenceCount(
+                    fixedOwnershipManifest.parameters,
+                    redevelopedOwnershipManifest.parameters
+                  ),
+                }),
             addedNodeCount: differenceCount(
               redevelopedStructure.nodes,
               fixedStructure.nodes
@@ -898,6 +945,28 @@ interface PhenotypeStructure {
   links: ReadonlySet<string>
   linkQueryCount: number
   nodeQueryCount: number
+}
+
+interface OwnedParameterManifest {
+  owners: ReadonlySet<string>
+  parameters: ReadonlySet<string>
+}
+
+function describeOwnedParameterManifest(
+  values: readonly OwnedParameterValue[]
+): OwnedParameterManifest {
+  const owners = new Set<string>()
+  const parameters = new Set<string>()
+  for (const value of values) {
+    const owner = parameterOwnerKey(value.ownerId)
+    const parameter = ownedParameterKey(value.ownerId, value.parameterId)
+    if (parameters.has(parameter)) {
+      throw new Error(`Duplicate owned parameter ${parameter}`)
+    }
+    owners.add(owner)
+    parameters.add(parameter)
+  }
+  return { owners, parameters }
 }
 
 function describePhenotypeStructure(phenotype: Phenotype): PhenotypeStructure {
