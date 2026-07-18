@@ -15,6 +15,7 @@ import {
   normalizeOwnedGradients,
   type OwnedGradient,
   type OwnedParameterValue,
+  ownedParameterContentSignature,
   ownedParameterValuesFromActions,
   type ParameterOwnerId,
   type Phenotype,
@@ -815,12 +816,16 @@ export const createPhenotype: PhenotypeFactory<
     if (result.parameterOwnership.kind !== 'indirect') {
       throw new Error('Expected DES indirect parameter ownership')
     }
+    const sourceParameterContentSignature = ownedParameterContentSignature(
+      collectOwnedParameters()
+    )
     const createDESGenomeUpdate = () =>
       createGenomeUpdate({
         algorithm: '@neat-evolution/des-hyperneat',
         sourceRevision: genome.revision,
         structuralSignature: phenotypeStructuralSignature(result),
         parameters: collectOwnedParameters(),
+        sourceParameterContentSignature,
       })
     const subCPPNKeyByOwner = new Map<string, number>()
     for (const [key, ownerId] of subCPPNOwners ?? []) {
@@ -1261,6 +1266,7 @@ export const createPhenotype: PhenotypeFactory<
     }
 
     result.parameterOwnership.adapter = {
+      getOwnedParameters: collectOwnedParameters,
       reduceGradients,
       applyOwnedGradients,
       createGenomeUpdate: createDESGenomeUpdate,

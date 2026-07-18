@@ -1,5 +1,6 @@
 import {
   type GenomeUpdate,
+  ownedParameterContentSignature,
   toLinkKey,
   validateGenomeUpdate,
 } from '@neat-evolution/core'
@@ -31,6 +32,9 @@ export const applyGenomeUpdate = (
     revision: genome.revision,
     structuralSignature: current.structuralSignature,
     parameterSignature: current.parameterSignature,
+    parameterContentSignature: ownedParameterContentSignature(
+      current.parameters
+    ),
   })
 
   const cppnLinkUpdates: Array<{
