@@ -2,6 +2,7 @@
 import {
   createGenomeUpdate,
   type GenomeFactoryOptions,
+  genomeUpdateIdentity,
 } from '@neat-evolution/core'
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
@@ -53,6 +54,20 @@ function createExecutor(id: number): TrainableExecutor {
     createSnapshot() {
       return this
     },
+    createRedevelopedCandidate() {
+      const update = createWriteback(id)
+      return {
+        id: genomeUpdateIdentity(update),
+        executor: this,
+        update,
+      }
+    },
+    getDevelopmentMetrics: () => ({
+      numericRefreshCount: 2,
+      fullRedevelopmentCount: 1,
+      zeroGradientUpdateCount: 0,
+      zeroDisplacementUpdateCount: 0,
+    }),
     getParameterActions: () => [],
     getGenomeUpdate: () => createWriteback(id),
     getOwnedGradients: () => [],
@@ -217,5 +232,58 @@ describe('worker evaluation protocol', () => {
         context
       )
     ).rejects.toThrow('Expected 1 independent seeds, received 0')
+  })
+
+  test('returns a structured-cloneable candidate-bound final score', async () => {
+    const environment = {
+      isAsync: false,
+      evaluate: (
+        executor: TrainableExecutor,
+        context: {
+          scheduleWriteback(executor: TrainableExecutor): void
+          createRedevelopedCandidate(executor: TrainableExecutor): {
+            id: string
+          }
+          recordLearningPhaseScores(
+            executor: TrainableExecutor,
+            scores: {
+              onlineAdaptationScore: number
+              redevelopedFinalScore: number
+            }
+          ): void
+        }
+      ) => {
+        context.scheduleWriteback(executor)
+        context.createRedevelopedCandidate(executor)
+        context.recordLearningPhaseScores(executor, {
+          onlineAdaptationScore: 3,
+          redevelopedFinalScore: 7,
+        })
+        return 7
+      },
+    }
+    const context = createThreadContext(environment)
+
+    const result = await handleEvaluateIndependentBatch(
+      { genomeOptions: [stubGenomeFactoryOptions] },
+      context
+    )
+    const cloned = structuredClone(result)
+    const outcome = cloned.outcomes[0]
+    expect(outcome?.fitness).toBe(7)
+    expect(outcome?.learning).toMatchObject({
+      onlineAdaptationScore: 3,
+      redevelopedFinalScore: 7,
+      candidateId: genomeUpdateIdentity(createWriteback(0)),
+    })
+    expect(outcome?.writeback).toEqual(createWriteback(0))
+    expect(outcome?.telemetry).toEqual({
+      'development-epoch': {
+        numericRefreshCount: 2,
+        fullRedevelopmentCount: 1,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      },
+    })
   })
 })
