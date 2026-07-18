@@ -83,20 +83,6 @@ export async function runAsteroidsOracleCase(
   const observation = options.observation ?? 'ram'
   const seed = options.seed ?? 'demo:asteroids'
   const ppo = options.mode !== 'vanilla'
-  if (ppo && options.algorithm === 'CPPN') {
-    return createEmptyResult(options, {
-      status: 'unsupported',
-      reason:
-        'Direct CPPN execution has independent scalar outputs and cannot represent the grouped categorical policy plus value head required by PPO.',
-      populationSize,
-      initialMutations,
-      episodes,
-      testEpisodes,
-      maxEpisodeSteps,
-      observation,
-    })
-  }
-
   const outputCount = ASTEROIDS_ACTION_COUNT + (ppo ? 1 : 0)
   const environmentOptions: AsteroidsFactoryOptions = {
     outputCount,

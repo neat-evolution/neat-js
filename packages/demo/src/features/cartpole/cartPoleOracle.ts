@@ -142,19 +142,8 @@ export interface CartPoleOracleMatrixOptions
 }
 
 export function getCartPoleOracleSupport(
-  oracleCase: CartPoleOracleCase
+  _oracleCase: CartPoleOracleCase
 ): CartPoleOracleSupport {
-  if (
-    oracleCase.algorithm === 'CPPN' &&
-    (oracleCase.mode === 'ppo-baldwinian' ||
-      oracleCase.mode === 'ppo-lamarckian')
-  ) {
-    return {
-      supported: false,
-      reason:
-        'Direct CPPN outputs are independent scalar generator channels; PPO requires a grouped categorical policy with normalized action probabilities and a separate value head.',
-    }
-  }
   return { supported: true }
 }
 

@@ -52,17 +52,13 @@ export function createPolicyAlgorithmOptions(
         },
       }
     case 'CPPN':
-      if (options.valueHead) {
-        throw new Error(
-          'CPPN cannot expose a grouped categorical policy plus value head when executed directly'
-        )
-      }
       return {
         name: options.algorithm,
         genomeOptions: {
           ...defaultCPPNGenomeOptions,
           hiddenActivations: [...defaultCPPNNodeOptions.hiddenActivations],
-          outputActivations: [Activation.Sigmoid],
+          outputActivations: [Activation.Linear],
+          standaloneOutputActivation: outputActivation,
         },
       }
     case 'HyperNEAT':

@@ -74,7 +74,10 @@ export async function runIrisOracleCase(
   const algorithmOverride = learning
     ? createIrisBackpropAlgorithmOptions(method)
     : undefined
-  const baseAlgorithm = createDemoAlgorithmConfig(method).algorithm
+  const baseAlgorithm = createDemoAlgorithmConfig(
+    method,
+    dataset.dimensions.outputs
+  ).algorithm
   const session = new EvolutionSession({
     algorithm: {
       ...baseAlgorithm,

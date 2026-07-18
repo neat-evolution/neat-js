@@ -20,6 +20,7 @@ import {
   type CartPoleOracleCompletedResult,
   getCartPoleOracleSupport,
   listCartPoleOracleCases,
+  runCartPoleOracleCase,
 } from '../src/features/cartpole/cartPoleOracle.js'
 
 function createZeroRNG(): RNG {
@@ -294,10 +295,28 @@ describe('CartPole-v1 oracle environment', () => {
     const unsupported = cases.filter(
       (oracleCase) => !getCartPoleOracleSupport(oracleCase).supported
     )
-    expect(unsupported).toEqual([
-      { algorithm: 'CPPN', mode: 'ppo-baldwinian' },
-      { algorithm: 'CPPN', mode: 'ppo-lamarckian' },
-    ])
+    expect(unsupported).toEqual([])
+  })
+
+  test('runs CPPN PPO with an explicit policy and value output schema', async () => {
+    const result = await runCartPoleOracleCase({
+      algorithm: 'CPPN',
+      mode: 'ppo-lamarckian',
+      seed: 'cartpole-cppn-ppo-schema',
+      iterations: 0,
+      populationSize: 1,
+      initialMutations: 2,
+      episodes: 1,
+      testEpisodes: 1,
+      maxEpisodeSteps: 8,
+      threadCount: 1,
+      taskCount: 1,
+    })
+    expect(result.status).toBe('completed')
+    if (result.status !== 'completed') {
+      throw new Error(result.reason)
+    }
+    expect(Number.isFinite(result.selectionFitness)).toBe(true)
   })
 
   test('requires reliable multi-seed CartPole results above the random control', () => {

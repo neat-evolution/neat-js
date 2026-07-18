@@ -42,7 +42,8 @@ export function createIrisBackpropAlgorithmOptions(
         genomeOptions: {
           ...defaultCPPNGenomeOptions,
           hiddenActivations: [...defaultCPPNNodeOptions.hiddenActivations],
-          outputActivations: [Activation.Sigmoid],
+          outputActivations: [Activation.Linear],
+          standaloneOutputActivation: outputActivation,
         },
       }
     case Methods.HyperNEAT:

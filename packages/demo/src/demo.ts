@@ -1,5 +1,12 @@
-import type { AlgorithmContext } from '@neat-evolution/core'
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
+import {
+  Activation,
+  type AlgorithmContext,
+  defaultNEATConfigOptions,
+} from '@neat-evolution/core'
+import {
+  defaultCPPNGenomeOptions,
+  defaultCPPNNodeOptions,
+} from '@neat-evolution/cppn'
 import {
   DatasetEnvironment,
   type DatasetOptions,
@@ -34,13 +41,32 @@ type ErasedSessionConfig = Pick<EvolutionSessionOptions, 'algorithm'>
  *  Type-erased: each algorithm has a specific Ctx, but the demo
  *  works with all of them generically. EvolutionSession erases types internally. */
 export function createDemoAlgorithmConfig(
-  selectedMethod: Methods
+  selectedMethod: Methods,
+  outputCount?: number
 ): ErasedSessionConfig {
   switch (selectedMethod) {
     case Methods.NEAT:
       return { algorithm: { name: 'NEAT' } }
     case Methods.CPPN:
-      return { algorithm: { name: 'CPPN' } }
+      return {
+        algorithm: {
+          name: 'CPPN',
+          ...(outputCount == null
+            ? {}
+            : {
+                genomeOptions: {
+                  ...defaultCPPNGenomeOptions,
+                  hiddenActivations: [
+                    ...defaultCPPNNodeOptions.hiddenActivations,
+                  ],
+                  outputActivations: [Activation.Linear],
+                  standaloneOutputActivation: [
+                    [outputCount, Activation.Softmax],
+                  ] as const,
+                },
+              }),
+        },
+      }
     case Methods.HyperNEAT:
       return {
         algorithm: { name: 'HyperNEAT' },
@@ -115,7 +141,8 @@ export const demo = async (
 
   const session = new EvolutionSession({
     algorithm: {
-      ...createDemoAlgorithmConfig(selectedMethod).algorithm,
+      ...createDemoAlgorithmConfig(selectedMethod, dataset.dimensions.outputs)
+        .algorithm,
       ...(algorithmOverrides ?? {}),
     },
     task: createModuleEvaluationTaskConfig({
