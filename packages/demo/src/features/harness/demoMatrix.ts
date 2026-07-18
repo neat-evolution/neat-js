@@ -46,6 +46,7 @@ export interface DemoMatrixArgs {
   maxNoops?: number
   fitnessProfile?: string
   startProfile?: string
+  runCount: number
 }
 
 const SMOKE_ALGORITHMS = ['NEAT', 'HyperNEAT'] as const
@@ -72,6 +73,7 @@ export function parseDemoMatrixArgs(
     seed: `demo:${task}`,
     strict: true,
     fixedWork: false,
+    runCount: 1,
   }
 
   for (let index = 0; index < argv.length; index++) {
@@ -104,6 +106,9 @@ export function parseDemoMatrixArgs(
       index++
     } else if (arg === '--seed' && next) {
       args.seed = next
+      index++
+    } else if (arg === '--runs' && next) {
+      args.runCount = parsePositiveInteger(next, 'runs')
       index++
     } else if (arg === '--generations' && next) {
       args.generations = parseNonNegativeInteger(next, 'generations')
@@ -174,7 +179,9 @@ export function parseDemoMatrixArgs(
   const supportedModes = DEMO_TASK_MODES[task]
   const requestedModes =
     explicitModes ??
-    selectModes(supportedModes, selectedKinds, selectedInheritance)
+    (selectedKinds.size === 0 && selectedInheritance.size === 0
+      ? defaultModes(task)
+      : selectModes(supportedModes, selectedKinds, selectedInheritance))
   const unsupported = requestedModes.filter(
     (mode) => !supportedModes.includes(mode as never)
   )
@@ -186,6 +193,11 @@ export function parseDemoMatrixArgs(
   args.algorithms = algorithms
   args.modes = requestedModes
   return args
+}
+
+function defaultModes(task: DemoTask): DemoMode[] {
+  if (task === 'iris') return ['vanilla', 'backprop-lamarckian']
+  return [...DEMO_TASK_MODES[task]]
 }
 
 function selectModes(
@@ -316,7 +328,7 @@ export function printDemoHelp(task: DemoTask): void {
       '  --epochs N --batch-transitions N --minibatch-size N --rollout-length N'
     )
   }
-  console.log('  --seed VALUE --threads N --tasks N')
+  console.log('  --seed VALUE --runs N --threads N --tasks N')
   console.log(
     '  --allow-failures                report failures without a nonzero exit'
   )

@@ -4,6 +4,7 @@ import {
   DatasetEnvironment,
   defaultDatasetOptions,
   loadDataset,
+  oneHotAccuracy,
 } from '@neat-evolution/dataset-environment'
 import {
   createIndependentWorkerEvaluationConfig,
@@ -21,7 +22,7 @@ import {
   summarizeLearningWork,
 } from '../harness/summarizeLearningWork.js'
 import {
-  createIrisBackpropAlgorithmOptions,
+  createIrisAlgorithmOptions,
   createIrisBackpropLearner,
 } from '../iris-backprop/irisBackpropDemo.js'
 
@@ -48,9 +49,25 @@ export interface IrisOracleCompletedResult
   mode: IrisOracleRunOptions['mode']
   status: 'completed'
   inheritedTestFitness: number
+  inheritedTestAccuracy: number
   populationSize: number
   initialMutations: number
   learningWork: LearningWorkSummary
+  datasetManifest: IrisDatasetManifest
+}
+
+export interface IrisDatasetManifest {
+  sourceDigest: string
+  splitDigest: string
+  splitSeed: string
+  trainingCount: number
+  testCount: number
+  trainingClassCounts: readonly number[]
+  testClassCounts: readonly number[]
+  inputMeans: readonly number[]
+  inputStandardDeviations: readonly number[]
+  loss: 'categorical-cross-entropy'
+  fitness: 'exp(-mean-categorical-cross-entropy)'
 }
 
 export interface IrisOracleFailedResult {
@@ -77,15 +94,36 @@ export async function runIrisOracleCase(
   const dataset = await loadDataset({
     ...defaultDatasetOptions,
     dataset: join(process.cwd(), 'generated', 'iris'),
-    validationFraction: 0.1,
-    testFraction: 0.1,
+    validationFraction: 0,
+    testFraction: 0.2,
+    stratify: true,
+    standardizeInputs: true,
     seed: `${seed}:dataset`,
   })
   const environment = new DatasetEnvironment(dataset)
+  const preparation = dataset.preparation
+  const normalization = preparation?.inputNormalization
+  const classCounts = preparation?.classCounts
+  if (preparation == null || normalization == null || classCounts == null) {
+    throw new Error('Iris dataset preparation manifest is incomplete')
+  }
+  const datasetManifest: IrisDatasetManifest = {
+    sourceDigest: preparation.sourceDigest,
+    splitDigest: preparation.splitDigest,
+    splitSeed: preparation.splitSeed,
+    trainingCount: dataset.trainingCount,
+    testCount: dataset.testCount,
+    trainingClassCounts: classCounts.training,
+    testClassCounts: classCounts.test,
+    inputMeans: normalization.means,
+    inputStandardDeviations: normalization.standardDeviations,
+    loss: 'categorical-cross-entropy',
+    fitness: 'exp(-mean-categorical-cross-entropy)',
+  }
   const learning = options.mode !== 'vanilla'
-  const algorithmOverride = learning
-    ? createIrisBackpropAlgorithmOptions(method)
-    : undefined
+  const algorithmOverride = createIrisAlgorithmOptions(method, {
+    enableBackprop: learning,
+  })
   const baseAlgorithm = createDemoAlgorithmConfig(
     method,
     dataset.dimensions.outputs
@@ -93,7 +131,7 @@ export async function runIrisOracleCase(
   const session = new EvolutionSession({
     algorithm: {
       ...baseAlgorithm,
-      ...(algorithmOverride ?? {}),
+      ...algorithmOverride,
     },
     task: createModuleEvaluationTaskConfig({
       descriptor: environment,
@@ -119,8 +157,9 @@ export async function runIrisOracleCase(
               ? 'lamarckian'
               : 'baldwinian',
             optimizer: {
-              kind: 'adam',
-              learningRate: options.learningRate ?? 0.001,
+              kind: 'sgd',
+              learningRate: options.learningRate ?? 0.01,
+              reduction: 'mean',
             },
             epochs: options.epochs ?? 5,
           }),
@@ -132,7 +171,7 @@ export async function runIrisOracleCase(
 
   const experiment = await runIndependentEvolutionExperiment<
     AlgorithmContext,
-    number
+    { fitness: number; accuracy: number }
   >({
     session,
     maxGenerations,
@@ -148,7 +187,10 @@ export async function runIrisOracleCase(
       )
       const executor = activeSession.organismToExecutor(champion)
       const predictions = executor.forwardBatch(dataset.testInputs)
-      return environment.computeFitness(dataset.testTargets, predictions)
+      return {
+        fitness: environment.computeFitness(dataset.testTargets, predictions),
+        accuracy: oneHotAccuracy(dataset.testTargets, predictions),
+      }
     },
   })
   if (learningWork == null) {
@@ -160,10 +202,12 @@ export async function runIrisOracleCase(
     mode: options.mode,
     status: 'completed',
     ...experiment.summary,
-    inheritedTestFitness: experiment.heldOut,
+    inheritedTestFitness: experiment.heldOut.fitness,
+    inheritedTestAccuracy: experiment.heldOut.accuracy,
     populationSize,
     initialMutations,
     learningWork,
+    datasetManifest,
   }
 }
 

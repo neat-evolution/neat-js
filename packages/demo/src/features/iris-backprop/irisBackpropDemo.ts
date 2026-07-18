@@ -22,10 +22,12 @@ export interface IrisBackpropDemoOptions extends Omit<DemoOptions, 'learner'> {
   inheritance?: IrisBackpropInheritance
   optimizer?: OptimizerConfig
   epochs?: number
+  batchSize?: number
 }
 
-export function createIrisBackpropAlgorithmOptions(
-  method: Methods
+export function createIrisAlgorithmOptions(
+  method: Methods,
+  options: { enableBackprop: boolean }
 ): NonNullable<DemoOptions['algorithm']> {
   const outputActivation = [[3, Activation.Softmax]] as const
   switch (method) {
@@ -33,6 +35,7 @@ export function createIrisBackpropAlgorithmOptions(
       return {
         genomeOptions: {
           ...defaultBackpropNEATGenomeOptions,
+          enableBackprop: options.enableBackprop,
           hiddenActivation: Activation.Tanh,
           outputActivation,
         },
@@ -50,6 +53,7 @@ export function createIrisBackpropAlgorithmOptions(
       return {
         genomeOptions: {
           ...defaultHyperNEATGenomeOptions,
+          enableBackprop: options.enableBackprop,
           hiddenActivation: Activation.Tanh,
           outputActivation,
           hiddenLayerSizes: [4],
@@ -59,6 +63,7 @@ export function createIrisBackpropAlgorithmOptions(
       return {
         genomeOptions: {
           ...defaultESHyperNEATGenomeOptions,
+          enableBackprop: options.enableBackprop,
           hiddenActivation: Activation.Tanh,
           outputActivation,
         },
@@ -67,6 +72,7 @@ export function createIrisBackpropAlgorithmOptions(
       return {
         genomeOptions: {
           ...defaultBackpropDESHyperNEATGenomeOptions,
+          enableBackprop: options.enableBackprop,
           hiddenActivation: Activation.Tanh,
           outputActivation,
         },
@@ -74,10 +80,17 @@ export function createIrisBackpropAlgorithmOptions(
   }
 }
 
+export function createIrisBackpropAlgorithmOptions(
+  method: Methods
+): NonNullable<DemoOptions['algorithm']> {
+  return createIrisAlgorithmOptions(method, { enableBackprop: true })
+}
+
 export function createIrisBackpropLearner(options: {
   inheritance: IrisBackpropInheritance
   optimizer: OptimizerConfig
   epochs: number
+  batchSize?: number
 }): NonNullable<EvolutionSessionOptions['learner']> {
   return createModuleLearnerConfig({
     moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
@@ -85,6 +98,8 @@ export function createIrisBackpropLearner(options: {
     options: {
       optimizer: options.optimizer,
       epochs: options.epochs,
+      ...(options.batchSize == null ? {} : { batchSize: options.batchSize }),
+      selectionSplit: 'training',
     },
   })
 }
@@ -96,17 +111,25 @@ export async function irisBackpropDemo(
   const {
     algorithm,
     inheritance = 'lamarckian',
-    optimizer = { kind: 'sgd', learningRate: 0.01 },
+    optimizer = { kind: 'sgd', learningRate: 0.01, reduction: 'mean' },
     epochs = 5,
+    batchSize,
     ...demoOptions
   } = options
   const method = demoOptions.method ?? Methods.NEAT
 
   return demo({
     ...demoOptions,
+    datasetOptions: {
+      validationFraction: 0,
+      testFraction: 0.2,
+      stratify: true,
+      standardizeInputs: true,
+      ...(demoOptions.datasetOptions ?? {}),
+    },
     method,
     algorithm: {
-      ...createIrisBackpropAlgorithmOptions(method),
+      ...createIrisAlgorithmOptions(method, { enableBackprop: true }),
       ...(algorithm ?? {}),
     },
     ...(options.evaluation == null ? {} : { evaluation: options.evaluation }),
@@ -114,6 +137,7 @@ export async function irisBackpropDemo(
       inheritance,
       optimizer,
       epochs,
+      ...(batchSize == null ? {} : { batchSize }),
     }),
   })
 }

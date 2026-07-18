@@ -341,6 +341,7 @@ for (const result of results) {
       inputs: dataset.trainingInputs,
       targets: dataset.trainingTargets,
       count: dataset.trainingCount,
+      loss: environment.getLossConfig(),
     })
   }
 

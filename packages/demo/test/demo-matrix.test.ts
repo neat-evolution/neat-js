@@ -1,16 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import {
-  DEMO_TASK_MODES,
-  parseDemoMatrixArgs,
-} from '../src/features/harness/demoMatrix.js'
+import { parseDemoMatrixArgs } from '../src/features/harness/demoMatrix.js'
 
 describe('demo matrix CLI', () => {
   test('uses NEAT and HyperNEAT across the task-supported smoke matrix', () => {
     const args = parseDemoMatrixArgs('iris', [])
     expect(args.algorithms).toEqual(['NEAT', 'HyperNEAT'])
-    expect(args.modes).toEqual(DEMO_TASK_MODES.iris)
+    expect(args.modes).toEqual(['vanilla', 'backprop-lamarckian'])
     expect(args.full).toBe(false)
     expect(args.strict).toBe(true)
+    expect(args.runCount).toBe(1)
   })
 
   test('requires an explicit option to allow supported-case failures', () => {
@@ -26,10 +24,13 @@ describe('demo matrix CLI', () => {
       '--method',
       'neat,hyperneat',
       '--lamarckian',
+      '--runs',
+      '3',
     ])
     expect(args.algorithms).toEqual(['NEAT', 'HyperNEAT'])
     expect(args.modes).toEqual(['backprop-lamarckian', 'ppo-lamarckian'])
     expect(args.full).toBe(true)
+    expect(args.runCount).toBe(3)
   })
 
   test('expands algorithm groups and rejects task-incoherent modes', () => {

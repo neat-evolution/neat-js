@@ -1,5 +1,9 @@
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
-import { type IrisOracleRunOptions, runIrisOracleMatrix } from './irisOracle.js'
+import {
+  type IrisOracleResult,
+  type IrisOracleRunOptions,
+  runIrisOracleMatrix,
+} from './irisOracle.js'
 
 const args = parseDemoMatrixArgs('iris', process.argv.slice(2))
 if (args.algorithms.length === 0) process.exit(0)
@@ -9,13 +13,15 @@ const preset = args.full
       iterations: 500,
       populationSize: 100,
       initialMutations: 100,
-      epochs: 10,
+      epochs: 50,
+      learningRate: 0.1,
     }
   : {
       iterations: 1,
       populationSize: 8,
       initialMutations: 20,
       epochs: 1,
+      learningRate: 0.05,
       threadCount: 1,
       taskCount: 8,
     }
@@ -24,37 +30,65 @@ console.log(`Iris demo matrix (${args.full ? 'full' : 'smoke'})`)
 console.log(
   `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
 )
+console.log(`  paired-runs=${args.runCount} base-seed=${args.seed}`)
 console.log(
-  '  vanilla selects on the training split; backprop trains there and selects on validation; inherited-test is held out'
+  '  all modes select on the same standardized stratified training split; inherited-test is held out'
 )
-console.log(
-  '  Baldwinian selection includes lifetime learning, but inherited-test intentionally rebuilds the unlearned genome'
-)
+if (args.modes.some((mode) => mode.endsWith('baldwinian'))) {
+  console.log(
+    '  Baldwinian selection includes lifetime learning, but inherited-test intentionally rebuilds the unlearned genome'
+  )
+}
 
-const results = await runIrisOracleMatrix({
-  ...preset,
-  algorithms: args.algorithms,
-  modes: args.modes as IrisOracleRunOptions['mode'][],
-  seed: args.seed,
-  ...(args.generations == null ? {} : { iterations: args.generations }),
-  ...(args.populationSize == null
-    ? {}
-    : { populationSize: args.populationSize }),
-  ...(args.initialMutations == null
-    ? {}
-    : { initialMutations: args.initialMutations }),
-  ...(args.epochs == null ? {} : { epochs: args.epochs }),
-  ...(args.learningRate == null ? {} : { learningRate: args.learningRate }),
-  ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
-  ...(args.taskCount == null ? {} : { taskCount: args.taskCount }),
-  stopOnTarget: args.full && !args.fixedWork,
-})
+const results: Array<{ run: number; seed: string; result: IrisOracleResult }> =
+  []
+let printedSplitDigest: string | undefined
+for (let run = 0; run < args.runCount; run++) {
+  const seed = args.runCount === 1 ? args.seed : `${args.seed}:run:${run}`
+  if (args.runCount > 1)
+    console.log(`run=${run + 1}/${args.runCount} seed=${seed}`)
+  const runResults = await runIrisOracleMatrix({
+    ...preset,
+    algorithms: args.algorithms,
+    modes: args.modes as IrisOracleRunOptions['mode'][],
+    seed,
+    ...(args.generations == null ? {} : { iterations: args.generations }),
+    ...(args.populationSize == null
+      ? {}
+      : { populationSize: args.populationSize }),
+    ...(args.initialMutations == null
+      ? {}
+      : { initialMutations: args.initialMutations }),
+    ...(args.epochs == null ? {} : { epochs: args.epochs }),
+    ...(args.learningRate == null ? {} : { learningRate: args.learningRate }),
+    ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
+    ...(args.taskCount == null ? {} : { taskCount: args.taskCount }),
+    stopOnTarget: args.full && !args.fixedWork,
+  })
+  for (const result of runResults) {
+    results.push({ run, seed, result })
+    if (
+      result.status === 'completed' &&
+      result.datasetManifest.splitDigest !== printedSplitDigest
+    ) {
+      printDatasetManifest(result)
+      printedSplitDigest = result.datasetManifest.splitDigest
+    }
+    printResult(result)
+  }
+}
 
-for (const result of results) {
+if (args.runCount > 1) printAggregates(results.map(({ result }) => result))
+
+if (args.strict && results.some(({ result }) => result.status === 'failed')) {
+  process.exitCode = 1
+}
+
+function printResult(result: IrisOracleResult): void {
   const label = `${result.algorithm}/${result.mode}`.padEnd(38)
   if (result.status === 'failed') {
     console.log(`  ${label} FAILED ${result.error}`)
-    continue
+    return
   }
   const solved =
     result.firstTargetGeneration == null
@@ -62,10 +96,66 @@ for (const result of results) {
       : `solved-gen=${result.firstTargetGeneration}`
   const work = result.learningWork
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} accuracy=${(100 * result.inheritedTestAccuracy).toFixed(1)}% ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
 }
 
-if (args.strict && results.some((result) => result.status === 'failed')) {
-  process.exitCode = 1
+function printDatasetManifest(
+  result: Extract<IrisOracleResult, { status: 'completed' }>
+): void {
+  const manifest = result.datasetManifest
+  console.log(
+    `  dataset=${manifest.sourceDigest.slice(0, 12)} split=${manifest.splitDigest.slice(0, 12)} train=${manifest.trainingCount}[${manifest.trainingClassCounts.join(',')}] test=${manifest.testCount}[${manifest.testClassCounts.join(',')}]`
+  )
+  console.log(
+    `  input-zscore mean=[${manifest.inputMeans.map((value) => value.toFixed(4)).join(',')}] std=[${manifest.inputStandardDeviations.map((value) => value.toFixed(4)).join(',')}] loss=${manifest.loss} fitness=${manifest.fitness}`
+  )
+}
+
+function printAggregates(results: readonly IrisOracleResult[]): void {
+  console.log('Paired-run aggregates')
+  for (const algorithm of args.algorithms) {
+    for (const mode of args.modes as IrisOracleRunOptions['mode'][]) {
+      const cases = results.filter(
+        (result) =>
+          result.status === 'completed' &&
+          result.algorithm === algorithm &&
+          result.mode === mode
+      )
+      const completed = cases.filter(
+        (
+          result
+        ): result is Extract<IrisOracleResult, { status: 'completed' }> =>
+          result.status === 'completed'
+      )
+      if (completed.length === 0) continue
+      const solved = completed.flatMap((result) =>
+        result.firstTargetGeneration == null
+          ? []
+          : [result.firstTargetGeneration]
+      )
+      const accuracy =
+        completed.reduce(
+          (sum, result) => sum + result.inheritedTestAccuracy,
+          0
+        ) / completed.length
+      const elapsed = median(completed.map((result) => result.elapsedMs))
+      const generation = solved.length === 0 ? 'n/a' : median(solved).toFixed(1)
+      const label = `${algorithm}/${mode}`.padEnd(38)
+      console.log(
+        `  ${label} completed=${completed.length}/${args.runCount} target-rate=${((100 * solved.length) / args.runCount).toFixed(1)}% median-gen=${generation} mean-test-accuracy=${(100 * accuracy).toFixed(1)}% median-elapsed=${(elapsed / 1000).toFixed(2)}s`
+      )
+    }
+  }
+}
+
+function median(values: readonly number[]): number {
+  if (values.length === 0) return Number.NaN
+  const sorted = [...values].sort((left, right) => left - right)
+  const middle = Math.floor(sorted.length / 2)
+  const upper = sorted[middle]
+  if (upper == null) return Number.NaN
+  if (sorted.length % 2 === 1) return upper
+  const lower = sorted[middle - 1]
+  return lower == null ? upper : (lower + upper) / 2
 }
