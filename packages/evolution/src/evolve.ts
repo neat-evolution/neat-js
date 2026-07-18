@@ -60,8 +60,8 @@ export const evolve = async <
     const rootRng = options.rng ?? createRNG()
     const generationRng = rootRng.derive(`generation:${iteration}`)
     if (i === 0 && options.initialMutations > 0) {
-      for (let _ = 0; _ < options.initialMutations; _++) {
-        await population.mutate(generationRng.derive('mutation'))
+      for (let pass = 0; pass < options.initialMutations; pass++) {
+        await population.mutate(generationRng.derive(`mutation:${pass}`))
       }
     } else {
       await population.evolve(generationRng.derive('reproduction'))
