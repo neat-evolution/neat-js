@@ -1,5 +1,6 @@
 import type {
   OwnedGradient,
+  OwnedParameterValue,
   ParameterId,
   ParameterOwnerId,
 } from '@neat-evolution/core'
@@ -120,6 +121,7 @@ export interface OptimizerUpdateOptions {
 
 /** Structural boundary implemented by TrainableExecutor. */
 export interface OwnedGradientTarget {
+  getOwnedParameters(): OwnedParameterValue[]
   getOwnedGradients(): OwnedGradient[]
   applyOwnedGradients(gradients: readonly OwnedGradient[], scale: number): void
   zeroGradients(): void

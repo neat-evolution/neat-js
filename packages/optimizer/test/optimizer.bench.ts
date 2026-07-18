@@ -13,6 +13,7 @@ const gradients: OwnedGradient[] = Array.from(
 )
 
 const target: OwnedGradientTarget = {
+  getOwnedParameters: () => gradients,
   getOwnedGradients: () => gradients,
   applyOwnedGradients: () => {},
   zeroGradients: () => {},

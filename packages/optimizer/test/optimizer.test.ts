@@ -1,5 +1,6 @@
 import type {
   OwnedGradient,
+  OwnedParameterValue,
   ParameterId,
   ParameterOwnerId,
 } from '@neat-evolution/core'
@@ -28,8 +29,13 @@ interface GradientValue {
 
 class FixtureTarget implements OwnedGradientTarget {
   public gradients: OwnedGradient[] = []
+  public parameters: OwnedParameterValue[] = gradients(0, 0)
   public readonly applied: OwnedGradient[][] = []
   public failNextApply = false
+
+  getOwnedParameters(): OwnedParameterValue[] {
+    return this.parameters.map((parameter) => ({ ...parameter }))
+  }
 
   getOwnedGradients(): OwnedGradient[] {
     return this.gradients.map((gradient) => ({ ...gradient }))
@@ -179,7 +185,7 @@ describe('owned-parameter optimizer', () => {
     })
   })
 
-  test('sums zero-valued sparse contributions without changing parameter identity', () => {
+  test('sums omitted sparse contributions without changing parameter identity', () => {
     const optimizer = createOptimizer({
       kind: 'sgd',
       learningRate: 0.1,
@@ -187,9 +193,9 @@ describe('owned-parameter optimizer', () => {
       accumulationSteps: 2,
     })
     const target = new FixtureTarget()
-    target.gradients = gradients(0, 2)
+    target.gradients = [gradients(0, 2)[1] as OwnedGradient]
     expect(optimizer.update(target)).toBeNull()
-    target.gradients = gradients(3, 0)
+    target.gradients = [gradients(3, 0)[0] as OwnedGradient]
 
     const metrics = optimizer.update(target)
 
@@ -198,6 +204,34 @@ describe('owned-parameter optimizer', () => {
       expect.closeTo(0.2, 15),
     ])
     expect(metrics?.gradientNorm).toBeCloseTo(Math.sqrt(13), 15)
+  })
+
+  test('treats an empty Adam contribution as dense zero and decays moments', () => {
+    const config = {
+      kind: 'adam',
+      learningRate: 0.01,
+      beta1: 0.9,
+      beta2: 0.999,
+      epsilon: 1e-8,
+    } as const
+    const sparseOptimizer = createOptimizer(config)
+    const denseOptimizer = createOptimizer(config)
+    const sparseTarget = new FixtureTarget()
+    const denseTarget = new FixtureTarget()
+
+    sparseTarget.gradients = gradients(1, -2)
+    denseTarget.gradients = gradients(1, -2)
+    sparseOptimizer.update(sparseTarget)
+    denseOptimizer.update(denseTarget)
+
+    sparseTarget.gradients = []
+    denseTarget.gradients = gradients(0, 0)
+    sparseOptimizer.update(sparseTarget)
+    denseOptimizer.update(denseTarget)
+
+    expect(sparseOptimizer.toJSON()).toEqual(denseOptimizer.toJSON())
+    expect(sparseTarget.applied[1]).toEqual(denseTarget.applied[1])
+    expect(sparseOptimizer.toJSON().slots[0]?.firstMoment).not.toBe(0)
   })
 
   test('serializes an in-flight accumulation and resumes exactly', () => {
@@ -257,10 +291,34 @@ describe('owned-parameter optimizer', () => {
     target.gradients = gradients(1, 2)
     optimizer.update(target)
 
+    const beforeManifestFailure = optimizer.toJSON()
+    target.parameters = [gradients(3, 4)[0] as OwnedParameterValue]
     target.gradients = [gradients(3, 4)[0] as OwnedGradient]
-    expect(() => optimizer.update(target)).toThrow(/parameter set/i)
+    expect(() => optimizer.update(target)).toThrow(
+      /parameter manifest.*removed: root-cppn\/node-bias:1/i
+    )
+    expect(optimizer.toJSON()).toEqual(beforeManifestFailure)
+    target.parameters = gradients(0, 0)
     target.gradients = gradients(Number.NaN, 1)
     expect(() => optimizer.update(target)).toThrow(/finite/i)
+  })
+
+  test('rejects a gradient identity outside the manifest without changing state', () => {
+    const optimizer = createOptimizer({ kind: 'sgd', learningRate: 0.1 })
+    const target = new FixtureTarget()
+    target.gradients = gradients(1, 2)
+    optimizer.update(target)
+    const before = optimizer.toJSON()
+    target.gradients = [
+      {
+        ownerId: directOwner,
+        parameterId: { kind: 'node-bias', nodeKey: 99 },
+        value: 3,
+      },
+    ]
+
+    expect(() => optimizer.update(target)).toThrow(/not declared/i)
+    expect(optimizer.toJSON()).toEqual(before)
   })
 
   test('handles an indirect-sized parameter set without argument overflow', () => {
@@ -279,6 +337,7 @@ describe('owned-parameter optimizer', () => {
       parameterId: { kind: 'owner-scalar' as const, name: 'weight' },
       value: index % 2 === 0 ? 1 : -1,
     }))
+    target.parameters = target.gradients.map((gradient) => ({ ...gradient }))
 
     const metrics = optimizer.update(target)
 

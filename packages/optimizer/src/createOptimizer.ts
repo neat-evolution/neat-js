@@ -1,6 +1,8 @@
 import {
   normalizeOwnedGradients,
+  normalizeOwnedParameterValues,
   type OwnedGradient,
+  type OwnedParameterValue,
   ownedParameterKey,
   ownedParameterSetSignature,
   parameterOwnerKey,
@@ -49,8 +51,14 @@ function createOptimizerFromState(
   ): OptimizerUpdateMetrics | null => {
     const weight = options.weight ?? 1
     assertPositiveFinite(weight, 'Optimizer contribution weight')
-    const gradients = normalizeOwnedGradients(target.getOwnedGradients())
-    assertStableParameterSet(state, gradients)
+    const manifest = resolveParameterManifest(
+      state,
+      normalizeOwnedParameterValues(target.getOwnedParameters())
+    )
+    const gradients = alignSparseGradients(
+      manifest,
+      normalizeOwnedGradients(target.getOwnedGradients())
+    )
     validateGradientMerge(state, gradients, weight)
 
     const shouldApply =
@@ -58,6 +66,7 @@ function createOptimizerFromState(
       state.accumulationCount + 1 >= state.config.accumulationSteps
     if (!shouldApply) {
       target.zeroGradients()
+      initializeSlots(state, manifest)
       state.parameterSetInitialized = true
       mergeGradients(state, gradients, weight)
       state.accumulationCount += 1
@@ -65,12 +74,12 @@ function createOptimizerFromState(
       return null
     }
 
-    const plan = createUpdate(state, policyByOwner, gradients, weight)
+    const plan = createUpdate(state, policyByOwner, manifest, gradients, weight)
     if (plan.transformed.length > 0) {
       target.applyOwnedGradients(plan.transformed, 1)
     }
     target.zeroGradients()
-    commitUpdate(state, gradients, plan)
+    commitUpdate(state, manifest, plan)
     return plan.metrics
   }
 
@@ -78,12 +87,12 @@ function createOptimizerFromState(
     update,
     flush(target) {
       if (state.accumulationCount === 0) return null
-      const plan = createUpdate(state, policyByOwner)
+      const plan = createUpdate(state, policyByOwner, state.slots)
       if (plan.transformed.length > 0) {
         target.applyOwnedGradients(plan.transformed, 1)
       }
       target.zeroGradients()
-      commitUpdate(state, undefined, plan)
+      commitUpdate(state, state.slots, plan)
       return plan.metrics
     },
     toJSON() {
@@ -92,27 +101,71 @@ function createOptimizerFromState(
   }
 }
 
-/** Compare the normalized set without allocating one joined signature per step. */
-function assertStableParameterSet(
+function resolveParameterManifest(
   state: OptimizerState,
-  gradients: readonly OwnedGradient[]
-): void {
-  if (!state.parameterSetInitialized) return
-  if (state.slots.length !== gradients.length) {
-    throw new Error('Optimizer parameter set changed during its lifetime')
+  parameters: readonly OwnedParameterValue[]
+): OptimizerSlotState[] {
+  const proposed = parameters.map((parameter) => ({
+    ownerId: structuredClone(parameter.ownerId),
+    parameterId: structuredClone(parameter.parameterId),
+    accumulatedGradient: 0,
+    firstMoment: 0,
+    secondMoment: 0,
+  }))
+  if (!state.parameterSetInitialized) return proposed
+  const existingKeys = state.slots.map((slot) =>
+    ownedParameterKey(slot.ownerId, slot.parameterId)
+  )
+  const proposedKeys = proposed.map((slot) =>
+    ownedParameterKey(slot.ownerId, slot.parameterId)
+  )
+  const existing = new Set(existingKeys)
+  const next = new Set(proposedKeys)
+  const added = proposedKeys.filter((key) => !existing.has(key))
+  const removed = existingKeys.filter((key) => !next.has(key))
+  if (added.length > 0 || removed.length > 0) {
+    throw new Error(
+      `Optimizer parameter manifest changed during its lifetime (added: ${formatKeys(added)}; removed: ${formatKeys(removed)})`
+    )
   }
-  for (let index = 0; index < gradients.length; index++) {
-    const gradient = gradients[index]
-    const slot = state.slots[index]
-    if (
-      gradient == null ||
-      slot == null ||
-      ownedParameterKey(gradient.ownerId, gradient.parameterId) !==
-        ownedParameterKey(slot.ownerId, slot.parameterId)
-    ) {
-      throw new Error('Optimizer parameter set changed during its lifetime')
+  return state.slots
+}
+
+function alignSparseGradients(
+  manifest: readonly OptimizerSlotState[],
+  sparseGradients: readonly OwnedGradient[]
+): OwnedGradient[] {
+  const indexByKey = new Map<string, number>()
+  const result = manifest.map((parameter, index) => {
+    indexByKey.set(
+      ownedParameterKey(parameter.ownerId, parameter.parameterId),
+      index
+    )
+    return {
+      ownerId: parameter.ownerId,
+      parameterId: parameter.parameterId,
+      value: 0,
     }
+  })
+  for (const gradient of sparseGradients) {
+    const key = ownedParameterKey(gradient.ownerId, gradient.parameterId)
+    const index = indexByKey.get(key)
+    if (index == null) {
+      throw new Error(
+        `Optimizer gradient ${key} is not declared in the parameter manifest`
+      )
+    }
+    const target = result[index]
+    if (target == null) {
+      throw new Error(`Optimizer manifest index ${index} is missing`)
+    }
+    target.value = gradient.value
   }
+  return result
+}
+
+function formatKeys(keys: readonly string[]): string {
+  return keys.length === 0 ? 'none' : keys.join(', ')
 }
 
 interface UpdatePlan {
@@ -126,6 +179,7 @@ interface UpdatePlan {
 function createUpdate(
   state: OptimizerState,
   policyByOwner: ReadonlyMap<string, OwnerOptimizerPolicy>,
+  identities: readonly OptimizerSlotState[],
   gradients?: readonly OwnedGradient[],
   weight = 0
 ): UpdatePlan {
@@ -136,7 +190,6 @@ function createUpdate(
   if (accumulationCount === 0 || contributionWeight <= 0) {
     throw new Error('Cannot create an optimizer update without gradients')
   }
-  const identities = state.slots.length > 0 ? state.slots : (gradients ?? [])
   // Scaled sum-of-squares avoids both argument spreading and overflow for the
   // large parameter trees produced by indirect algorithms.
   let normScale = 0
@@ -228,11 +281,13 @@ function createUpdate(
     if (!Number.isFinite(transformedValue)) {
       throw new Error(`Optimizer update for ${key} must be finite`)
     }
-    transformed.push({
-      ownerId: slot.ownerId,
-      parameterId: slot.parameterId,
-      value: transformedValue,
-    })
+    if (transformedValue !== 0) {
+      transformed.push({
+        ownerId: slot.ownerId,
+        parameterId: slot.parameterId,
+        value: transformedValue,
+      })
+    }
   }
 
   return {
@@ -272,28 +327,19 @@ function reduceSlotGradient(
 
 function commitUpdate(
   state: OptimizerState,
-  gradients: readonly OwnedGradient[] | undefined,
+  manifest: readonly OptimizerSlotState[],
   plan: UpdatePlan
 ): void {
-  if (state.slots.length === 0 && gradients != null) {
-    state.slots = gradients.map((gradient, index) => ({
-      ownerId: structuredClone(gradient.ownerId),
-      parameterId: structuredClone(gradient.parameterId),
-      accumulatedGradient: 0,
-      firstMoment: plan.firstMoments?.[index] ?? 0,
-      secondMoment: plan.secondMoments?.[index] ?? 0,
-    }))
-  } else {
-    for (let index = 0; index < state.slots.length; index++) {
-      const slot = state.slots[index]
-      if (slot == null) continue
-      slot.accumulatedGradient = 0
-      if (plan.firstMoments != null) {
-        slot.firstMoment = plan.firstMoments[index] as number
-      }
-      if (plan.secondMoments != null) {
-        slot.secondMoment = plan.secondMoments[index] as number
-      }
+  initializeSlots(state, manifest)
+  for (let index = 0; index < state.slots.length; index++) {
+    const slot = state.slots[index]
+    if (slot == null) continue
+    slot.accumulatedGradient = 0
+    if (plan.firstMoments != null) {
+      slot.firstMoment = plan.firstMoments[index] as number
+    }
+    if (plan.secondMoments != null) {
+      slot.secondMoment = plan.secondMoments[index] as number
     }
   }
   state.parameterSetInitialized = true
@@ -327,16 +373,6 @@ function mergeGradients(
   gradients: readonly OwnedGradient[],
   weight: number
 ): void {
-  if (state.slots.length === 0 && gradients.length > 0) {
-    state.slots = gradients.map((gradient) => ({
-      ownerId: structuredClone(gradient.ownerId),
-      parameterId: structuredClone(gradient.parameterId),
-      accumulatedGradient: gradient.value * weight,
-      firstMoment: 0,
-      secondMoment: 0,
-    }))
-    return
-  }
   for (let index = 0; index < gradients.length; index++) {
     const gradient = gradients[index]
     const slot = state.slots[index]
@@ -345,6 +381,14 @@ function mergeGradients(
     }
     slot.accumulatedGradient += gradient.value * weight
   }
+}
+
+function initializeSlots(
+  state: OptimizerState,
+  manifest: readonly OptimizerSlotState[]
+): void {
+  if (state.parameterSetInitialized) return
+  state.slots = manifest.map(cloneSerializableSlot)
 }
 
 function normalizeConfig(config: OptimizerConfig): NormalizedOptimizerConfig {
