@@ -58,6 +58,12 @@ export interface IndirectDevelopmentMetrics {
   numericRefreshCacheHitCount: number
   zeroGradientUpdateCount: number
   zeroDisplacementUpdateCount: number
+  /** Distinct generator owners represented by the fixed topology epoch. */
+  totalOwnerCount?: number
+  /** Distinct owners that received a nonzero proposal during the lifetime. */
+  activeOwnerCount?: number
+  /** Complete owned-parameter count for the fixed topology epoch. */
+  ownedParameterCount?: number
   numericRefreshTimeMs?: number
 }
 
