@@ -4,6 +4,7 @@ import type {
   ParameterId,
   ParameterOwnerId,
 } from '../TrainableParameter.js'
+import type { Phenotype } from './Phenotype.js'
 import type { PhenotypeAction } from './PhenotypeAction.js'
 
 export interface GenomeUpdateSource {
@@ -28,6 +29,19 @@ export interface IndirectParameterAdapter {
     learningRate: number
   ): PhenotypeAction[]
   createGenomeUpdate(): GenomeUpdate
+  /** Fully redevelop the current learned generator on a detached genome. */
+  createRedevelopedPhenotype(): {
+    phenotype: Phenotype
+    update: GenomeUpdate
+  }
+  getDevelopmentMetrics?(): IndirectDevelopmentMetrics
+}
+
+export interface IndirectDevelopmentMetrics {
+  numericRefreshCount: number
+  zeroGradientUpdateCount: number
+  zeroDisplacementUpdateCount: number
+  numericRefreshTimeMs?: number
 }
 
 export interface IndirectPhenotypeParameterOwnership {

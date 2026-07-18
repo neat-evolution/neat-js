@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createGenomeUpdate,
   type GenomeUpdate,
+  genomeUpdateIdentity,
   type OwnedParameterValue,
   ownedParameterSetSignature,
   validateGenomeUpdate,
@@ -80,5 +81,27 @@ describe('GenomeUpdate', () => {
     expect(() => validateGenomeUpdate(incomplete, target)).toThrow(
       /parameter signature/
     )
+  })
+
+  test('identifies exact candidate values deterministically', () => {
+    const update = createGenomeUpdate({
+      algorithm: '@neat-evolution/neat',
+      sourceRevision: 4,
+      structuralSignature: 'structure',
+      parameters,
+    })
+    const reordered = createGenomeUpdate({
+      algorithm: update.algorithm,
+      sourceRevision: update.sourceRevision,
+      structuralSignature: update.structuralSignature,
+      parameters: [...parameters].reverse(),
+    })
+    const changed = structuredClone(update)
+    const first = changed.parameters[0]
+    if (first == null) throw new Error('Expected a parameter')
+    first.value += 1
+
+    expect(genomeUpdateIdentity(reordered)).toBe(genomeUpdateIdentity(update))
+    expect(genomeUpdateIdentity(changed)).not.toBe(genomeUpdateIdentity(update))
   })
 })

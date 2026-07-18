@@ -1,6 +1,7 @@
 import {
   normalizeOwnedParameterValues,
   type OwnedParameterValue,
+  ownedParameterKey,
   ownedParameterSetSignature,
 } from './TrainableParameter.js'
 
@@ -28,6 +29,25 @@ export interface GenomeUpdateTarget {
   revision: number
   structuralSignature: string
   parameterSignature: string
+}
+
+/** Deterministic identity for the exact revisioned values in an update. */
+export function genomeUpdateIdentity(update: GenomeUpdate): string {
+  const parameters = normalizeOwnedParameterValues(update.parameters)
+  const parts = [
+    `version:${update.version}`,
+    `algorithm:${update.algorithm}`,
+    `source:${update.sourceRevision}`,
+    `successor:${update.successorRevision}`,
+    `structure:${update.structuralSignature}`,
+    `parameter-set:${update.parameterSignature}`,
+  ]
+  for (const parameter of parameters) {
+    parts.push(
+      `${ownedParameterKey(parameter.ownerId, parameter.parameterId)}=${numberIdentity(parameter.value)}`
+    )
+  }
+  return `genome-update/v1:${hashIdentityParts(parts)}`
 }
 
 export function createGenomeUpdate(
@@ -103,4 +123,33 @@ function assertRevision(value: number, name: string): void {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new Error(`Genome update ${name} must be a nonnegative safe integer`)
   }
+}
+
+function numberIdentity(value: number): string {
+  if (!Number.isFinite(value)) {
+    throw new Error('Genome update identity requires finite parameter values')
+  }
+  const view = new DataView(new ArrayBuffer(8))
+  view.setFloat64(0, value, false)
+  return `${view.getUint32(0, false).toString(16).padStart(8, '0')}${view
+    .getUint32(4, false)
+    .toString(16)
+    .padStart(8, '0')}`
+}
+
+function hashIdentityParts(parts: readonly string[]): string {
+  let left = 0x811c9dc5
+  let right = 0x9e3779b9
+  for (const part of parts) {
+    for (let index = 0; index < part.length; index++) {
+      const code = part.charCodeAt(index)
+      left = Math.imul(left ^ code, 0x01000193)
+      right = Math.imul(right ^ code, 0x85ebca6b)
+    }
+    left = Math.imul(left ^ 10, 0x01000193)
+    right = Math.imul(right ^ 10, 0xc2b2ae35)
+  }
+  return `${(left >>> 0).toString(16).padStart(8, '0')}${(right >>> 0)
+    .toString(16)
+    .padStart(8, '0')}`
 }
