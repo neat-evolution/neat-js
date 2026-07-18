@@ -47,7 +47,15 @@ export interface IndirectParameterAdapter {
 }
 
 export interface IndirectDevelopmentMetrics {
+  /** Applied generator revision within the current topology epoch. */
+  generatorVersion: number
+  /** Generator revision represented by the live numeric substrate buffers. */
+  materializedVersion: number
+  /** Initial numeric materialization performed during full development. */
+  initialMaterializationCount: number
   numericRefreshCount: number
+  /** Updates that reused already-current numeric buffers. */
+  numericRefreshCacheHitCount: number
   zeroGradientUpdateCount: number
   zeroDisplacementUpdateCount: number
   numericRefreshTimeMs?: number
