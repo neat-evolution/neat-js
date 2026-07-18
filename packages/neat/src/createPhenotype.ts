@@ -14,6 +14,7 @@ import {
   resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
+import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import type { NEATContext } from './NEATContext.js'
 import type { NEATGenome } from './NEATGenome.js'
 
@@ -99,11 +100,20 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
     inputs,
     outputs,
     actions,
-    parameterOwnership: directGenomeParameterOwnership(
-      '@neat-evolution/neat',
-      genome.revision,
-      parameterIds
-    ),
+    parameterOwnership: {
+      ...directGenomeParameterOwnership(
+        '@neat-evolution/neat',
+        genome.revision,
+        parameterIds
+      ),
+      adapter: {
+        createRedevelopedPhenotype(update) {
+          const candidate = genome.clone()
+          applyGenomeUpdate(candidate, update)
+          return createPhenotype(candidate)
+        },
+      },
+    },
     ...(typeof outputActivationSpec === 'string'
       ? {}
       : {
