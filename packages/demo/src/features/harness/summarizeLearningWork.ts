@@ -20,6 +20,15 @@ export interface LearningWorkSummary {
   fixedLinks: number
   fixedLinkQueries: number
   fixedNodeQueries: number
+  fixedOwners: number
+  activeOwners: number
+  fixedOwnedParameters: number
+  redevelopedOwners: number
+  redevelopedOwnedParameters: number
+  addedOwners: number
+  removedOwners: number
+  addedOwnedParameters: number
+  removedOwnedParameters: number
   onlineAdaptationScore?: number
   redevelopedFinalScore?: number
   fixedTopologyHash?: string
@@ -59,6 +68,15 @@ export function summarizeLearningWork(
     fixedLinks: 0,
     fixedLinkQueries: 0,
     fixedNodeQueries: 0,
+    fixedOwners: 0,
+    activeOwners: 0,
+    fixedOwnedParameters: 0,
+    redevelopedOwners: 0,
+    redevelopedOwnedParameters: 0,
+    addedOwners: 0,
+    removedOwners: 0,
+    addedOwnedParameters: 0,
+    removedOwnedParameters: 0,
   }
   if (!isEvaluationTelemetryReader(evaluator)) return summary
 
@@ -118,6 +136,30 @@ export function summarizeLearningWork(
       summary.fixedLinks = finiteField(development, 'fixedLinkCount')
       summary.fixedLinkQueries = finiteField(development, 'fixedLinkQueryCount')
       summary.fixedNodeQueries = finiteField(development, 'fixedNodeQueryCount')
+      summary.fixedOwners = finiteField(development, 'fixedOwnerCount')
+      summary.activeOwners = finiteField(development, 'activeOwnerCount')
+      summary.fixedOwnedParameters = finiteField(
+        development,
+        'fixedOwnedParameterCount'
+      )
+      summary.redevelopedOwners = finiteField(
+        development,
+        'redevelopedOwnerCount'
+      )
+      summary.redevelopedOwnedParameters = finiteField(
+        development,
+        'redevelopedOwnedParameterCount'
+      )
+      summary.addedOwners += finiteField(development, 'addedOwnerCount')
+      summary.removedOwners += finiteField(development, 'removedOwnerCount')
+      summary.addedOwnedParameters += finiteField(
+        development,
+        'addedOwnedParameterCount'
+      )
+      summary.removedOwnedParameters += finiteField(
+        development,
+        'removedOwnedParameterCount'
+      )
       copyStringField(summary, development, 'fixedTopologyHash')
       copyStringField(summary, development, 'redevelopedTopologyHash')
       copyStringField(summary, development, 'fixedQueryMapHash')

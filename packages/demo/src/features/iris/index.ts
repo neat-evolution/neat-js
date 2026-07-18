@@ -1,5 +1,6 @@
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
 import {
+  createIrisDESHyperNEATDevelopmentProfile,
   createIrisESHyperNEATSearchProfile,
   createIrisHyperNEATSubstrateProfile,
 } from '../iris-backprop/irisBackpropDemo.js'
@@ -53,6 +54,12 @@ if (args.algorithms.includes('ES-HyperNEAT')) {
   const profile = createIrisESHyperNEATSearchProfile()
   console.log(
     `  ES-HyperNEAT search=${profile.inputLayout}(${profile.inputCount}) -> ${profile.outputLayout}(${profile.outputCount}); resolution=${profile.initialResolution}..${profile.maxResolution} iterations=${profile.iterationLevel} discoveries<=${profile.maxDiscoveries} outgoing<=${profile.maxOutgoing} thresholds=${profile.varianceThreshold}/${profile.divisionThreshold}/${profile.bandThreshold} search-hash=${profile.hash}`
+  )
+}
+if (args.algorithms.includes('DES-HyperNEAT')) {
+  const profile = createIrisDESHyperNEATDevelopmentProfile()
+  console.log(
+    `  DES-HyperNEAT development=${profile.inputLayout}(${profile.inputCount}) -> ${profile.outputLayout}(${profile.outputCount}); resolution=${profile.initialResolution}..${profile.maxResolution} iterations=${profile.iterationLevel} discoveries<=${profile.maxDiscoveries} outgoing<=${profile.maxOutgoing} depths=${profile.maxInputSubstrateDepth}/${profile.maxHiddenSubstrateDepth}/${profile.maxOutputSubstrateDepth} static=${profile.staticSubstrateDepth} identity=${profile.enableIdentityMapping} bias=${profile.biasComposition} link=${profile.linkComposition} development-hash=${profile.hash}`
   )
 }
 if (args.modes.some((mode) => mode.endsWith('baldwinian'))) {
@@ -126,9 +133,10 @@ function printResult(result: IrisOracleResult): void {
   const learningDiagnostics =
     work.learnerUpdates === 0
       ? ''
-      : ` versions=${work.generatorVersion}/${work.materializedVersion} refresh-cache=${work.numericRefreshCacheHits} fixed-links=${work.fixedLinks} queries=${work.fixedLinkQueries}+${work.fixedNodeQueries} topology-delta=nodes(+${work.addedNodes}/-${work.removedNodes}),links(+${work.addedLinks}/-${work.removedLinks}) expression-flips=${work.expressionFlips}${lossGap == null ? '' : ` redevelopment-loss-gap=${lossGap.toExponential(2)}`}`
+      : ` versions=${work.generatorVersion}/${work.materializedVersion} refresh-cache=${work.numericRefreshCacheHits} fixed-links=${work.fixedLinks} queries=${work.fixedLinkQueries}+${work.fixedNodeQueries} owners=${work.activeOwners}/${work.fixedOwners} parameters=${work.fixedOwnedParameters}->${work.redevelopedOwnedParameters}(+${work.addedOwnedParameters}/-${work.removedOwnedParameters}) topology-delta=nodes(+${work.addedNodes}/-${work.removedNodes}),links(+${work.addedLinks}/-${work.removedLinks}) expression-flips=${work.expressionFlips}${lossGap == null ? '' : ` redevelopment-loss-gap=${lossGap.toExponential(2)}`}`
+  const species = result.speciesStability
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} accuracy=${(100 * result.inheritedTestAccuracy).toFixed(1)}% ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments}${learningDiagnostics} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} accuracy=${(100 * result.inheritedTestAccuracy).toFixed(1)}% ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments}${learningDiagnostics} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} min=${species.minimumActiveSpecies} effective-min=${species.minimumEffectiveSpecies.toFixed(2)} extinct=${species.cumulativeExtinctSpecies} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% threshold=${species.finalSpeciationThreshold.toFixed(2)} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
 }
 

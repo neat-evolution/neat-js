@@ -10,6 +10,7 @@ import {
   createIndependentWorkerEvaluationConfig,
   createModuleEvaluationTaskConfig,
   EvolutionSession,
+  type IndependentExperimentGeneration,
   type IndependentExperimentSummary,
   runIndependentEvolutionExperiment,
 } from '@neat-evolution/evolution-session'
@@ -55,6 +56,30 @@ export interface IrisOracleCompletedResult
   initialMutations: number
   learningWork: LearningWorkSummary
   datasetManifest: IrisDatasetManifest
+  speciesStability: IrisSpeciesStabilitySummary
+}
+
+export interface IrisSpeciesGeneration extends IndependentExperimentGeneration {
+  activeSpecies: number
+  extinctSpecies: number
+  effectiveSpecies: number
+  largestSpeciesShare: number
+  speciationThreshold: number
+}
+
+export interface IrisSpeciesStabilitySummary {
+  initialActiveSpecies: number
+  finalActiveSpecies: number
+  minimumActiveSpecies: number
+  meanActiveSpecies: number
+  cumulativeExtinctSpecies: number
+  minimumEffectiveSpecies: number
+  meanEffectiveSpecies: number
+  maximumLargestSpeciesShare: number
+  meanLargestSpeciesShare: number
+  finalSpeciationThreshold: number
+  meanSpeciationThreshold: number
+  generationsAtOrBelowTwoSpecies: number
 }
 
 export interface IrisDatasetManifest {
@@ -173,7 +198,8 @@ export async function runIrisOracleCase(
 
   const experiment = await runIndependentEvolutionExperiment<
     AlgorithmContext,
-    { fitness: number; accuracy: number }
+    { fitness: number; accuracy: number },
+    IrisSpeciesGeneration
   >({
     session,
     maxGenerations,
@@ -182,6 +208,32 @@ export async function runIrisOracleCase(
       ? {}
       : { stopOnTarget: options.stopOnTarget }),
     label: 'Iris',
+    createGeneration: (generation, _best, activeSession) => {
+      const population = activeSession.currentPopulation
+      if (population == null) {
+        throw new Error('Iris species telemetry requires an active population')
+      }
+      const speciesSizes = Array.from(
+        population.species.values(),
+        (species) => species.size
+      )
+      const populationSize = speciesSizes.reduce((sum, size) => sum + size, 0)
+      let concentration = 0
+      let largestSpeciesShare = 0
+      for (const size of speciesSizes) {
+        const share = populationSize === 0 ? 0 : size / populationSize
+        concentration += share * share
+        largestSpeciesShare = Math.max(largestSpeciesShare, share)
+      }
+      return {
+        ...generation,
+        activeSpecies: population.species.size,
+        extinctSpecies: population.extinctSpecies.size,
+        effectiveSpecies: concentration === 0 ? 0 : 1 / concentration,
+        largestSpeciesShare,
+        speciationThreshold: population.populationOptions.speciationThreshold,
+      }
+    },
     evaluateChampion: ({ champion, session: activeSession }) => {
       learningWork = summarizeLearningWork(
         activeSession.currentPopulation?.evaluator,
@@ -210,6 +262,51 @@ export async function runIrisOracleCase(
     initialMutations,
     learningWork,
     datasetManifest,
+    speciesStability: summarizeSpeciesStability(experiment.generations),
+  }
+}
+
+function summarizeSpeciesStability(
+  generations: readonly IrisSpeciesGeneration[]
+): IrisSpeciesStabilitySummary {
+  const first = generations[0]
+  const last = generations[generations.length - 1]
+  if (first == null || last == null) {
+    throw new Error('Iris species telemetry requires at least one generation')
+  }
+  // Generation zero is the freshly primed population before the first
+  // reproduction/speciation pass. Report it explicitly, but assess collapse
+  // over evolved generations so the expected initial single species does not
+  // make every run look collapsed.
+  const evolved = generations.length > 1 ? generations.slice(1) : generations
+  const mean = (select: (generation: IrisSpeciesGeneration) => number) =>
+    evolved.reduce((sum, generation) => sum + select(generation), 0) /
+    evolved.length
+  return {
+    initialActiveSpecies: first.activeSpecies,
+    finalActiveSpecies: last.activeSpecies,
+    minimumActiveSpecies: Math.min(
+      ...evolved.map(({ activeSpecies }) => activeSpecies)
+    ),
+    meanActiveSpecies: mean(({ activeSpecies }) => activeSpecies),
+    cumulativeExtinctSpecies: last.extinctSpecies,
+    minimumEffectiveSpecies: Math.min(
+      ...evolved.map(({ effectiveSpecies }) => effectiveSpecies)
+    ),
+    meanEffectiveSpecies: mean(({ effectiveSpecies }) => effectiveSpecies),
+    maximumLargestSpeciesShare: Math.max(
+      ...evolved.map(({ largestSpeciesShare }) => largestSpeciesShare)
+    ),
+    meanLargestSpeciesShare: mean(
+      ({ largestSpeciesShare }) => largestSpeciesShare
+    ),
+    finalSpeciationThreshold: last.speciationThreshold,
+    meanSpeciationThreshold: mean(
+      ({ speciationThreshold }) => speciationThreshold
+    ),
+    generationsAtOrBelowTwoSpecies: evolved.filter(
+      ({ activeSpecies }) => activeSpecies <= 2
+    ).length,
   }
 }
 
