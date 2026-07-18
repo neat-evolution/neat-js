@@ -1,4 +1,8 @@
-import type { StaticExecutor } from '@neat-evolution/executor'
+import { createGenomeUpdate, genomeUpdateIdentity } from '@neat-evolution/core'
+import type {
+  StaticExecutor,
+  TrainableExecutor,
+} from '@neat-evolution/executor'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Dataset, DatasetOptions } from '../src/index.js'
 import {
@@ -9,6 +13,73 @@ import {
 } from '../src/index.js'
 
 describe('DatasetEnvironment', () => {
+  test('scores the redeveloped learned candidate as canonical fitness', () => {
+    const redevelop = vi.fn()
+    const update = createGenomeUpdate({
+      algorithm: 'dataset-test',
+      sourceRevision: 0,
+      structuralSignature: 'fixed',
+      parameters: [],
+    })
+    const executor: TrainableExecutor = {
+      forward: () => new Float64Array([0.2, 0.8]),
+      forwardBatch: (batch) => batch.map(() => new Float64Array([0.2, 0.8])),
+      backward() {},
+      accumulateBackward() {},
+      applyGradients() {},
+      zeroGradients() {},
+      getWeightGradients: () => new Float64Array(0),
+      getParameterActions: () => [],
+      getOwnedParameters: () => [],
+      getOwnedGradients: () => [],
+      applyOwnedGradients() {},
+      createSnapshot() {
+        return this
+      },
+      createRedevelopedCandidate() {
+        redevelop()
+        return {
+          id: genomeUpdateIdentity(update),
+          executor: {
+            forward: () => new Float64Array([0.9, 0.1]),
+            forwardBatch: (batch) =>
+              batch.map(() => new Float64Array([0.9, 0.1])),
+          },
+          update,
+        }
+      },
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount: 0,
+        fullRedevelopmentCount: 1,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      }),
+    }
+    const dataset: Dataset = {
+      dimensions: { inputs: 1, outputs: 2 },
+      isClassification: true,
+      oneHotOutput: true,
+      trainingInputs: [[0]],
+      trainingTargets: [[1, 0]],
+      validationInputs: [[1]],
+      validationTargets: [[1, 0]],
+      testInputs: [],
+      testTargets: [],
+      totalCount: 2,
+      trainingCount: 1,
+      validationCount: 1,
+      testCount: 0,
+    }
+    const train = vi.fn()
+    const environment = new DatasetEnvironment(dataset, {
+      createAgent: () => ({ train }),
+    })
+
+    expect(environment.evaluate(executor)).toBeCloseTo(0.9, 12)
+    expect(train).toHaveBeenCalledOnce()
+    expect(redevelop).toHaveBeenCalledOnce()
+  })
+
   test('should create a DatasetEnvironment', async () => {
     const options = {
       ...defaultDatasetOptions,

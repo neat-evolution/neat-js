@@ -3,15 +3,19 @@ import type {
   EnvironmentDescription,
   SupervisedEnvironment,
 } from '@neat-evolution/environment'
-import type {
-  EnvironmentRuntimeOptions,
-  LossConfig,
-  PartialEvaluationContext,
-  TrainerFactory,
-  TrainerFactoryOptions,
-  TrainingData,
+import {
+  type EnvironmentRuntimeOptions,
+  finalizeLearningEvaluation,
+  type LossConfig,
+  type PartialEvaluationContext,
+  type TrainerFactory,
+  type TrainerFactoryOptions,
+  type TrainingData,
 } from '@neat-evolution/evaluation-runtime'
-import type { StaticExecutor } from '@neat-evolution/executor'
+import {
+  isTrainableExecutor,
+  type StaticExecutor,
+} from '@neat-evolution/executor'
 
 import type { Dataset } from './Dataset.js'
 import { datasetToSharedBuffer } from './datasetToSharedBuffer.js'
@@ -56,14 +60,32 @@ export class DatasetEnvironment
       )
       trainer.train(this.getTrainingData())
       const validation = this.getValidationData()
-      const predictions = executor.forwardBatch(
-        validation.inputs as (number[] | Float64Array)[]
-      )
-      return this.computeFitness(validation.targets, predictions)
+      if (!isTrainableExecutor(executor)) {
+        throw new Error(
+          'A learned dataset evaluation requires a trainable executor'
+        )
+      }
+      const onlineAdaptationScore = this.scoreData(executor, validation)
+      return finalizeLearningEvaluation({
+        executor,
+        context,
+        onlineAdaptationScore,
+        finalizeAdaptation: () => {},
+        scoreCandidate: (candidateExecutor) => {
+          const score = this.scoreData(candidateExecutor, validation)
+          return { score, result: score }
+        },
+      }).redevelopedFinalScore
     }
     // Direct: no training, score on training split
-    const predictions = executor.forwardBatch(this.dataset.trainingInputs)
-    return this.computeFitness(this.dataset.trainingTargets, predictions)
+    return this.scoreData(executor, this.getTrainingData())
+  }
+
+  private scoreData(executor: StaticExecutor, data: TrainingData): number {
+    const predictions = executor.forwardBatch(
+      data.inputs as (number[] | Float64Array)[]
+    )
+    return this.computeFitness(data.targets, predictions)
   }
 
   async evaluateAsync(
