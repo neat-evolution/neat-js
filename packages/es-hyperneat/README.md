@@ -158,12 +158,13 @@ weights across evolutionary generations.
 With `enableBackprop: true`, the phenotype declares indirect ownership. Its
 transactional adapter routes every expressed link and non-input node gradient
 through the recorded CPPN coordinate, exposing stable root-CPPN owned
-gradients. It then proposes a generator update, reruns ES discovery, and commits
-only when the rebuilt topology and live generated values agree. When an update
-crosses a discovery boundary, the controller backtracks the generator step to
-the largest topology-preserving update it can validate. If none is valid, the
-transaction rolls back completely. `getGenomeUpdate()` returns the aggregate
-root-CPPN values for `ESHyperNEATAlgorithm.applyGenomeUpdate()`.
+gradients. During one learning lifetime, ES discovery and the resulting query
+map remain fixed while generator changes rematerialize only the existing
+numeric weights and biases. Finalization applies the learned CPPN values to a
+detached candidate, performs one complete ordinary ES development, and scores
+that fresh phenotype as-is even when it crosses a discovery boundary.
+`getGenomeUpdate()` returns the aggregate root-CPPN values for
+`ESHyperNEATAlgorithm.applyGenomeUpdate()`.
 
 ### `cppnLearningRate`
 

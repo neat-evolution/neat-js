@@ -338,7 +338,11 @@ export const createPhenotype: PhenotypeFactory<
       getDevelopmentMetrics() {
         return (
           controller?.getDevelopmentMetrics() ?? {
+            generatorVersion: 0,
+            materializedVersion: 0,
+            initialMaterializationCount: 1,
             numericRefreshCount: 0,
+            numericRefreshCacheHitCount: 0,
             zeroGradientUpdateCount: 0,
             zeroDisplacementUpdateCount: 0,
           }
