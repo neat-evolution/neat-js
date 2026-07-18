@@ -1,6 +1,7 @@
 export * from './features/runtime/EnvironmentRuntimeOptions.js'
 export * from './features/runtime/EvaluationAgentFactory.js'
 export * from './features/runtime/EvaluationContext.js'
+export * from './features/runtime/finalizeLearningEvaluation.js'
 export * from './features/runtime/LearningInheritance.js'
 export * from './features/trainer/LearnerUpdateMetrics.js'
 export * from './features/trainer/TrainerFactory.js'

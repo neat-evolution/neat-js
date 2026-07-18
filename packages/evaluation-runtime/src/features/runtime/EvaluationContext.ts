@@ -1,4 +1,7 @@
-import type { StaticExecutor } from '@neat-evolution/executor'
+import type {
+  RedevelopedExecutorCandidate,
+  StaticExecutor,
+} from '@neat-evolution/executor'
 import type { BaseEvaluationContext } from './EnvironmentRuntimeOptions.js'
 
 /** Transport-neutral lifecycle available during one task evaluation. */
@@ -14,6 +17,17 @@ export interface EvaluationContext extends BaseEvaluationContext {
     callback: () => void | Promise<void>
   ): void
 
+  /** Freeze a direct learner or fully redevelop an indirect learned candidate. */
+  createRedevelopedCandidate(
+    executor: StaticExecutor
+  ): RedevelopedExecutorCandidate
+
+  /** Bind the online and final scores to the executor's redeveloped candidate. */
+  recordLearningPhaseScores(
+    executor: StaticExecutor,
+    scores: LearningPhaseScores
+  ): void
+
   /** Register a callback fired after finalizers and writeback capture. */
   onFitness(executor: StaticExecutor, callback: (fitness: number) => void): void
 
@@ -27,4 +41,9 @@ export interface EvaluationContext extends BaseEvaluationContext {
   /** Map of executor → genomeEntry. Populated by the evaluator infrastructure.
    *  Used by the engine for writeback correlation. Available to factories for lookup. */
   executorMap: ReadonlyMap<StaticExecutor, unknown>
+}
+
+export interface LearningPhaseScores {
+  onlineAdaptationScore: number
+  redevelopedFinalScore: number
 }

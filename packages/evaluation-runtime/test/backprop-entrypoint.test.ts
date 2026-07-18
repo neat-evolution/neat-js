@@ -32,6 +32,15 @@ describe('backprop learner entrypoint', () => {
         applied.push((gradients[0]?.value ?? 0) * scale)
       },
       createSnapshot: () => ({ forward: () => [], forwardBatch: () => [] }),
+      createRedevelopedCandidate: () => {
+        throw new Error('Redevelopment is outside this learner-entrypoint test')
+      },
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount: 0,
+        fullRedevelopmentCount: 0,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      }),
       accumulateBackward: (errors) => {
         accumulatedGradient += errors[0] ?? 0
       },
