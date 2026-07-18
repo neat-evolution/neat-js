@@ -68,6 +68,18 @@ export interface ModuleEvaluationTaskConfig {
 
 export type EvaluationTaskConfig = ModuleEvaluationTaskConfig
 
+/** Construct and validate one worker-hydratable evaluation task contract. */
+export function createModuleEvaluationTaskConfig(
+  config: Omit<ModuleEvaluationTaskConfig, 'kind'>
+): ModuleEvaluationTaskConfig {
+  const task: ModuleEvaluationTaskConfig = {
+    kind: 'module',
+    ...config,
+  }
+  validateTask(task)
+  return task
+}
+
 export interface ModuleLearnerConfig<
   TOptions extends Record<string, unknown> = Record<string, unknown>,
 > {
@@ -112,6 +124,35 @@ export interface EvolutionSessionEvaluationOptions {
   backend?: EvaluationBackendConfig
   schedule?: EvaluationScheduleConfig
   stats?: MetricSink
+}
+
+export interface IndependentWorkerEvaluationOptions
+  extends Omit<WorkerEvaluationBackendConfig, 'kind'> {
+  pageSize?: number
+  seedMode?: IndependentScheduleConfig['seedMode']
+  stats?: MetricSink
+}
+
+/** Build the standard worker-backed independent-evaluation rig. */
+export function createIndependentWorkerEvaluationConfig(
+  options: IndependentWorkerEvaluationOptions = {}
+): EvolutionSessionEvaluationOptions {
+  const { pageSize, seedMode, stats, ...backend } = options
+  const evaluation: EvolutionSessionEvaluationOptions = {
+    schedule: {
+      kind: 'independent',
+      ...(pageSize == null ? {} : { pageSize }),
+      ...(seedMode == null ? {} : { seedMode }),
+    },
+    backend: {
+      kind: 'workers',
+      ...backend,
+    },
+    ...(stats == null ? {} : { stats }),
+  }
+  normalizeSchedule(evaluation.schedule)
+  normalizeBackend(evaluation.backend, undefined)
+  return evaluation
 }
 
 export interface EvolutionSessionOptions<

@@ -3,6 +3,8 @@ import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import {
   createEvolutionSessionConfig,
+  createIndependentWorkerEvaluationConfig,
+  createModuleEvaluationTaskConfig,
   createModuleLearnerConfig,
   deserializeOrganism,
   EVOLUTION_SESSION_CHECKPOINT_VERSION,
@@ -27,6 +29,25 @@ describe('EvolutionSession', () => {
       moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
     },
   }
+
+  test('constructs the standard module and independent worker contracts', () => {
+    expect(
+      createModuleEvaluationTaskConfig({
+        descriptor: environment,
+        moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
+      })
+    ).toEqual(slotConfig.task)
+    expect(
+      createIndependentWorkerEvaluationConfig({
+        seedMode: 'shared',
+        threadCount: 2,
+        taskCount: 8,
+      })
+    ).toEqual({
+      schedule: { kind: 'independent', seedMode: 'shared' },
+      backend: { kind: 'workers', threadCount: 2, taskCount: 8 },
+    })
+  })
 
   function createManager(
     overrides: Partial<EvolutionSessionOptions<NEATContext>> = {}
