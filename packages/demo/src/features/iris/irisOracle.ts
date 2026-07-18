@@ -24,6 +24,7 @@ import {
 import {
   createIrisAlgorithmOptions,
   createIrisBackpropLearner,
+  IRIS_BACKPROP_CLIP_GLOBAL_NORM,
 } from '../iris-backprop/irisBackpropDemo.js'
 
 export interface IrisOracleRunOptions {
@@ -160,6 +161,7 @@ export async function runIrisOracleCase(
               kind: 'sgd',
               learningRate: options.learningRate ?? 0.01,
               reduction: 'mean',
+              clipGlobalNorm: IRIS_BACKPROP_CLIP_GLOBAL_NORM,
             },
             epochs: options.epochs ?? 5,
           }),

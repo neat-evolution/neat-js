@@ -7,6 +7,7 @@ import { runIrisOracleCase } from '../src/features/iris/irisOracle.js'
 import {
   createIrisAlgorithmOptions,
   createIrisBackpropLearner,
+  createIrisHyperNEATSubstrateProfile,
   irisBackpropDemo,
 } from '../src/features/iris-backprop/irisBackpropDemo.js'
 
@@ -64,6 +65,38 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(learned.learningWork.learnerUpdates).toBe(2)
   }, 30_000)
 
+  test('HyperNEAT preserves evolutionary results with zero-rate SGD', async () => {
+    const shared = {
+      algorithm: 'HyperNEAT' as const,
+      seed: 'iris:hyperneat:zero-learning-parity',
+      iterations: 1,
+      populationSize: 4,
+      initialMutations: 20,
+      threadCount: 1,
+      taskCount: 4,
+      stopOnTarget: false,
+    }
+    const vanilla = await runIrisOracleCase({
+      ...shared,
+      mode: 'vanilla',
+    })
+    const learned = await runIrisOracleCase({
+      ...shared,
+      mode: 'backprop-lamarckian',
+      epochs: 2,
+      learningRate: 0,
+    })
+
+    expect(learned.selectionFitness).toBe(vanilla.selectionFitness)
+    expect(learned.inheritedTestFitness).toBe(vanilla.inheritedTestFitness)
+    expect(learned.inheritedTestAccuracy).toBe(vanilla.inheritedTestAccuracy)
+    expect(learned.firstTargetGeneration).toBe(vanilla.firstTargetGeneration)
+    expect(learned.evaluatedGenerations).toBe(vanilla.evaluatedGenerations)
+    expect(learned.evolvedGenerations).toBe(vanilla.evolvedGenerations)
+    expect(learned.stopReason).toBe(vanilla.stopReason)
+    expect(learned.learningWork.learnerUpdates).toBe(2)
+  }, 30_000)
+
   test('standalone CPPN uses the complete backprop-safe Iris palette', () => {
     const profile = createIrisAlgorithmOptions(Methods.CPPN, {
       enableBackprop: true,
@@ -81,6 +114,17 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(genomeOptions?.standaloneOutputActivation).toEqual([
       [3, Activation.Softmax],
     ])
+  })
+
+  test('pins the fixed HyperNEAT Iris coordinate profile', () => {
+    expect(createIrisHyperNEATSubstrateProfile()).toEqual({
+      inputCount: 4,
+      hiddenCount: 4,
+      outputCount: 3,
+      nodeQueryCount: 7,
+      linkQueryCount: 28,
+      hash: '03280be4',
+    })
   })
 
   test.each(

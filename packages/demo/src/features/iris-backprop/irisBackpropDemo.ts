@@ -8,12 +8,17 @@ import {
   createModuleLearnerConfig,
   type EvolutionSessionOptions,
 } from '@neat-evolution/evolution-session'
-import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
+import {
+  createSubstrateCoordinateProfile,
+  defaultBackpropHyperNEATGenomeOptions,
+  type HyperNEATGenomeOptions,
+} from '@neat-evolution/hyperneat'
 import { defaultBackpropNEATGenomeOptions } from '@neat-evolution/neat'
 import type { OptimizerConfig } from '@neat-evolution/optimizer'
 import { type DemoOptions, demo, Methods } from '../../demo.js'
 
 export type IrisBackpropInheritance = 'baldwinian' | 'lamarckian'
+export const IRIS_BACKPROP_CLIP_GLOBAL_NORM = 10
 
 export interface IrisBackpropDemoOptions extends Omit<DemoOptions, 'learner'> {
   inheritance?: IrisBackpropInheritance
@@ -47,7 +52,7 @@ export function createIrisAlgorithmOptions(
     case Methods.HyperNEAT:
       return {
         genomeOptions: {
-          ...defaultHyperNEATGenomeOptions,
+          ...defaultBackpropHyperNEATGenomeOptions,
           enableBackprop: options.enableBackprop,
           hiddenActivation: Activation.Tanh,
           outputActivation,
@@ -81,6 +86,17 @@ export function createIrisBackpropAlgorithmOptions(
   return createIrisAlgorithmOptions(method, { enableBackprop: true })
 }
 
+export function createIrisHyperNEATSubstrateProfile() {
+  const algorithm = createIrisAlgorithmOptions(Methods.HyperNEAT, {
+    enableBackprop: true,
+  })
+  return createSubstrateCoordinateProfile(
+    4,
+    3,
+    algorithm.genomeOptions as HyperNEATGenomeOptions
+  )
+}
+
 export function createIrisBackpropLearner(options: {
   inheritance: IrisBackpropInheritance
   optimizer: OptimizerConfig
@@ -106,7 +122,12 @@ export async function irisBackpropDemo(
   const {
     algorithm,
     inheritance = 'lamarckian',
-    optimizer = { kind: 'sgd', learningRate: 0.01, reduction: 'mean' },
+    optimizer = {
+      kind: 'sgd',
+      learningRate: 0.01,
+      reduction: 'mean',
+      clipGlobalNorm: IRIS_BACKPROP_CLIP_GLOBAL_NORM,
+    },
     epochs = 5,
     batchSize,
     ...demoOptions

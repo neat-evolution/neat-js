@@ -1,4 +1,5 @@
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
+import { createIrisHyperNEATSubstrateProfile } from '../iris-backprop/irisBackpropDemo.js'
 import {
   type IrisOracleResult,
   type IrisOracleRunOptions,
@@ -34,6 +35,17 @@ console.log(`  paired-runs=${args.runCount} base-seed=${args.seed}`)
 console.log(
   '  all modes select on the same standardized stratified training split; inherited-test is held out'
 )
+if (args.modes.some((mode) => mode.startsWith('backprop-'))) {
+  console.log(
+    '  SGD uses mean batches and explicit global-gradient clipping at 10'
+  )
+}
+if (args.algorithms.includes('HyperNEAT')) {
+  const profile = createIrisHyperNEATSubstrateProfile()
+  console.log(
+    `  HyperNEAT substrate=line(${profile.inputCount}) -> line(${profile.hiddenCount}) -> line(${profile.outputCount}); weight-queries=${profile.linkQueryCount} bias-queries=${profile.nodeQueryCount} coordinate-hash=${profile.hash}`
+  )
+}
 if (args.modes.some((mode) => mode.endsWith('baldwinian'))) {
   console.log(
     '  Baldwinian selection includes lifetime learning, but inherited-test intentionally rebuilds the unlearned genome'
@@ -95,8 +107,19 @@ function printResult(result: IrisOracleResult): void {
       ? 'not-solved'
       : `solved-gen=${result.firstTargetGeneration}`
   const work = result.learningWork
+  const lossGap =
+    work.onlineAdaptationScore != null &&
+    work.redevelopedFinalScore != null &&
+    work.onlineAdaptationScore > 0 &&
+    work.redevelopedFinalScore > 0
+      ? Math.log(work.onlineAdaptationScore / work.redevelopedFinalScore)
+      : undefined
+  const learningDiagnostics =
+    work.learnerUpdates === 0
+      ? ''
+      : ` versions=${work.generatorVersion}/${work.materializedVersion} refresh-cache=${work.numericRefreshCacheHits} expression-flips=${work.expressionFlips}${lossGap == null ? '' : ` redevelopment-loss-gap=${lossGap.toExponential(2)}`}`
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} accuracy=${(100 * result.inheritedTestAccuracy).toFixed(1)}% ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} accuracy=${(100 * result.inheritedTestAccuracy).toFixed(1)}% ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments}${learningDiagnostics} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
 }
 

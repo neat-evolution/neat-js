@@ -9,6 +9,16 @@ export interface LearningWorkSummary {
   zeroGradientUpdates: number
   zeroDisplacementUpdates: number
   redevelopmentTimeMs: number
+  generatorVersion: number
+  materializedVersion: number
+  numericRefreshCacheHits: number
+  expressionFlips: number
+  onlineAdaptationScore?: number
+  redevelopedFinalScore?: number
+  fixedTopologyHash?: string
+  redevelopedTopologyHash?: string
+  fixedQueryMapHash?: string
+  redevelopedQueryMapHash?: string
 }
 
 interface EvaluationTelemetryReader {
@@ -31,6 +41,10 @@ export function summarizeLearningWork(
     zeroGradientUpdates: 0,
     zeroDisplacementUpdates: 0,
     redevelopmentTimeMs: 0,
+    generatorVersion: 0,
+    materializedVersion: 0,
+    numericRefreshCacheHits: 0,
+    expressionFlips: 0,
   }
   if (!isEvaluationTelemetryReader(evaluator)) return summary
 
@@ -52,26 +66,69 @@ export function summarizeLearningWork(
     }
 
     const development = record.values['development-epoch']
-    if (!isRecord(development)) continue
-    summary.numericRefreshes += finiteField(development, 'numericRefreshCount')
-    summary.fullRedevelopments += finiteField(
-      development,
-      'fullRedevelopmentCount'
-    )
-    summary.zeroGradientUpdates += finiteField(
-      development,
-      'zeroGradientUpdateCount'
-    )
-    summary.zeroDisplacementUpdates += finiteField(
-      development,
-      'zeroDisplacementUpdateCount'
-    )
-    summary.redevelopmentTimeMs += finiteField(
-      development,
-      'fullRedevelopmentTimeMs'
-    )
+    if (isRecord(development)) {
+      summary.numericRefreshes += finiteField(
+        development,
+        'numericRefreshCount'
+      )
+      summary.fullRedevelopments += finiteField(
+        development,
+        'fullRedevelopmentCount'
+      )
+      summary.zeroGradientUpdates += finiteField(
+        development,
+        'zeroGradientUpdateCount'
+      )
+      summary.zeroDisplacementUpdates += finiteField(
+        development,
+        'zeroDisplacementUpdateCount'
+      )
+      summary.redevelopmentTimeMs += finiteField(
+        development,
+        'fullRedevelopmentTimeMs'
+      )
+      summary.generatorVersion = finiteField(development, 'generatorVersion')
+      summary.materializedVersion = finiteField(
+        development,
+        'materializedVersion'
+      )
+      summary.numericRefreshCacheHits += finiteField(
+        development,
+        'numericRefreshCacheHitCount'
+      )
+      summary.expressionFlips += finiteField(development, 'expressionFlipCount')
+      copyStringField(summary, development, 'fixedTopologyHash')
+      copyStringField(summary, development, 'redevelopedTopologyHash')
+      copyStringField(summary, development, 'fixedQueryMapHash')
+      copyStringField(summary, development, 'redevelopedQueryMapHash')
+    }
+
+    const phases = record.values['learning-phases']
+    if (isRecord(phases)) {
+      const online = phases.onlineAdaptationScore
+      const final = phases.redevelopedFinalScore
+      if (typeof online === 'number' && Number.isFinite(online)) {
+        summary.onlineAdaptationScore = online
+      }
+      if (typeof final === 'number' && Number.isFinite(final)) {
+        summary.redevelopedFinalScore = final
+      }
+    }
   }
   return summary
+}
+
+function copyStringField(
+  target: LearningWorkSummary,
+  source: Record<string, unknown>,
+  key:
+    | 'fixedTopologyHash'
+    | 'redevelopedTopologyHash'
+    | 'fixedQueryMapHash'
+    | 'redevelopedQueryMapHash'
+): void {
+  const value = source[key]
+  if (typeof value === 'string') target[key] = value
 }
 
 function isEvaluationTelemetryReader(
