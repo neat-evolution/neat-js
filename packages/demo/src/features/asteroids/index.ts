@@ -12,7 +12,7 @@ const preset = args.full
       iterations: 500,
       populationSize: 32,
       initialMutations: 100,
-      episodes: 4,
+      episodes: 8,
       testEpisodes: 20,
       maxEpisodeSteps: 2_048,
       frameSkip: 4,
@@ -36,10 +36,13 @@ console.log(
   `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
 )
 console.log(
-  `  observation=${args.observation ?? 'ram'} native ALE reward, clipped PPO reward, normalized evolutionary fitness`
+  '  observation=ram-egocentric-v1 (66 features); native ALE reward, clipped PPO reward, normalized evolutionary fitness'
 )
 console.log(
   '  each population shares fresh emulator seeds; inherited-test uses fixed unseen seeds'
+)
+console.log(
+  '  PPO retains zero-reward transitions; --epochs repeats each rollout batch inside one organism lifetime'
 )
 
 const results = await runAsteroidsOracleMatrix({
@@ -61,10 +64,15 @@ const results = await runAsteroidsOracleMatrix({
     : { maxEpisodeSteps: args.maxEpisodeSteps }),
   ...(args.frameSkip == null ? {} : { frameSkip: args.frameSkip }),
   ...(args.maxNoops == null ? {} : { maxNoops: args.maxNoops }),
-  ...(args.observation == null ? {} : { observation: args.observation }),
   ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
   ...(args.taskCount == null ? {} : { taskCount: args.taskCount }),
   ...(args.learningRate == null ? {} : { learningRate: args.learningRate }),
+  ...(args.epochs == null ? {} : { ppoEpochs: args.epochs }),
+  ...(args.batchTransitions == null
+    ? {}
+    : { batchTransitions: args.batchTransitions }),
+  ...(args.minibatchSize == null ? {} : { minibatchSize: args.minibatchSize }),
+  ...(args.rolloutLength == null ? {} : { rolloutLength: args.rolloutLength }),
   stopOnTarget: args.full && !args.fixedWork,
 })
 
@@ -78,8 +86,12 @@ for (const result of results) {
     result.firstTargetGeneration == null
       ? 'not-solved'
       : `target-gen=${result.firstTargetGeneration}`
+  const learning =
+    result.ppoLearningBudget == null
+      ? ''
+      : ` ppo<=${result.ppoLearningBudget.maximumBatchesPerLifetime} batches×${result.ppoLearningBudget.epochsPerBatch} epochs`
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)} raw=${result.selectionRawReturn.toFixed(1)} inherited-test=${result.inheritedTestFitness.toFixed(4)} raw=${result.inheritedTestRawReturn.toFixed(1)} ${solved} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} selection=${result.selectionFitness.toFixed(4)} raw=${result.selectionRawReturn.toFixed(1)} inherited-test=${result.inheritedTestFitness.toFixed(4)} raw=${result.inheritedTestRawReturn.toFixed(1)} ${solved}${learning} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
 }
 

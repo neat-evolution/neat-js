@@ -39,9 +39,11 @@ export interface DemoMatrixArgs {
   taskCount?: number
   epochs?: number
   learningRate?: number
+  batchTransitions?: number
+  minibatchSize?: number
+  rolloutLength?: number
   frameSkip?: number
   maxNoops?: number
-  observation?: 'ram' | 'screen'
   fitnessProfile?: string
   startProfile?: string
 }
@@ -131,17 +133,20 @@ export function parseDemoMatrixArgs(
     } else if ((arg === '--learning-rate' || arg === '--lr') && next) {
       args.learningRate = parsePositiveNumber(next, 'learning rate')
       index++
+    } else if (arg === '--batch-transitions' && next) {
+      args.batchTransitions = parsePositiveInteger(next, 'batch transitions')
+      index++
+    } else if (arg === '--minibatch-size' && next) {
+      args.minibatchSize = parsePositiveInteger(next, 'minibatch size')
+      index++
+    } else if (arg === '--rollout-length' && next) {
+      args.rolloutLength = parsePositiveInteger(next, 'rollout length')
+      index++
     } else if (arg === '--frame-skip' && next) {
       args.frameSkip = parsePositiveInteger(next, 'frame skip')
       index++
     } else if (arg === '--max-noops' && next) {
       args.maxNoops = parseNonNegativeInteger(next, 'maximum no-ops')
-      index++
-    } else if (arg === '--observation' && next) {
-      if (next !== 'ram' && next !== 'screen') {
-        throw new Error(`Unknown ${task} observation profile: ${next}`)
-      }
-      args.observation = next
       index++
     } else if (arg === '--fitness' && next) {
       args.fitnessProfile = next
@@ -304,5 +309,10 @@ export function printDemoHelp(task: DemoTask): void {
   console.log('  --baldwinian | --lamarckian')
   console.log('  --generations N --population N --initial-mutations N')
   console.log('  --episodes N --test-episodes N --steps N')
+  if (task === 'asteroids') {
+    console.log(
+      '  --epochs N --batch-transitions N --minibatch-size N --rollout-length N'
+    )
+  }
   console.log('  --seed VALUE --threads N --tasks N --strict')
 }

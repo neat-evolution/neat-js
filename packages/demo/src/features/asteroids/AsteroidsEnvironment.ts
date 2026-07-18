@@ -19,14 +19,16 @@ import {
   type StepAgentFactoryOptions,
 } from '@neat-evolution/rl-core'
 import { createRNG, type RNG } from '@neat-evolution/utils'
+import {
+  ASTEROIDS_INPUT_ENCODING,
+  ASTEROIDS_RAM_SIZE,
+  ASTEROIDS_SCENE_INPUT_COUNT,
+  AsteroidsRamSceneEncoder,
+} from './AsteroidsRamScene.js'
 import { disposeALE, loadALEModule } from './loadALE.js'
 
 export const ASTEROIDS_ACTION_COUNT = 14
-export const ASTEROIDS_RAM_INPUT_COUNT = 128
-export const ASTEROIDS_SCREEN_SIDE = 16
-export const ASTEROIDS_SCREEN_INPUT_COUNT =
-  ASTEROIDS_SCREEN_SIDE * ASTEROIDS_SCREEN_SIDE * 2
-export const ASTEROIDS_SUBSTRATE_RESOLUTION = 1_048_576
+export { ASTEROIDS_RAM_SIZE, ASTEROIDS_SCENE_INPUT_COUNT }
 
 export function asteroidsReturnToFitness(meanReturn: number): number {
   return 1 - Math.exp(-Math.max(0, meanReturn) / 1_000)
@@ -38,36 +40,12 @@ export function asteroidsFitnessToReturn(fitness: number): number {
   return -1_000 * Math.log(1 - fitness)
 }
 
-/** Two vertically stacked 16x16 panels: intensity followed by frame delta. */
-export function createAsteroidsScreenInputPoints(): Array<
-  [x: number, y: number]
-> {
-  const rows = ASTEROIDS_SCREEN_SIDE * 2
-  const points: Array<[x: number, y: number]> = []
-  for (let row = 0; row < rows; row++) {
-    const y = Math.round(
-      -ASTEROIDS_SUBSTRATE_RESOLUTION +
-        (2 * ASTEROIDS_SUBSTRATE_RESOLUTION * row) / (rows - 1)
-    )
-    for (let column = 0; column < ASTEROIDS_SCREEN_SIDE; column++) {
-      const x = Math.round(
-        -ASTEROIDS_SUBSTRATE_RESOLUTION +
-          (2 * ASTEROIDS_SUBSTRATE_RESOLUTION * column) /
-            (ASTEROIDS_SCREEN_SIDE - 1)
-      )
-      points.push([x, y])
-    }
-  }
-  return points
-}
-
 export interface AsteroidsFactoryOptions {
   outputCount?: number
   episodes?: number
   maxEpisodeSteps?: number
   frameSkip?: number
   maxNoops?: number
-  observation?: 'ram' | 'screen'
   seed?: string
   normalizeFitness?: boolean
   scoreAfterLearning?: boolean
@@ -79,7 +57,6 @@ export interface AsteroidsEnvironmentOptions {
   maxEpisodeSteps: number
   frameSkip: number
   maxNoops: number
-  observation: 'ram' | 'screen'
   seed: string
   normalizeFitness: boolean
   scoreAfterLearning: boolean
@@ -91,7 +68,6 @@ const DEFAULT_OPTIONS: AsteroidsEnvironmentOptions = {
   maxEpisodeSteps: 512,
   frameSkip: 4,
   maxNoops: 30,
-  observation: 'ram',
   seed: 'demo:asteroids',
   normalizeFitness: true,
   scoreAfterLearning: false,
@@ -118,7 +94,6 @@ export class AsteroidsEnvironment
         options.maxEpisodeSteps ?? DEFAULT_OPTIONS.maxEpisodeSteps,
       frameSkip: options.frameSkip ?? DEFAULT_OPTIONS.frameSkip,
       maxNoops: options.maxNoops ?? DEFAULT_OPTIONS.maxNoops,
-      observation: options.observation ?? DEFAULT_OPTIONS.observation,
       seed: options.seed ?? DEFAULT_OPTIONS.seed,
       normalizeFitness:
         options.normalizeFitness ?? DEFAULT_OPTIONS.normalizeFitness,
@@ -128,10 +103,7 @@ export class AsteroidsEnvironment
     validateOptions(resolved)
     this.options = resolved
     this.description = {
-      inputs:
-        resolved.observation === 'ram'
-          ? ASTEROIDS_RAM_INPUT_COUNT
-          : ASTEROIDS_SCREEN_INPUT_COUNT,
+      inputs: ASTEROIDS_SCENE_INPUT_COUNT,
       outputs: resolved.outputCount,
     }
     this.runtimeOptions = runtimeOptions as
@@ -200,6 +172,16 @@ export class AsteroidsEnvironment
       'asteroids.meanDecisionSteps',
       scored.meanDecisionSteps
     )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.meanRewardEvents',
+      scored.meanRewardEvents
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.meanActiveAsteroids',
+      scored.meanActiveAsteroids
+    )
     if (this.options.scoreAfterLearning) {
       context?.recordTelemetry?.(
         executor,
@@ -226,6 +208,8 @@ export class AsteroidsEnvironment
 
     let totalReturn = 0
     let totalSteps = 0
+    let totalRewardEvents = 0
+    let totalActiveAsteroids = 0
     try {
       for (
         let episodeIndex = 0;
@@ -243,17 +227,18 @@ export class AsteroidsEnvironment
         }
         if (ale.gameOver()) ale.resetGame()
 
-        let frame = this.readFrame(ale)
-        let observation = this.toObservation(frame)
+        const sceneEncoder = new AsteroidsRamSceneEncoder()
+        let observation = sceneEncoder.encode(Uint8Array.from(ale.getRAM()))
         let episodeReturn = 0
         let steps = 0
+        let rewardEvents = 0
         agent.startEpisode({
           episodeIndex,
           type: 'ALE/Asteroids-v5',
           phase: 'evaluation',
           metadata: {
             frameSkip: this.options.frameSkip,
-            observation: this.options.observation,
+            observation: ASTEROIDS_INPUT_ENCODING,
           },
         })
 
@@ -268,8 +253,9 @@ export class AsteroidsEnvironment
           const action = actions[actionIndex]
           if (action == null) throw new Error('Asteroids action is missing')
           const rawReward = ale.act(action)
-          const nextFrame = this.readFrame(ale)
-          const nextObservation = this.toObservation(nextFrame, frame)
+          const nextObservation = sceneEncoder.encode(
+            Uint8Array.from(ale.getRAM())
+          )
           const terminated = ale.gameOver()
           const truncated =
             ale.gameTruncated() || step + 1 >= this.options.maxEpisodeSteps
@@ -281,8 +267,9 @@ export class AsteroidsEnvironment
             info: { rawReward, lives: ale.lives() },
           })
           episodeReturn += rawReward
+          if (rawReward !== 0) rewardEvents++
+          totalActiveAsteroids += sceneEncoder.activeAsteroidCount
           steps = step + 1
-          frame = nextFrame
           observation = nextObservation
           if (terminated || truncated) {
             agent.endEpisode({
@@ -298,6 +285,7 @@ export class AsteroidsEnvironment
         }
         totalReturn += episodeReturn
         totalSteps += steps
+        totalRewardEvents += rewardEvents
       }
     } finally {
       disposeALE(ale)
@@ -306,6 +294,9 @@ export class AsteroidsEnvironment
     return {
       meanReturn: totalReturn / this.options.episodes,
       meanDecisionSteps: totalSteps / this.options.episodes,
+      meanRewardEvents: totalRewardEvents / this.options.episodes,
+      meanActiveAsteroids:
+        totalSteps === 0 ? 0 : totalActiveAsteroids / totalSteps,
     }
   }
 
@@ -317,49 +308,6 @@ export class AsteroidsEnvironment
     ale.setBool('color_averaging', true)
     withoutConsoleNoise(() => ale.loadROM('/roms/asteroids.bin'))
     return ale
-  }
-
-  private readFrame(ale: ALEInterface): Uint8Array {
-    return this.options.observation === 'ram'
-      ? Uint8Array.from(ale.getRAM())
-      : Uint8Array.from(ale.getScreenGrayscale())
-  }
-
-  private toObservation(
-    frame: Uint8Array,
-    previousFrame?: Uint8Array
-  ): Float64Array {
-    if (this.options.observation === 'ram') {
-      const observation = new Float64Array(ASTEROIDS_RAM_INPUT_COUNT)
-      for (let index = 0; index < observation.length; index++) {
-        observation[index] = ((frame[index] ?? 0) - 127.5) / 127.5
-      }
-      return observation
-    }
-
-    const width = 160
-    const height = 210
-    const cells = ASTEROIDS_SCREEN_SIDE * ASTEROIDS_SCREEN_SIDE
-    const observation = new Float64Array(cells * 2)
-    for (let y = 0; y < ASTEROIDS_SCREEN_SIDE; y++) {
-      const sourceY = Math.min(
-        height - 1,
-        Math.floor(((y + 0.5) * height) / ASTEROIDS_SCREEN_SIDE)
-      )
-      for (let x = 0; x < ASTEROIDS_SCREEN_SIDE; x++) {
-        const sourceX = Math.min(
-          width - 1,
-          Math.floor(((x + 0.5) * width) / ASTEROIDS_SCREEN_SIDE)
-        )
-        const sourceIndex = sourceY * width + sourceX
-        const cell = y * ASTEROIDS_SCREEN_SIDE + x
-        const value = (frame[sourceIndex] ?? 0) / 255
-        const previous = (previousFrame?.[sourceIndex] ?? 0) / 255
-        observation[cell] = value
-        observation[cells + cell] = value - previous
-      }
-    }
-    return observation
   }
 
   private createPhaseRNG(
@@ -380,6 +328,8 @@ export class AsteroidsEnvironment
 interface AsteroidsEpisodeBatch {
   meanReturn: number
   meanDecisionSteps: number
+  meanRewardEvents: number
+  meanActiveAsteroids: number
 }
 
 function argmax(values: Float64Array, count: number): number {
