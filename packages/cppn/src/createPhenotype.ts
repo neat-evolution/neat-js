@@ -14,6 +14,7 @@ import {
   resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
+import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import type { CPPNContext } from './CPPNContext.js'
 import type { CPPNGenome } from './CPPNGenome.js'
 import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
@@ -123,11 +124,20 @@ export const createPhenotype: PhenotypeFactory<
     inputs,
     outputs,
     actions,
-    parameterOwnership: directGenomeParameterOwnership(
-      '@neat-evolution/cppn',
-      genome.revision,
-      parameterIds
-    ),
+    parameterOwnership: {
+      ...directGenomeParameterOwnership(
+        '@neat-evolution/cppn',
+        genome.revision,
+        parameterIds
+      ),
+      adapter: {
+        createRedevelopedPhenotype(update) {
+          const candidate = genome.clone()
+          applyGenomeUpdate(candidate, update)
+          return createPhenotype(candidate)
+        },
+      },
+    },
     ...(outputActivationSpec == null || typeof outputActivationSpec === 'string'
       ? {}
       : {
