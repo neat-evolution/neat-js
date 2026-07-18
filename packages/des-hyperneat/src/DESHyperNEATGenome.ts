@@ -283,9 +283,10 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
         node.cppn.toFactoryOptions(),
         node.depth,
       ]
-      // Preserve the three-field Rust-compatible shape for the default zero
-      // bias while retaining learned/evolved JavaScript topology biases.
-      if (node.bias !== 0) data.push(node.bias)
+      // Preserve the three-field Rust-compatible shape for positive zero, but
+      // retain negative zero because revisioned parameter identities compare
+      // exact IEEE-754 content across worker and clone boundaries.
+      if (!Object.is(node.bias, 0)) data.push(node.bias)
       return data
     }
 

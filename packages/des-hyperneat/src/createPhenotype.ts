@@ -16,6 +16,7 @@ import {
   type OwnedGradient,
   type OwnedParameterValue,
   ownedParameterContentSignature,
+  ownedParameterKey,
   ownedParameterValuesFromActions,
   type ParameterOwnerId,
   type Phenotype,
@@ -690,10 +691,14 @@ export const createPhenotype: PhenotypeFactory<
     const activeSubCPPNKeys = new Set<number>()
     const topologyLinkGradients = new Map<LinkKey, number>()
     const topologyNodeBiasGradients = new Map<NodeKey, number>()
+    const activeOwnerKeys = new Set<string>()
     let numericRefreshCount = 0
+    let numericRefreshCacheHitCount = 0
     let zeroGradientUpdateCount = 0
     let zeroDisplacementUpdateCount = 0
     let numericRefreshTimeMs = 0
+    let generatorVersion = 0
+    let materializedVersion = 0
 
     const getTopologyLinkState = (coord: LinkCoord): TopologyLinkState => {
       if (
@@ -813,9 +818,14 @@ export const createPhenotype: PhenotypeFactory<
     if (result.parameterOwnership.kind !== 'indirect') {
       throw new Error('Expected DES indirect parameter ownership')
     }
+    const initialOwnedParameters = collectOwnedParameters()
     const sourceParameterContentSignature = ownedParameterContentSignature(
-      collectOwnedParameters()
+      initialOwnedParameters
     )
+    const totalOwnerCount = new Set(
+      initialOwnedParameters.map(({ ownerId }) => parameterOwnerKey(ownerId))
+    ).size
+    const ownedParameterCount = initialOwnedParameters.length
     const createDESGenomeUpdate = () =>
       createGenomeUpdate({
         algorithm: '@neat-evolution/des-hyperneat',
@@ -995,7 +1005,10 @@ export const createPhenotype: PhenotypeFactory<
             parameterId: gradient.parameterId,
             value: gradient.value,
           })
-          if (gradient.value !== 0) activeSubCPPNKeys.add(subCPPNKey)
+          if (gradient.value !== 0) {
+            activeSubCPPNKeys.add(subCPPNKey)
+            activeOwnerKeys.add(parameterOwnerKey(gradient.ownerId))
+          }
           continue
         }
 
@@ -1038,6 +1051,7 @@ export const createPhenotype: PhenotypeFactory<
             if (key == null) {
               throw new Error(`Missing DES link CPPN for topology link`)
             }
+            activeOwnerKeys.add(parameterOwnerKey(gradient.ownerId))
             activeSubCPPNKeys.add(key)
           }
           continue
@@ -1078,6 +1092,7 @@ export const createPhenotype: PhenotypeFactory<
             if (key == null) {
               throw new Error(`Missing DES node CPPN for topology node`)
             }
+            activeOwnerKeys.add(parameterOwnerKey(gradient.ownerId))
             activeSubCPPNKeys.add(key)
           }
           continue
@@ -1094,6 +1109,7 @@ export const createPhenotype: PhenotypeFactory<
 
       if (activeSubCPPNKeys.size === 0) {
         zeroGradientUpdateCount++
+        numericRefreshCacheHitCount++
         return currentSynchronizedActions
       }
 
@@ -1128,7 +1144,6 @@ export const createPhenotype: PhenotypeFactory<
         restoreScalarStates(topologyLinkStates, linkStateSnapshot)
         restoreScalarStates(topologyNodeBiasStates, nodeStateSnapshot)
       }
-      const refreshStartedAt = performance.now()
       try {
         for (const key of activeSubCPPNKeys) {
           const owned = subCPPNGradients.get(key)
@@ -1147,6 +1162,39 @@ export const createPhenotype: PhenotypeFactory<
           getTopologyNodeBiasState(nodeKey).current -=
             scaledLearningRate * gradient
         }
+
+        let displaced = false
+        for (const [key, snapshot] of parameterSnapshots) {
+          const current = getSubCPPNExecutor(key).createParameterSnapshot?.()
+          if (current != null && !parameterSnapshotsEqual(snapshot, current)) {
+            displaced = true
+            break
+          }
+        }
+        if (!displaced) {
+          for (const [key, before] of linkStateSnapshot) {
+            if (topologyLinkStates.get(key)?.current !== before) {
+              displaced = true
+              break
+            }
+          }
+        }
+        if (!displaced) {
+          for (const [key, before] of nodeStateSnapshot) {
+            if (topologyNodeBiasStates.get(key)?.current !== before) {
+              displaced = true
+              break
+            }
+          }
+        }
+        if (!displaced) {
+          zeroDisplacementUpdateCount++
+          numericRefreshCacheHitCount++
+          return currentSynchronizedActions
+        }
+
+        generatorVersion++
+        const refreshStartedAt = performance.now()
 
         const synchronized = proposalActions
         for (
@@ -1227,36 +1275,13 @@ export const createPhenotype: PhenotypeFactory<
 
         proposalActions = currentSynchronizedActions
         currentSynchronizedActions = synchronized
+        materializedVersion = generatorVersion
         numericRefreshCount++
         numericRefreshTimeMs += performance.now() - refreshStartedAt
-        let displaced = false
-        for (const [key, snapshot] of parameterSnapshots) {
-          const current = getSubCPPNExecutor(key).createParameterSnapshot?.()
-          if (current != null && !parameterSnapshotsEqual(snapshot, current)) {
-            displaced = true
-            break
-          }
-        }
-        if (!displaced) {
-          for (const [key, before] of linkStateSnapshot) {
-            if (topologyLinkStates.get(key)?.current !== before) {
-              displaced = true
-              break
-            }
-          }
-        }
-        if (!displaced) {
-          for (const [key, before] of nodeStateSnapshot) {
-            if (topologyNodeBiasStates.get(key)?.current !== before) {
-              displaced = true
-              break
-            }
-          }
-        }
-        if (!displaced) zeroDisplacementUpdateCount++
         return synchronized
       } catch (error) {
         restoreProposal()
+        generatorVersion = materializedVersion
         throw error
       }
     }
@@ -1269,17 +1294,36 @@ export const createPhenotype: PhenotypeFactory<
       createRedevelopedPhenotype() {
         const update = createDESGenomeUpdate()
         const candidate = genome.clone()
-        applyGenomeUpdate(candidate, update)
+        try {
+          applyGenomeUpdate(candidate, update)
+        } catch (error) {
+          const ownership = createPhenotype(candidate).parameterOwnership
+          const candidateParameters =
+            ownership.kind === 'indirect' && ownership.adapter != null
+              ? ownership.adapter.getOwnedParameters()
+              : []
+          const mismatch = describeOwnedParameterMismatch(
+            initialOwnedParameters,
+            candidateParameters
+          )
+          throw new Error(
+            `DES detached-candidate source mismatch${mismatch == null ? '' : `: ${mismatch}`}`,
+            { cause: error }
+          )
+        }
         return { phenotype: createPhenotype(candidate), update }
       },
       getDevelopmentMetrics: () => ({
-        generatorVersion: numericRefreshCount,
-        materializedVersion: numericRefreshCount,
+        generatorVersion,
+        materializedVersion,
         initialMaterializationCount: 1,
         numericRefreshCount,
-        numericRefreshCacheHitCount: zeroGradientUpdateCount,
+        numericRefreshCacheHitCount,
         zeroGradientUpdateCount,
         zeroDisplacementUpdateCount,
+        totalOwnerCount,
+        activeOwnerCount: activeOwnerKeys.size,
+        ownedParameterCount,
         numericRefreshTimeMs,
       }),
     }
@@ -1318,4 +1362,27 @@ function parameterSnapshotsEqual(
     if (left.biases[index] !== right.biases[index]) return false
   }
   return true
+}
+
+function describeOwnedParameterMismatch(
+  expected: readonly OwnedParameterValue[],
+  actual: readonly OwnedParameterValue[]
+): string | undefined {
+  const actualByKey = new Map(
+    actual.map((parameter) => [
+      ownedParameterKey(parameter.ownerId, parameter.parameterId),
+      parameter.value,
+    ])
+  )
+  for (const parameter of expected) {
+    const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
+    const actualValue = actualByKey.get(key)
+    if (actualValue == null && !actualByKey.has(key)) return `missing ${key}`
+    if (!Object.is(actualValue, parameter.value)) {
+      return `${key} expected ${parameter.value}, received ${String(actualValue)}`
+    }
+    actualByKey.delete(key)
+  }
+  const added = actualByKey.keys().next().value
+  return added == null ? undefined : `unexpected ${added}`
 }

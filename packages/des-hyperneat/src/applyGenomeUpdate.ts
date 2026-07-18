@@ -1,6 +1,7 @@
 import {
   type GenomeUpdate,
   ownedParameterContentSignature,
+  ownedParameterKey,
   toLinkKey,
   validateGenomeUpdate,
 } from '@neat-evolution/core'
@@ -27,14 +28,28 @@ export const applyGenomeUpdate = (
     throw new Error('DES-HyperNEAT genome does not expose trainable ownership')
   }
   const current = currentOwnership.adapter.createGenomeUpdate()
+  const currentContentSignature = ownedParameterContentSignature(
+    current.parameters
+  )
+  if (
+    update.sourceRevision === genome.revision &&
+    update.sourceParameterContentSignature !== currentContentSignature
+  ) {
+    const cloneOwnership = createPhenotype(genome.clone()).parameterOwnership
+    const cloneParameters =
+      cloneOwnership.kind === 'indirect' && cloneOwnership.adapter != null
+        ? cloneOwnership.adapter.getOwnedParameters()
+        : []
+    throw new Error(
+      `DES genome update source content mismatch: ${describeFirstMismatch(current.parameters, cloneParameters) ?? 'target differs from both its clone and update source'}`
+    )
+  }
   validateGenomeUpdate(update, {
     algorithm: '@neat-evolution/des-hyperneat',
     revision: genome.revision,
     structuralSignature: current.structuralSignature,
     parameterSignature: current.parameterSignature,
-    parameterContentSignature: ownedParameterContentSignature(
-      current.parameters
-    ),
+    parameterContentSignature: currentContentSignature,
   })
 
   const cppnLinkUpdates: Array<{
@@ -131,6 +146,31 @@ export const applyGenomeUpdate = (
   }
   for (const update of topologyNodeUpdates) update.node.bias = update.value
   genome.commitUpdateRevision(update.sourceRevision, update.successorRevision)
+}
+
+function describeFirstMismatch(
+  current: readonly GenomeUpdate['parameters'][number][],
+  cloned: readonly GenomeUpdate['parameters'][number][]
+): string | undefined {
+  const clonedByKey = new Map(
+    cloned.map((parameter) => [
+      ownedParameterKey(parameter.ownerId, parameter.parameterId),
+      parameter.value,
+    ])
+  )
+  for (const parameter of current) {
+    const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
+    const clonedValue = clonedByKey.get(key)
+    if (clonedValue == null && !clonedByKey.has(key)) {
+      return `clone is missing ${key}`
+    }
+    if (!Object.is(parameter.value, clonedValue)) {
+      return `${key} is ${parameter.value} on the target and ${String(clonedValue)} after cloning`
+    }
+    clonedByKey.delete(key)
+  }
+  const added = clonedByKey.keys().next().value
+  return added == null ? undefined : `clone unexpectedly added ${added}`
 }
 
 function stageCPPNParameter(

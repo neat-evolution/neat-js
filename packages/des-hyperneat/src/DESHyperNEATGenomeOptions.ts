@@ -2,6 +2,7 @@ import type { GenomeOptions, InitConfig } from '@neat-evolution/core'
 import { defaultGenomeOptions } from '@neat-evolution/core'
 import {
   type CPPNGenomeOptions,
+  defaultBackpropCPPNGenomeOptions,
   defaultCPPNGenomeOptions,
 } from '@neat-evolution/cppn'
 import {
@@ -68,6 +69,7 @@ export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
 export const defaultBackpropDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions =
   {
     ...defaultDESHyperNEATGenomeOptions,
+    ...defaultBackpropCPPNGenomeOptions,
     enableBackprop: true,
     useBias: true,
   }

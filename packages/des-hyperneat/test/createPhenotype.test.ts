@@ -15,7 +15,7 @@ import {
   createExecutor,
   createTrainableExecutor,
 } from '@neat-evolution/executor'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import {
   createConfig,
@@ -130,6 +130,54 @@ const createBiasOwnershipGenome = (): DESHyperNEATGenome => {
     setConstantCPPNBiasOutput(link.cppn, 0.8)
   }
   return genome
+}
+
+const classificationInput = [0.6, -0.35, 0.2, 0.9]
+const classificationTarget = [0, 1, 0]
+
+const categoricalCrossEntropy = (
+  output: Float64Array,
+  target: readonly number[]
+): number => {
+  let loss = 0
+  for (let index = 0; index < target.length; index++) {
+    loss -=
+      (target[index] as number) *
+      Math.log(Math.max(output[index] as number, 1e-7))
+  }
+  return loss
+}
+
+const categoricalCrossEntropyGradient = (
+  output: Float64Array,
+  target: readonly number[]
+): Float64Array => {
+  const gradient = new Float64Array(output.length)
+  for (let index = 0; index < output.length; index++) {
+    const expected = target[index] as number
+    gradient[index] =
+      expected === 0 ? 0 : -expected / Math.max(output[index] as number, 1e-7)
+  }
+  return gradient
+}
+
+const createClassificationCandidate = () => {
+  const genome = createBiasOwnershipGenome()
+  genome.genomeOptions.cppnLearningRate = 1
+  genome.genomeOptions.outputActivation = [[3, Activation.Softmax]]
+  const phenotype = createPhenotype(genome)
+  const output = createTrainableExecutor(phenotype).forward(classificationInput)
+  if (
+    output.length !== 3 ||
+    !output.every(Number.isFinite) ||
+    !output.every((value) => value > 0.01 && value < 0.98) ||
+    Math.abs(output.reduce((sum, value) => sum + value, 0) - 1) >= 1e-12
+  ) {
+    throw new Error(
+      `Expected a nonsaturated DES classification fixture, received ${Array.from(output).join(',')}`
+    )
+  }
+  return { genome, phenotype }
 }
 
 describe('createPhenotype', () => {
@@ -517,6 +565,145 @@ describe('createPhenotype', () => {
     }
   })
 
+  test('matches grouped-Softmax cross-entropy finite differences for every DES owner', () => {
+    const { genome, phenotype } = createClassificationCandidate()
+    const fixedSignature = phenotypeStructuralSignature(phenotype)
+    const executor = createTrainableExecutor(phenotype)
+    const output = executor.forward(classificationInput)
+    executor.accumulateBackward(
+      categoricalCrossEntropyGradient(output, classificationTarget)
+    )
+    const update = executor.getGenomeUpdate?.()
+    if (update == null) throw new Error('Expected a DES genome update')
+    const analytic = new Map(
+      executor
+        .getOwnedGradients()
+        .map(({ ownerId, parameterId, value }) => [
+          ownedParameterKey(ownerId, parameterId),
+          value,
+        ])
+    )
+    expect(
+      new Set(update.parameters.map(({ ownerId }) => ownerId.kind))
+    ).toEqual(
+      new Set([
+        'des-link-cppn',
+        'des-node-cppn',
+        'des-topology-link',
+        'des-topology-node',
+      ])
+    )
+    const epsilon = 1e-6
+
+    for (let index = 0; index < update.parameters.length; index++) {
+      const parameter = update.parameters[index]
+      if (parameter == null) throw new Error('Expected a DES parameter')
+      const evaluate = (delta: number): number => {
+        const candidate = genome.clone()
+        DESHyperNEATAlgorithm.applyGenomeUpdate(candidate, {
+          ...update,
+          parameters: update.parameters.map((value, candidateIndex) =>
+            candidateIndex === index
+              ? { ...value, value: value.value + delta }
+              : value
+          ),
+        })
+        const developed = createPhenotype(candidate)
+        expect(
+          phenotypeStructuralSignature(developed),
+          `finite difference crossed DES discovery for parameter ${index}`
+        ).toBe(fixedSignature)
+        return categoricalCrossEntropy(
+          createTrainableExecutor(developed).forward(classificationInput),
+          classificationTarget
+        )
+      }
+      const numerical = (evaluate(epsilon) - evaluate(-epsilon)) / (2 * epsilon)
+      const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
+      expect(analytic.get(key) ?? 0, key).toBeCloseTo(numerical, 4)
+    }
+  })
+
+  test('lowers fixed-DES-topology cross-entropy with one exact SGD step', () => {
+    const { phenotype } = createClassificationCandidate()
+    const executor = createTrainableExecutor(phenotype)
+    const beforeOutput = executor.forward(classificationInput)
+    const beforeLoss = categoricalCrossEntropy(
+      beforeOutput,
+      classificationTarget
+    )
+
+    executor.backward(
+      categoricalCrossEntropyGradient(beforeOutput, classificationTarget),
+      0.0001
+    )
+
+    const afterLoss = categoricalCrossEntropy(
+      executor.forward(classificationInput),
+      classificationTarget
+    )
+    expect(afterLoss).toBeLessThan(beforeLoss)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 1,
+      materializedVersion: 1,
+      initialMaterializationCount: 1,
+      numericRefreshCount: 1,
+      numericRefreshCacheHitCount: 0,
+      fullRedevelopmentCount: 0,
+      activeOwnerCount: expect.any(Number),
+      fixedOwnerCount: expect.any(Number),
+      fixedOwnedParameterCount: expect.any(Number),
+    })
+  })
+
+  test('reuses one DES owner manifest and executor set until final redevelopment', () => {
+    const { genome, phenotype } = createClassificationCandidate()
+    const clone = vi.spyOn(genome, 'clone')
+    const executor = createTrainableExecutor(phenotype)
+    const fixedParameters = executor
+      .getOwnedParameters()
+      .map(({ ownerId, parameterId }) =>
+        ownedParameterKey(ownerId, parameterId)
+      )
+
+    for (let step = 0; step < 3; step++) {
+      const output = executor.forward(classificationInput)
+      executor.backward(
+        categoricalCrossEntropyGradient(output, classificationTarget),
+        0.0001
+      )
+      expect(
+        executor
+          .getOwnedParameters()
+          .map(({ ownerId, parameterId }) =>
+            ownedParameterKey(ownerId, parameterId)
+          )
+      ).toEqual(fixedParameters)
+    }
+
+    expect(clone).not.toHaveBeenCalled()
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 3,
+      materializedVersion: 3,
+      numericRefreshCount: 3,
+      fullRedevelopmentCount: 0,
+      fixedNodeCount: phenotype.length,
+      fixedActionCount: phenotype.actions.length,
+    })
+
+    executor.createRedevelopedCandidate()
+    expect(clone).toHaveBeenCalledTimes(1)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      fullRedevelopmentCount: 1,
+      redevelopedOwnerCount: expect.any(Number),
+      redevelopedOwnedParameterCount: expect.any(Number),
+      addedOwnerCount: expect.any(Number),
+      removedOwnerCount: expect.any(Number),
+      addedOwnedParameterCount: expect.any(Number),
+      removedOwnedParameterCount: expect.any(Number),
+    })
+  })
+
   test('rebuilds the final node-bias target after multiple backward calls', () => {
     const genome = createBiasOwnershipGenome()
     const phenotype = createPhenotype(genome)
@@ -770,6 +957,66 @@ describe('createPhenotype', () => {
     expect(synchronized).toBe(phenotype.actions)
     expect(ownedGradients).toEqual([])
     expect(adapter.createGenomeUpdate()).toEqual(before)
+    expect(adapter.getDevelopmentMetrics?.()).toMatchObject({
+      generatorVersion: 0,
+      materializedVersion: 0,
+      numericRefreshCount: 0,
+      numericRefreshCacheHitCount: 1,
+      zeroGradientUpdateCount: 1,
+      zeroDisplacementUpdateCount: 0,
+    })
+  })
+
+  test('does not advance DES versions for a zero-rate update', () => {
+    const genome = createBiasOwnershipGenome()
+    const phenotype = createPhenotype(genome)
+    const adapter =
+      phenotype.parameterOwnership.kind === 'indirect'
+        ? phenotype.parameterOwnership.adapter
+        : undefined
+    if (adapter == null) throw new Error('Expected a DES parameter adapter')
+    const gradients = new Float64Array(phenotype.actions.length)
+    const ownedAction = phenotype.coordinateMap?.linkCoords.find(
+      (coord) => coord.sourceKey != null
+    )?.actionIndex
+    if (ownedAction == null) throw new Error('Expected an owned DES link')
+    gradients[ownedAction] = 1
+    const before = adapter.createGenomeUpdate()
+
+    const synchronized = adapter.applyOwnedGradients(
+      adapter.reduceGradients(gradients),
+      0
+    )
+
+    expect(synchronized).toBe(phenotype.actions)
+    expect(adapter.createGenomeUpdate()).toEqual(before)
+    expect(adapter.getDevelopmentMetrics?.()).toMatchObject({
+      generatorVersion: 0,
+      materializedVersion: 0,
+      numericRefreshCount: 0,
+      numericRefreshCacheHitCount: 1,
+      zeroGradientUpdateCount: 0,
+      zeroDisplacementUpdateCount: 1,
+    })
+  })
+
+  test('rejects duplicate DES owners before applying a partial update', () => {
+    const genome = createBiasOwnershipGenome()
+    const phenotype = createPhenotype(genome)
+    const adapter =
+      phenotype.parameterOwnership.kind === 'indirect'
+        ? phenotype.parameterOwnership.adapter
+        : undefined
+    if (adapter == null) throw new Error('Expected a DES parameter adapter')
+    const parameter = adapter.getOwnedParameters()[0]
+    if (parameter == null) throw new Error('Expected an owned DES parameter')
+    const before = adapter.createGenomeUpdate()
+    const gradient = { ...parameter, value: 1 }
+
+    expect(() => adapter.applyOwnedGradients([gradient, gradient], 1)).toThrow(
+      /Duplicate owned gradient/
+    )
+    expect(adapter.createGenomeUpdate()).toEqual(before)
   })
 
   test('trains through the production executor and writes DES-owned parameters', () => {
@@ -880,6 +1127,17 @@ describe('createPhenotype', () => {
         }
         expect(candidate.executor.forward(probe)).toEqual(
           createTrainableExecutor(redeveloped).forward(probe)
+        )
+        const inherited = genome.clone()
+        expect(createPhenotype(inherited).actions).toEqual(redeveloped.actions)
+        const metrics = executor.getDevelopmentMetrics()
+        expect(metrics.fullRedevelopmentCount).toBe(1)
+        expect(metrics.redevelopedTopologyHash).not.toBe(
+          metrics.fixedTopologyHash
+        )
+        expect(metrics.redevelopedOwnerCount).toEqual(expect.any(Number))
+        expect(metrics.redevelopedOwnedParameterCount).toEqual(
+          expect.any(Number)
         )
         verifiedTopologyEpoch = true
         break

@@ -7,6 +7,7 @@ import {
   toNodeKey,
 } from '@neat-evolution/core'
 import type { CPPNGenomeFactoryOptions } from '@neat-evolution/cppn'
+import { defaultBackpropHiddenActivations } from '@neat-evolution/cppn'
 import { createTrainableExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
@@ -17,7 +18,9 @@ import {
   createPhenotype,
   createState,
   type DESHyperNEATGenome,
+  defaultBackpropDESHyperNEATGenomeOptions,
   defaultDESHyperNEATGenomeOptions,
+  splitLink,
   topologyInitConfig,
 } from '../src/index.js'
 
@@ -86,6 +89,22 @@ const createLifecycleGenome = (
 }
 
 describe('DES-HyperNEAT genome lifecycle', () => {
+  test('backprop defaults use the complete safe CPPN palette and mutable biases', () => {
+    expect(defaultBackpropDESHyperNEATGenomeOptions.hiddenActivations).toEqual(
+      defaultBackpropHiddenActivations
+    )
+    expect(defaultBackpropDESHyperNEATGenomeOptions.outputActivations).toEqual(
+      defaultBackpropHiddenActivations
+    )
+    expect(
+      defaultBackpropDESHyperNEATGenomeOptions.mutateHiddenBiasProbability
+    ).toBeGreaterThan(0)
+    expect(
+      defaultBackpropDESHyperNEATGenomeOptions.mutateOutputBiasProbability
+    ).toBeGreaterThan(0)
+    expect(defaultBackpropDESHyperNEATGenomeOptions.useBias).toBe(true)
+  })
+
   test('preserves topology biases, depths, and nested CPPNs through factory serialization and clone', () => {
     const genome = createLifecycleGenome(-0.75, 0.375, 0.5)
     const factoryOptions = genome.toFactoryOptions()
@@ -100,6 +119,39 @@ describe('DES-HyperNEAT genome lifecycle', () => {
 
     expect(roundTripped.toFactoryOptions()).toEqual(factoryOptions)
     expect(cloned.toFactoryOptions()).toEqual(factoryOptions)
+  })
+
+  test('preserves negative-zero topology bias across serialization and clone', () => {
+    const genome = createLifecycleGenome(-0, 0.375, 0.5)
+    const outputData = genome.toFactoryOptions().outputs[0]
+    const clonedOutput = genome.clone().getNodeByKey(topologyOutput)
+
+    expect(outputData).toHaveLength(4)
+    expect(Object.is(outputData?.[3], -0)).toBe(true)
+    expect(Object.is(clonedOutput?.bias, -0)).toBe(true)
+  })
+
+  test('keeps identity-split CPPN link objects and executable edges synchronized', async () => {
+    const genome = createLifecycleGenome(-0.75, 0.375, 0.5)
+    const cppn = genome.getNodeCPPN(topologyOutput)
+    if (cppn == null) throw new Error('Expected a DES node CPPN')
+    const from = toNodeKey(NodeType.Input, 3)
+
+    const hidden = await splitLink(
+      cppn,
+      from,
+      cppnOutput,
+      7.5,
+      -7.5,
+      Activation.Square,
+      0,
+      createRNG('identity-split-sync')
+    )
+
+    expect(cppn.links.get(toLinkKey(from, hidden))?.weight).toBe(7.5)
+    expect(cppn.connections.getEdge(from, hidden)).toBe(7.5)
+    expect(cppn.links.get(toLinkKey(hidden, cppnOutput))?.weight).toBe(-7.5)
+    expect(cppn.connections.getEdge(hidden, cppnOutput)).toBe(-7.5)
   })
 
   test('crosses equal-shaped topology nodes, links, and nested CPPNs', () => {

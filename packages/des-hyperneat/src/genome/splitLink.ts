@@ -41,6 +41,8 @@ export const splitLink = async (
 
   newSourceLink.weight = weight
   newTargetLink.weight = weight2
+  genome.connections.setEdge(from, newNodeKey, weight)
+  genome.connections.setEdge(newNodeKey, to, weight2)
 
   return newNodeKey
 }
