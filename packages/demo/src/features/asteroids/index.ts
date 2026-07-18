@@ -1,5 +1,10 @@
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
 import {
+  ASTEROIDS_ACHIEVEMENT_SCORE,
+  ASTEROIDS_STANDARD_MAX_DECISION_STEPS,
+} from './AsteroidsEnvironment.js'
+import { runAsteroidsBaselines } from './asteroidsBaselines.js'
+import {
   type AsteroidsMode,
   runAsteroidsOracleMatrix,
 } from './asteroidsOracle.js'
@@ -12,23 +17,23 @@ const preset = args.full
       iterations: 500,
       populationSize: 32,
       initialMutations: 100,
-      episodes: 8,
-      testEpisodes: 20,
-      maxEpisodeSteps: 2_048,
+      episodes: 16,
+      testEpisodes: 100,
+      maxEpisodeSteps: ASTEROIDS_STANDARD_MAX_DECISION_STEPS,
       frameSkip: 4,
       maxNoops: 30,
     }
   : {
-      iterations: 1,
-      populationSize: 4,
-      initialMutations: 20,
-      episodes: 1,
-      testEpisodes: 2,
-      maxEpisodeSteps: 128,
+      iterations: 2,
+      populationSize: 8,
+      initialMutations: 50,
+      episodes: 4,
+      testEpisodes: 20,
+      maxEpisodeSteps: 512,
       frameSkip: 4,
       maxNoops: 10,
-      threadCount: 1,
-      taskCount: 4,
+      threadCount: 4,
+      taskCount: 8,
     }
 
 console.log(`Asteroids demo matrix (${args.full ? 'full' : 'smoke'})`)
@@ -36,14 +41,19 @@ console.log(
   `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
 )
 console.log(
-  '  observation=ram-egocentric-v1 (66 features); native ALE reward, clipped PPO reward, normalized evolutionary fitness'
+  `  observation=ram-egocentric-v1 (66 features); 14-way categorical action; fitness=clamp(mean native score/${ASTEROIDS_ACHIEVEMENT_SCORE}, 0, 1)`
 )
 console.log(
-  '  each population shares fresh emulator seeds; inherited-test uses fixed unseen seeds'
+  '  every genome shares the same ordered, independently seeded games; each generation gets a fresh game pack'
 )
 console.log(
-  '  PPO retains zero-reward transitions; --epochs repeats each rollout batch inside one organism lifetime'
+  `  training-games=${args.episodes ?? preset.episodes} held-out-games=${args.testEpisodes ?? preset.testEpisodes} max-decisions/game=${args.maxEpisodeSteps ?? preset.maxEpisodeSteps}`
 )
+if (args.modes.some((mode) => mode.startsWith('ppo-'))) {
+  console.log(
+    '  PPO retains zero-reward transitions; --epochs repeats each rollout batch inside one organism lifetime'
+  )
+}
 
 const results = await runAsteroidsOracleMatrix({
   ...preset,
@@ -84,18 +94,51 @@ for (const result of results) {
   }
   const solved =
     result.firstTargetGeneration == null
-      ? 'not-solved'
-      : `target-gen=${result.firstTargetGeneration}`
+      ? 'achievement-not-reached'
+      : `training-achievement-gen=${result.firstTargetGeneration}`
   const learning =
     result.ppoLearningBudget == null
       ? ''
       : ` ppo<=${result.ppoLearningBudget.maximumBatchesPerLifetime} batches×${result.ppoLearningBudget.epochsPerBatch} epochs`
   const work = result.learningWork
-  const measuredWork = ` work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved zero-gradient=${work.zeroGradientUpdates} zero-displacement=${work.zeroDisplacementUpdates}`
+  const measuredWork =
+    result.ppoLearningBudget == null
+      ? ''
+      : ` work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved zero-gradient=${work.zeroGradientUpdates} zero-displacement=${work.zeroDisplacementUpdates}`
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)} raw=${result.selectionRawReturn.toFixed(1)} inherited-test=${result.inheritedTestFitness.toFixed(4)} raw=${result.inheritedTestRawReturn.toFixed(1)} ${solved}${learning}${measuredWork} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} selection=${result.selectionFitness.toFixed(4)} raw=${result.selectionRawReturn.toFixed(1)} held-out=${result.inheritedTestFitness.toFixed(4)} raw=${result.inheritedTestRawReturn.toFixed(1)} ${solved}${learning}${measuredWork} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
+  let bestRawReturn = -Infinity
+  for (let index = 0; index < result.generations.length; index++) {
+    const generation = result.generations[index]
+    if (generation == null) continue
+    const improved = generation.rawReturn > bestRawReturn
+    const last = index === result.generations.length - 1
+    if (improved) bestRawReturn = generation.rawReturn
+    if (!improved && !last && !generation.targetReached) continue
+    console.log(
+      `    gen ${generation.generation.toString().padStart(3)} best=${generation.rawReturn.toFixed(1)} mean-fitness=${generation.populationMeanFitness.toFixed(4)} median-fitness=${generation.populationMedianFitness.toFixed(4)} elapsed=${(generation.elapsedMs / 1000).toFixed(2)}s${generation.targetReached ? ' TARGET' : ''}`
+    )
+  }
+  if (result.achievementConfirmed) {
+    console.log('    ACHIEVEMENT CONFIRMED on held-out games')
+  }
 }
+
+const resolvedTestEpisodes = args.testEpisodes ?? preset.testEpisodes
+const resolvedMaxEpisodeSteps = args.maxEpisodeSteps ?? preset.maxEpisodeSteps
+const resolvedFrameSkip = args.frameSkip ?? preset.frameSkip
+const resolvedMaxNoops = args.maxNoops ?? preset.maxNoops
+const baselines = await runAsteroidsBaselines({
+  seed: args.seed,
+  episodes: resolvedTestEpisodes,
+  maxEpisodeSteps: resolvedMaxEpisodeSteps,
+  frameSkip: resolvedFrameSkip,
+  maxNoops: resolvedMaxNoops,
+})
+console.log(
+  `  held-out controls: noop=${baselines.noopRawReturn.toFixed(1)} random=${baselines.randomRawReturn.toFixed(1)} games=${resolvedTestEpisodes}`
+)
 
 if (
   args.strict &&
@@ -104,7 +147,7 @@ if (
       result.status === 'failed' ||
       (args.full &&
         result.status === 'completed' &&
-        result.firstTargetGeneration == null)
+        !result.achievementConfirmed)
   )
 ) {
   process.exitCode = 1

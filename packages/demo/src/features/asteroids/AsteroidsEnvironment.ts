@@ -31,14 +31,21 @@ import { disposeALE, loadALEModule } from './loadALE.js'
 export const ASTEROIDS_ACTION_COUNT = 14
 export { ASTEROIDS_RAM_SIZE, ASTEROIDS_SCENE_INPUT_COUNT }
 
+/**
+ * A deliberately demanding demo achievement reference. Published ALE tables
+ * put random Asteroids near 700-1,000 and human play near 47,000, so 10,000 is
+ * meaningful without pretending to be the game's maximum score.
+ */
+export const ASTEROIDS_ACHIEVEMENT_SCORE = 10_000
+/** ALE's conventional 108,000-frame evaluation cap at frame skip four. */
+export const ASTEROIDS_STANDARD_MAX_DECISION_STEPS = 27_000
+
 export function asteroidsReturnToFitness(meanReturn: number): number {
-  return 1 - Math.exp(-Math.max(0, meanReturn) / 1_000)
+  return Math.min(1, Math.max(0, meanReturn) / ASTEROIDS_ACHIEVEMENT_SCORE)
 }
 
 export function asteroidsFitnessToReturn(fitness: number): number {
-  if (fitness <= 0) return 0
-  if (fitness >= 1) return Number.POSITIVE_INFINITY
-  return -1_000 * Math.log(1 - fitness)
+  return Math.min(1, Math.max(0, fitness)) * ASTEROIDS_ACHIEVEMENT_SCORE
 }
 
 export interface AsteroidsFactoryOptions {
@@ -201,34 +208,39 @@ export class AsteroidsEnvironment
     agent: StepAgent,
     rng: RNG
   ): AsteroidsEpisodeBatch {
-    const aleSeed = rng.derive('ale').genIntRange(0, 0x7fffffff)
-    const ale = this.createALE(module, aleSeed)
-    const actions = ale.getMinimalActionSet()
-    if (actions.length !== ASTEROIDS_ACTION_COUNT) {
-      disposeALE(ale)
-      throw new Error(
-        `Asteroids expected ${ASTEROIDS_ACTION_COUNT} minimal actions, received ${actions.length}`
-      )
-    }
-
     let totalReturn = 0
     let totalSteps = 0
     let totalRewardEvents = 0
     let totalActiveAsteroids = 0
-    const episodeSeeds: string[] = []
-    try {
-      for (
-        let episodeIndex = 0;
-        episodeIndex < this.options.episodes;
-        episodeIndex++
-      ) {
+    const episodeSeeds: AsteroidsEpisodeSeed[] = []
+    const usedAleSeeds = new Set<number>()
+    for (
+      let episodeIndex = 0;
+      episodeIndex < this.options.episodes;
+      episodeIndex++
+    ) {
+      const episodeRNG = rng.derive('episodes').deriveInt(episodeIndex)
+      const aleSeed = uniqueAleSeed(episodeRNG, usedAleSeeds)
+      const ale = this.createALE(module, aleSeed)
+      try {
+        const actions = ale.getMinimalActionSet()
+        if (actions.length !== ASTEROIDS_ACTION_COUNT) {
+          throw new Error(
+            `Asteroids expected ${ASTEROIDS_ACTION_COUNT} minimal actions, received ${actions.length}`
+          )
+        }
         ale.resetGame()
-        const episodeRNG = rng.derive('episodes').deriveInt(episodeIndex)
-        episodeSeeds.push(episodeRNG.toSeed())
         const noopCount =
           this.options.maxNoops === 0
             ? 0
-            : episodeRNG.genIntRange(0, this.options.maxNoops + 1)
+            : episodeRNG
+                .derive('initial-noops')
+                .genIntRange(0, this.options.maxNoops + 1)
+        episodeSeeds.push({
+          episodeSeed: episodeRNG.toSeed(),
+          aleSeed,
+          noopCount,
+        })
         for (let noop = 0; noop < noopCount && !ale.gameOver(); noop++) {
           ale.act(0)
         }
@@ -293,9 +305,9 @@ export class AsteroidsEnvironment
         totalReturn += episodeReturn
         totalSteps += steps
         totalRewardEvents += rewardEvents
+      } finally {
+        disposeALE(ale)
       }
-    } finally {
-      disposeALE(ale)
     }
 
     return {
@@ -304,7 +316,7 @@ export class AsteroidsEnvironment
       meanRewardEvents: totalRewardEvents / this.options.episodes,
       meanActiveAsteroids:
         totalSteps === 0 ? 0 : totalActiveAsteroids / totalSteps,
-      seedPack: { aleSeed, episodeSeeds },
+      seedPack: { episodes: episodeSeeds },
     }
   }
 
@@ -339,9 +351,22 @@ interface AsteroidsEpisodeBatch {
   meanRewardEvents: number
   meanActiveAsteroids: number
   seedPack: {
-    aleSeed: number
-    episodeSeeds: string[]
+    episodes: AsteroidsEpisodeSeed[]
   }
+}
+
+interface AsteroidsEpisodeSeed {
+  episodeSeed: string
+  aleSeed: number
+  noopCount: number
+}
+
+function uniqueAleSeed(rng: RNG, used: Set<number>): number {
+  const limit = 0x7fffffff
+  let seed = rng.derive('ale').genIntRange(0, limit)
+  while (used.has(seed)) seed = (seed + 1) % limit
+  used.add(seed)
+  return seed
 }
 
 function argmax(values: Float64Array, count: number): number {
