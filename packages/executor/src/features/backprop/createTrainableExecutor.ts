@@ -710,16 +710,23 @@ export function createTrainableExecutor(
   const createRedevelopedCandidate = () => {
     if (redevelopedCandidate != null) return redevelopedCandidate
     const redevelopmentStartedAt = performance.now()
-    const developed =
-      indirectAdapter == null
-        ? undefined
-        : indirectAdapter.createRedevelopedPhenotype()
-    const update = developed?.update ?? getGenomeUpdate?.()
+    const indirectDeveloped = indirectAdapter?.createRedevelopedPhenotype()
+    const update = indirectDeveloped?.update ?? getGenomeUpdate?.()
     if (update == null) {
       throw new Error(
         'Candidate redevelopment requires a genome-backed trainable executor'
       )
     }
+    const developed =
+      indirectDeveloped != null
+        ? indirectDeveloped
+        : directOwnership?.adapter == null
+          ? undefined
+          : {
+              phenotype:
+                directOwnership.adapter.createRedevelopedPhenotype(update),
+              update,
+            }
     redevelopedNodeCount = developed?.phenotype.length ?? nodeCount
     redevelopedActionCount = developed?.phenotype.actions.length ?? actionCount
     const candidateExecutor =
@@ -738,7 +745,10 @@ export function createTrainableExecutor(
     return {
       numericRefreshCount: indirect?.numericRefreshCount ?? 0,
       fullRedevelopmentCount:
-        indirectAdapter != null && redevelopedCandidate != null ? 1 : 0,
+        (indirectAdapter != null || directOwnership?.adapter != null) &&
+        redevelopedCandidate != null
+          ? 1
+          : 0,
       zeroGradientUpdateCount: indirect?.zeroGradientUpdateCount ?? 0,
       zeroDisplacementUpdateCount: indirect?.zeroDisplacementUpdateCount ?? 0,
       numericRefreshTimeMs: indirect?.numericRefreshTimeMs ?? 0,
