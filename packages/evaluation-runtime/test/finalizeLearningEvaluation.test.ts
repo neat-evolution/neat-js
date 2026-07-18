@@ -40,6 +40,7 @@ function createExecutor(events: string[]): TrainableExecutor {
       zeroDisplacementUpdateCount: 0,
     }),
     getParameterActions: () => [],
+    getOwnedParameters: () => [],
     getOwnedGradients: () => [],
     applyOwnedGradients: () => {},
   }

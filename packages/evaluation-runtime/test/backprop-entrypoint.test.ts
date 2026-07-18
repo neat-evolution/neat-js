@@ -25,6 +25,7 @@ describe('backprop learner entrypoint', () => {
       backward: () => {},
       getParameterActions: (): PhenotypeAction[] => [],
       getWeightGradients: () => new Float64Array([accumulatedGradient]),
+      getOwnedParameters: () => [{ ownerId, parameterId, value: 0 }],
       getOwnedGradients: (): OwnedGradient[] => [
         { ownerId, parameterId, value: accumulatedGradient },
       ],
