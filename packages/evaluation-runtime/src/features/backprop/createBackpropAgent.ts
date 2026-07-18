@@ -21,7 +21,7 @@ import type {
   TrainerFactoryOptions,
 } from '../trainer/TrainerFactory.js'
 import type { TrainingData } from '../trainer/TrainingData.js'
-import { supervisedLoss } from './supervisedLoss.js'
+import { supervisedLossInto } from './supervisedLoss.js'
 
 export interface BackpropTrainerFactoryOptions extends TrainerFactoryOptions {
   optimizer: OptimizerConfig
@@ -114,6 +114,12 @@ export const createAgent: TrainerFactory = (
         trainerOptions.batchSize ?? data.count,
         data.count
       )
+      const firstTarget = data.targets[0]
+      if (firstTarget === undefined || firstTarget.length === 0) {
+        throw new Error('Backprop training data has no output targets')
+      }
+      const outputBuffer = new Float64Array(firstTarget.length)
+      const outputGradients = new Float64Array(firstTarget.length)
       for (let epoch = 0; epoch < epochs; epoch++) {
         for (
           let batchStart = 0;
@@ -135,19 +141,26 @@ export const createAgent: TrainerFactory = (
                 `Backprop training sample ${sampleIndex} is missing`
               )
             }
-            const output = executor.forward(input)
-            const sample = supervisedLoss(data.loss, output, target)
+            const output =
+              executor.forwardInto?.(input, outputBuffer) ??
+              executor.forward(input)
+            const sampleLoss = supervisedLossInto(
+              data.loss,
+              output,
+              target,
+              outputGradients
+            )
             for (
               let outputIndex = 0;
-              outputIndex < sample.outputGradients.length;
+              outputIndex < outputGradients.length;
               outputIndex++
             ) {
-              sample.outputGradients[outputIndex] =
-                (sample.outputGradients[outputIndex] as number) / sampleCount
+              outputGradients[outputIndex] =
+                (outputGradients[outputIndex] as number) / sampleCount
             }
-            executor.accumulateBackward(sample.outputGradients)
+            executor.accumulateBackward(outputGradients)
             pendingSamples++
-            pendingLoss += sample.loss
+            pendingLoss += sampleLoss
           }
           const metrics = optimizer.update(executor, { weight: sampleCount })
           if (metrics != null) recordUpdate(metrics)

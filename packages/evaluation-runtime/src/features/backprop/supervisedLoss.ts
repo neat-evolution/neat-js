@@ -13,24 +13,51 @@ export function supervisedLoss(
   outputs: Float64Array,
   targets: number[] | Float64Array
 ): SupervisedLossResult {
+  const outputGradients = new Float64Array(outputs.length)
+  const loss = supervisedLossInto(config, outputs, targets, outputGradients)
+  return { loss, outputGradients }
+}
+
+/**
+ * Compute one sample's loss into caller-owned gradient storage.
+ *
+ * Training loops should prefer this form so one gradient buffer can be reused
+ * across the complete evaluation lifetime.
+ */
+export function supervisedLossInto(
+  config: LossConfig,
+  outputs: Float64Array,
+  targets: number[] | Float64Array,
+  outputGradients: Float64Array
+): number {
   if (outputs.length === 0 || outputs.length !== targets.length) {
     throw new Error(
       `Supervised loss expected matching non-empty outputs and targets, received ${outputs.length} and ${targets.length}`
     )
   }
+  if (outputGradients.length !== outputs.length) {
+    throw new Error(
+      `Supervised loss expected ${outputs.length} output gradients, received ${outputGradients.length}`
+    )
+  }
   switch (config.kind) {
     case 'mean-squared-error':
-      return meanSquaredError(outputs, targets)
+      return meanSquaredErrorInto(outputs, targets, outputGradients)
     case 'categorical-cross-entropy':
-      return categoricalCrossEntropy(config, outputs, targets)
+      return categoricalCrossEntropyInto(
+        config,
+        outputs,
+        targets,
+        outputGradients
+      )
   }
 }
 
-function meanSquaredError(
+function meanSquaredErrorInto(
   outputs: Float64Array,
-  targets: number[] | Float64Array
-): SupervisedLossResult {
-  const outputGradients = new Float64Array(outputs.length)
+  targets: number[] | Float64Array,
+  outputGradients: Float64Array
+): number {
   let loss = 0
   for (let index = 0; index < outputs.length; index++) {
     const output = outputs[index] as number
@@ -41,21 +68,21 @@ function meanSquaredError(
     loss += difference * difference
     outputGradients[index] = (2 * difference) / outputs.length
   }
-  return { loss: loss / outputs.length, outputGradients }
+  return loss / outputs.length
 }
 
-function categoricalCrossEntropy(
+function categoricalCrossEntropyInto(
   config: Extract<LossConfig, { kind: 'categorical-cross-entropy' }>,
   outputs: Float64Array,
-  targets: number[] | Float64Array
-): SupervisedLossResult {
+  targets: number[] | Float64Array,
+  outputGradients: Float64Array
+): number {
   const epsilon = config.epsilon ?? DEFAULT_CROSS_ENTROPY_EPSILON
   if (!Number.isFinite(epsilon) || epsilon <= 0 || epsilon >= 0.5) {
     throw new RangeError(
       'Categorical cross-entropy epsilon must be between 0 and 0.5'
     )
   }
-  const outputGradients = new Float64Array(outputs.length)
   let targetSum = 0
   let loss = 0
   for (let index = 0; index < outputs.length; index++) {
@@ -83,7 +110,7 @@ function categoricalCrossEntropy(
       `Categorical cross-entropy targets must sum to 1, received ${targetSum}`
     )
   }
-  return { loss, outputGradients }
+  return loss
 }
 
 function assertFinite(value: number, label: string): void {

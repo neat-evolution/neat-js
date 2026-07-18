@@ -19,8 +19,16 @@ describe('backprop learner entrypoint', () => {
     } as const
     let accumulatedGradient = 0
     const applied: number[] = []
+    const forward = vi.fn(() => new Float64Array([0]))
+    const forwardInto = vi.fn(
+      (_input: number[] | Float64Array, output: Float64Array) => {
+        output[0] = 0
+        return output
+      }
+    )
     const executor: TrainableExecutor = {
-      forward: () => new Float64Array([0]),
+      forward,
+      forwardInto,
       forwardBatch: () => [],
       backward: () => {},
       getParameterActions: (): PhenotypeAction[] => [],
@@ -89,6 +97,8 @@ describe('backprop learner entrypoint', () => {
     })
 
     expect(applied).toEqual([expect.closeTo(-0.1, 9)])
+    expect(forwardInto).toHaveBeenCalledTimes(2)
+    expect(forward).not.toHaveBeenCalled()
     expect(record).toHaveBeenCalledWith(
       'learner-update',
       expect.objectContaining({

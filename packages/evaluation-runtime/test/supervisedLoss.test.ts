@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { supervisedLoss } from '../src/index.js'
+import { supervisedLoss, supervisedLossInto } from '../src/index.js'
 
 describe('supervisedLoss', () => {
   test('computes categorical cross-entropy and its probability adjoint', () => {
@@ -59,6 +59,27 @@ describe('supervisedLoss', () => {
 
     expect(result.loss).toBe(2.5)
     expect([...result.outputGradients]).toEqual([1, 2])
+  })
+
+  test('writes gradients into caller-owned reusable storage', () => {
+    const outputGradients = new Float64Array(2)
+    const loss = supervisedLossInto(
+      { kind: 'mean-squared-error' },
+      new Float64Array([1, 3]),
+      [0, 1],
+      outputGradients
+    )
+
+    expect(loss).toBe(2.5)
+    expect([...outputGradients]).toEqual([1, 2])
+    expect(() =>
+      supervisedLossInto(
+        { kind: 'mean-squared-error' },
+        new Float64Array([1, 3]),
+        [0, 1],
+        new Float64Array(1)
+      )
+    ).toThrow(/expected 2 output gradients/)
   })
 
   test('matches mean-squared-error finite differences', () => {
