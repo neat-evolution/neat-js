@@ -42,4 +42,18 @@ describe('demo matrix CLI', () => {
       parseDemoMatrixArgs('iris', ['--mode', 'ppo-lamarckian'])
     ).toThrow('iris does not support')
   })
+
+  test('accepts experiment profile and worker page controls', () => {
+    const args = parseDemoMatrixArgs('iris', [
+      '--profile',
+      'paper-informed',
+      '--page-size',
+      '1',
+      '--report',
+      '.artifacts/iris.json',
+    ])
+    expect(args.algorithmProfile).toBe('paper-informed')
+    expect(args.pageSize).toBe(1)
+    expect(args.reportPath).toBe('.artifacts/iris.json')
+  })
 })

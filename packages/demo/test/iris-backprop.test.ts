@@ -213,17 +213,17 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(createIrisESHyperNEATSearchProfile()).toEqual({
       inputCount: 4,
       outputCount: 3,
-      inputLayout: 'line',
+      inputLayout: '-0.5,-0.5;0.5,-0.5;-0.5,0.5;0.5,0.5',
       outputLayout: 'line',
       initialResolution: 4,
       maxResolution: 5,
       iterationLevel: 3,
       maxDiscoveries: 256,
       maxOutgoing: 32,
-      varianceThreshold: 0.2,
-      divisionThreshold: 0.2,
+      varianceThreshold: 0.03,
+      divisionThreshold: 0.03,
       bandThreshold: 0.3,
-      hash: '597279ea',
+      hash: '3e63018f',
     })
   })
 
@@ -231,27 +231,27 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(createIrisDESHyperNEATDevelopmentProfile()).toEqual({
       inputCount: 4,
       outputCount: 3,
-      inputLayout: 'line',
+      inputLayout: '-0.5,-0.5;0.5,-0.5;-0.5,0.5;0.5,0.5',
       outputLayout: 'line',
       initialResolution: 4,
       maxResolution: 5,
       iterationLevel: 3,
       maxDiscoveries: 16,
       maxOutgoing: 8,
-      varianceThreshold: 0.2,
-      divisionThreshold: 0.2,
-      bandThreshold: 0.3,
+      varianceThreshold: 0.5,
+      divisionThreshold: 0.05,
+      bandThreshold: 0,
       singleCPPNState: false,
       mutateAllComponents: true,
-      enableIdentityMapping: true,
-      staticSubstrateDepth: -1,
+      enableIdentityMapping: false,
+      staticSubstrateDepth: 0,
       maxInputSubstrateDepth: 0,
-      maxHiddenSubstrateDepth: 5,
+      maxHiddenSubstrateDepth: 0,
       maxOutputSubstrateDepth: 0,
       useBias: true,
       biasComposition: 'topology-scalar-plus-node-cppn-output',
       linkComposition: 'topology-scalar-times-link-cppn-output',
-      hash: 'd0ad2f05',
+      hash: '7e861c1b',
     })
   })
 
@@ -302,8 +302,17 @@ describe.sequential('Iris backprop integration demo', () => {
       options: {
         optimizer: { kind: 'adam', learningRate: 0.01 },
         epochs: 2,
-        selectionSplit: 'training',
+        selectionSplit: 'validation',
       },
     })
+  })
+
+  test('retains the frozen Vision 03 indirect profiles for comparison', () => {
+    expect(createIrisESHyperNEATSearchProfile('vision-03').hash).toBe(
+      '597279ea'
+    )
+    expect(createIrisDESHyperNEATDevelopmentProfile('vision-03').hash).toBe(
+      'd0ad2f05'
+    )
   })
 })

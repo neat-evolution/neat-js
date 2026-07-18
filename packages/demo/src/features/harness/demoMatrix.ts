@@ -37,8 +37,11 @@ export interface DemoMatrixArgs {
   maxEpisodeSteps?: number
   threadCount?: number
   taskCount?: number
+  pageSize?: number
   epochs?: number
   learningRate?: number
+  algorithmProfile?: string
+  reportPath?: string
   batchTransitions?: number
   minibatchSize?: number
   rolloutLength?: number
@@ -134,11 +137,20 @@ export function parseDemoMatrixArgs(
     } else if (arg === '--tasks' && next) {
       args.taskCount = parsePositiveInteger(next, 'tasks')
       index++
+    } else if (arg === '--page-size' && next) {
+      args.pageSize = parsePositiveInteger(next, 'page size')
+      index++
     } else if (arg === '--epochs' && next) {
       args.epochs = parsePositiveInteger(next, 'epochs')
       index++
     } else if ((arg === '--learning-rate' || arg === '--lr') && next) {
       args.learningRate = parsePositiveNumber(next, 'learning rate')
+      index++
+    } else if (arg === '--profile' && next) {
+      args.algorithmProfile = next
+      index++
+    } else if (arg === '--report' && next) {
+      args.reportPath = next
       index++
     } else if (arg === '--batch-transitions' && next) {
       args.batchTransitions = parsePositiveInteger(next, 'batch transitions')
@@ -328,7 +340,9 @@ export function printDemoHelp(task: DemoTask): void {
       '  --epochs N --batch-transitions N --minibatch-size N --rollout-length N'
     )
   }
-  console.log('  --seed VALUE --runs N --threads N --tasks N')
+  console.log(
+    '  --seed VALUE --runs N --threads N --tasks N --page-size N --profile NAME --report PATH'
+  )
   console.log(
     '  --allow-failures                report failures without a nonzero exit'
   )

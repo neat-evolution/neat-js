@@ -1,5 +1,9 @@
 import { join } from 'node:path'
-import type { AlgorithmContext } from '@neat-evolution/core'
+import type {
+  AlgorithmContext,
+  AnyGenome,
+  EvaluationTelemetryRecord,
+} from '@neat-evolution/core'
 import {
   DatasetEnvironment,
   defaultDatasetOptions,
@@ -15,6 +19,10 @@ import {
   runIndependentEvolutionExperiment,
 } from '@neat-evolution/evolution-session'
 import { createRNG } from '@neat-evolution/utils'
+import {
+  summarizeWorkerEvaluationPerformance,
+  type WorkerEvaluationPerformanceSummary,
+} from '@neat-evolution/worker-evaluator'
 import { createDemoAlgorithmConfig, type Methods } from '../../demo.js'
 import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
@@ -26,6 +34,7 @@ import {
   createIrisAlgorithmOptions,
   createIrisBackpropLearner,
   IRIS_BACKPROP_CLIP_GLOBAL_NORM,
+  type IrisAlgorithmProfileName,
 } from '../iris-backprop/irisBackpropDemo.js'
 
 export interface IrisOracleRunOptions {
@@ -42,6 +51,8 @@ export interface IrisOracleRunOptions {
   learningRate?: number
   threadCount?: number
   taskCount?: number
+  pageSize?: number
+  profile?: IrisAlgorithmProfileName
   stopOnTarget?: boolean
 }
 
@@ -54,9 +65,12 @@ export interface IrisOracleCompletedResult
   inheritedTestAccuracy: number
   populationSize: number
   initialMutations: number
+  profile: IrisAlgorithmProfileName
+  selectionAccuracy: number
   learningWork: LearningWorkSummary
   datasetManifest: IrisDatasetManifest
   speciesStability: IrisSpeciesStabilitySummary
+  performance: IrisPerformanceSummary
 }
 
 export interface IrisSpeciesGeneration extends IndependentExperimentGeneration {
@@ -65,6 +79,13 @@ export interface IrisSpeciesGeneration extends IndependentExperimentGeneration {
   effectiveSpecies: number
   largestSpeciesShare: number
   speciationThreshold: number
+  validationAccuracy: number
+  evaluationPerformance: WorkerEvaluationPerformanceSummary
+}
+
+export interface IrisPerformanceSummary
+  extends Omit<WorkerEvaluationPerformanceSummary, 'pageDetails'> {
+  evaluatedGenerations: number
 }
 
 export interface IrisSpeciesStabilitySummary {
@@ -87,13 +108,19 @@ export interface IrisDatasetManifest {
   splitDigest: string
   splitSeed: string
   trainingCount: number
+  validationCount: number
   testCount: number
   trainingClassCounts: readonly number[]
+  validationClassCounts: readonly number[]
   testClassCounts: readonly number[]
   inputMeans: readonly number[]
   inputStandardDeviations: readonly number[]
   loss: 'categorical-cross-entropy'
   fitness: 'exp(-mean-categorical-cross-entropy)'
+  selectionSplit: 'validation'
+  targetFitness: number
+  targetAccuracy: number
+  minimumTargetGeneration: 1
 }
 
 export interface IrisOracleFailedResult {
@@ -107,7 +134,8 @@ export type IrisOracleResult =
   | IrisOracleCompletedResult
   | IrisOracleFailedResult
 
-const IRIS_TARGET_FITNESS = 0.95
+export const IRIS_TARGET_FITNESS = 0.9
+export const IRIS_TARGET_ACCURACY = 0.9
 
 export async function runIrisOracleCase(
   options: IrisOracleRunOptions
@@ -116,17 +144,20 @@ export async function runIrisOracleCase(
   const initialMutations = options.initialMutations ?? 100
   const maxGenerations = options.iterations ?? 100
   const seed = options.seed ?? 'demo:iris'
+  const profile = options.profile ?? 'project-21'
   const method = options.algorithm as Methods
   const dataset = await loadDataset({
     ...defaultDatasetOptions,
     dataset: join(process.cwd(), 'generated', 'iris'),
-    validationFraction: 0,
+    validationFraction: 0.2,
     testFraction: 0.2,
     stratify: true,
     standardizeInputs: true,
     seed: `${seed}:dataset`,
   })
-  const environment = new DatasetEnvironment(dataset)
+  const environment = new DatasetEnvironment(dataset, undefined, {
+    selectionSplit: 'validation',
+  })
   const preparation = dataset.preparation
   const normalization = preparation?.inputNormalization
   const classCounts = preparation?.classCounts
@@ -138,17 +169,24 @@ export async function runIrisOracleCase(
     splitDigest: preparation.splitDigest,
     splitSeed: preparation.splitSeed,
     trainingCount: dataset.trainingCount,
+    validationCount: dataset.validationCount,
     testCount: dataset.testCount,
     trainingClassCounts: classCounts.training,
+    validationClassCounts: classCounts.validation,
     testClassCounts: classCounts.test,
     inputMeans: normalization.means,
     inputStandardDeviations: normalization.standardDeviations,
     loss: 'categorical-cross-entropy',
     fitness: 'exp(-mean-categorical-cross-entropy)',
+    selectionSplit: 'validation',
+    targetFitness: IRIS_TARGET_FITNESS,
+    targetAccuracy: IRIS_TARGET_ACCURACY,
+    minimumTargetGeneration: 1,
   }
   const learning = options.mode !== 'vanilla'
   const algorithmOverride = createIrisAlgorithmOptions(method, {
     enableBackprop: learning,
+    profile,
   })
   const baseAlgorithm = createDemoAlgorithmConfig(
     method,
@@ -175,6 +213,7 @@ export async function runIrisOracleCase(
         ? {}
         : { threadCount: options.threadCount }),
       ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
+      ...(options.pageSize == null ? {} : { pageSize: options.pageSize }),
     }),
     ...(learning
       ? {
@@ -184,7 +223,9 @@ export async function runIrisOracleCase(
               : 'baldwinian',
             optimizer: {
               kind: 'sgd',
-              learningRate: options.learningRate ?? 0.01,
+              learningRate:
+                options.learningRate ??
+                (options.algorithm === 'ES-HyperNEAT' ? 0.2 : 0.1),
               reduction: 'mean',
               clipGlobalNorm: IRIS_BACKPROP_CLIP_GLOBAL_NORM,
             },
@@ -204,11 +245,12 @@ export async function runIrisOracleCase(
     session,
     maxGenerations,
     targetFitness: IRIS_TARGET_FITNESS,
+    minimumTargetGeneration: 1,
     ...(options.stopOnTarget == null
       ? {}
       : { stopOnTarget: options.stopOnTarget }),
     label: 'Iris',
-    createGeneration: (generation, _best, activeSession) => {
+    createGeneration: (generation, best, activeSession) => {
       const population = activeSession.currentPopulation
       if (population == null) {
         throw new Error('Iris species telemetry requires an active population')
@@ -225,13 +267,25 @@ export async function runIrisOracleCase(
         concentration += share * share
         largestSpeciesShare = Math.max(largestSpeciesShare, share)
       }
+      const validationAccuracy = readSelectionAccuracy(
+        population.evaluator,
+        best.genome
+      )
+      const evaluationPerformance = readEvaluationPerformance(
+        population.evaluator
+      )
       return {
         ...generation,
+        targetReached:
+          generation.targetReached &&
+          validationAccuracy >= IRIS_TARGET_ACCURACY,
         activeSpecies: population.species.size,
         extinctSpecies: population.extinctSpecies.size,
         effectiveSpecies: concentration === 0 ? 0 : 1 / concentration,
         largestSpeciesShare,
         speciationThreshold: population.populationOptions.speciationThreshold,
+        validationAccuracy,
+        evaluationPerformance,
       }
     },
     evaluateChampion: ({ champion, session: activeSession }) => {
@@ -260,10 +314,102 @@ export async function runIrisOracleCase(
     inheritedTestAccuracy: experiment.heldOut.accuracy,
     populationSize,
     initialMutations,
+    profile,
+    selectionAccuracy: experiment.championGeneration.validationAccuracy,
     learningWork,
     datasetManifest,
     speciesStability: summarizeSpeciesStability(experiment.generations),
+    performance: summarizePerformance(experiment.generations),
   }
+}
+
+interface EvaluationTelemetryReader {
+  getTelemetry(
+    genome: AnyGenome
+  ): readonly EvaluationTelemetryRecord[] | undefined
+}
+
+interface WorkerPerformanceReader {
+  getLastPerformanceSummary(): WorkerEvaluationPerformanceSummary | undefined
+}
+
+function readSelectionAccuracy(evaluator: unknown, genome: AnyGenome): number {
+  if (!isEvaluationTelemetryReader(evaluator)) {
+    throw new Error('Iris selection accuracy requires evaluator telemetry')
+  }
+  for (const record of evaluator.getTelemetry(genome) ?? []) {
+    const selection = record.values['dataset-selection']
+    if (!isRecord(selection)) continue
+    const accuracy = selection.accuracy
+    if (typeof accuracy === 'number' && Number.isFinite(accuracy)) {
+      return accuracy
+    }
+  }
+  throw new Error('Iris evaluation did not report selection accuracy')
+}
+
+function readEvaluationPerformance(
+  evaluator: unknown
+): WorkerEvaluationPerformanceSummary {
+  if (!isWorkerPerformanceReader(evaluator)) {
+    throw new Error('Iris evaluation requires worker performance telemetry')
+  }
+  const summary = evaluator.getLastPerformanceSummary()
+  if (summary == null) {
+    throw new Error('Iris evaluation did not report worker performance')
+  }
+  return summary
+}
+
+function summarizePerformance(
+  generations: readonly IrisSpeciesGeneration[]
+): IrisPerformanceSummary {
+  const first = generations[0]?.evaluationPerformance
+  if (first == null) {
+    throw new Error('Iris performance summary requires one generation')
+  }
+  const details = generations.flatMap(
+    ({ evaluationPerformance }) => evaluationPerformance.pageDetails
+  )
+  const elapsedMs = generations.reduce(
+    (sum, { evaluationPerformance }) => sum + evaluationPerformance.elapsedMs,
+    0
+  )
+  const combined = summarizeWorkerEvaluationPerformance(
+    details,
+    elapsedMs,
+    first.threadCount
+  )
+  const { pageDetails, ...summary } = combined
+  void pageDetails
+  return {
+    ...summary,
+    evaluatedGenerations: generations.length,
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isEvaluationTelemetryReader(
+  value: unknown
+): value is EvaluationTelemetryReader {
+  return (
+    isRecord(value) &&
+    'getTelemetry' in value &&
+    typeof value.getTelemetry === 'function'
+  )
+}
+
+function isWorkerPerformanceReader(
+  value: unknown
+): value is WorkerPerformanceReader {
+  return (
+    isRecord(value) &&
+    'getLastPerformanceSummary' in value &&
+    typeof value.getLastPerformanceSummary === 'function'
+  )
 }
 
 function summarizeSpeciesStability(

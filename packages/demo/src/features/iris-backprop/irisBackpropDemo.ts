@@ -20,12 +20,20 @@ import {
   createSubstrateCoordinateProfile,
   defaultBackpropHyperNEATGenomeOptions,
   type HyperNEATGenomeOptions,
+  type Point,
 } from '@neat-evolution/hyperneat'
 import { defaultBackpropNEATGenomeOptions } from '@neat-evolution/neat'
 import type { OptimizerConfig } from '@neat-evolution/optimizer'
 import { type DemoOptions, demo, Methods } from '../../demo.js'
 
 export type IrisBackpropInheritance = 'baldwinian' | 'lamarckian'
+export const IRIS_PROFILE_NAMES = [
+  'vision-03',
+  'grid',
+  'paper-informed',
+  'project-21',
+] as const
+export type IrisAlgorithmProfileName = (typeof IRIS_PROFILE_NAMES)[number]
 export const IRIS_BACKPROP_CLIP_GLOBAL_NORM = 10
 
 export interface IrisBackpropDemoOptions extends Omit<DemoOptions, 'learner'> {
@@ -37,9 +45,13 @@ export interface IrisBackpropDemoOptions extends Omit<DemoOptions, 'learner'> {
 
 export function createIrisAlgorithmOptions(
   method: Methods,
-  options: { enableBackprop: boolean }
+  options: {
+    enableBackprop: boolean
+    profile?: IrisAlgorithmProfileName
+  }
 ): NonNullable<DemoOptions['algorithm']> {
   const outputActivation = [[3, Activation.Softmax]] as const
+  const profile = options.profile ?? 'project-21'
   switch (method) {
     case Methods.NEAT:
       return {
@@ -74,6 +86,7 @@ export function createIrisAlgorithmOptions(
           enableBackprop: options.enableBackprop,
           hiddenActivation: Activation.Tanh,
           outputActivation,
+          ...createIrisESProfileOptions(profile),
         },
       }
     case Methods.DES_HyperNEAT:
@@ -85,6 +98,7 @@ export function createIrisAlgorithmOptions(
           outputActivation,
           maxDiscoveries: 16,
           maxOutgoing: 8,
+          ...createIrisDESProfileOptions(profile),
         },
       }
   }
@@ -107,9 +121,12 @@ export function createIrisHyperNEATSubstrateProfile() {
   )
 }
 
-export function createIrisESHyperNEATSearchProfile() {
+export function createIrisESHyperNEATSearchProfile(
+  profile: IrisAlgorithmProfileName = 'project-21'
+) {
   const algorithm = createIrisAlgorithmOptions(Methods.ES_HyperNEAT, {
     enableBackprop: true,
+    profile,
   })
   return createESHyperNEATSearchProfile(
     4,
@@ -118,15 +135,70 @@ export function createIrisESHyperNEATSearchProfile() {
   )
 }
 
-export function createIrisDESHyperNEATDevelopmentProfile() {
+export function createIrisDESHyperNEATDevelopmentProfile(
+  profile: IrisAlgorithmProfileName = 'project-21'
+) {
   const algorithm = createIrisAlgorithmOptions(Methods.DES_HyperNEAT, {
     enableBackprop: true,
+    profile,
   })
   return createDESHyperNEATDevelopmentProfile(
     4,
     3,
     algorithm.genomeOptions as DESHyperNEATGenomeOptions
   )
+}
+
+export function parseIrisAlgorithmProfile(
+  value: string | undefined
+): IrisAlgorithmProfileName {
+  if (value == null) return 'project-21'
+  if (IRIS_PROFILE_NAMES.includes(value as IrisAlgorithmProfileName)) {
+    return value as IrisAlgorithmProfileName
+  }
+  throw new Error(
+    `Unknown Iris algorithm profile: ${value}; expected ${IRIS_PROFILE_NAMES.join(', ')}`
+  )
+}
+
+function createIrisESProfileOptions(
+  profile: IrisAlgorithmProfileName
+): Partial<ESHyperNEATGenomeOptions> {
+  if (profile === 'vision-03') return { inputConfig: 'line' }
+  if (profile === 'paper-informed' || profile === 'project-21') {
+    return {
+      inputConfig: createIrisGrid(),
+      varianceThreshold: 0.03,
+      divisionThreshold: 0.03,
+      bandThreshold: 0.3,
+    }
+  }
+  return { inputConfig: createIrisGrid() }
+}
+
+function createIrisDESProfileOptions(
+  profile: IrisAlgorithmProfileName
+): Partial<DESHyperNEATGenomeOptions> {
+  if (profile === 'vision-03') return { inputConfig: 'line' }
+  if (profile === 'grid') return { inputConfig: [createIrisGrid()] }
+  return {
+    inputConfig: [createIrisGrid()],
+    varianceThreshold: 0.5,
+    divisionThreshold: 0.05,
+    bandThreshold: 0,
+    staticSubstrateDepth: 0,
+    maxHiddenSubstrateDepth: 0,
+    enableIdentityMapping: false,
+  }
+}
+
+function createIrisGrid(): Point[] {
+  return [
+    [-0.5, -0.5],
+    [0.5, -0.5],
+    [-0.5, 0.5],
+    [0.5, 0.5],
+  ]
 }
 
 export function createIrisBackpropLearner(options: {
@@ -142,7 +214,7 @@ export function createIrisBackpropLearner(options: {
       optimizer: options.optimizer,
       epochs: options.epochs,
       ...(options.batchSize == null ? {} : { batchSize: options.batchSize }),
-      selectionSplit: 'training',
+      selectionSplit: 'validation',
     },
   })
 }
@@ -169,7 +241,7 @@ export async function irisBackpropDemo(
   return demo({
     ...demoOptions,
     datasetOptions: {
-      validationFraction: 0,
+      validationFraction: 0.2,
       testFraction: 0.2,
       stratify: true,
       standardizeInputs: true,
