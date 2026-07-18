@@ -12,6 +12,7 @@ import {
 } from '@neat-evolution/des-hyperneat'
 import type { Organism } from '@neat-evolution/evolution'
 import {
+  createModuleEvaluationTaskConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
 } from '@neat-evolution/evolution-session'
@@ -32,7 +33,9 @@ type ErasedSessionConfig = Pick<EvolutionSessionOptions, 'algorithm'>
 /** Build algorithm-specific config fields for EvolutionSessionOptions.
  *  Type-erased: each algorithm has a specific Ctx, but the demo
  *  works with all of them generically. EvolutionSession erases types internally. */
-function algorithmConfig(selectedMethod: Methods): ErasedSessionConfig {
+export function createDemoAlgorithmConfig(
+  selectedMethod: Methods
+): ErasedSessionConfig {
   switch (selectedMethod) {
     case Methods.NEAT:
       return { algorithm: { name: 'NEAT' } }
@@ -112,14 +115,13 @@ export const demo = async (
 
   const session = new EvolutionSession({
     algorithm: {
-      ...algorithmConfig(selectedMethod).algorithm,
+      ...createDemoAlgorithmConfig(selectedMethod).algorithm,
       ...(algorithmOverrides ?? {}),
     },
-    task: {
-      kind: 'module',
+    task: createModuleEvaluationTaskConfig({
       descriptor: environment,
       moduleSpecifier: '@neat-evolution/dataset-environment',
-    },
+    }),
     evolution: {
       iterations: 20,
       secondsLimit: 5,

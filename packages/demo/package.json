@@ -32,6 +32,11 @@
       "types": "./dist/types/features/cartpole/createCartPoleEnvironment.d.ts",
       "import": "./dist/esm/features/cartpole/createCartPoleEnvironment.js",
       "require": "./dist/cjs/features/cartpole/createCartPoleEnvironment.js"
+    },
+    "./asteroids-environment": {
+      "types": "./dist/types/features/asteroids/createAsteroidsEnvironment.d.ts",
+      "import": "./dist/esm/features/asteroids/createAsteroidsEnvironment.js",
+      "require": "./dist/cjs/features/asteroids/createAsteroidsEnvironment.js"
     }
   },
   "files": [
@@ -52,18 +57,20 @@
     "dev:esm": "swc --watch src -d dist/esm --strip-leading-paths --source-maps --copy-files -C module.type=es6",
     "dev:types": "tsc --watch --declaration --emitDeclarationOnly --project tsconfig.types.json --outDir dist/types",
     "dev:workspace": "turbo run dev --filter=@neat-evolution/demo... --concurrency 20",
-    "demo": "node ./dist/esm/worker.js",
+    "demo": "node ./dist/esm/features/iris/index.js",
+    "iris": "node ./dist/esm/features/iris/index.js",
     "compare": "node ./dist/esm/features/compare/index.js",
     "compare-hyperneat": "node ./dist/esm/features/compare-hyperneat/index.js",
     "iris-backprop": "node ./dist/esm/features/iris-backprop/index.js",
     "cartpole": "node ./dist/esm/features/cartpole/index.js",
-    "cartpole:audit": "node ./dist/esm/features/cartpole/index.js --algorithm indirect --mode all --preset audit --seed indirect-profile --strict",
+    "asteroids": "node ./dist/esm/features/asteroids/index.js",
+    "cartpole:audit": "node ./dist/esm/features/cartpole/index.js --algorithm indirect --mode all --preset audit --seed indirect-profile --generations 2 --population 8 --initial-mutations 50 --episodes 8 --test-episodes 100 --fitness stability --starts wide --steps 500 --fixed-work --strict",
     "cartpole:hyperneat-audit": "node ./dist/esm/features/cartpole/index.js --algorithm HyperNEAT --mode all --preset audit --seed hyperneat-learning --fixed-work --population 16 --initial-mutations 100 --episodes 10 --test-episodes 100 --generations 5 --strict",
     "cartpole:acceptance": "node ./dist/esm/features/cartpole/acceptance.js",
     "diagnose-des": "node ./dist/esm/features/compare-hyperneat/diagnose-des.js",
     "step": "node ./dist/esm/features/step/index.js",
     "profile:des": "node ./dist/esm/features/profile/index.js",
-    "start": "caffeinate -s node ./dist/esm/worker.js",
+    "start": "node ./dist/esm/features/iris/index.js",
     "format": "biome check --write",
     "lint": "biome lint",
     "precommit": "lint-staged",
@@ -83,6 +90,7 @@
     "check": "tsgo --noEmit"
   },
   "dependencies": {
+    "@farama/ale-wasm": "^0.12.0",
     "@neat-evolution/core": "workspace:^",
     "@neat-evolution/cppn": "workspace:^",
     "@neat-evolution/dataset-environment": "workspace:^",

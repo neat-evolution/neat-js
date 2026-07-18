@@ -1,17 +1,4 @@
-import {
-  Activation,
-  type AnyGenome,
-  type EvaluationTelemetryRecord,
-} from '@neat-evolution/core'
-import {
-  defaultCPPNGenomeOptions,
-  defaultCPPNNodeOptions,
-} from '@neat-evolution/cppn'
-import {
-  defaultBackpropDESHyperNEATGenomeOptions,
-  defaultDESHyperNEATGenomeOptions,
-} from '@neat-evolution/des-hyperneat'
-import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
+import type { AnyGenome, EvaluationTelemetryRecord } from '@neat-evolution/core'
 import {
   defaultEvolutionOptions,
   defaultPopulationOptions,
@@ -19,21 +6,19 @@ import {
 } from '@neat-evolution/evolution'
 import {
   type BuiltInEvolutionAlgorithmName,
+  createIndependentWorkerEvaluationConfig,
+  createModuleEvaluationTaskConfig,
   createModuleLearnerConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
   SUPPORTED_EVOLUTION_ALGORITHMS,
 } from '@neat-evolution/evolution-session'
-import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
-import {
-  defaultBackpropNEATGenomeOptions,
-  defaultNEATGenomeOptions,
-} from '@neat-evolution/neat'
 import type {
   BehaviorCloningStepAgentConfig,
   PPOStepAgentConfig,
 } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
+import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOptions.js'
 import {
   CART_POLE_ACTION_COUNT,
   CART_POLE_STABILITY_TEST_FITNESS,
@@ -228,11 +213,10 @@ export async function runCartPoleOracleCase(
   const environment = new CartPoleEnvironment(environmentOptions)
   const session = new EvolutionSession({
     algorithm: createAlgorithmOptions(options.algorithm, options.mode),
-    task: {
-      kind: 'module',
+    task: createModuleEvaluationTaskConfig({
       descriptor: environment,
       moduleSpecifier: '@neat-evolution/demo/cartpole-environment',
-    },
+    }),
     population: {
       options: {
         ...defaultPopulationOptions,
@@ -245,19 +229,13 @@ export async function runCartPoleOracleCase(
       initialMutations,
       quiet: true,
     },
-    evaluation: {
-      schedule: {
-        kind: 'independent',
-        seedMode: 'shared',
-      },
-      backend: {
-        kind: 'workers',
-        ...(options.threadCount == null
-          ? {}
-          : { threadCount: options.threadCount }),
-        ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
-      },
-    },
+    evaluation: createIndependentWorkerEvaluationConfig({
+      seedMode: 'shared',
+      ...(options.threadCount == null
+        ? {}
+        : { threadCount: options.threadCount }),
+      ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
+    }),
     ...createLearnerOptions(options),
     // Baldwinian and Lamarckian cases for one algorithm start from the same
     // evolutionary seed. PPO has one additional output and is not structurally
@@ -493,66 +471,13 @@ function createAlgorithmOptions(
   algorithm: CartPoleOracleAlgorithm,
   mode: CartPoleOracleMode
 ): EvolutionSessionOptions['algorithm'] {
-  const outputActivation = isPPOMode(mode)
-    ? ([
-        [2, Activation.Softmax],
-        [1, Activation.Linear],
-      ] as const)
-    : ([[2, Activation.Softmax]] as const)
-  const backprop = mode !== 'vanilla'
-
-  switch (algorithm) {
-    case 'NEAT':
-      return {
-        name: algorithm,
-        genomeOptions: {
-          ...(backprop
-            ? defaultBackpropNEATGenomeOptions
-            : defaultNEATGenomeOptions),
-          hiddenActivation: Activation.Tanh,
-          outputActivation,
-        },
-      }
-    case 'CPPN':
-      return {
-        name: algorithm,
-        genomeOptions: {
-          ...defaultCPPNGenomeOptions,
-          hiddenActivations: [...defaultCPPNNodeOptions.hiddenActivations],
-          outputActivations: [Activation.Sigmoid],
-        },
-      }
-    case 'HyperNEAT':
-      return {
-        name: algorithm,
-        genomeOptions: {
-          ...defaultHyperNEATGenomeOptions,
-          hiddenActivation: Activation.Tanh,
-          hiddenLayerSizes: [4, 4],
-          outputActivation,
-        },
-      }
-    case 'ES-HyperNEAT':
-      return {
-        name: algorithm,
-        genomeOptions: {
-          ...defaultESHyperNEATGenomeOptions,
-          hiddenActivation: Activation.Tanh,
-          outputActivation,
-        },
-      }
-    case 'DES-HyperNEAT':
-      return {
-        name: algorithm,
-        genomeOptions: {
-          ...(backprop
-            ? defaultBackpropDESHyperNEATGenomeOptions
-            : defaultDESHyperNEATGenomeOptions),
-          hiddenActivation: Activation.Tanh,
-          outputActivation,
-        },
-      }
-  }
+  return createPolicyAlgorithmOptions({
+    algorithm,
+    actionCount: CART_POLE_ACTION_COUNT,
+    valueHead: isPPOMode(mode),
+    trainable: mode !== 'vanilla',
+    hiddenLayerSizes: [4, 4],
+  })
 }
 
 function createLearnerOptions(
