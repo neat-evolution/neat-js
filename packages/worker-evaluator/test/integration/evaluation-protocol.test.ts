@@ -285,6 +285,11 @@ describe('worker evaluation protocol', () => {
         zeroGradientUpdateCount: 0,
         zeroDisplacementUpdateCount: 0,
       },
+      'learning-phases': {
+        onlineAdaptationScore: 3,
+        redevelopedFinalScore: 7,
+        candidateId: genomeUpdateIdentity(createWriteback(0)),
+      },
     })
   })
 })
