@@ -2,6 +2,17 @@ import { Activation } from '@neat-evolution/core'
 
 export type ActivationFunction = (x: number) => number
 
+const softplus = (x: number): number =>
+  x > 0 ? x + Math.log1p(Math.exp(-x)) : Math.log1p(Math.exp(x))
+
+const gelu = (x: number): number => {
+  if (x >= 10) return x
+  if (x <= -10) return 0
+  return (
+    0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)))
+  )
+}
+
 const functions: Record<string, ActivationFunction> = {
   [Activation.None]: (x) => x,
   [Activation.Linear]: (x) => x,
@@ -24,8 +35,7 @@ const functions: Record<string, ActivationFunction> = {
   // Rust squares the scaled input: exp(-(2.5x)^2) = exp(-6.25x^2).
   [Activation.Gaussian]: (x) => Math.exp(-6.25 * x * x),
   [Activation.OffsetGaussian]: (x) => 2 * Math.exp(-6.25 * x * x) - 1,
-  [Activation.GELU]: (x) =>
-    0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3))),
+  [Activation.GELU]: gelu,
   [Activation.Sine]: (x) => Math.sin(2 * x),
   [Activation.Cos]: (x) => Math.cos(2 * x),
   [Activation.Square]: (x) => x * x,
@@ -33,9 +43,9 @@ const functions: Record<string, ActivationFunction> = {
   [Activation.Softsign]: (x) => x / (Math.abs(x) + 1),
   [Activation.ClippedExp]: (x) => Math.exp(Math.min(x, 1)),
   [Activation.Exp]: (x) => Math.exp(x),
-  [Activation.Softplus]: (x) => Math.log(1 + Math.exp(x)),
+  [Activation.Softplus]: softplus,
   [Activation.Mish]: (x) => {
-    const softplusX = Math.log(1 + Math.exp(x))
+    const softplusX = softplus(x)
     return x * Math.tanh(softplusX)
   },
 }

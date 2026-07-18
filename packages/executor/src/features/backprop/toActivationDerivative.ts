@@ -8,7 +8,17 @@ import { Activation } from '@neat-evolution/core'
  */
 export type ActivationDerivative = (z: number, a: number) => number
 
-const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x))
+const sigmoid = (x: number): number => {
+  if (x >= 0) {
+    const exponential = Math.exp(-x)
+    return 1 / (1 + exponential)
+  }
+  const exponential = Math.exp(x)
+  return exponential / (1 + exponential)
+}
+
+const softplus = (x: number): number =>
+  x > 0 ? x + Math.log1p(Math.exp(-x)) : Math.log1p(Math.exp(x))
 
 const derivatives: Record<string, ActivationDerivative> = {
   [Activation.None]: () => 1,
@@ -37,6 +47,8 @@ const derivatives: Record<string, ActivationDerivative> = {
   [Activation.Gaussian]: (z) => -12.5 * z * Math.exp(-6.25 * z * z),
   [Activation.OffsetGaussian]: (z) => -25 * z * Math.exp(-6.25 * z * z),
   [Activation.GELU]: (z) => {
+    if (z >= 10) return 1
+    if (z <= -10) return 0
     const k = Math.sqrt(2 / Math.PI)
     const inner = k * (z + 0.044715 * z ** 3)
     const t = Math.tanh(inner)
@@ -59,7 +71,7 @@ const derivatives: Record<string, ActivationDerivative> = {
   [Activation.ClippedExp]: (z) => (z <= 1 ? Math.exp(z) : 0),
   [Activation.Softplus]: (z) => sigmoid(z),
   [Activation.Mish]: (z) => {
-    const sp = Math.log(1 + Math.exp(z))
+    const sp = softplus(z)
     const t = Math.tanh(sp)
     const s = sigmoid(z)
     return t + z * (1 - t * t) * s
