@@ -5,15 +5,17 @@ import {
   defaultDatasetOptions,
   loadDataset,
 } from '@neat-evolution/dataset-environment'
-import type { Organism } from '@neat-evolution/evolution'
 import {
   createIndependentWorkerEvaluationConfig,
   createModuleEvaluationTaskConfig,
   EvolutionSession,
+  type IndependentExperimentSummary,
+  runIndependentEvolutionExperiment,
 } from '@neat-evolution/evolution-session'
 import { createRNG } from '@neat-evolution/utils'
 import { createDemoAlgorithmConfig, type Methods } from '../../demo.js'
 import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
+import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
   createIrisBackpropAlgorithmOptions,
   createIrisBackpropLearner,
@@ -36,27 +38,32 @@ export interface IrisOracleRunOptions {
   stopOnTarget?: boolean
 }
 
-export interface IrisOracleResult {
+export interface IrisOracleCompletedResult
+  extends IndependentExperimentSummary {
   algorithm: DemoAlgorithm
   mode: IrisOracleRunOptions['mode']
-  status: 'completed' | 'failed'
-  error?: string
-  selectionFitness: number
+  status: 'completed'
   inheritedTestFitness: number
-  firstSolvedGeneration: number | null
-  evaluatedGenerations: number
-  elapsedMs: number
   populationSize: number
   initialMutations: number
-  targetFitness: number
 }
+
+export interface IrisOracleFailedResult {
+  algorithm: DemoAlgorithm
+  mode: IrisOracleRunOptions['mode']
+  status: 'failed'
+  error: string
+}
+
+export type IrisOracleResult =
+  | IrisOracleCompletedResult
+  | IrisOracleFailedResult
 
 const IRIS_TARGET_FITNESS = 0.95
 
 export async function runIrisOracleCase(
   options: IrisOracleRunOptions
-): Promise<IrisOracleResult> {
-  const startedAt = performance.now()
+): Promise<IrisOracleCompletedResult> {
   const populationSize = options.populationSize ?? 100
   const initialMutations = options.initialMutations ?? 100
   const maxGenerations = options.iterations ?? 100
@@ -117,58 +124,32 @@ export async function runIrisOracleCase(
     rng: createRNG(`${seed}:evolution:${options.algorithm}`),
   })
 
-  try {
-    await session.initializePopulation()
-    const initialBest = session.currentPopulation?.best()
-    if (initialBest == null) throw new Error('Iris population has no organism')
+  const experiment = await runIndependentEvolutionExperiment<
+    AlgorithmContext,
+    number
+  >({
+    session,
+    maxGenerations,
+    targetFitness: IRIS_TARGET_FITNESS,
+    ...(options.stopOnTarget == null
+      ? {}
+      : { stopOnTarget: options.stopOnTarget }),
+    label: 'Iris',
+    evaluateChampion: ({ champion, session: activeSession }) => {
+      const executor = activeSession.organismToExecutor(champion)
+      const predictions = executor.forwardBatch(dataset.testInputs)
+      return environment.computeFitness(dataset.testTargets, predictions)
+    },
+  })
 
-    let champion: Organism<AlgorithmContext> = initialBest
-    let selectionFitness = initialBest.fitness ?? 0
-    let evaluatedGenerations = 1
-    let firstSolvedGeneration =
-      selectionFitness >= IRIS_TARGET_FITNESS ? 0 : null
-    for (
-      let generation = 1;
-      generation <= maxGenerations &&
-      (options.stopOnTarget === false || firstSolvedGeneration == null);
-      generation++
-    ) {
-      const best = await session.evolve({ iterations: 1 })
-      if (best == null) throw new Error('Iris evolution returned no organism')
-      evaluatedGenerations++
-      const fitness = best.fitness ?? 0
-      if (fitness > selectionFitness) {
-        champion = best
-        selectionFitness = fitness
-      }
-      if (fitness >= IRIS_TARGET_FITNESS && firstSolvedGeneration == null) {
-        firstSolvedGeneration = generation
-        champion = best
-        selectionFitness = fitness
-      }
-    }
-
-    const executor = session.organismToExecutor(champion)
-    const predictions = executor.forwardBatch(dataset.testInputs)
-    const inheritedTestFitness = environment.computeFitness(
-      dataset.testTargets,
-      predictions
-    )
-    return {
-      algorithm: options.algorithm,
-      mode: options.mode,
-      status: 'completed',
-      selectionFitness,
-      inheritedTestFitness,
-      firstSolvedGeneration,
-      evaluatedGenerations,
-      elapsedMs: performance.now() - startedAt,
-      populationSize,
-      initialMutations,
-      targetFitness: IRIS_TARGET_FITNESS,
-    }
-  } finally {
-    await session.terminate()
+  return {
+    algorithm: options.algorithm,
+    mode: options.mode,
+    status: 'completed',
+    ...experiment.summary,
+    inheritedTestFitness: experiment.heldOut,
+    populationSize,
+    initialMutations,
   }
 }
 
@@ -178,28 +159,20 @@ export async function runIrisOracleMatrix(
     modes: readonly IrisOracleRunOptions['mode'][]
   }
 ): Promise<IrisOracleResult[]> {
-  const results: IrisOracleResult[] = []
-  for (const algorithm of options.algorithms) {
-    for (const mode of options.modes) {
-      try {
-        results.push(await runIrisOracleCase({ ...options, algorithm, mode }))
-      } catch (error) {
-        results.push({
-          algorithm,
-          mode,
-          status: 'failed',
-          error: error instanceof Error ? error.message : String(error),
-          selectionFitness: 0,
-          inheritedTestFitness: 0,
-          firstSolvedGeneration: null,
-          evaluatedGenerations: 0,
-          elapsedMs: 0,
-          populationSize: options.populationSize ?? 100,
-          initialMutations: options.initialMutations ?? 100,
-          targetFitness: IRIS_TARGET_FITNESS,
-        })
-      }
-    }
-  }
-  return results
+  return runExperimentMatrix<
+    DemoAlgorithm,
+    IrisOracleRunOptions['mode'],
+    IrisOracleResult
+  >({
+    algorithms: options.algorithms,
+    modes: options.modes,
+    run: ({ algorithm, mode }) =>
+      runIrisOracleCase({ ...options, algorithm, mode }),
+    failure: ({ algorithm, mode }, error): IrisOracleFailedResult => ({
+      algorithm,
+      mode,
+      status: 'failed',
+      error,
+    }),
+  })
 }

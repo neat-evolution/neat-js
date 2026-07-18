@@ -2,7 +2,6 @@ import type { AnyGenome, EvaluationTelemetryRecord } from '@neat-evolution/core'
 import {
   defaultEvolutionOptions,
   defaultPopulationOptions,
-  type Organism,
 } from '@neat-evolution/evolution'
 import {
   type BuiltInEvolutionAlgorithmName,
@@ -11,6 +10,9 @@ import {
   createModuleLearnerConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
+  type IndependentExperimentGeneration,
+  type IndependentExperimentSummary,
+  runIndependentEvolutionExperiment,
   SUPPORTED_EVOLUTION_ALGORITHMS,
 } from '@neat-evolution/evolution-session'
 import type {
@@ -19,6 +21,7 @@ import type {
 } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
 import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOptions.js'
+import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
   CART_POLE_ACTION_COUNT,
   CART_POLE_STABILITY_TEST_FITNESS,
@@ -76,16 +79,15 @@ export interface CartPoleOracleRunOptions extends CartPoleOracleCase {
   stopOnTarget?: boolean
 }
 
-export interface CartPoleOracleGenerationResult {
-  generation: number
-  selectionFitness: number
-  targetReached: boolean
+export interface CartPoleOracleGenerationResult
+  extends IndependentExperimentGeneration {
   learnerUpdates: number
   learnerSamples: number
-  elapsedMs: number
 }
 
-export interface CartPoleOracleCompletedResult extends CartPoleOracleCase {
+export interface CartPoleOracleCompletedResult
+  extends CartPoleOracleCase,
+    IndependentExperimentSummary {
   seed: string
   status: 'completed'
   populationSize: number
@@ -94,15 +96,10 @@ export interface CartPoleOracleCompletedResult extends CartPoleOracleCase {
   testEpisodes: number
   fitnessProfile: CartPoleFitnessProfile
   startProfile: CartPoleStartProfile
-  objectiveTarget: number
   maxEpisodeSteps: number
   maxGenerations: number
-  evaluatedGenerations: number
-  evolvedGenerations: number
-  firstSolvedGeneration: number | null
-  stopReason: 'target-reached' | 'max-generations'
   generations: CartPoleOracleGenerationResult[]
-  selectionFitness: number
+  inheritedTestFitness: number
   testFitness: number
   testSurvivalReturn: number
   testV1Return: number
@@ -114,8 +111,6 @@ export interface CartPoleOracleCompletedResult extends CartPoleOracleCase {
   testV1TeacherBaselineReturn: number
   testPolicySolved: boolean
   meetsModeObjective: boolean
-  timeToSolveMs: number | null
-  elapsedMs: number
 }
 
 export interface CartPoleOracleUnsupportedResult extends CartPoleOracleCase {
@@ -232,200 +227,142 @@ export async function runCartPoleOracleCase(
     rng: createRNG(`${seed}:evolution:${options.algorithm}`),
   })
 
-  const objectiveTarget =
+  const targetFitness =
     fitnessProfile === 'stability' ? CART_POLE_STABILITY_TRAINING_FITNESS : 1
-  const startedAt = performance.now()
-  try {
-    const evaluateGeneration = (
-      generation: number,
-      best: Organism
-    ): CartPoleOracleGenerationResult => {
-      const selectionFitness = best.fitness ?? 0
+  const experiment = await runIndependentEvolutionExperiment({
+    session,
+    maxGenerations,
+    targetFitness,
+    stopOnTarget,
+    label: 'CartPole',
+    createGeneration: (generation, best, activeSession) => {
       const learner = summarizeLearnerTelemetry(
-        session.currentPopulation?.evaluator,
+        activeSession.currentPopulation?.evaluator,
         best.genome
       )
       return {
-        generation,
-        selectionFitness,
-        targetReached: selectionFitness >= objectiveTarget,
+        ...generation,
         learnerUpdates: learner.updates,
         learnerSamples: learner.samples,
-        elapsedMs: performance.now() - startedAt,
       }
-    }
+    },
+    evaluateChampion: ({ champion, session: activeSession }) => {
+      const testEnvironment = new CartPoleEnvironment({
+        episodes: testEpisodes,
+        maxEpisodeSteps,
+        outputCount,
+        seed: `${seed}:test`,
+        teacherTargets: false,
+        fitnessProfile,
+        startProfile,
+        normalizeFitness: true,
+      })
+      const championExecutor = activeSession.organismToExecutor(champion)
+      const testFitness = testEnvironment.evaluate(championExecutor, {
+        rng: createRNG(`${seed}:test-policy`),
+      })
+      const testSurvivalReturn =
+        fitnessProfile === 'v1'
+          ? testFitness
+          : new CartPoleEnvironment({
+              episodes: testEpisodes,
+              maxEpisodeSteps,
+              outputCount,
+              seed: `${seed}:test`,
+              teacherTargets: false,
+              fitnessProfile: 'v1',
+              startProfile,
+              normalizeFitness: true,
+            }).evaluate(championExecutor, {
+              rng: createRNG(`${seed}:test-survival-policy`),
+            })
+      const testV1Return =
+        fitnessProfile === 'v1' && startProfile === 'v1'
+          ? testFitness
+          : new CartPoleEnvironment({
+              episodes: testEpisodes,
+              maxEpisodeSteps,
+              outputCount,
+              seed: `${seed}:test`,
+              teacherTargets: false,
+              fitnessProfile: 'v1',
+              startProfile: 'v1',
+              normalizeFitness: true,
+            }).evaluate(championExecutor, {
+              rng: createRNG(`${seed}:test-v1-policy`),
+            })
+      const testBaselines = runCartPoleBaselines({
+        episodes: testEpisodes,
+        maxEpisodeSteps,
+        seed: `${seed}:test`,
+        fitnessProfile,
+        startProfile,
+      })
+      const testV1Baselines =
+        fitnessProfile === 'v1' && startProfile === 'v1'
+          ? testBaselines
+          : runCartPoleBaselines({
+              episodes: testEpisodes,
+              maxEpisodeSteps,
+              seed: `${seed}:test`,
+              fitnessProfile: 'v1',
+              startProfile: 'v1',
+            })
+      const testSurvivalBaselines =
+        fitnessProfile === 'v1'
+          ? testBaselines
+          : runCartPoleBaselines({
+              episodes: testEpisodes,
+              maxEpisodeSteps,
+              seed: `${seed}:test`,
+              fitnessProfile: 'v1',
+              startProfile,
+            })
+      const testPolicySolved =
+        maxEpisodeSteps === CART_POLE_V1_MAX_EPISODE_STEPS &&
+        testV1Return >= 1 &&
+        testSurvivalReturn >= CART_POLE_STRESS_SURVIVAL_FITNESS &&
+        testFitness >= CART_POLE_STABILITY_TEST_FITNESS
 
-    await session.initializePopulation()
-    const initialBest = session.currentPopulation?.best()
-    if (initialBest == null) {
-      throw new Error('CartPole population produced no initial best organism')
-    }
-
-    const generations: CartPoleOracleGenerationResult[] = []
-    let champion: Organism = initialBest
-    let championGeneration = evaluateGeneration(0, initialBest)
-    generations.push(championGeneration)
-    let firstSolvedGeneration = championGeneration.targetReached ? 0 : null
-    let timeToSolveMs = championGeneration.targetReached
-      ? championGeneration.elapsedMs
-      : null
-
-    for (
-      let generation = 1;
-      generation <= maxGenerations &&
-      (!stopOnTarget || firstSolvedGeneration === null);
-      generation++
-    ) {
-      const generationBest = await session.evolve({ iterations: 1 })
-      if (generationBest == null) {
-        throw new Error(
-          `CartPole population produced no best organism in generation ${generation}`
-        )
+      return {
+        testFitness,
+        testSurvivalReturn,
+        testV1Return,
+        testRandomBaselineFitness:
+          testBaselines.randomMeanReturn / maxEpisodeSteps,
+        testSurvivalRandomBaselineReturn:
+          testSurvivalBaselines.randomMeanReturn / maxEpisodeSteps,
+        testV1RandomBaselineReturn:
+          testV1Baselines.randomMeanReturn / maxEpisodeSteps,
+        testTeacherBaselineFitness:
+          testBaselines.teacherMeanReturn / maxEpisodeSteps,
+        testSurvivalTeacherBaselineReturn:
+          testSurvivalBaselines.teacherMeanReturn / maxEpisodeSteps,
+        testV1TeacherBaselineReturn:
+          testV1Baselines.teacherMeanReturn / maxEpisodeSteps,
+        testPolicySolved,
       }
-      const generationResult = evaluateGeneration(generation, generationBest)
-      generations.push(generationResult)
-      if (
-        generationResult.selectionFitness > championGeneration.selectionFitness
-      ) {
-        champion = generationBest
-        championGeneration = generationResult
-      }
-      if (generationResult.targetReached && firstSolvedGeneration === null) {
-        firstSolvedGeneration = generation
-        timeToSolveMs = generationResult.elapsedMs
-        if (stopOnTarget) {
-          champion = generationBest
-          championGeneration = generationResult
-        }
-      }
-    }
+    },
+  })
 
-    const testEnvironment = new CartPoleEnvironment({
-      episodes: testEpisodes,
-      maxEpisodeSteps,
-      outputCount,
-      seed: `${seed}:test`,
-      teacherTargets: false,
-      fitnessProfile,
-      startProfile,
-      normalizeFitness: true,
-    })
-    const championExecutor = session.organismToExecutor(champion)
-    const testFitness = testEnvironment.evaluate(championExecutor, {
-      rng: createRNG(`${seed}:test-policy`),
-    })
-    const testSurvivalReturn =
-      fitnessProfile === 'v1'
-        ? testFitness
-        : new CartPoleEnvironment({
-            episodes: testEpisodes,
-            maxEpisodeSteps,
-            outputCount,
-            seed: `${seed}:test`,
-            teacherTargets: false,
-            fitnessProfile: 'v1',
-            startProfile,
-            normalizeFitness: true,
-          }).evaluate(championExecutor, {
-            rng: createRNG(`${seed}:test-survival-policy`),
-          })
-    const testV1Return =
-      fitnessProfile === 'v1' && startProfile === 'v1'
-        ? testFitness
-        : new CartPoleEnvironment({
-            episodes: testEpisodes,
-            maxEpisodeSteps,
-            outputCount,
-            seed: `${seed}:test`,
-            teacherTargets: false,
-            fitnessProfile: 'v1',
-            startProfile: 'v1',
-            normalizeFitness: true,
-          }).evaluate(championExecutor, {
-            rng: createRNG(`${seed}:test-v1-policy`),
-          })
-    const testBaselines = runCartPoleBaselines({
-      episodes: testEpisodes,
-      maxEpisodeSteps,
-      seed: `${seed}:test`,
-      fitnessProfile,
-      startProfile,
-    })
-    const testV1Baselines =
-      fitnessProfile === 'v1' && startProfile === 'v1'
-        ? testBaselines
-        : runCartPoleBaselines({
-            episodes: testEpisodes,
-            maxEpisodeSteps,
-            seed: `${seed}:test`,
-            fitnessProfile: 'v1',
-            startProfile: 'v1',
-          })
-    const testSurvivalBaselines =
-      fitnessProfile === 'v1'
-        ? testBaselines
-        : runCartPoleBaselines({
-            episodes: testEpisodes,
-            maxEpisodeSteps,
-            seed: `${seed}:test`,
-            fitnessProfile: 'v1',
-            startProfile,
-          })
-    const normalizedTestRandomFitness =
-      testBaselines.randomMeanReturn / maxEpisodeSteps
-    const normalizedTestTeacherFitness =
-      testBaselines.teacherMeanReturn / maxEpisodeSteps
-    const testPolicySolved =
-      maxEpisodeSteps === CART_POLE_V1_MAX_EPISODE_STEPS &&
-      testV1Return >= 1 &&
-      testSurvivalReturn >= CART_POLE_STRESS_SURVIVAL_FITNESS &&
-      testFitness >= CART_POLE_STABILITY_TEST_FITNESS
-    const meetsModeObjective = firstSolvedGeneration !== null
-    const evolvedGenerations = generations.length - 1
-
-    return {
-      algorithm: options.algorithm,
-      mode: options.mode,
-      seed,
-      status: 'completed',
-      populationSize,
-      initialMutations,
-      trainingEpisodes: episodes,
-      testEpisodes,
-      fitnessProfile,
-      startProfile,
-      objectiveTarget,
-      maxEpisodeSteps,
-      maxGenerations,
-      evaluatedGenerations: generations.length,
-      evolvedGenerations,
-      firstSolvedGeneration,
-      stopReason:
-        stopOnTarget && firstSolvedGeneration !== null
-          ? 'target-reached'
-          : 'max-generations',
-      generations,
-      selectionFitness: championGeneration.selectionFitness,
-      testFitness,
-      testSurvivalReturn,
-      testV1Return,
-      testRandomBaselineFitness: normalizedTestRandomFitness,
-      testSurvivalRandomBaselineReturn:
-        testSurvivalBaselines.randomMeanReturn / maxEpisodeSteps,
-      testV1RandomBaselineReturn:
-        testV1Baselines.randomMeanReturn / maxEpisodeSteps,
-      testTeacherBaselineFitness: normalizedTestTeacherFitness,
-      testSurvivalTeacherBaselineReturn:
-        testSurvivalBaselines.teacherMeanReturn / maxEpisodeSteps,
-      testV1TeacherBaselineReturn:
-        testV1Baselines.teacherMeanReturn / maxEpisodeSteps,
-      testPolicySolved,
-      meetsModeObjective,
-      timeToSolveMs,
-      elapsedMs: performance.now() - startedAt,
-    }
-  } finally {
-    await session.terminate()
+  return {
+    algorithm: options.algorithm,
+    mode: options.mode,
+    seed,
+    status: 'completed',
+    populationSize,
+    initialMutations,
+    trainingEpisodes: episodes,
+    testEpisodes,
+    fitnessProfile,
+    startProfile,
+    maxEpisodeSteps,
+    maxGenerations,
+    ...experiment.summary,
+    generations: experiment.generations,
+    inheritedTestFitness: experiment.heldOut.testFitness,
+    ...experiment.heldOut,
+    meetsModeObjective: experiment.summary.firstTargetGeneration !== null,
   }
 }
 
@@ -434,26 +371,23 @@ export async function runCartPoleOracleMatrix(
 ): Promise<CartPoleOracleResult[]> {
   const algorithms = options.algorithms ?? CART_POLE_ORACLE_ALGORITHMS
   const modes = options.modes ?? CART_POLE_ORACLE_MODES
-  const results: CartPoleOracleResult[] = []
-
-  for (const algorithm of algorithms) {
-    for (const mode of modes) {
-      try {
-        results.push(
-          await runCartPoleOracleCase({ ...options, algorithm, mode })
-        )
-      } catch (error) {
-        results.push({
-          algorithm,
-          mode,
-          seed: options.seed ?? 'project-05a-cartpole-v1',
-          status: 'failed',
-          error: error instanceof Error ? error.message : String(error),
-        })
-      }
-    }
-  }
-  return results
+  return runExperimentMatrix<
+    CartPoleOracleAlgorithm,
+    CartPoleOracleMode,
+    CartPoleOracleResult
+  >({
+    algorithms,
+    modes,
+    run: ({ algorithm, mode }) =>
+      runCartPoleOracleCase({ ...options, algorithm, mode }),
+    failure: ({ algorithm, mode }, error): CartPoleOracleFailedResult => ({
+      algorithm,
+      mode,
+      seed: options.seed ?? 'project-05a-cartpole-v1',
+      status: 'failed',
+      error,
+    }),
+  })
 }
 
 function createAlgorithmOptions(

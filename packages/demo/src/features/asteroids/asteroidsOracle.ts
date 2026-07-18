@@ -2,18 +2,20 @@ import type { AlgorithmContext } from '@neat-evolution/core'
 import {
   defaultEvolutionOptions,
   defaultPopulationOptions,
-  type Organism,
 } from '@neat-evolution/evolution'
 import {
   createIndependentWorkerEvaluationConfig,
   createModuleEvaluationTaskConfig,
   createModuleLearnerConfig,
   EvolutionSession,
+  type IndependentExperimentSummary,
+  runIndependentEvolutionExperiment,
 } from '@neat-evolution/evolution-session'
 import type { PPOStepAgentConfig } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
 import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOptions.js'
 import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
+import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
   ASTEROIDS_ACTION_COUNT,
   AsteroidsEnvironment,
@@ -46,34 +48,38 @@ export interface AsteroidsOracleRunOptions {
   stopOnTarget?: boolean
 }
 
-export interface AsteroidsOracleResult {
+export interface AsteroidsOracleCompletedResult
+  extends IndependentExperimentSummary {
   algorithm: DemoAlgorithm
   mode: AsteroidsMode
-  status: 'completed' | 'unsupported' | 'failed'
-  reason?: string
-  error?: string
-  selectionFitness: number
+  status: 'completed'
   inheritedTestFitness: number
   selectionRawReturn: number
   inheritedTestRawReturn: number
-  firstSolvedGeneration: number | null
-  evaluatedGenerations: number
-  elapsedMs: number
   populationSize: number
   initialMutations: number
-  targetFitness: number
   observation: 'ram' | 'screen'
   trainingEpisodes: number
   testEpisodes: number
   maxEpisodeSteps: number
 }
 
+export interface AsteroidsOracleFailedResult {
+  algorithm: DemoAlgorithm
+  mode: AsteroidsMode
+  status: 'failed'
+  error: string
+}
+
+export type AsteroidsOracleResult =
+  | AsteroidsOracleCompletedResult
+  | AsteroidsOracleFailedResult
+
 const ASTEROIDS_TARGET_FITNESS = 0.5
 
 export async function runAsteroidsOracleCase(
   options: AsteroidsOracleRunOptions
-): Promise<AsteroidsOracleResult> {
-  const startedAt = performance.now()
+): Promise<AsteroidsOracleCompletedResult> {
   const populationSize = options.populationSize ?? 32
   const initialMutations = options.initialMutations ?? 100
   const maxGenerations = options.iterations ?? 500
@@ -133,75 +139,47 @@ export async function runAsteroidsOracleCase(
     rng: createRNG(`${seed}:evolution:${options.algorithm}`),
   })
 
-  try {
-    await session.initializePopulation()
-    const initialBest = session.currentPopulation?.best()
-    if (initialBest == null) {
-      throw new Error('Asteroids population has no organism')
-    }
-    let champion: Organism<AlgorithmContext> = initialBest
-    let selectionFitness = initialBest.fitness ?? 0
-    let evaluatedGenerations = 1
-    let firstSolvedGeneration =
-      selectionFitness >= ASTEROIDS_TARGET_FITNESS ? 0 : null
+  const experiment = await runIndependentEvolutionExperiment<
+    AlgorithmContext,
+    number
+  >({
+    session,
+    maxGenerations,
+    targetFitness: ASTEROIDS_TARGET_FITNESS,
+    ...(options.stopOnTarget == null
+      ? {}
+      : { stopOnTarget: options.stopOnTarget }),
+    label: 'Asteroids',
+    evaluateChampion: async ({ champion, session: activeSession }) => {
+      const inheritedEnvironment = new AsteroidsEnvironment({
+        ...environmentOptions,
+        episodes: testEpisodes,
+        seed: `${seed}:test`,
+        scoreAfterLearning: false,
+      })
+      return inheritedEnvironment.evaluateAsync(
+        activeSession.organismToExecutor(champion),
+        { rng: createRNG(`${seed}:test-policy`) }
+      )
+    },
+  })
 
-    for (
-      let generation = 1;
-      generation <= maxGenerations &&
-      (options.stopOnTarget === false || firstSolvedGeneration == null);
-      generation++
-    ) {
-      const best = await session.evolve({ iterations: 1 })
-      if (best == null) {
-        throw new Error('Asteroids evolution returned no organism')
-      }
-      evaluatedGenerations++
-      const fitness = best.fitness ?? 0
-      if (fitness > selectionFitness) {
-        champion = best
-        selectionFitness = fitness
-      }
-      if (
-        fitness >= ASTEROIDS_TARGET_FITNESS &&
-        firstSolvedGeneration == null
-      ) {
-        firstSolvedGeneration = generation
-        champion = best
-        selectionFitness = fitness
-      }
-    }
-
-    const inheritedEnvironment = new AsteroidsEnvironment({
-      ...environmentOptions,
-      episodes: testEpisodes,
-      seed: `${seed}:test`,
-      scoreAfterLearning: false,
-    })
-    const inheritedTestFitness = await inheritedEnvironment.evaluateAsync(
-      session.organismToExecutor(champion),
-      { rng: createRNG(`${seed}:test-policy`) }
-    )
-    return {
-      algorithm: options.algorithm,
-      mode: options.mode,
-      status: 'completed',
-      selectionFitness,
-      inheritedTestFitness,
-      selectionRawReturn: asteroidsFitnessToReturn(selectionFitness),
-      inheritedTestRawReturn: asteroidsFitnessToReturn(inheritedTestFitness),
-      firstSolvedGeneration,
-      evaluatedGenerations,
-      elapsedMs: performance.now() - startedAt,
-      populationSize,
-      initialMutations,
-      targetFitness: ASTEROIDS_TARGET_FITNESS,
-      observation,
-      trainingEpisodes: episodes,
-      testEpisodes,
-      maxEpisodeSteps,
-    }
-  } finally {
-    await session.terminate()
+  return {
+    algorithm: options.algorithm,
+    mode: options.mode,
+    status: 'completed',
+    ...experiment.summary,
+    inheritedTestFitness: experiment.heldOut,
+    selectionRawReturn: asteroidsFitnessToReturn(
+      experiment.summary.selectionFitness
+    ),
+    inheritedTestRawReturn: asteroidsFitnessToReturn(experiment.heldOut),
+    populationSize,
+    initialMutations,
+    observation,
+    trainingEpisodes: episodes,
+    testEpisodes,
+    maxEpisodeSteps,
   }
 }
 
@@ -211,33 +189,22 @@ export async function runAsteroidsOracleMatrix(
     modes: readonly AsteroidsMode[]
   }
 ): Promise<AsteroidsOracleResult[]> {
-  const results: AsteroidsOracleResult[] = []
-  for (const algorithm of options.algorithms) {
-    for (const mode of options.modes) {
-      try {
-        results.push(
-          await runAsteroidsOracleCase({ ...options, algorithm, mode })
-        )
-      } catch (error) {
-        results.push(
-          createEmptyResult(
-            { ...options, algorithm, mode },
-            {
-              status: 'failed',
-              error: error instanceof Error ? error.message : String(error),
-              populationSize: options.populationSize ?? 32,
-              initialMutations: options.initialMutations ?? 100,
-              episodes: options.episodes ?? 4,
-              testEpisodes: options.testEpisodes ?? 20,
-              maxEpisodeSteps: options.maxEpisodeSteps ?? 2_048,
-              observation: options.observation ?? 'ram',
-            }
-          )
-        )
-      }
-    }
-  }
-  return results
+  return runExperimentMatrix<
+    DemoAlgorithm,
+    AsteroidsMode,
+    AsteroidsOracleResult
+  >({
+    algorithms: options.algorithms,
+    modes: options.modes,
+    run: ({ algorithm, mode }) =>
+      runAsteroidsOracleCase({ ...options, algorithm, mode }),
+    failure: ({ algorithm, mode }, error): AsteroidsOracleFailedResult => ({
+      algorithm,
+      mode,
+      status: 'failed',
+      error,
+    }),
+  })
 }
 
 function createPPOLearner(
@@ -274,41 +241,4 @@ function createPPOLearner(
       options.mode === 'ppo-lamarckian' ? 'lamarckian' : 'baldwinian',
     options: { config },
   })
-}
-
-function createEmptyResult(
-  options: Pick<AsteroidsOracleRunOptions, 'algorithm' | 'mode'>,
-  fields: {
-    status: 'unsupported' | 'failed'
-    reason?: string
-    error?: string
-    populationSize: number
-    initialMutations: number
-    episodes: number
-    testEpisodes: number
-    maxEpisodeSteps: number
-    observation: 'ram' | 'screen'
-  }
-): AsteroidsOracleResult {
-  return {
-    algorithm: options.algorithm,
-    mode: options.mode,
-    status: fields.status,
-    ...(fields.reason == null ? {} : { reason: fields.reason }),
-    ...(fields.error == null ? {} : { error: fields.error }),
-    selectionFitness: 0,
-    inheritedTestFitness: 0,
-    selectionRawReturn: 0,
-    inheritedTestRawReturn: 0,
-    firstSolvedGeneration: null,
-    evaluatedGenerations: 0,
-    elapsedMs: 0,
-    populationSize: fields.populationSize,
-    initialMutations: fields.initialMutations,
-    targetFitness: ASTEROIDS_TARGET_FITNESS,
-    observation: fields.observation,
-    trainingEpisodes: fields.episodes,
-    testEpisodes: fields.testEpisodes,
-    maxEpisodeSteps: fields.maxEpisodeSteps,
-  }
 }

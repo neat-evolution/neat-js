@@ -115,10 +115,10 @@ export function summarizeCartPoleAcceptance(
     (result) => result.testFitness - result.testRandomBaselineFitness
   )
   const solvedGenerations = completed.flatMap((result) =>
-    result.firstSolvedGeneration == null ? [] : [result.firstSolvedGeneration]
+    result.firstTargetGeneration == null ? [] : [result.firstTargetGeneration]
   )
   const solveTimes = completed.flatMap((result) =>
-    result.timeToSolveMs == null ? [] : [result.timeToSolveMs]
+    result.timeToTargetMs == null ? [] : [result.timeToTargetMs]
   )
   const meanTestFitness = mean(testFitnesses)
   const minimumTestFitness = minimum(testFitnesses)

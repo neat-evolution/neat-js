@@ -360,12 +360,12 @@ function createCompletedOracleResult(
     testEpisodes: 1_000,
     fitnessProfile: 'stability',
     startProfile: 'wide',
-    objectiveTarget: 0.925,
+    targetFitness: 0.925,
     maxEpisodeSteps: 500,
     maxGenerations: 100,
     evaluatedGenerations: 1,
     evolvedGenerations: 0,
-    firstSolvedGeneration: 0,
+    firstTargetGeneration: 0,
     stopReason: 'target-reached',
     generations: [
       {
@@ -378,6 +378,7 @@ function createCompletedOracleResult(
       },
     ],
     selectionFitness: 0.95,
+    inheritedTestFitness: testFitness,
     testFitness,
     testSurvivalReturn: 1,
     testV1Return: 1,
@@ -389,7 +390,7 @@ function createCompletedOracleResult(
     testV1TeacherBaselineReturn: 1,
     testPolicySolved,
     meetsModeObjective: true,
-    timeToSolveMs: 1,
+    timeToTargetMs: 1,
     elapsedMs: 1,
   }
 }

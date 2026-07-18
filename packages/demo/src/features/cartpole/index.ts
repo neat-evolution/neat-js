@@ -41,9 +41,9 @@ function printResult(result: CartPoleOracleResult): void {
   }
 
   const solved =
-    result.firstSolvedGeneration == null
+    result.firstTargetGeneration == null
       ? 'not solved'
-      : `solved generation ${result.firstSolvedGeneration}`
+      : `solved generation ${result.firstTargetGeneration}`
   console.log(
     `\n${label} — ${solved}, ${(result.elapsedMs / 1000).toFixed(2)}s wall clock`
   )

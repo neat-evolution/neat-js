@@ -57,9 +57,9 @@ for (const result of results) {
     continue
   }
   const solved =
-    result.firstSolvedGeneration == null
+    result.firstTargetGeneration == null
       ? 'not-solved'
-      : `solved-gen=${result.firstSolvedGeneration}`
+      : `solved-gen=${result.firstTargetGeneration}`
   console.log(
     `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} ${solved} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )

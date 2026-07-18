@@ -70,16 +70,14 @@ const results = await runAsteroidsOracleMatrix({
 
 for (const result of results) {
   const label = `${result.algorithm}/${result.mode}`.padEnd(38)
-  if (result.status !== 'completed') {
-    console.log(
-      `  ${label} ${result.status.toUpperCase()} ${result.reason ?? result.error ?? ''}`
-    )
+  if (result.status === 'failed') {
+    console.log(`  ${label} FAILED ${result.error}`)
     continue
   }
   const solved =
-    result.firstSolvedGeneration == null
+    result.firstTargetGeneration == null
       ? 'not-solved'
-      : `target-gen=${result.firstSolvedGeneration}`
+      : `target-gen=${result.firstTargetGeneration}`
   console.log(
     `  ${label} selection=${result.selectionFitness.toFixed(4)} raw=${result.selectionRawReturn.toFixed(1)} inherited-test=${result.inheritedTestFitness.toFixed(4)} raw=${result.inheritedTestRawReturn.toFixed(1)} ${solved} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
@@ -92,7 +90,7 @@ if (
       result.status === 'failed' ||
       (args.full &&
         result.status === 'completed' &&
-        result.firstSolvedGeneration == null)
+        result.firstTargetGeneration == null)
   )
 ) {
   process.exitCode = 1
