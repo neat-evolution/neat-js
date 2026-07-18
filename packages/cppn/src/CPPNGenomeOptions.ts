@@ -1,4 +1,8 @@
-import { defaultGenomeOptions, type GenomeOptions } from '@neat-evolution/core'
+import {
+  defaultGenomeOptions,
+  type GenomeOptions,
+  type OutputActivationSpec,
+} from '@neat-evolution/core'
 
 import {
   type CPPNNodeOptions,
@@ -6,6 +10,11 @@ import {
 } from './CPPNNodeOptions.js'
 
 export interface CPPNGenomeOptions extends GenomeOptions, CPPNNodeOptions {
+  /**
+   * Optional explicit output schema for standalone policy/classifier CPPNs.
+   * Omit it for the normal independent scalar generator-channel semantics.
+   */
+  standaloneOutputActivation?: OutputActivationSpec
   mutateHiddenBiasProbability?: number
   mutateHiddenBiasSize?: number
   mutateHiddenActivationProbability: number

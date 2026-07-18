@@ -123,6 +123,44 @@ describe('createPhenotype', () => {
     ])
   })
 
+  test('applies an explicit grouped output schema for standalone policies', () => {
+    const input = toNodeKey(NodeType.Input, 0)
+    const outputs = [0, 1, 2].map((id) => toNodeKey(NodeType.Output, id))
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      {
+        ...defaultCPPNGenomeOptions,
+        standaloneOutputActivation: [
+          [2, Activation.Softmax],
+          [1, Activation.Linear],
+        ],
+      },
+      { inputs: 1, outputs: 3 },
+      {
+        hiddenNodes: [],
+        outputs: [
+          [0, 1, Activation.Sigmoid],
+          [1, 2, Activation.Sigmoid],
+          [2, 3, Activation.Sigmoid],
+        ],
+        links: outputs.map(
+          (output) => [input, output, 0, toLinkKey(input, output)] as const
+        ),
+      }
+    )
+
+    const phenotype = createPhenotype(genome)
+    expect(phenotype.outputActivationGroups).toEqual([
+      [2, Activation.Softmax],
+      [1, Activation.Linear],
+    ])
+    const output = createExecutor(phenotype).forward([0])
+    expect(output[0]).toBeCloseTo(0.2689414214, 9)
+    expect(output[1]).toBeCloseTo(0.7310585786, 9)
+    expect(output[2]).toBe(3)
+  })
+
   test('round-trips accumulated CPPN bias training through writeback', () => {
     const input = toNodeKey(NodeType.Input, 0)
     const output = toNodeKey(NodeType.Output, 0)

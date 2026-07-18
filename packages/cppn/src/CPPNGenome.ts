@@ -6,6 +6,7 @@ import {
   type NodeKey,
   NodeType,
   nodeKeyToType,
+  resolveOutputActivation,
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
@@ -153,10 +154,15 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
     } else {
       // Fresh genome — use deterministic default activation for output nodes.
       // All organisms start identical; initial mutations will diversify activations.
-      const defaultOutputActivation =
-        this.genomeOptions.outputActivations[0] ?? Activation.Linear
       const outputsCount = this.initConfig.outputs
       for (let i = 0; i < outputsCount; i++) {
+        const defaultOutputActivation =
+          this.genomeOptions.standaloneOutputActivation == null
+            ? (this.genomeOptions.outputActivations[0] ?? Activation.Linear)
+            : resolveOutputActivation(
+                this.genomeOptions.standaloneOutputActivation,
+                i
+              )
         const node = this.createNode(
           { type: NodeType.Output, id: i, activation: defaultOutputActivation },
           this.config.node(),
@@ -176,7 +182,10 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
       )
     }
 
-    if (rng.gen() < this.genomeOptions.mutateOutputActivationProbability) {
+    if (
+      this.genomeOptions.standaloneOutputActivation == null &&
+      rng.gen() < this.genomeOptions.mutateOutputActivationProbability
+    ) {
       this.mutateNodeActivation(
         this.outputs as Map<NodeKey, CPPNNode>,
         this.genomeOptions.outputActivations,

@@ -6,9 +6,12 @@ import {
   NodeType,
   nodeKeyToType,
   type ParameterId,
+  type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
+  resolveOutputActivation,
+  resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
 import type { CPPNContext } from './CPPNContext.js'
@@ -19,7 +22,7 @@ import type { CPPNNode } from './CPPNNode.js'
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<CPPNGenomeOptions>,
   CPPNContext<CPPNGenomeOptions>
-> = (genome) => {
+> = (genome): Phenotype => {
   const order = genome.connections.sortTopologically()
 
   const inputLength = genome.inputs.size
@@ -63,6 +66,23 @@ export const createPhenotype: PhenotypeFactory<
     }
   }
 
+  const outputIndexByNode = new Map<NodeKey, number>()
+  if (genome.genomeOptions.padMissingOutputs) {
+    for (let i = 0; i < outputLength; i++) {
+      outputIndexByNode.set(toNodeKey(NodeType.Output, i), i)
+    }
+  } else {
+    const outputNodes = Array.from(genome.outputs.values())
+    outputNodes.sort((a, b) => a.id - b.id)
+    for (let i = 0; i < outputNodes.length; i++) {
+      const node = outputNodes[i]
+      if (node != null) {
+        outputIndexByNode.set(toNodeKey(NodeType.Output, node.id), i)
+      }
+    }
+  }
+
+  const outputActivationSpec = genome.genomeOptions.standaloneOutputActivation
   const actions: PhenotypeAction[] = new Array(order.length)
   const parameterIds: Array<ParameterId | undefined> = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
@@ -86,11 +106,14 @@ export const createPhenotype: PhenotypeFactory<
         parameterIds[i] = { kind: 'node-bias', nodeKey: node }
       }
       const phenotypeNode = genome.getNodeByKey(node) as CPPNNode
+      const outputIndex = outputIndexByNode.get(node)
       actions[i] = [
         PhenotypeActionType.Activation,
         nodeMapping.get(node) as number,
         phenotypeNode.bias,
-        phenotypeNode.activation,
+        outputIndex == null || outputActivationSpec == null
+          ? phenotypeNode.activation
+          : resolveOutputActivation(outputActivationSpec, outputIndex),
       ]
     }
   }
@@ -105,5 +128,13 @@ export const createPhenotype: PhenotypeFactory<
       genome.revision,
       parameterIds
     ),
+    ...(outputActivationSpec == null || typeof outputActivationSpec === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            outputActivationSpec,
+            outputs.length
+          ),
+        }),
   }
 }
