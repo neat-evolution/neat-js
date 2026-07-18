@@ -1,6 +1,8 @@
+import { Activation } from '@neat-evolution/core'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import { Methods } from '../src/demo.js'
+import { runIrisOracleCase } from '../src/features/iris/irisOracle.js'
 import {
   createIrisAlgorithmOptions,
   createIrisBackpropLearner,
@@ -27,6 +29,53 @@ describe.sequential('Iris backprop integration demo', () => {
     delete learnedGenomeOptions?.enableBackprop
 
     expect(learned).toEqual(vanilla)
+  })
+
+  test('standalone CPPN preserves evolutionary results with zero-rate SGD', async () => {
+    const shared = {
+      algorithm: 'CPPN' as const,
+      seed: 'iris:cppn:zero-learning-parity',
+      iterations: 1,
+      populationSize: 4,
+      initialMutations: 20,
+      threadCount: 1,
+      taskCount: 4,
+      stopOnTarget: false,
+    }
+    const vanilla = await runIrisOracleCase({
+      ...shared,
+      mode: 'vanilla',
+    })
+    const learned = await runIrisOracleCase({
+      ...shared,
+      mode: 'backprop-lamarckian',
+      epochs: 2,
+      learningRate: 0,
+    })
+
+    expect(learned.selectionFitness).toBe(vanilla.selectionFitness)
+    expect(learned.inheritedTestFitness).toBe(vanilla.inheritedTestFitness)
+    expect(learned.inheritedTestAccuracy).toBe(vanilla.inheritedTestAccuracy)
+    expect(learned.firstTargetGeneration).toBe(vanilla.firstTargetGeneration)
+    expect(learned.evaluatedGenerations).toBe(vanilla.evaluatedGenerations)
+    expect(learned.evolvedGenerations).toBe(vanilla.evolvedGenerations)
+    expect(learned.stopReason).toBe(vanilla.stopReason)
+    expect(learned.learningWork.learnerUpdates).toBe(2)
+  }, 30_000)
+
+  test('standalone CPPN uses the bounded differentiable Iris profile', () => {
+    const profile = createIrisAlgorithmOptions(Methods.CPPN, {
+      enableBackprop: true,
+    })
+    const genomeOptions = profile.genomeOptions as
+      | Record<string, unknown>
+      | undefined
+
+    expect(genomeOptions?.hiddenActivations).toEqual([Activation.Tanh])
+    expect(genomeOptions?.outputActivations).toEqual([Activation.Linear])
+    expect(genomeOptions?.standaloneOutputActivation).toEqual([
+      [3, Activation.Softmax],
+    ])
   })
 
   test.each(
