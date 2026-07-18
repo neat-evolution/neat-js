@@ -32,8 +32,10 @@ class FixtureTarget implements OwnedGradientTarget {
   public parameters: OwnedParameterValue[] = gradients(0, 0)
   public readonly applied: OwnedGradient[][] = []
   public failNextApply = false
+  public parameterReads = 0
 
   getOwnedParameters(): OwnedParameterValue[] {
+    this.parameterReads++
     return this.parameters.map((parameter) => ({ ...parameter }))
   }
 
@@ -161,6 +163,26 @@ describe('owned-parameter optimizer', () => {
       clipScale: expect.closeTo(scale, 15),
       learningRate: 0.1,
     })
+  })
+
+  test('clips finite saturated gradients without overflowing weighted reduction', () => {
+    const optimizer = createOptimizer({
+      kind: 'sgd',
+      learningRate: 0.1,
+      reduction: 'mean',
+      clipGlobalNorm: 10,
+    })
+    const target = new FixtureTarget()
+    target.gradients = gradients(Number.MAX_VALUE, Number.MAX_VALUE)
+
+    const metrics = optimizer.update(target, { weight: 120 })
+
+    expect(metrics?.gradientNorm).toBe(Number.MAX_VALUE)
+    expect(metrics?.clippedGradientNorm).toBe(10)
+    expect(metrics?.clipScale).toBeGreaterThan(0)
+    expect(
+      target.applied[0]?.every(({ value }) => Number.isFinite(value))
+    ).toBe(true)
   })
 
   test('applies exact frozen-owner and learning-rate policies before mutation', () => {
@@ -327,7 +349,7 @@ describe('owned-parameter optimizer', () => {
     expect(target.gradients).toEqual(gradients(1, 2))
   })
 
-  test('rejects changed parameter sets and non-finite gradients', () => {
+  test('caches the topology-epoch manifest and rejects non-finite gradients', () => {
     const optimizer = createOptimizer({
       kind: 'sgd',
       learningRate: { kind: 'constant', value: 0.1 },
@@ -336,13 +358,13 @@ describe('owned-parameter optimizer', () => {
     target.gradients = gradients(1, 2)
     optimizer.update(target)
 
-    const beforeManifestFailure = optimizer.toJSON()
     target.parameters = [gradients(3, 4)[0] as OwnedParameterValue]
     target.gradients = [gradients(3, 4)[0] as OwnedGradient]
-    expect(() => optimizer.update(target)).toThrow(
-      /parameter manifest.*removed: root-cppn\/node-bias:1/i
-    )
-    expect(optimizer.toJSON()).toEqual(beforeManifestFailure)
+    const sparseUpdate = optimizer.update(target)
+    expect(sparseUpdate?.parameterCount).toBe(2)
+    expect(sparseUpdate?.updatedParameterCount).toBe(1)
+    expect(target.parameterReads).toBe(1)
+
     target.parameters = gradients(0, 0)
     target.gradients = gradients(Number.NaN, 1)
     expect(() => optimizer.update(target)).toThrow(/finite/i)

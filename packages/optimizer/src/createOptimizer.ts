@@ -25,6 +25,7 @@ import {
 const DEFAULT_BETA1 = 0.9
 const DEFAULT_BETA2 = 0.999
 const DEFAULT_EPSILON = 1e-7
+const MAX_FINITE = Number.MAX_VALUE
 
 export function createOptimizer(config: OptimizerConfig): OwnedOptimizer {
   return createOptimizerFromState(createInitialState(normalizeConfig(config)))
@@ -44,6 +45,7 @@ function createOptimizerFromState(
       policy,
     ])
   )
+  let parameterIndexByKey = createParameterIndex(state.slots)
 
   const update = (
     target: OwnedGradientTarget,
@@ -51,16 +53,19 @@ function createOptimizerFromState(
   ): OptimizerUpdateMetrics | null => {
     const weight = options.weight ?? 1
     assertPositiveFinite(weight, 'Optimizer contribution weight')
-    const manifest = resolveParameterManifest(
-      state,
-      normalizeOwnedParameterValues(target.getOwnedParameters())
-    )
+    const manifest = state.parameterSetInitialized
+      ? state.slots
+      : createParameterManifest(
+          normalizeOwnedParameterValues(target.getOwnedParameters())
+        )
+    const manifestIndex = state.parameterSetInitialized
+      ? parameterIndexByKey
+      : createParameterIndex(manifest)
     const gradients = alignSparseGradients(
       manifest,
-      normalizeOwnedGradients(target.getOwnedGradients())
+      normalizeOwnedGradients(target.getOwnedGradients()),
+      manifestIndex
     )
-    validateGradientMerge(state, gradients, weight)
-
     const shouldApply =
       options.flush === true ||
       state.accumulationCount + 1 >= state.config.accumulationSteps
@@ -68,6 +73,7 @@ function createOptimizerFromState(
       target.zeroGradients()
       initializeSlots(state, manifest)
       state.parameterSetInitialized = true
+      parameterIndexByKey = manifestIndex
       mergeGradients(state, gradients, weight)
       state.accumulationCount += 1
       state.contributionWeight += weight
@@ -80,6 +86,7 @@ function createOptimizerFromState(
     }
     target.zeroGradients()
     commitUpdate(state, manifest, plan)
+    parameterIndexByKey = manifestIndex
     return plan.metrics
   }
 
@@ -101,11 +108,10 @@ function createOptimizerFromState(
   }
 }
 
-function resolveParameterManifest(
-  state: OptimizerState,
+function createParameterManifest(
   parameters: readonly OwnedParameterValue[]
 ): OptimizerSlotState[] {
-  const proposed = parameters.map((parameter) => ({
+  return parameters.map((parameter) => ({
     ownerId: structuredClone(parameter.ownerId),
     parameterId: structuredClone(parameter.parameterId),
     updateStep: 0,
@@ -113,35 +119,14 @@ function resolveParameterManifest(
     firstMoment: 0,
     secondMoment: 0,
   }))
-  if (!state.parameterSetInitialized) return proposed
-  const existingKeys = state.slots.map((slot) =>
-    ownedParameterKey(slot.ownerId, slot.parameterId)
-  )
-  const proposedKeys = proposed.map((slot) =>
-    ownedParameterKey(slot.ownerId, slot.parameterId)
-  )
-  const existing = new Set(existingKeys)
-  const next = new Set(proposedKeys)
-  const added = proposedKeys.filter((key) => !existing.has(key))
-  const removed = existingKeys.filter((key) => !next.has(key))
-  if (added.length > 0 || removed.length > 0) {
-    throw new Error(
-      `Optimizer parameter manifest changed during its lifetime (added: ${formatKeys(added)}; removed: ${formatKeys(removed)})`
-    )
-  }
-  return state.slots
 }
 
 function alignSparseGradients(
   manifest: readonly OptimizerSlotState[],
-  sparseGradients: readonly OwnedGradient[]
+  sparseGradients: readonly OwnedGradient[],
+  indexByKey: ReadonlyMap<string, number>
 ): OwnedGradient[] {
-  const indexByKey = new Map<string, number>()
-  const result = manifest.map((parameter, index) => {
-    indexByKey.set(
-      ownedParameterKey(parameter.ownerId, parameter.parameterId),
-      index
-    )
+  const result = manifest.map((parameter) => {
     return {
       ownerId: parameter.ownerId,
       parameterId: parameter.parameterId,
@@ -165,8 +150,19 @@ function alignSparseGradients(
   return result
 }
 
-function formatKeys(keys: readonly string[]): string {
-  return keys.length === 0 ? 'none' : keys.join(', ')
+function createParameterIndex(
+  manifest: readonly OptimizerSlotState[]
+): Map<string, number> {
+  const result = new Map<string, number>()
+  for (let index = 0; index < manifest.length; index++) {
+    const parameter = manifest[index]
+    if (parameter == null) continue
+    result.set(
+      ownedParameterKey(parameter.ownerId, parameter.parameterId),
+      index
+    )
+  }
+  return result
 }
 
 interface UpdatePlan {
@@ -212,16 +208,21 @@ function createUpdate(
       normSum += (absolute / normScale) ** 2
     }
   }
-  const gradientNorm = normScale === 0 ? 0 : normScale * Math.sqrt(normSum)
-  if (!Number.isFinite(gradientNorm)) {
-    throw new Error('Optimizer gradient norm must be finite')
-  }
+  const normFactor = Math.sqrt(normSum)
+  const rawGradientNorm = normScale === 0 ? 0 : normScale * normFactor
+  const gradientNorm = Number.isFinite(rawGradientNorm)
+    ? rawGradientNorm
+    : MAX_FINITE
   const clipScale =
     state.config.clipGlobalNorm != null &&
-    gradientNorm > state.config.clipGlobalNorm
-      ? state.config.clipGlobalNorm / gradientNorm
+    (rawGradientNorm > state.config.clipGlobalNorm ||
+      !Number.isFinite(rawGradientNorm))
+      ? state.config.clipGlobalNorm / normScale / normFactor
       : 1
-  const clippedGradientNorm = gradientNorm * clipScale
+  const clippedGradientNorm =
+    clipScale < 1 && state.config.clipGlobalNorm != null
+      ? state.config.clipGlobalNorm
+      : gradientNorm
   const learningRate = learningRateAt(
     state.config.learningRate,
     state.updateStep
@@ -332,12 +333,15 @@ function reduceSlotGradient(
   contributionWeight: number,
   index: number
 ): number {
-  const accumulated =
-    (state.slots[index]?.accumulatedGradient ?? 0) +
-    (gradients?.[index]?.value ?? 0) * weight
-  return state.config.reduction === 'mean'
-    ? accumulated / contributionWeight
-    : accumulated
+  const accumulated = state.slots[index]?.accumulatedGradient ?? 0
+  const gradient = gradients?.[index]?.value ?? 0
+  if (state.config.reduction === 'mean') {
+    return saturatingSum(
+      accumulated / contributionWeight,
+      gradient * (weight / contributionWeight)
+    )
+  }
+  return saturatingSum(accumulated, saturatingProduct(gradient, weight))
 }
 
 function commitUpdate(
@@ -366,26 +370,6 @@ function commitUpdate(
   state.contributionWeight = 0
 }
 
-function validateGradientMerge(
-  state: OptimizerState,
-  gradients: readonly OwnedGradient[],
-  weight: number
-): void {
-  for (let index = 0; index < gradients.length; index++) {
-    const gradient = gradients[index]
-    if (gradient == null) continue
-    const contribution = gradient.value * weight
-    const accumulated =
-      (state.slots[index]?.accumulatedGradient ?? 0) + contribution
-    if (!Number.isFinite(accumulated)) {
-      const key = ownedParameterKey(gradient.ownerId, gradient.parameterId)
-      throw new Error(
-        `Accumulated optimizer gradient for ${key} must be finite`
-      )
-    }
-  }
-}
-
 function mergeGradients(
   state: OptimizerState,
   gradients: readonly OwnedGradient[],
@@ -397,8 +381,24 @@ function mergeGradients(
     if (gradient == null || slot == null) {
       throw new Error('Optimizer parameter set is incomplete')
     }
-    slot.accumulatedGradient += gradient.value * weight
+    slot.accumulatedGradient = saturatingSum(
+      slot.accumulatedGradient,
+      saturatingProduct(gradient.value, weight)
+    )
   }
+}
+
+function saturatingProduct(left: number, right: number): number {
+  const result = left * right
+  if (Number.isFinite(result)) return result
+  if (left === 0 || right === 0) return 0
+  return Math.sign(left) === Math.sign(right) ? MAX_FINITE : -MAX_FINITE
+}
+
+function saturatingSum(left: number, right: number): number {
+  const result = left + right
+  if (Number.isFinite(result)) return result
+  return result > 0 ? MAX_FINITE : -MAX_FINITE
 }
 
 function initializeSlots(
