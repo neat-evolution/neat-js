@@ -1,5 +1,8 @@
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
-import { createIrisHyperNEATSubstrateProfile } from '../iris-backprop/irisBackpropDemo.js'
+import {
+  createIrisESHyperNEATSearchProfile,
+  createIrisHyperNEATSubstrateProfile,
+} from '../iris-backprop/irisBackpropDemo.js'
 import {
   type IrisOracleResult,
   type IrisOracleRunOptions,
@@ -44,6 +47,12 @@ if (args.algorithms.includes('HyperNEAT')) {
   const profile = createIrisHyperNEATSubstrateProfile()
   console.log(
     `  HyperNEAT substrate=line(${profile.inputCount}) -> line(${profile.hiddenCount}) -> line(${profile.outputCount}); weight-queries=${profile.linkQueryCount} bias-queries=${profile.nodeQueryCount} coordinate-hash=${profile.hash}`
+  )
+}
+if (args.algorithms.includes('ES-HyperNEAT')) {
+  const profile = createIrisESHyperNEATSearchProfile()
+  console.log(
+    `  ES-HyperNEAT search=${profile.inputLayout}(${profile.inputCount}) -> ${profile.outputLayout}(${profile.outputCount}); resolution=${profile.initialResolution}..${profile.maxResolution} iterations=${profile.iterationLevel} discoveries<=${profile.maxDiscoveries} outgoing<=${profile.maxOutgoing} thresholds=${profile.varianceThreshold}/${profile.divisionThreshold}/${profile.bandThreshold} search-hash=${profile.hash}`
   )
 }
 if (args.modes.some((mode) => mode.endsWith('baldwinian'))) {
@@ -117,7 +126,7 @@ function printResult(result: IrisOracleResult): void {
   const learningDiagnostics =
     work.learnerUpdates === 0
       ? ''
-      : ` versions=${work.generatorVersion}/${work.materializedVersion} refresh-cache=${work.numericRefreshCacheHits} expression-flips=${work.expressionFlips}${lossGap == null ? '' : ` redevelopment-loss-gap=${lossGap.toExponential(2)}`}`
+      : ` versions=${work.generatorVersion}/${work.materializedVersion} refresh-cache=${work.numericRefreshCacheHits} fixed-links=${work.fixedLinks} queries=${work.fixedLinkQueries}+${work.fixedNodeQueries} topology-delta=nodes(+${work.addedNodes}/-${work.removedNodes}),links(+${work.addedLinks}/-${work.removedLinks}) expression-flips=${work.expressionFlips}${lossGap == null ? '' : ` redevelopment-loss-gap=${lossGap.toExponential(2)}`}`
   console.log(
     `  ${label} selection=${result.selectionFitness.toFixed(4)} inherited-test=${result.inheritedTestFitness.toFixed(4)} accuracy=${(100 * result.inheritedTestAccuracy).toFixed(1)}% ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved redevelopment=${work.fullRedevelopments}${learningDiagnostics} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )

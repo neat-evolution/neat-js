@@ -2,7 +2,11 @@ import type { AlgorithmContext } from '@neat-evolution/core'
 import { Activation } from '@neat-evolution/core'
 import { defaultBackpropCPPNGenomeOptions } from '@neat-evolution/cppn'
 import { defaultBackpropDESHyperNEATGenomeOptions } from '@neat-evolution/des-hyperneat'
-import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
+import {
+  createESHyperNEATSearchProfile,
+  defaultBackpropESHyperNEATGenomeOptions,
+  type ESHyperNEATGenomeOptions,
+} from '@neat-evolution/es-hyperneat'
 import type { Organism } from '@neat-evolution/evolution'
 import {
   createModuleLearnerConfig,
@@ -62,7 +66,7 @@ export function createIrisAlgorithmOptions(
     case Methods.ES_HyperNEAT:
       return {
         genomeOptions: {
-          ...defaultESHyperNEATGenomeOptions,
+          ...defaultBackpropESHyperNEATGenomeOptions,
           enableBackprop: options.enableBackprop,
           hiddenActivation: Activation.Tanh,
           outputActivation,
@@ -94,6 +98,17 @@ export function createIrisHyperNEATSubstrateProfile() {
     4,
     3,
     algorithm.genomeOptions as HyperNEATGenomeOptions
+  )
+}
+
+export function createIrisESHyperNEATSearchProfile() {
+  const algorithm = createIrisAlgorithmOptions(Methods.ES_HyperNEAT, {
+    enableBackprop: true,
+  })
+  return createESHyperNEATSearchProfile(
+    4,
+    3,
+    algorithm.genomeOptions as ESHyperNEATGenomeOptions
   )
 }
 

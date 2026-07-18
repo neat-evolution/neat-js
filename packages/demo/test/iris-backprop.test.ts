@@ -7,6 +7,7 @@ import { runIrisOracleCase } from '../src/features/iris/irisOracle.js'
 import {
   createIrisAlgorithmOptions,
   createIrisBackpropLearner,
+  createIrisESHyperNEATSearchProfile,
   createIrisHyperNEATSubstrateProfile,
   irisBackpropDemo,
 } from '../src/features/iris-backprop/irisBackpropDemo.js'
@@ -97,6 +98,38 @@ describe.sequential('Iris backprop integration demo', () => {
     expect(learned.learningWork.learnerUpdates).toBe(2)
   }, 30_000)
 
+  test('ES-HyperNEAT preserves evolutionary results with zero-rate SGD', async () => {
+    const shared = {
+      algorithm: 'ES-HyperNEAT' as const,
+      seed: 'iris:es-hyperneat:zero-learning-parity',
+      iterations: 1,
+      populationSize: 4,
+      initialMutations: 20,
+      threadCount: 1,
+      taskCount: 4,
+      stopOnTarget: false,
+    }
+    const vanilla = await runIrisOracleCase({
+      ...shared,
+      mode: 'vanilla',
+    })
+    const learned = await runIrisOracleCase({
+      ...shared,
+      mode: 'backprop-lamarckian',
+      epochs: 2,
+      learningRate: 0,
+    })
+
+    expect(learned.selectionFitness).toBe(vanilla.selectionFitness)
+    expect(learned.inheritedTestFitness).toBe(vanilla.inheritedTestFitness)
+    expect(learned.inheritedTestAccuracy).toBe(vanilla.inheritedTestAccuracy)
+    expect(learned.firstTargetGeneration).toBe(vanilla.firstTargetGeneration)
+    expect(learned.evaluatedGenerations).toBe(vanilla.evaluatedGenerations)
+    expect(learned.evolvedGenerations).toBe(vanilla.evolvedGenerations)
+    expect(learned.stopReason).toBe(vanilla.stopReason)
+    expect(learned.learningWork.learnerUpdates).toBe(2)
+  }, 30_000)
+
   test('standalone CPPN uses the complete backprop-safe Iris palette', () => {
     const profile = createIrisAlgorithmOptions(Methods.CPPN, {
       enableBackprop: true,
@@ -116,6 +149,22 @@ describe.sequential('Iris backprop integration demo', () => {
     ])
   })
 
+  test('ES-HyperNEAT uses the complete backprop-safe generator palette', () => {
+    const profile = createIrisAlgorithmOptions(Methods.ES_HyperNEAT, {
+      enableBackprop: true,
+    })
+    const genomeOptions = profile.genomeOptions as
+      | Record<string, unknown>
+      | undefined
+
+    expect(genomeOptions?.hiddenActivations).toEqual(
+      defaultBackpropHiddenActivations
+    )
+    expect(genomeOptions?.outputActivations).toEqual(
+      defaultBackpropHiddenActivations
+    )
+  })
+
   test('pins the fixed HyperNEAT Iris coordinate profile', () => {
     expect(createIrisHyperNEATSubstrateProfile()).toEqual({
       inputCount: 4,
@@ -124,6 +173,24 @@ describe.sequential('Iris backprop integration demo', () => {
       nodeQueryCount: 7,
       linkQueryCount: 28,
       hash: '03280be4',
+    })
+  })
+
+  test('pins the ES-HyperNEAT Iris search profile', () => {
+    expect(createIrisESHyperNEATSearchProfile()).toEqual({
+      inputCount: 4,
+      outputCount: 3,
+      inputLayout: 'line',
+      outputLayout: 'line',
+      initialResolution: 4,
+      maxResolution: 5,
+      iterationLevel: 3,
+      maxDiscoveries: 256,
+      maxOutgoing: 32,
+      varianceThreshold: 0.2,
+      divisionThreshold: 0.2,
+      bandThreshold: 0.3,
+      hash: '597279ea',
     })
   })
 

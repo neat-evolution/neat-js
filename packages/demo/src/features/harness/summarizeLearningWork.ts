@@ -13,6 +13,13 @@ export interface LearningWorkSummary {
   materializedVersion: number
   numericRefreshCacheHits: number
   expressionFlips: number
+  addedNodes: number
+  removedNodes: number
+  addedLinks: number
+  removedLinks: number
+  fixedLinks: number
+  fixedLinkQueries: number
+  fixedNodeQueries: number
   onlineAdaptationScore?: number
   redevelopedFinalScore?: number
   fixedTopologyHash?: string
@@ -45,6 +52,13 @@ export function summarizeLearningWork(
     materializedVersion: 0,
     numericRefreshCacheHits: 0,
     expressionFlips: 0,
+    addedNodes: 0,
+    removedNodes: 0,
+    addedLinks: 0,
+    removedLinks: 0,
+    fixedLinks: 0,
+    fixedLinkQueries: 0,
+    fixedNodeQueries: 0,
   }
   if (!isEvaluationTelemetryReader(evaluator)) return summary
 
@@ -97,6 +111,13 @@ export function summarizeLearningWork(
         'numericRefreshCacheHitCount'
       )
       summary.expressionFlips += finiteField(development, 'expressionFlipCount')
+      summary.addedNodes += finiteField(development, 'addedNodeCount')
+      summary.removedNodes += finiteField(development, 'removedNodeCount')
+      summary.addedLinks += finiteField(development, 'addedLinkCount')
+      summary.removedLinks += finiteField(development, 'removedLinkCount')
+      summary.fixedLinks = finiteField(development, 'fixedLinkCount')
+      summary.fixedLinkQueries = finiteField(development, 'fixedLinkQueryCount')
+      summary.fixedNodeQueries = finiteField(development, 'fixedNodeQueryCount')
       copyStringField(summary, development, 'fixedTopologyHash')
       copyStringField(summary, development, 'redevelopedTopologyHash')
       copyStringField(summary, development, 'fixedQueryMapHash')
