@@ -34,6 +34,7 @@ function createRecordingExecutor(
       return this
     },
     getParameterActions: () => [],
+    getOwnedParameters: () => [],
     getOwnedGradients: () => [],
     applyOwnedGradients: () => {},
   }

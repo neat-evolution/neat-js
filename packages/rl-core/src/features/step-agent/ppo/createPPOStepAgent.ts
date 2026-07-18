@@ -1,4 +1,7 @@
-import type { TrainableExecutor } from '@neat-evolution/executor'
+import type {
+  StaticExecutor,
+  TrainableExecutor,
+} from '@neat-evolution/executor'
 import { createOptimizer } from '@neat-evolution/optimizer'
 import { sampleGroupedCategoricalAction } from '../../action-space/groupedCategorical.js'
 import type {
@@ -11,9 +14,13 @@ import {
   type RunningMeanVarianceState,
   restoreRunningMeanVariance,
 } from '../../normalization/RunningMeanVariance.js'
-import { validateDiscretePolicyOutput } from '../../policy/DiscretePolicy.js'
+import {
+  resolveDiscretePolicy,
+  validateDiscretePolicyOutput,
+} from '../../policy/DiscretePolicy.js'
 import { computeActionLogProbability } from '../../policy-gradient/actionLogProbabilities.js'
 import { TrajectoryBatchCollector } from '../../trajectory/TrajectoryBatchCollector.js'
+import type { StepAgent } from '../core/StepAgent.js'
 import type {
   StepEpisodeInfo,
   StepEpisodeResult,
@@ -23,7 +30,9 @@ import { createPPOConfigSignature, normalizePPOConfig } from './config.js'
 import { createPPOTrainer } from './PPOTrainer.js'
 import { validatePPOInitialState, validatePPORestoredState } from './state.js'
 import {
+  PPO_FROZEN_POLICY_STATE_VERSION,
   PPO_LEARNER_STATE_VERSION,
+  type PPOFrozenPolicyState,
   type PPOLearnerState,
   type PPOStepAgent,
   type PPOStepAgentCallbacks,
@@ -335,8 +344,84 @@ export function createPPOStepAgent(
           : { pendingObservation: structuredClone(pendingObservation) }),
       }
     },
+
+    createFrozenAgent(executor): StepAgent {
+      return createFrozenPPOStepAgent(executor, createFrozenPolicyState())
+    },
+
+    toFrozenPolicyState(): PPOFrozenPolicyState {
+      return createFrozenPolicyState()
+    },
   }
+
+  function createFrozenPolicyState(): PPOFrozenPolicyState {
+    if (!finalized) {
+      throw new Error('PPO must be finalized before freezing its policy')
+    }
+    return {
+      version: PPO_FROZEN_POLICY_STATE_VERSION,
+      policy: structuredClone(normalized.policy),
+      ...(normalized.observationNormalization == null
+        ? {}
+        : {
+            observationNormalization: structuredClone(
+              normalized.observationNormalization
+            ),
+          }),
+      ...(observationMoments == null
+        ? {}
+        : { observationMoments: observationMoments.toJSON() }),
+    }
+  }
+
   return agent
+}
+
+export function createFrozenPPOStepAgent(
+  executor: StaticExecutor,
+  state: PPOFrozenPolicyState
+): StepAgent {
+  if (state.version !== PPO_FROZEN_POLICY_STATE_VERSION) {
+    throw new Error(`Unsupported frozen PPO policy version ${state.version}`)
+  }
+  const policy = resolveDiscretePolicy(state.policy)
+  const observationMoments = restoreOptionalMoments(state.observationMoments)
+  if (
+    (state.observationNormalization == null) !==
+    (observationMoments == null)
+  ) {
+    throw new Error(
+      'Frozen PPO policy must contain both observation normalization options and moments'
+    )
+  }
+  return {
+    act(observation): Float64Array {
+      let input: Float64Array = Float64Array.from(observation)
+      const options = state.observationNormalization
+      if (options != null && observationMoments != null) {
+        input = observationMoments.normalize(
+          observation,
+          new Float64Array(observation.length),
+          options.clip,
+          options.epsilon
+        )
+      }
+      const rawOutput = executor.forward(input)
+      const output =
+        rawOutput instanceof Float64Array
+          ? rawOutput
+          : Float64Array.from(rawOutput)
+      validateDiscretePolicyOutput(output, state.policy, 'Frozen PPO output')
+      return output.slice(0, policy.policyOutputCount)
+    },
+    completeStep(): void {},
+    startEpisode(): void {},
+    endEpisode(): void {},
+    finalize(): void {},
+    createFrozenAgent(nextExecutor) {
+      return createFrozenPPOStepAgent(nextExecutor, state)
+    },
+  }
 }
 
 function restoreOptionalMoments(

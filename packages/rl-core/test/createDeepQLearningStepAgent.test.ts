@@ -51,6 +51,7 @@ function createMockTrainableExecutor(): TrainableExecutor & {
     },
     createSnapshot,
     getParameterActions: () => [],
+    getOwnedParameters: () => [],
     getOwnedGradients: () => [],
     applyOwnedGradients: () => {},
     getWeightGradients() {

@@ -1,4 +1,5 @@
 import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import type {
   StepEpisodeInfo,
   StepEpisodeResult,
@@ -13,6 +14,8 @@ export interface StepAgent {
   endEpisode(result: StepEpisodeResult): void
   /** Flush any eligible partial training data at the end of evaluation. */
   finalize(): void
+  /** Create the learner's frozen inference policy around a redeveloped executor. */
+  createFrozenAgent?(executor: StaticExecutor): StepAgent
 }
 
 /** Evaluation transaction capabilities available to a step-agent factory. */

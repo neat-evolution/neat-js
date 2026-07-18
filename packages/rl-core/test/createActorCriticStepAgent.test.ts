@@ -40,6 +40,7 @@ function createMockTrainableExecutor(): TrainableExecutor & {
       }
     },
     getParameterActions: () => [],
+    getOwnedParameters: () => [],
     getOwnedGradients: () => [],
     applyOwnedGradients: () => {},
     getWeightGradients() {
@@ -159,6 +160,7 @@ describe('createActorCriticStepAgent', () => {
         }
       },
       getParameterActions: () => [],
+      getOwnedParameters: () => [],
       getOwnedGradients: () => [],
       applyOwnedGradients: () => {},
       getWeightGradients() {

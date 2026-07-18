@@ -23,6 +23,13 @@ function createBenchmarkExecutor(): TrainableExecutor {
     },
     getWeightGradients: () => new Float64Array([gradient]),
     getParameterActions: () => [],
+    getOwnedParameters: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-benchmark' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 0,
+      },
+    ],
     getOwnedGradients: () => [
       {
         ownerId: { kind: 'ephemeral-model', id: 'ppo-benchmark' },

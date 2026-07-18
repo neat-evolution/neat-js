@@ -42,6 +42,13 @@ function createRecordingExecutor(
     },
     getWeightGradients: () => new Float64Array(0),
     getParameterActions: () => [],
+    getOwnedParameters: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-production-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 0,
+      },
+    ],
     getOwnedGradients: () => [
       {
         ownerId: { kind: 'ephemeral-model', id: 'ppo-production-fixture' },

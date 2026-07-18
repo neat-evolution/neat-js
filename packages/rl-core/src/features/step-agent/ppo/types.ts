@@ -18,6 +18,7 @@ import type {
 import type { StepAgent } from '../core/StepAgent.js'
 
 export const PPO_LEARNER_STATE_VERSION = 1 as const
+export const PPO_FROZEN_POLICY_STATE_VERSION = 1 as const
 
 export interface PPONormalizationOptions {
   clip?: number
@@ -87,11 +88,20 @@ export interface PPODiagnosticAccumulatorState {
 
 export interface PPOStepAgent extends StepAgent {
   toJSON(): PPOLearnerState
+  toFrozenPolicyState(): PPOFrozenPolicyState
 }
 
 export interface NormalizedNormalizationOptions {
   clip: number
   epsilon: number
+}
+
+/** Structured-cloneable inference contract retained after PPO adaptation. */
+export interface PPOFrozenPolicyState {
+  version: typeof PPO_FROZEN_POLICY_STATE_VERSION
+  policy: DiscretePolicySpec
+  observationNormalization?: NormalizedNormalizationOptions
+  observationMoments?: RunningMeanVarianceState
 }
 
 export interface NormalizedPPOConfig {

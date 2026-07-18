@@ -32,6 +32,13 @@ function createRecordingExecutor(): TrainableExecutor & {
       return this
     },
     getParameterActions: () => [],
+    getOwnedParameters: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'behavior-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 0,
+      },
+    ],
     getOwnedGradients: () => [
       {
         ownerId: { kind: 'ephemeral-model', id: 'behavior-fixture' },

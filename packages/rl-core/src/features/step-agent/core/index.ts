@@ -1,3 +1,4 @@
+export * from './createFrozenStepAgent.js'
 export * from './createVanillaStepAgent.js'
 export * from './StepAgent.js'
 export * from './StepAgentFactory.js'

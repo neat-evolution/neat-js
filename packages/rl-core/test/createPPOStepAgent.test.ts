@@ -1,6 +1,12 @@
-import type { TrainableExecutor } from '@neat-evolution/executor'
+import type {
+  StaticExecutor,
+  TrainableExecutor,
+} from '@neat-evolution/executor'
 import { describe, expect, it } from 'vitest'
-import { createPPOStepAgent } from '../src/features/step-agent/ppo/createPPOStepAgent.js'
+import {
+  createFrozenPPOStepAgent,
+  createPPOStepAgent,
+} from '../src/features/step-agent/ppo/createPPOStepAgent.js'
 import { createStubDevelopmentEpoch } from './helpers/createStubDevelopmentEpoch.js'
 
 interface RecordingTrainableExecutor extends TrainableExecutor {
@@ -13,6 +19,8 @@ interface RecordingTrainableExecutor extends TrainableExecutor {
 function createMockTrainableExecutor(): RecordingTrainableExecutor {
   const backwardCalls: Array<{ errors: number[]; learningRate: number }> = []
   const outputs = new Map<string, Float64Array>([
+    ['0,0', new Float64Array([0.5, 0.5, 0])],
+    ['0.999999995,0', new Float64Array([0.6, 0.4, 0.2])],
     ['1,0', new Float64Array([0.6, 0.4, 0.2])],
     ['0,1', new Float64Array([0.3, 0.7, 0.4])],
   ])
@@ -45,6 +53,13 @@ function createMockTrainableExecutor(): RecordingTrainableExecutor {
       }
     },
     getParameterActions: () => [],
+    getOwnedParameters: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 0,
+      },
+    ],
     getOwnedGradients: () => [
       {
         ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
@@ -106,6 +121,13 @@ function createMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
       }
     },
     getParameterActions: () => [],
+    getOwnedParameters: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 0,
+      },
+    ],
     getOwnedGradients: () => [
       {
         ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
@@ -173,6 +195,13 @@ function createChangingMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
       }
     },
     getParameterActions: () => [],
+    getOwnedParameters: () => [
+      {
+        ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
+        parameterId: { kind: 'owner-scalar', name: 'weight' },
+        value: 0,
+      },
+    ],
     getOwnedGradients: () => [
       {
         ownerId: { kind: 'ephemeral-model', id: 'ppo-fixture' },
@@ -199,6 +228,102 @@ function createChangingMultiDiscreteMockExecutor(): RecordingTrainableExecutor {
 }
 
 describe('createPPOStepAgent', () => {
+  it('freezes normalization and exposes only the policy head', () => {
+    const executor = createMockTrainableExecutor()
+    const agent = createPPOStepAgent(
+      executor,
+      {
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
+        policy: { kind: 'categorical', categories: 2 },
+        discountFactor: 0,
+        clipRange: 0.2,
+        entropyCoefficient: 0,
+        normalization: { observations: { clip: 10, epsilon: 1e-8 } },
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 2,
+        },
+      },
+      () => 0
+    )
+
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1, 0]))
+    agent.completeStep({
+      reward: 0,
+      nextState: new Float64Array([3, 0]),
+      terminated: false,
+      truncated: false,
+    })
+    agent.act(new Float64Array([3, 0]))
+    agent.completeStep({
+      reward: 0,
+      nextState: new Float64Array([3, 0]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 0,
+      episodeReturn: 0,
+      totalSteps: 2,
+      terminated: true,
+    })
+    agent.finalize()
+
+    const forwardedInputs: number[][] = []
+    const frozenExecutor: StaticExecutor = {
+      forward(inputs) {
+        forwardedInputs.push(Array.from(inputs))
+        return new Float64Array([0.75, 0.25, 1e12])
+      },
+      forwardBatch(batch) {
+        return batch.map((inputs) => this.forward(inputs))
+      },
+    }
+    const frozen = createFrozenPPOStepAgent(
+      frozenExecutor,
+      structuredClone(agent.toFrozenPolicyState())
+    )
+
+    expect(Array.from(frozen.act(new Float64Array([3, 0])))).toEqual([
+      0.75, 0.25,
+    ])
+    frozen.act(new Float64Array([3, 0]))
+    expect(forwardedInputs).toHaveLength(2)
+    expect(forwardedInputs[0]?.[0]).toBeCloseTo(1, 7)
+    expect(forwardedInputs[0]?.[1]).toBe(0)
+    expect(forwardedInputs[1]).toEqual(forwardedInputs[0])
+  })
+
+  it('cannot freeze PPO before learner finalization', () => {
+    const agent = createPPOStepAgent(
+      createMockTrainableExecutor(),
+      {
+        optimizer: { kind: 'sgd', learningRate: 0.1 },
+        policy: { kind: 'categorical', categories: 2 },
+        discountFactor: 0,
+        clipRange: 0.2,
+        entropyCoefficient: 0,
+        minibatchSize: 1,
+        epochs: 1,
+        trajectoryConfig: {
+          rolloutLength: 'episode',
+          batchTransitions: 2,
+        },
+      },
+      () => 0
+    )
+
+    expect(() =>
+      agent.createFrozenAgent?.({
+        forward: () => new Float64Array([0.5, 0.5, 0]),
+        forwardBatch: () => [],
+      })
+    ).toThrow('PPO must be finalized before freezing its policy')
+  })
+
   it('uses raw GAE for value targets when policy advantages are normalized', () => {
     const executor = createMockTrainableExecutor()
     const agent = createPPOStepAgent(
