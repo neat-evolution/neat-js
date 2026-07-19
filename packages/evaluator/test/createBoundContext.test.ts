@@ -162,6 +162,7 @@ describe('createBoundContext', () => {
     const candidate = context.createRedevelopedCandidate(executor)
     context.recordLearningPhaseScores(executor, {
       onlineAdaptationScore: 3,
+      learnedFixedTopologyScore: 5,
       redevelopedFinalScore: 7,
     })
 
@@ -170,6 +171,7 @@ describe('createBoundContext', () => {
         fitness: 7,
         learning: {
           onlineAdaptationScore: 3,
+          learnedFixedTopologyScore: 5,
           redevelopedFinalScore: 7,
           candidateId: candidate.id,
           candidateUpdate: writeback,
@@ -184,6 +186,7 @@ describe('createBoundContext', () => {
           },
           'learning-phases': {
             onlineAdaptationScore: 3,
+            learnedFixedTopologyScore: 5,
             redevelopedFinalScore: 7,
             candidateId: candidate.id,
           },

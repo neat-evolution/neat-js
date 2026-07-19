@@ -104,6 +104,8 @@ export function createBoundContext(
     recordLearningPhaseScores(executor, scores) {
       if (
         !Number.isFinite(scores.onlineAdaptationScore) ||
+        (scores.learnedFixedTopologyScore != null &&
+          !Number.isFinite(scores.learnedFixedTopologyScore)) ||
         !Number.isFinite(scores.redevelopedFinalScore)
       ) {
         throw new Error('Learning phase scores must be finite')
@@ -125,6 +127,11 @@ export function createBoundContext(
         ...telemetry,
         'learning-phases': {
           onlineAdaptationScore: scores.onlineAdaptationScore,
+          ...(scores.learnedFixedTopologyScore == null
+            ? {}
+            : {
+                learnedFixedTopologyScore: scores.learnedFixedTopologyScore,
+              }),
           redevelopedFinalScore: scores.redevelopedFinalScore,
           candidateId: candidate.id,
         },
