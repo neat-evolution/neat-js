@@ -158,6 +158,16 @@ export class AsteroidsEnvironment
     const options = (this.runtimeOptions?.agentOptions ??
       {}) as StepAgentFactoryOptions
     const agent = factory(executor, options, context)
+    // Score the unadapted deterministic actor on the exact game pack used by
+    // the final frozen actor. Asteroids PPO deliberately leaves observation
+    // normalization disabled, so this forward-only policy is an exact control.
+    const preLearning = this.options.scoreAfterLearning
+      ? this.runEpisodes(
+          module,
+          createVanillaStepAgent(executor),
+          this.createPhaseRNG(context, 'score')
+        )
+      : undefined
     // Vanilla is already a frozen scoring policy. Give it the same score-phase
     // game pack used to score a finalized learned candidate; only PPO receives
     // the separate adaptation pack.
@@ -236,6 +246,14 @@ export class AsteroidsEnvironment
       scored.decisionCapTruncations
     )
     if (this.options.scoreAfterLearning) {
+      if (preLearning == null) {
+        throw new Error('Asteroids learned scoring is missing its pre-score')
+      }
+      context?.recordTelemetry?.(
+        executor,
+        'asteroids.preLearningMeanRawReturn',
+        preLearning.meanReturn
+      )
       context?.recordTelemetry?.(
         executor,
         'asteroids.adaptationMeanRawReturn',

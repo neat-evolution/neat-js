@@ -226,11 +226,17 @@ function printMaximumWork(): void {
   const generationCount = resolved.iterations + 1
   const populationEvaluations =
     caseCount * generationCount * resolved.populationSize
-  const learnedMultiplier = args.modes.some((mode) => mode !== 'vanilla')
-    ? 2
-    : 1
+  const phaseCount = args.modes.reduce(
+    (sum, mode) => sum + (mode === 'vanilla' ? 1 : 3),
+    0
+  )
   const populationGames =
-    populationEvaluations * resolved.episodes * learnedMultiplier
+    args.algorithms.length *
+    args.runCount *
+    generationCount *
+    resolved.populationSize *
+    resolved.episodes *
+    phaseCount
   const validationGames =
     caseCount * generationCount * resolved.validationEpisodes
   const testGames = caseCount * resolved.testEpisodes
@@ -254,15 +260,24 @@ function printResult(result: AsteroidsOracleResult): void {
   const learning =
     result.ppoLearningBudget == null
       ? ''
-      : ` ppo<=${result.ppoLearningBudget.maximumBatchesPerLifetime} batches×${result.ppoLearningBudget.epochsPerBatch} epochs`
+      : ` ppo=${result.ppoLearningBudget.updatesEnabled ? 'updates' : 'no-update-control'}<=${result.ppoLearningBudget.maximumBatchesPerLifetime} batches×${result.ppoLearningBudget.epochsPerBatch} epochs`
   const work = result.learningWork
   const measuredWork =
     result.ppoLearningBudget == null
       ? ''
       : ` work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved zero-gradient=${work.zeroGradientUpdates} zero-displacement=${work.zeroDisplacementUpdates}`
+  const learningScores =
+    result.selectionPreLearningRawReturn == null ||
+    result.selectionAdaptationRawReturn == null
+      ? ''
+      : ` phases=${result.selectionPreLearningRawReturn.toFixed(1)} pre/${result.selectionAdaptationRawReturn.toFixed(1)} online/${result.selectionRawReturn.toFixed(1)} frozen`
+  const ppoDiagnostics =
+    result.ppoLearningBudget == null
+      ? ''
+      : ` loss=${work.ppoMeanTotalLoss.toFixed(4)} policy=${work.ppoMeanPolicyLoss.toFixed(4)} value=${work.ppoMeanValueLoss.toFixed(4)} kl=${work.ppoMeanApproximateKL.toFixed(5)} clip=${work.ppoMeanClipFraction.toFixed(3)} adam-step=${work.ppoFirstOptimizerUpdateStep}->${work.ppoLastOptimizerUpdateStep} kl-stops=${work.ppoTargetKLEarlyStops}`
   const species = result.speciesStability
   console.log(
-    `  ${label} training=${result.selectionRawReturn.toFixed(1)} validation=${result.validationSelection.rawReturn.toFixed(1)}(gen=${result.validationSelection.generation}) held-out=${result.inheritedTestRawReturn.toFixed(1)} controls=${result.testControls.noopRawReturn.toFixed(1)}/${result.testControls.randomRawReturn.toFixed(1)} ${solved}${learning}${measuredWork} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} effective>=${species.minimumEffectiveSpecies.toFixed(2)} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} training=${result.selectionRawReturn.toFixed(1)} validation=${result.validationSelection.rawReturn.toFixed(1)}(gen=${result.validationSelection.generation}) held-out=${result.inheritedTestRawReturn.toFixed(1)} controls=${result.testControls.noopRawReturn.toFixed(1)}/${result.testControls.randomRawReturn.toFixed(1)} ${solved}${learning}${learningScores}${measuredWork}${ppoDiagnostics} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} effective>=${species.minimumEffectiveSpecies.toFixed(2)} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
   if (result.achievementConfirmed) {
     console.log('    ACHIEVEMENT CONFIRMED on validation and held-out games')
@@ -291,6 +306,7 @@ interface AsteroidsAggregate {
   meanRandomControlRawReturn: number | null
   meanEvolvedMinusGenerationZeroValidation: number | null
   meanHeldOutMinusRandom: number | null
+  meanFrozenLearningDelta: number | null
   meanElapsedMs: number | null
 }
 
@@ -350,6 +366,13 @@ function createAggregates(
             result.inheritedTestRawReturn - result.testControls.randomRawReturn
         )
       ),
+      meanFrozenLearningDelta: meanOrNull(
+        completed.flatMap((result) =>
+          result.selectionPreLearningRawReturn == null
+            ? []
+            : [result.selectionRawReturn - result.selectionPreLearningRawReturn]
+        )
+      ),
       meanElapsedMs: meanOrNull(completed.map((result) => result.elapsedMs)),
     })
   }
@@ -360,7 +383,7 @@ function printAggregates(input: readonly AsteroidsOracleResult[]): void {
   console.log('Asteroids repeated-run summary')
   for (const aggregate of createAggregates(input)) {
     console.log(
-      `  ${`${aggregate.algorithm}/${aggregate.mode}`.padEnd(38)} completed=${aggregate.completed} failed=${aggregate.failed} validation=${formatNumber(aggregate.meanValidationRawReturn)}/${formatNumber(aggregate.medianValidationRawReturn)} mean/median held-out=${formatNumber(aggregate.meanHeldOutRawReturn)}/${formatNumber(aggregate.medianHeldOutRawReturn)} evolved-delta=${formatSignedNumber(aggregate.meanEvolvedMinusGenerationZeroValidation)} random=${formatNumber(aggregate.meanRandomControlRawReturn)} heldout-vs-random=${formatSignedNumber(aggregate.meanHeldOutMinusRandom)} elapsed=${formatSeconds(aggregate.meanElapsedMs)}`
+      `  ${`${aggregate.algorithm}/${aggregate.mode}`.padEnd(38)} completed=${aggregate.completed} failed=${aggregate.failed} validation=${formatNumber(aggregate.meanValidationRawReturn)}/${formatNumber(aggregate.medianValidationRawReturn)} mean/median held-out=${formatNumber(aggregate.meanHeldOutRawReturn)}/${formatNumber(aggregate.medianHeldOutRawReturn)} frozen-learning-delta=${formatSignedNumber(aggregate.meanFrozenLearningDelta)} evolved-delta=${formatSignedNumber(aggregate.meanEvolvedMinusGenerationZeroValidation)} random=${formatNumber(aggregate.meanRandomControlRawReturn)} heldout-vs-random=${formatSignedNumber(aggregate.meanHeldOutMinusRandom)} elapsed=${formatSeconds(aggregate.meanElapsedMs)}`
     )
   }
 }

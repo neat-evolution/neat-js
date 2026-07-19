@@ -7,6 +7,7 @@ export const DEMO_MODES = [
   'vanilla',
   'backprop-baldwinian',
   'backprop-lamarckian',
+  'ppo-no-update',
   'ppo-baldwinian',
   'ppo-lamarckian',
 ] as const
@@ -17,8 +18,14 @@ export type DemoTask = 'iris' | 'cartpole' | 'asteroids'
 
 export const DEMO_TASK_MODES = {
   iris: ['vanilla', 'backprop-baldwinian', 'backprop-lamarckian'],
-  cartpole: DEMO_MODES,
-  asteroids: ['vanilla', 'ppo-baldwinian', 'ppo-lamarckian'],
+  cartpole: [
+    'vanilla',
+    'backprop-baldwinian',
+    'backprop-lamarckian',
+    'ppo-baldwinian',
+    'ppo-lamarckian',
+  ],
+  asteroids: ['vanilla', 'ppo-no-update', 'ppo-baldwinian', 'ppo-lamarckian'],
 } as const satisfies Record<DemoTask, readonly DemoMode[]>
 
 export interface DemoMatrixArgs {
@@ -239,6 +246,9 @@ function selectModes(
   if (kinds.size === 0 && inheritance.size === 0) return [...supported]
   return supported.filter((mode) => {
     if (mode === 'vanilla') return kinds.has('vanilla')
+    if (mode === 'ppo-no-update') {
+      return kinds.has('ppo') && inheritance.size === 0
+    }
     const [kind, modeInheritance] = mode.split('-') as [
       'backprop' | 'ppo',
       'baldwinian' | 'lamarckian',

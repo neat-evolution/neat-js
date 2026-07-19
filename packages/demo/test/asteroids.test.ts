@@ -144,6 +144,23 @@ describe('Asteroids ALE environment', () => {
     ])
   })
 
+  test('NEAT PPO owns one grouped actor, one linear critic, and trainable biases', () => {
+    const options = createPolicyAlgorithmOptions({
+      algorithm: 'NEAT',
+      actionCount: ASTEROIDS_ACTION_COUNT,
+      valueHead: true,
+      trainable: true,
+    })
+    expect(options.genomeOptions).toMatchObject({
+      enableBackprop: true,
+      useBias: true,
+      outputActivation: [
+        [ASTEROIDS_ACTION_COUNT, Activation.Softmax],
+        [1, Activation.Linear],
+      ],
+    })
+  })
+
   test('decodes packed TIA geometry before encoding relative velocity', () => {
     const encoder = new AsteroidsRamSceneEncoder()
     const first = emptyAsteroidsRam()
@@ -663,6 +680,51 @@ describe('Asteroids ALE environment', () => {
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
     expect(result.learningWork.fullRedevelopments).toBe(1)
     expect(result.firstTargetGeneration).toBeNull()
+  }, 30_000)
+
+  test.each([
+    'ppo-no-update',
+    'ppo-baldwinian',
+    'ppo-lamarckian',
+  ] as const)('direct NEAT %s exposes paired PPO lifecycle evidence', async (mode) => {
+    const result = await runAsteroidsOracleCase({
+      algorithm: 'NEAT',
+      mode,
+      seed: `asteroids-direct-ppo-test:${mode}`,
+      iterations: 0,
+      populationSize: 1,
+      initialMutations: 0,
+      episodes: 1,
+      validationEpisodes: 1,
+      testEpisodes: 1,
+      maxEpisodeSteps: 8,
+      maxNoops: 0,
+      threadCount: 1,
+      taskCount: 1,
+    })
+
+    expect(result.selectionPreLearningRawReturn).toBeTypeOf('number')
+    expect(result.selectionAdaptationRawReturn).toBeTypeOf('number')
+    expect(result.ppoLearningBudget?.updatesEnabled).toBe(
+      mode !== 'ppo-no-update'
+    )
+    expect(result.learningWork.ppoUpdatesEnabled).toBe(mode !== 'ppo-no-update')
+    if (mode === 'ppo-no-update') {
+      expect(result.selectionRawReturn).toBe(
+        result.selectionPreLearningRawReturn
+      )
+      expect(result.learningWork.learnerUpdates).toBe(0)
+      expect(result.learningWork.learnerSamples).toBe(0)
+      expect(result.learningWork.ppoLastOptimizerUpdateStep).toBe(0)
+    } else {
+      expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
+      expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
+      expect(result.learningWork.ppoFirstOptimizerUpdateStep).toBe(1)
+      expect(result.learningWork.ppoLastOptimizerUpdateStep).toBe(
+        result.learningWork.learnerUpdates
+      )
+      expect(Number.isFinite(result.learningWork.ppoMeanValueLoss)).toBe(true)
+    }
   }, 30_000)
 })
 

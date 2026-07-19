@@ -66,4 +66,49 @@ describe('summarizeLearningWork', () => {
       removedLinks: 12,
     })
   })
+
+  test('reads bounded PPO lifetime diagnostics without retained updates', () => {
+    const genome = {} as AnyGenome
+    const evaluator = {
+      getTelemetry: () => [
+        {
+          evaluationIndex: 0,
+          participantIndex: 0,
+          values: {
+            'ppo-learner-summary': {
+              updatesEnabled: true,
+              updates: 8,
+              samples: 2_048,
+              updatedParameterCount: 320,
+              firstOptimizerUpdateStep: 1,
+              lastOptimizerUpdateStep: 8,
+              meanTotalLoss: 1.5,
+              meanPolicyLoss: -0.1,
+              meanValueLoss: 3.2,
+              meanEntropy: 2.1,
+              meanApproximateKL: 0.01,
+              meanClipFraction: 0.2,
+              meanExplainedVariance: 0.3,
+              targetKLEarlyStopCount: 1,
+              elapsedMs: 50,
+              retainedUpdateDetails: 0,
+            },
+            'learner-updates': [{ samples: 1 }],
+          },
+        },
+      ],
+    }
+
+    expect(summarizeLearningWork(evaluator, genome)).toMatchObject({
+      learnerUpdates: 8,
+      learnerSamples: 2_048,
+      updatedParameters: 320,
+      ppoUpdatesEnabled: true,
+      ppoFirstOptimizerUpdateStep: 1,
+      ppoLastOptimizerUpdateStep: 8,
+      ppoMeanValueLoss: 3.2,
+      ppoTargetKLEarlyStops: 1,
+      retainedUpdateDetails: 0,
+    })
+  })
 })

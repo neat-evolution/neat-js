@@ -78,4 +78,21 @@ describe('demo matrix CLI', () => {
       'supported only by the Asteroids demo'
     )
   })
+
+  test('selects the Asteroids PPO no-update control only without an inheritance filter', () => {
+    expect(parseDemoMatrixArgs('asteroids', ['--ppo']).modes).toEqual([
+      'ppo-no-update',
+      'ppo-baldwinian',
+      'ppo-lamarckian',
+    ])
+    expect(
+      parseDemoMatrixArgs('asteroids', ['--ppo', '--lamarckian']).modes
+    ).toEqual(['ppo-lamarckian'])
+    expect(
+      parseDemoMatrixArgs('asteroids', ['--mode', 'ppo-no-update']).modes
+    ).toEqual(['ppo-no-update'])
+    expect(() =>
+      parseDemoMatrixArgs('cartpole', ['--mode', 'ppo-no-update'])
+    ).toThrow('cartpole does not support')
+  })
 })

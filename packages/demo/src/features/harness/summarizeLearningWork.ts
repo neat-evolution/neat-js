@@ -7,6 +7,17 @@ export interface LearningWorkSummary {
   learnerElapsedMs: number
   fusedBatch: boolean
   retainedUpdateDetails: number
+  ppoUpdatesEnabled?: boolean
+  ppoFirstOptimizerUpdateStep: number
+  ppoLastOptimizerUpdateStep: number
+  ppoMeanTotalLoss: number
+  ppoMeanPolicyLoss: number
+  ppoMeanValueLoss: number
+  ppoMeanEntropy: number
+  ppoMeanApproximateKL: number
+  ppoMeanClipFraction: number
+  ppoMeanExplainedVariance: number
+  ppoTargetKLEarlyStops: number
   numericRefreshes: number
   initialMaterializations: number
   fullRedevelopments: number
@@ -61,6 +72,16 @@ export function summarizeLearningWork(
     learnerElapsedMs: 0,
     fusedBatch: false,
     retainedUpdateDetails: 0,
+    ppoFirstOptimizerUpdateStep: 0,
+    ppoLastOptimizerUpdateStep: 0,
+    ppoMeanTotalLoss: 0,
+    ppoMeanPolicyLoss: 0,
+    ppoMeanValueLoss: 0,
+    ppoMeanEntropy: 0,
+    ppoMeanApproximateKL: 0,
+    ppoMeanClipFraction: 0,
+    ppoMeanExplainedVariance: 0,
+    ppoTargetKLEarlyStops: 0,
     numericRefreshes: 0,
     initialMaterializations: 0,
     fullRedevelopments: 0,
@@ -93,6 +114,48 @@ export function summarizeLearningWork(
   if (!isEvaluationTelemetryReader(evaluator)) return summary
 
   for (const record of evaluator.getTelemetry(genome) ?? []) {
+    const ppoSummary = record.values['ppo-learner-summary']
+    const hasPPOSummary = isRecord(ppoSummary)
+    if (hasPPOSummary) {
+      summary.learnerUpdates += finiteField(ppoSummary, 'updates')
+      summary.learnerSamples += finiteField(ppoSummary, 'samples')
+      summary.updatedParameters += finiteField(
+        ppoSummary,
+        'updatedParameterCount'
+      )
+      summary.learnerElapsedMs += finiteField(ppoSummary, 'elapsedMs')
+      summary.retainedUpdateDetails += finiteField(
+        ppoSummary,
+        'retainedUpdateDetails'
+      )
+      summary.ppoUpdatesEnabled = ppoSummary.updatesEnabled === true
+      summary.ppoFirstOptimizerUpdateStep = finiteField(
+        ppoSummary,
+        'firstOptimizerUpdateStep'
+      )
+      summary.ppoLastOptimizerUpdateStep = finiteField(
+        ppoSummary,
+        'lastOptimizerUpdateStep'
+      )
+      summary.ppoMeanTotalLoss = finiteField(ppoSummary, 'meanTotalLoss')
+      summary.ppoMeanPolicyLoss = finiteField(ppoSummary, 'meanPolicyLoss')
+      summary.ppoMeanValueLoss = finiteField(ppoSummary, 'meanValueLoss')
+      summary.ppoMeanEntropy = finiteField(ppoSummary, 'meanEntropy')
+      summary.ppoMeanApproximateKL = finiteField(
+        ppoSummary,
+        'meanApproximateKL'
+      )
+      summary.ppoMeanClipFraction = finiteField(ppoSummary, 'meanClipFraction')
+      summary.ppoMeanExplainedVariance = finiteField(
+        ppoSummary,
+        'meanExplainedVariance'
+      )
+      summary.ppoTargetKLEarlyStops += finiteField(
+        ppoSummary,
+        'targetKLEarlyStopCount'
+      )
+    }
+
     const learnerSummary = record.values['backprop-learner-summary']
     const hasLearnerSummary = isRecord(learnerSummary)
     if (hasLearnerSummary) {
@@ -111,7 +174,7 @@ export function summarizeLearningWork(
     }
 
     const updates = record.values['learner-updates']
-    if (!hasLearnerSummary && Array.isArray(updates)) {
+    if (!hasLearnerSummary && !hasPPOSummary && Array.isArray(updates)) {
       for (const update of updates) {
         if (!isRecord(update)) continue
         summary.learnerUpdates++

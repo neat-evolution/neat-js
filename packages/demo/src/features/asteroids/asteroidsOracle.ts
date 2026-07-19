@@ -64,7 +64,7 @@ import {
 
 export type AsteroidsMode = Extract<
   DemoMode,
-  'vanilla' | 'ppo-baldwinian' | 'ppo-lamarckian'
+  'vanilla' | 'ppo-no-update' | 'ppo-baldwinian' | 'ppo-lamarckian'
 >
 
 export interface AsteroidsOracleRunOptions {
@@ -104,6 +104,8 @@ export interface AsteroidsOracleCompletedResult
   status: 'completed'
   inheritedTestFitness: number
   selectionRawReturn: number
+  selectionPreLearningRawReturn?: number
+  selectionAdaptationRawReturn?: number
   inheritedTestRawReturn: number
   populationSize: number
   initialMutations: number
@@ -131,6 +133,8 @@ export interface AsteroidsOracleGenerationResult
   extends IndependentExperimentGeneration,
     SpeciesGenerationTelemetry {
   rawReturn: number
+  preLearningRawReturn?: number
+  adaptationRawReturn?: number
   meanDecisionSteps: number
   meanEmulatorFrames: number
   naturalTerminations: number
@@ -171,6 +175,7 @@ export type AsteroidsOracleResult =
   | AsteroidsOracleFailedResult
 
 export interface AsteroidsPPOLearningBudget {
+  updatesEnabled: boolean
   epochsPerBatch: number
   batchTransitions: number
   minibatchSize: number
@@ -286,6 +291,16 @@ export async function runAsteroidsOracleCase(
       )
       fitnesses.sort((left, right) => left - right)
       const species = readSpeciesGenerationTelemetry(population)
+      const preLearningRawReturn = readTelemetryNumber(
+        population.evaluator,
+        best.genome,
+        'asteroids.preLearningMeanRawReturn'
+      )
+      const adaptationRawReturn = readTelemetryNumber(
+        population.evaluator,
+        best.genome,
+        'asteroids.adaptationMeanRawReturn'
+      )
       const result = {
         ...generation,
         ...species,
@@ -300,6 +315,8 @@ export async function runAsteroidsOracleCase(
           generation.selectionFitness,
           scoreProfile.fitnessNormalizerScore
         ),
+        ...(preLearningRawReturn == null ? {} : { preLearningRawReturn }),
+        ...(adaptationRawReturn == null ? {} : { adaptationRawReturn }),
         meanDecisionSteps:
           readTelemetryNumber(
             population.evaluator,
@@ -464,6 +481,18 @@ export async function runAsteroidsOracleCase(
     ...experiment.summary,
     inheritedTestFitness: experiment.heldOut.fitness,
     selectionRawReturn: experiment.championGeneration.rawReturn,
+    ...(experiment.championGeneration.preLearningRawReturn == null
+      ? {}
+      : {
+          selectionPreLearningRawReturn:
+            experiment.championGeneration.preLearningRawReturn,
+        }),
+    ...(experiment.championGeneration.adaptationRawReturn == null
+      ? {}
+      : {
+          selectionAdaptationRawReturn:
+            experiment.championGeneration.adaptationRawReturn,
+        }),
     inheritedTestRawReturn: experiment.heldOut.rawReturn,
     populationSize,
     initialMutations,
@@ -677,6 +706,7 @@ function resolvePPOLearningBudget(
   const minibatchSize = options.minibatchSize ?? Math.min(256, batchTransitions)
   const rolloutLength = options.rolloutLength ?? Math.min(256, maxEpisodeSteps)
   return {
+    updatesEnabled: options.mode !== 'ppo-no-update',
     epochsPerBatch: options.ppoEpochs ?? 4,
     batchTransitions,
     minibatchSize,
@@ -697,6 +727,7 @@ function createPPOLearner(
       kind: 'adam',
       learningRate: options.learningRate ?? 0.00025,
     },
+    updatesEnabled: budget.updatesEnabled,
     policy: { kind: 'categorical', categories: ASTEROIDS_ACTION_COUNT },
     discountFactor: 0.99,
     gaeLambda: 0.95,
