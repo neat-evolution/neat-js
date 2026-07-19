@@ -4,9 +4,9 @@ import { Activation } from '@neat-evolution/core'
  * Broad scalar palette for ordinary CPPN evolution and pattern generation.
  *
  * This is not the repeated-gradient palette: Exp and Square are intentionally
- * available here despite their superlinear numeric growth. Step and Abs are
- * excluded because scalar backprop rejects them, while Softmax requires an
- * explicit output group.
+ * available here despite their superlinear numeric growth. Step and Abs remain
+ * outside the established ordinary-evolution palette, while Softmax requires
+ * an explicit output group.
  */
 export const defaultHiddenActivations: Activation[] = [
   Activation.None,
@@ -35,10 +35,11 @@ export const defaultHiddenActivations: Activation[] = [
 /**
  * Scalar activations suitable for repeated gradient optimization.
  *
- * Step and Abs reject scalar backpropagation, Softmax requires an explicit
- * output group, and raw Exp/Square can turn ordinary finite pre-activations
- * into non-finite values. The remaining activations have finite stable
- * forward and derivative implementations over the backprop stress domain.
+ * Step supplies no useful gradient away from its discontinuity, Softmax
+ * requires an explicit output group, and raw Exp/Square can turn ordinary
+ * finite pre-activations into non-finite values. The remaining activations
+ * have finite stable forward and derivative implementations over the
+ * backprop stress domain.
  */
 export const defaultBackpropHiddenActivations: Activation[] = [
   Activation.None,
@@ -56,6 +57,7 @@ export const defaultBackpropHiddenActivations: Activation[] = [
   Activation.GELU,
   Activation.Sine,
   Activation.Cos,
+  Activation.Abs,
   Activation.Softsign,
   Activation.ClippedExp,
   Activation.Softplus,

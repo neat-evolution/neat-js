@@ -20,7 +20,6 @@ describe('defaultCPPNNodeOptions', () => {
   test('includes every scalar activation with a stable backprop implementation', () => {
     const excluded = new Set([
       Activation.Step,
-      Activation.Abs,
       Activation.Softmax,
       Activation.Exp,
       Activation.Square,
