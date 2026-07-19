@@ -223,6 +223,37 @@ describe('PPO production contract', () => {
     }
   })
 
+  test('diagnostic callbacks transport metrics without changing training', () => {
+    const outputForCall = (call: number) =>
+      call % 2 === 0
+        ? new Float64Array([0.5, 0.5, 0])
+        : new Float64Array([0.55, 0.45, 0])
+    const silentExecutor = createRecordingExecutor(outputForCall)
+    const reportingExecutor = createRecordingExecutor(outputForCall)
+    const silentAgent = createPPOStepAgent(
+      silentExecutor,
+      config({ epochs: 2 }),
+      () => 0
+    )
+    const onUpdate = vi.fn()
+    const reportingAgent = createPPOStepAgent(
+      reportingExecutor,
+      config({ epochs: 2 }),
+      () => 0,
+      { onUpdate }
+    )
+
+    runOneStep(silentAgent)
+    runOneStep(reportingAgent)
+
+    expect(onUpdate).toHaveBeenCalledTimes(2)
+    expect(reportingExecutor.errors).toEqual(silentExecutor.errors)
+    expect(reportingExecutor.updates).toEqual(silentExecutor.updates)
+    expect(reportingAgent.toJSON().optimizer).toEqual(
+      silentAgent.toJSON().optimizer
+    )
+  })
+
   test('updates and normalizes each observation exactly once', () => {
     const executor = createRecordingExecutor(
       () => new Float64Array([0.5, 0.5, 0])

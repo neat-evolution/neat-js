@@ -1,3 +1,4 @@
+import { explainedVariance } from '@neat-evolution/ml-core/metric'
 import { computeActionLogProbability } from './actionLogProbabilities.js'
 import {
   computePPOPolicyGradient,
@@ -147,32 +148,7 @@ export function computeExplainedVariance(
   targets: Float64Array,
   predictions: Float64Array
 ): number {
-  if (targets.length !== predictions.length) {
-    throw new Error('Explained variance targets and predictions must align')
-  }
-  if (targets.length === 0) return 0
-  let targetMean = 0
-  let residualMean = 0
-  for (let index = 0; index < targets.length; index++) {
-    const target = targets[index] as number
-    const prediction = predictions[index] as number
-    assertFinite(target, `Explained variance target ${index}`)
-    assertFinite(prediction, `Explained variance prediction ${index}`)
-    targetMean += target
-    residualMean += target - prediction
-  }
-  targetMean /= targets.length
-  residualMean /= targets.length
-  let targetVariance = 0
-  let residualVariance = 0
-  for (let index = 0; index < targets.length; index++) {
-    const target = targets[index] as number
-    const residual = target - (predictions[index] as number)
-    targetVariance += (target - targetMean) ** 2
-    residualVariance += (residual - residualMean) ** 2
-  }
-  if (targetVariance === 0) return 0
-  return 1 - residualVariance / targetVariance
+  return explainedVariance(predictions, targets)
 }
 
 function assertFinite(value: number, label: string): void {

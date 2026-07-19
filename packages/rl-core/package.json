@@ -84,6 +84,7 @@
   "dependencies": {
     "@neat-evolution/evaluation-runtime": "workspace:*",
     "@neat-evolution/executor": "workspace:*",
+    "@neat-evolution/ml-core": "workspace:*",
     "@neat-evolution/optimizer": "workspace:*",
     "@neat-evolution/telemetry": "workspace:*",
     "@neat-evolution/utils": "workspace:*",
