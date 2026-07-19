@@ -502,6 +502,80 @@ describe('Asteroids ALE environment', () => {
     }
   })
 
+  test('decodes edge-triggered fire readiness from the real two-slot controller', async () => {
+    const module = await loadALEModule()
+    const ale = new module.ALEInterface()
+    ale.setInt('random_seed', 1234)
+    ale.setInt('frame_skip', 1)
+    ale.setFloat('repeat_action_probability', 0)
+    ale.setBool('color_averaging', false)
+    loadAsteroidsROMQuietly(ale)
+    const model = new AsteroidsWorldModel()
+    try {
+      ale.resetGame()
+      ale.act(0)
+      const ready = decodeAsteroidsRamScene(ale.getRAM())
+      const readyState = model.observe({
+        scene: ready,
+        emulatorFrame: ale.getFrameNumber(),
+        decisionIndex: 0,
+        rawReward: 0,
+        lives: ale.lives(),
+      }).state
+      expect(ready).toMatchObject({
+        fireInputArmed: true,
+        freePlayerMissileSlots: 2,
+      })
+      expect(readyState.shipLifecycle.fireControl.available).toBe(true)
+
+      ale.act(1)
+      const fired = decodeAsteroidsRamScene(ale.getRAM())
+      expect(fired.playerMissiles).toHaveLength(1)
+      expect(fired).toMatchObject({
+        fireInputArmed: false,
+        freePlayerMissileSlots: 1,
+      })
+      ale.act(1)
+      expect(decodeAsteroidsRamScene(ale.getRAM()).playerMissiles).toHaveLength(
+        1
+      )
+
+      ale.act(0)
+      ale.act(0)
+      const released = decodeAsteroidsRamScene(ale.getRAM())
+      const releasedState = model.observe({
+        scene: released,
+        emulatorFrame: ale.getFrameNumber(),
+        decisionIndex: 1,
+        rawReward: 0,
+        lives: ale.lives(),
+      }).state
+      expect(released).toMatchObject({
+        fireInputArmed: true,
+        freePlayerMissileSlots: 1,
+      })
+      expect(releasedState.shipLifecycle.fireControl.available).toBe(true)
+
+      ale.act(1)
+      const full = decodeAsteroidsRamScene(ale.getRAM())
+      const fullState = model.observe({
+        scene: full,
+        emulatorFrame: ale.getFrameNumber(),
+        decisionIndex: 2,
+        rawReward: 0,
+        lives: ale.lives(),
+      }).state
+      expect(full.playerMissiles).toHaveLength(2)
+      expect(full).toMatchObject({
+        fireInputArmed: false,
+        freePlayerMissileSlots: 0,
+      })
+      expect(fullState.shipLifecycle.fireControl.available).toBe(false)
+    } finally {
+      disposeALE(ale)
+    }
+  })
+
   test('keeps the real ship trajectory continuous across vertical wrap', async () => {
     const module = await loadALEModule()
     const ale = new module.ALEInterface()
@@ -569,6 +643,7 @@ describe('Asteroids ALE environment', () => {
     ale.setBool('color_averaging', false)
     loadAsteroidsROMQuietly(ale)
     const encoder = new AsteroidsRamSceneEncoder()
+    const worldModel = new AsteroidsWorldModel()
     let actionState = 123_456_789
     let totalReward = 0
     let splitScene: ReturnType<typeof decodeAsteroidsRamScene> | undefined
@@ -576,6 +651,9 @@ describe('Asteroids ALE environment', () => {
     let deathObservation: Float64Array | undefined
     let respawnScene: ReturnType<typeof decodeAsteroidsRamScene> | undefined
     let respawnObservation: Float64Array | undefined
+    let sawCollisionPhase = false
+    let sawDestroyedTransition = false
+    let sawSafeReentryWait = false
     try {
       ale.resetGame()
       for (let frame = 1; frame <= 1_943; frame++) {
@@ -584,6 +662,13 @@ describe('Asteroids ALE environment', () => {
         const ram = Uint8Array.from(ale.getRAM())
         const scene = decodeAsteroidsRamScene(ram)
         const observation = encoder.encode(ram)
+        const worldStep = worldModel.observe({
+          scene,
+          emulatorFrame: frame,
+          decisionIndex: frame,
+          rawReward: 0,
+          lives: ale.lives(),
+        })
         if (frame === 371) {
           splitScene = scene
           splitRGB = Uint8ClampedArray.from(ale.getScreenRGB())
@@ -592,15 +677,49 @@ describe('Asteroids ALE environment', () => {
           expect(ale.lives()).toBe(3)
           expect(scene.player).toBeUndefined()
           deathObservation = observation
+          expect(worldStep.state.shipLifecycle).toMatchObject({
+            phase: 'reentry-delay',
+            reentryReason: 'collision',
+            phaseTimer: 63,
+          })
+          sawDestroyedTransition = worldStep.events.some(
+            ({ type }) => type === 'ship_destroyed'
+          )
+        }
+        if (frame === 1_673) {
+          expect(worldStep.state.shipLifecycle).toMatchObject({
+            phase: 'exploding',
+            reentryReason: 'collision',
+            phaseTimer: 128,
+          })
+          sawCollisionPhase = worldStep.events.some(
+            ({ type }) => type === 'ship_hit'
+          )
+        }
+        if (frame === 1_810) {
+          expect(worldStep.state.shipLifecycle).toMatchObject({
+            phase: 'waiting-for-safe-reentry',
+            reentryReason: 'collision',
+            phaseTimer: 0,
+          })
+          sawSafeReentryWait = true
         }
         if (frame === 1_943) {
           expect(ale.lives()).toBe(3)
           respawnScene = scene
           respawnObservation = observation
+          expect(worldStep.state.shipLifecycle).toMatchObject({
+            phase: 'active',
+            reentryReason: undefined,
+            phaseTimer: 0,
+          })
         }
       }
 
       expect(totalReward).toBe(680)
+      expect(sawCollisionPhase).toBe(true)
+      expect(sawDestroyedTransition).toBe(true)
+      expect(sawSafeReentryWait).toBe(true)
       if (splitScene == null || splitRGB == null) {
         throw new Error('Expected the scored split fixture')
       }

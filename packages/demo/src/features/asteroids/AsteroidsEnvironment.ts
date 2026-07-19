@@ -35,6 +35,8 @@ import {
 import { disposeALE, loadALEModule } from './loadALE.js'
 
 export const ASTEROIDS_ACTION_COUNT = 14
+export const ASTEROIDS_ALE_MODE = 0
+export const ASTEROIDS_ALE_DIFFICULTY = 0
 export { ASTEROIDS_RAM_SIZE, ASTEROIDS_SCENE_INPUT_COUNT }
 
 /** Practical 4,096-decision development-profile score scale. */
@@ -574,6 +576,8 @@ export class AsteroidsEnvironment
     ale.setFloat('repeat_action_probability', 0)
     ale.setBool('color_averaging', true)
     withoutConsoleNoise(() => ale.loadROM('/roms/asteroids.bin'))
+    ale.setMode(ASTEROIDS_ALE_MODE)
+    ale.setDifficulty(ASTEROIDS_ALE_DIFFICULTY)
     return ale
   }
 

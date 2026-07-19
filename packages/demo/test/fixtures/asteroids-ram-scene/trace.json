@@ -16,6 +16,8 @@
   },
   "ale": {
     "rom": "asteroids.bin",
+    "mode": 0,
+    "difficulty": 0,
     "randomSeed": 1234,
     "frameSkip": 1,
     "repeatActionProbability": 0,
@@ -115,7 +117,10 @@
             "sizeScale": 1
           }
         ],
-        "playerMissiles": []
+        "playerMissiles": [],
+        "shipPhaseTimer": 0,
+        "fireInputArmed": true,
+        "freePlayerMissileSlots": 2
       },
       "observation": [
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.421234052996, -0.748630871018, 0,
@@ -197,7 +202,10 @@
             "sizeScale": 1
           }
         ],
-        "playerMissiles": []
+        "playerMissiles": [],
+        "shipPhaseTimer": 0,
+        "fireInputArmed": true,
+        "freePlayerMissileSlots": 2
       },
       "observation": [
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.421234052996, -0.748630871018, 0,
@@ -279,7 +287,10 @@
             "sizeScale": 1
           }
         ],
-        "playerMissiles": []
+        "playerMissiles": [],
+        "shipPhaseTimer": 0,
+        "fireInputArmed": true,
+        "freePlayerMissileSlots": 2
       },
       "observation": [
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.432371337743, -0.742266852002, 0,

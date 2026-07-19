@@ -24,6 +24,8 @@ const SUBSTRATE_RESOLUTION = 1_048_576
 const PLAYER_X_INDEX = 73
 const PLAYER_Y_INDEX = 74
 const LIVES_AND_DIRECTION_INDEX = 60
+const PLAYER_INPUT_LATCH_INDEX = 71
+const PLAYER_PHASE_TIMER_INDEX = 94
 const INACTIVE_PLAYER_Y = 224
 const MAX_PLAUSIBLE_HORIZONTAL_DELTA = 40
 const MAX_PLAUSIBLE_VERTICAL_DELTA = 44
@@ -35,6 +37,8 @@ const ASTEROID_X_INDICES = [
 ] as const
 const PLAYER_MISSILE_X_INDICES = [83, 84] as const
 const PLAYER_MISSILE_Y_INDICES = [86, 87] as const
+const PLAYER_MISSILE_LIFETIME_INDICES = [89, 90] as const
+const FIRE_INPUT_LATCH_MASK = 0x10
 
 interface SceneObject {
   proximity: number
@@ -69,6 +73,9 @@ export interface AsteroidsDecodedRamScene {
   heading: number
   asteroids: AsteroidsAsteroidEntity[]
   playerMissiles: AsteroidsSceneEntity[]
+  shipPhaseTimer: number
+  fireInputArmed: boolean
+  freePlayerMissileSlots: number
 }
 
 /**
@@ -355,7 +362,18 @@ export function decodeAsteroidsRamScene(
       })
     )
   }
-  return { player, heading, asteroids, playerMissiles }
+  return {
+    player,
+    heading,
+    asteroids,
+    playerMissiles,
+    shipPhaseTimer: ram[PLAYER_PHASE_TIMER_INDEX] as number,
+    fireInputArmed:
+      ((ram[PLAYER_INPUT_LATCH_INDEX] as number) & FIRE_INPUT_LATCH_MASK) === 0,
+    freePlayerMissileSlots: PLAYER_MISSILE_LIFETIME_INDICES.filter(
+      (index) => ram[index] === 0
+    ).length,
+  }
 }
 
 export function decodeTIAHorizontalPosition(value: number): number {

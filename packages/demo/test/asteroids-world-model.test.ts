@@ -156,11 +156,111 @@ describe('AsteroidsWorldModel', () => {
     expect(Array.from(baseline).every(Number.isFinite)).toBe(true)
     expect(state.coverage).toEqual({
       ship: 'authoritative-ram',
+      shipLifecycle: 'authoritative-ram',
+      fireControl: 'authoritative-ram',
       asteroids: 'authoritative-ram',
       playerProjectiles: 'authoritative-ram',
-      saucers: 'not-yet-decoded',
-      hostileProjectiles: 'not-yet-decoded',
+      saucers: 'absent-in-mode-0-difficulty-0',
+      hostileProjectiles: 'absent-in-mode-0-difficulty-0',
     })
+  })
+
+  test('tracks collision, reentry delay, safe-wait, and return without treating relocation as destruction', () => {
+    const model = new AsteroidsWorldModel()
+    model.observe(frame(10))
+    const exploding = model.observe(frame(11, { shipPhaseTimer: 0x80 }))
+    const delay = model.observe(
+      frame(12, { playerPresent: false, shipPhaseTimer: 63, lives: 2 })
+    )
+    const waiting = model.observe(
+      frame(75, { playerPresent: false, shipPhaseTimer: 0, lives: 2 })
+    )
+    const returned = model.observe(frame(100, { lives: 2 }))
+
+    expect(exploding.state.shipLifecycle).toMatchObject({
+      phase: 'exploding',
+      phaseTimer: 128,
+      reentryReason: 'collision',
+      source: 'ram',
+      authoritative: true,
+    })
+    expect(exploding.events).toContainEqual(
+      expect.objectContaining({ type: 'ship_hit', evidence: 'ram' })
+    )
+    expect(delay.state.shipLifecycle).toMatchObject({
+      phase: 'reentry-delay',
+      reentryReason: 'collision',
+    })
+    expect(delay.events).toContainEqual(
+      expect.objectContaining({ type: 'ship_destroyed', evidence: 'ram' })
+    )
+    expect(waiting.state.shipLifecycle).toMatchObject({
+      phase: 'waiting-for-safe-reentry',
+      reentryReason: 'collision',
+    })
+    expect(returned.state.shipLifecycle).toMatchObject({
+      phase: 'active',
+      reentryReason: undefined,
+    })
+
+    const relocation = new AsteroidsWorldModel()
+    relocation.observe(frame(0))
+    const absent = relocation.observe(
+      frame(1, { playerPresent: false, shipPhaseTimer: 31 })
+    )
+    expect(absent.state.shipLifecycle).toMatchObject({
+      phase: 'reentry-delay',
+      reentryReason: 'relocation',
+    })
+    expect(absent.events).not.toContainEqual(
+      expect.objectContaining({ type: 'ship_destroyed' })
+    )
+  })
+
+  test('derives exact fire readiness from the input latch and two lifetime slots', () => {
+    const model = new AsteroidsWorldModel()
+    const ready = model.observe(frame(0)).state
+    const held = model.observe(
+      frame(1, { fireInputArmed: false, freePlayerMissileSlots: 1 })
+    ).state
+    const full = model.observe(
+      frame(2, { fireInputArmed: true, freePlayerMissileSlots: 0 })
+    ).state
+    const absent = model.observe(
+      frame(3, {
+        playerPresent: false,
+        shipPhaseTimer: 31,
+        fireInputArmed: true,
+        freePlayerMissileSlots: 2,
+      })
+    ).state
+
+    expect(ready.shipLifecycle.fireControl).toEqual({
+      available: true,
+      inputArmed: true,
+      freeSlots: 2,
+      slotLimit: 2,
+      source: 'ram',
+      authoritative: true,
+    })
+    expect(held.shipLifecycle.fireControl).toMatchObject({
+      available: false,
+      inputArmed: false,
+      freeSlots: 1,
+    })
+    expect(full.shipLifecycle.fireControl).toMatchObject({
+      available: false,
+      inputArmed: true,
+      freeSlots: 0,
+    })
+    expect(absent.shipLifecycle.fireControl).toMatchObject({
+      available: false,
+      inputArmed: true,
+      freeSlots: 2,
+    })
+
+    const encoder = new AsteroidsPolicyObservationEncoder()
+    expect(encoder.encode(held)).toEqual(encoder.encode(full))
   })
 
   test('keeps unreconciled positive reward explicitly unattributed', () => {
@@ -215,6 +315,10 @@ function frame(
     decisionIndex?: number
     rawReward?: number
     lives?: number
+    playerPresent?: boolean
+    shipPhaseTimer?: number
+    fireInputArmed?: boolean
+    freePlayerMissileSlots?: number
     asteroids?: AsteroidsAsteroidEntity[]
     playerMissiles?: AsteroidsSceneEntity[]
   } = {}
@@ -225,10 +329,16 @@ function frame(
     rawReward: options.rawReward ?? 0,
     lives: options.lives ?? 3,
     scene: {
-      player: entity(-1, 75, 100, 5, 10),
+      player:
+        options.playerPresent === false
+          ? undefined
+          : entity(-1, 75, 100, 5, 10),
       heading: 0,
       asteroids: options.asteroids ?? [],
       playerMissiles: options.playerMissiles ?? [],
+      shipPhaseTimer: options.shipPhaseTimer ?? 0,
+      fireInputArmed: options.fireInputArmed ?? true,
+      freePlayerMissileSlots: options.freePlayerMissileSlots ?? 2,
     } satisfies AsteroidsDecodedRamScene,
   }
 }

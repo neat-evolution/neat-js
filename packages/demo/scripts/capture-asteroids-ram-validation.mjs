@@ -31,6 +31,8 @@ ale.setInt('frame_skip', 1)
 ale.setFloat('repeat_action_probability', 0)
 ale.setBool('color_averaging', false)
 ale.loadROM('/roms/asteroids.bin')
+ale.setMode(0)
+ale.setDifficulty(0)
 ale.resetGame()
 
 try {
@@ -97,6 +99,8 @@ const trace = {
   },
   ale: {
     rom: 'asteroids.bin',
+    mode: 0,
+    difficulty: 0,
     randomSeed: 1234,
     frameSkip: 1,
     repeatActionProbability: 0,

@@ -3,9 +3,10 @@
 These fixtures bind `ram-egocentric-v3` to the real ALE Asteroids renderer.
 They are evidence for the observation decoder, not training data.
 
-The deterministic trace uses ALE seed 1234, frame skip 1, no sticky actions,
-and no color averaging. Thirty no-ops are followed by FIRE and another 32
-no-ops. Atari's TIA multiplexes the player and asteroid sprites: frame 61
+The deterministic trace uses ALE mode 0, difficulty 0, seed 1234, frame skip 1,
+no sticky actions, and no color averaging. Thirty no-ops are followed by FIRE
+and another 32 no-ops. Atari's TIA multiplexes the player and asteroid sprites:
+frame 61
 contains the asteroid sprites while frame 62 contains the ship. The composite
 therefore represents the complete scene described by the adjacent RAM states.
 Frame 63 establishes the next rendered asteroid positions and independently

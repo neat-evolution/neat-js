@@ -29,6 +29,8 @@ export const ASTEROID_SPRITE_COLORS = [
 
 export function loadAsteroidsROMQuietly(ale: {
   loadROM(path: string): void
+  setDifficulty(difficulty: number): void
+  setMode(mode: number): void
 }): void {
   const log = console.log
   const error = console.error
@@ -40,6 +42,8 @@ export function loadAsteroidsROMQuietly(ale: {
     console.log = log
     console.error = error
   }
+  ale.setMode(0)
+  ale.setDifficulty(0)
 }
 
 export function findColorPixels(

@@ -24,6 +24,32 @@ export interface AsteroidsShipState extends AsteroidsTrackedEntity {
   heading: number
 }
 
+export type AsteroidsShipPhase =
+  | 'active'
+  | 'exploding'
+  | 'reentry-delay'
+  | 'waiting-for-safe-reentry'
+
+export type AsteroidsShipReentryReason = 'collision' | 'relocation' | 'unknown'
+
+export interface AsteroidsFireControlState {
+  available: boolean
+  inputArmed: boolean
+  freeSlots: number
+  slotLimit: 2
+  source: 'ram'
+  authoritative: true
+}
+
+export interface AsteroidsShipLifecycleState {
+  phase: AsteroidsShipPhase
+  phaseTimer: number
+  reentryReason: AsteroidsShipReentryReason | undefined
+  fireControl: AsteroidsFireControlState
+  source: 'ram'
+  authoritative: true
+}
+
 export interface AsteroidsTrackedAsteroid extends AsteroidsTrackedEntity {
   size: AsteroidSize
   sizeScale: number
@@ -45,15 +71,18 @@ export interface AsteroidsGameplayState {
 
 export interface AsteroidsWorldCoverage {
   ship: 'authoritative-ram'
+  shipLifecycle: 'authoritative-ram'
+  fireControl: 'authoritative-ram'
   asteroids: 'authoritative-ram'
   playerProjectiles: 'authoritative-ram'
-  saucers: 'not-yet-decoded'
-  hostileProjectiles: 'not-yet-decoded'
+  saucers: 'absent-in-mode-0-difficulty-0'
+  hostileProjectiles: 'absent-in-mode-0-difficulty-0'
 }
 
 export interface AsteroidsWorldState {
   emulatorFrame: number
   ship: AsteroidsShipState | undefined
+  shipLifecycle: AsteroidsShipLifecycleState
   asteroids: readonly AsteroidsTrackedAsteroid[]
   playerProjectiles: readonly AsteroidsPlayerProjectile[]
   saucers: readonly never[]
@@ -149,10 +178,12 @@ interface PendingProjectileExpiration {
 
 const COVERAGE: AsteroidsWorldCoverage = {
   ship: 'authoritative-ram',
+  shipLifecycle: 'authoritative-ram',
+  fireControl: 'authoritative-ram',
   asteroids: 'authoritative-ram',
   playerProjectiles: 'authoritative-ram',
-  saucers: 'not-yet-decoded',
-  hostileProjectiles: 'not-yet-decoded',
+  saucers: 'absent-in-mode-0-difficulty-0',
+  hostileProjectiles: 'absent-in-mode-0-difficulty-0',
 }
 const MAX_TRACK_DELTA_X = 40
 const MAX_TRACK_DELTA_Y = 44
@@ -163,12 +194,14 @@ export class AsteroidsWorldModel {
   private waveId = 0
   private previous: AsteroidsWorldState | undefined
   private pendingExpirations: PendingProjectileExpiration[] = []
+  private shipReentryReason: AsteroidsShipReentryReason | undefined
 
   reset(): void {
     this.nextId = 1
     this.waveId = 0
     this.previous = undefined
     this.pendingExpirations = []
+    this.shipReentryReason = undefined
   }
 
   observe(observation: AsteroidsWorldObservation): AsteroidsWorldStep {
@@ -179,6 +212,7 @@ export class AsteroidsWorldModel {
         (previous?.emulatorFrame ?? observation.emulatorFrame - 1)
     )
     const events: AsteroidsEvent[] = []
+    const shipLifecycle = this.decodeShipLifecycle(observation.scene)
     const ship = this.trackShip(observation.scene, frameDelta)
     const asteroidTracking = this.trackAsteroids(
       observation.scene.asteroids,
@@ -212,11 +246,12 @@ export class AsteroidsWorldModel {
       projectileTracking.disappeared,
       events
     )
-    this.emitShipEvents(observation, ship, events)
+    this.emitShipEvents(observation, shipLifecycle, events)
 
     const state: AsteroidsWorldState = {
       emulatorFrame: observation.emulatorFrame,
       ship,
+      shipLifecycle,
       asteroids: asteroidTracking.asteroids,
       playerProjectiles: projectileTracking.projectiles,
       saucers: [],
@@ -474,12 +509,15 @@ export class AsteroidsWorldModel {
 
   private emitShipEvents(
     observation: AsteroidsWorldObservation,
-    ship: AsteroidsShipState | undefined,
+    lifecycle: AsteroidsShipLifecycleState,
     events: AsteroidsEvent[]
   ): void {
     const previous = this.previous
     if (previous == null) return
-    if (observation.lives < previous.gameplay.lives) {
+    if (
+      lifecycle.phase === 'exploding' &&
+      previous.shipLifecycle.phase !== 'exploding'
+    ) {
       events.push({
         type: 'ship_hit',
         emulatorFrame: observation.emulatorFrame,
@@ -488,7 +526,11 @@ export class AsteroidsWorldModel {
         confidence: 1,
       })
     }
-    if (previous.ship != null && ship == null) {
+    if (
+      lifecycle.reentryReason === 'collision' &&
+      previous.shipLifecycle.phase === 'exploding' &&
+      lifecycle.phase === 'reentry-delay'
+    ) {
       events.push({
         type: 'ship_destroyed',
         emulatorFrame: observation.emulatorFrame,
@@ -496,6 +538,56 @@ export class AsteroidsWorldModel {
         evidence: 'ram',
         confidence: 1,
       })
+    }
+  }
+
+  private decodeShipLifecycle(
+    scene: AsteroidsDecodedRamScene
+  ): AsteroidsShipLifecycleState {
+    const previous = this.previous?.shipLifecycle
+    let phase: AsteroidsShipPhase
+    let reentryReason: AsteroidsShipReentryReason | undefined
+    if (scene.player != null) {
+      if ((scene.shipPhaseTimer & 0x80) !== 0) {
+        phase = 'exploding'
+        reentryReason = 'collision'
+      } else {
+        phase = 'active'
+        reentryReason = undefined
+      }
+    } else {
+      if (previous?.phase === 'exploding') {
+        this.shipReentryReason = 'collision'
+      } else if (this.shipReentryReason == null) {
+        this.shipReentryReason =
+          previous == null || previous.phase === 'active'
+            ? 'relocation'
+            : (previous.reentryReason ?? 'unknown')
+      }
+      phase =
+        scene.shipPhaseTimer === 0
+          ? 'waiting-for-safe-reentry'
+          : 'reentry-delay'
+      reentryReason = this.shipReentryReason ?? 'unknown'
+    }
+    if (phase === 'active') this.shipReentryReason = undefined
+    else if (reentryReason != null) this.shipReentryReason = reentryReason
+
+    const freeSlots = Math.max(0, Math.min(2, scene.freePlayerMissileSlots))
+    return {
+      phase,
+      phaseTimer: scene.shipPhaseTimer,
+      reentryReason,
+      fireControl: {
+        available: phase === 'active' && scene.fireInputArmed && freeSlots > 0,
+        inputArmed: scene.fireInputArmed,
+        freeSlots,
+        slotLimit: 2,
+        source: 'ram',
+        authoritative: true,
+      },
+      source: 'ram',
+      authoritative: true,
     }
   }
 
