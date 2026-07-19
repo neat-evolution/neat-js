@@ -1,4 +1,4 @@
-import type { MetricSink } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
 
 import type { Organism } from './Organism.js'
@@ -24,7 +24,7 @@ export interface EvolutionOptions<
   afterEvolveInterval?: number
   rng?: RNG
   signal?: AbortSignal
-  stats?: MetricSink
+  telemetry?: MetricSink
   quiet?: boolean
   /** Absolute generation offset used for deterministic continuation. */
   iterationOffset?: number

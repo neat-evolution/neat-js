@@ -52,7 +52,7 @@ function createMockPopulation(speciesCount = 1, organismsPerSpecies = 5) {
   }
 }
 
-describe('evolve stats recording', () => {
+describe('evolve telemetry recording', () => {
   it('uses an independent deterministic stream for every initial mutation pass', async () => {
     const population = createMockPopulation()
     const mutationSeeds: string[] = []
@@ -90,7 +90,7 @@ describe('evolve stats recording', () => {
     const population = createMockPopulation()
     const recorded: Array<{ metric: string; value: unknown }> = []
 
-    const stats = {
+    const telemetry = {
       wants() {
         return true
       },
@@ -112,7 +112,7 @@ describe('evolve stats recording', () => {
       earlyStop: false,
       earlyStopPatience: 10,
       earlyStopMinThreshold: 0,
-      stats,
+      telemetry,
     }
 
     await evolve(population as never, options)
@@ -156,7 +156,7 @@ describe('evolve stats recording', () => {
     const population = createMockPopulation()
     const recorded: Array<{ metric: string; value: unknown }> = []
 
-    const stats = {
+    const telemetry = {
       wants() {
         return true
       },
@@ -190,7 +190,7 @@ describe('evolve stats recording', () => {
       earlyStop: true,
       earlyStopPatience: 1,
       earlyStopMinThreshold: 0,
-      stats,
+      telemetry,
     }
 
     await evolve(population as never, options)
@@ -228,7 +228,7 @@ describe('evolve stats recording', () => {
       earlyStop: true,
       earlyStopPatience: 2,
       earlyStopMinThreshold: 1,
-      stats: {
+      telemetry: {
         wants() {
           return true
         },
@@ -278,7 +278,7 @@ describe('evolve stats recording', () => {
       earlyStop: true,
       earlyStopPatience: 2,
       earlyStopMinThreshold: 1,
-      stats: {
+      telemetry: {
         wants() {
           return true
         },
@@ -303,7 +303,7 @@ describe('evolve stats recording', () => {
     const population = createMockPopulation()
     const recorded: Array<{ metric: string; value: unknown }> = []
 
-    const stats = {
+    const telemetry = {
       wants() {
         return true
       },
@@ -328,7 +328,7 @@ describe('evolve stats recording', () => {
       earlyStop: false,
       earlyStopPatience: 10,
       earlyStopMinThreshold: 0,
-      stats,
+      telemetry,
       signal: controller.signal,
     }
 
@@ -343,7 +343,7 @@ describe('evolve stats recording', () => {
     expect(summary.totalIterations).toBe(0)
   })
 
-  it('does not record when stats is not provided', async () => {
+  it('does not record when telemetry is not provided', async () => {
     const population = createMockPopulation()
 
     const options: EvolutionOptions = {

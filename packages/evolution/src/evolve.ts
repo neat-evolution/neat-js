@@ -123,10 +123,10 @@ export const evolve = async <
       options.logTimeIntervalMs > 0 &&
       now - prevLogTime >= options.logTimeIntervalMs
     const wantsLog = wantsIterationLog || wantsTimeLog
-    const wantsStats = options.stats?.wants('generation') === true
+    const wantsTelemetry = options.telemetry?.wants('generation') === true
 
     // Core evolution reporting — gated by logInterval or logTimeIntervalMs
-    if (wantsLog || wantsStats) {
+    if (wantsLog || wantsTelemetry) {
       if (wantsLog) {
         prevLogTime = now
       }
@@ -151,8 +151,8 @@ export const evolve = async <
         tui.log('---')
       }
 
-      // Consumer stats — every iteration, consumers gate themselves
-      if (wantsStats && options.stats != null) {
+      // Consumer telemetry — every iteration, consumers gate themselves
+      if (wantsTelemetry && options.telemetry != null) {
         const record: GenerationRecord = {
           iteration,
           fitness: best.fitness ?? null,
@@ -166,7 +166,7 @@ export const evolve = async <
           iterationMs,
           totalMs: Date.now() - startTime,
         }
-        options.stats.record('generation', record)
+        options.telemetry.record('generation', record)
       }
     }
 
@@ -181,7 +181,7 @@ export const evolve = async <
   }
 
   // Record run summary
-  if (options.stats?.wants('run-summary') === true) {
+  if (options.telemetry?.wants('run-summary') === true) {
     const summary: RunSummaryRecord = {
       totalIterations: completedIterations,
       totalMs: Date.now() - startTime,
@@ -189,7 +189,7 @@ export const evolve = async <
       bestIteration,
       stopReason,
     }
-    options.stats.record('run-summary', summary)
+    options.telemetry.record('run-summary', summary)
   }
 
   tui.log(`ended after ${Date.now() - startTime}ms`)
