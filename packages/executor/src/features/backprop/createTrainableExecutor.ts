@@ -30,6 +30,7 @@ import {
   toActivationFunction,
 } from '../../toActivationFunction.js'
 import type {
+  BatchOutputGradient,
   TrainableExecutor,
   TrainableParameterSnapshot,
 } from './TrainableExecutor.js'
@@ -611,6 +612,41 @@ export function createTrainableExecutor(
     computeGradients(outputErrors)
   }
 
+  const batchOutput = new Float64Array(outputsCount)
+  const batchOutputGradients = new Float64Array(outputsCount)
+  const accumulateBatchGradients = (
+    inputs: ReadonlyArray<number[] | Float64Array>,
+    start: number,
+    end: number,
+    outputGradient: BatchOutputGradient
+  ): number => {
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start < 0 ||
+      end < start ||
+      end > inputs.length
+    ) {
+      throw new RangeError('Batch gradient range is outside the input data')
+    }
+    let totalLoss = 0
+    for (let sampleIndex = start; sampleIndex < end; sampleIndex++) {
+      const input = inputs[sampleIndex]
+      if (input == null) {
+        throw new Error(`Batch gradient input ${sampleIndex} is missing`)
+      }
+      forwardInto(input, batchOutput)
+      batchOutputGradients.fill(0)
+      totalLoss += outputGradient(
+        batchOutput,
+        sampleIndex,
+        batchOutputGradients
+      )
+      computeGradients(batchOutputGradients)
+    }
+    return totalLoss
+  }
+
   /**
    * Standard backward. Direct phenotypes update local parameters. Indirect
    * phenotypes update their generators and return exactly regenerated
@@ -921,6 +957,7 @@ export function createTrainableExecutor(
     forwardBatch,
     backward,
     accumulateBackward,
+    accumulateBatchGradients,
     applyGradients,
     zeroGradients,
     getParameterActions,

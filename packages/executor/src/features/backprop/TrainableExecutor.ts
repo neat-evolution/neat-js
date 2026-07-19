@@ -12,6 +12,12 @@ export interface RedevelopedExecutorCandidate {
   update: GenomeUpdate
 }
 
+export type BatchOutputGradient = (
+  output: Float64Array,
+  sampleIndex: number,
+  outputGradients: Float64Array
+) => number
+
 export interface DevelopmentEpochMetrics {
   generatorVersion?: number
   materializedVersion?: number
@@ -100,6 +106,18 @@ export interface TrainableExecutor extends StaticExecutor {
    * then applyGradients once per substrate backward step.
    */
   accumulateBackward(outputErrors: Float64Array): void
+
+  /**
+   * Fused, allocation-stable forward/loss-gradient/backward accumulation.
+   * Samples are traversed in ascending index order and gradients are added to
+   * the current accumulator. Returns the summed callback loss.
+   */
+  accumulateBatchGradients?(
+    inputs: ReadonlyArray<number[] | Float64Array>,
+    start: number,
+    end: number,
+    outputGradient: BatchOutputGradient
+  ): number
 
   /**
    * Apply accumulated gradients through the owned-parameter boundary and zero

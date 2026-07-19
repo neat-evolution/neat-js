@@ -1041,6 +1041,53 @@ describe('createTrainableExecutor', () => {
   })
 
   describe('gradient accumulation (accumulateBackward / applyGradients / zeroGradients)', () => {
+    it('matches scalar accumulation through the fused batch path', () => {
+      const phenotype = makePhenotype({
+        inputs: 2,
+        hiddenCount: 1,
+        outputs: 1,
+        links: [
+          [0, 2, 0.3],
+          [1, 2, -0.4],
+          [2, 3, 0.7],
+        ],
+        hiddenActivation: Activation.Tanh,
+        outputActivation: Activation.Linear,
+      })
+      const inputs = [
+        [0.5, -0.3],
+        [-0.2, 0.7],
+        [1, 0.1],
+      ]
+      const targets = [0.2, -0.4, 0.8]
+      const scalar = createTrainableExecutor(phenotype)
+      const fused = createTrainableExecutor(phenotype)
+      let scalarLoss = 0
+      for (let index = 0; index < inputs.length; index++) {
+        const output = scalar.forward(inputs[index] ?? [])
+        const error = (output[0] ?? 0) - (targets[index] ?? 0)
+        scalarLoss += 0.5 * error * error
+        scalar.accumulateBackward(new Float64Array([error / inputs.length]))
+      }
+      const fusedBatch = fused.accumulateBatchGradients
+      if (fusedBatch == null) {
+        throw new Error('Expected fused batch-gradient support')
+      }
+      const fusedLoss = fusedBatch(
+        inputs,
+        0,
+        inputs.length,
+        (output, index, gradients) => {
+          const error = (output[0] ?? 0) - (targets[index] ?? 0)
+          gradients[0] = error / inputs.length
+          return 0.5 * error * error
+        }
+      )
+
+      expect(fusedLoss).toBe(scalarLoss)
+      expect(fused.getWeightGradients()).toEqual(scalar.getWeightGradients())
+    })
+
     it('omits immutable direct activation biases from owned gradients', () => {
       const phenotype = makePhenotype({
         inputs: 1,
