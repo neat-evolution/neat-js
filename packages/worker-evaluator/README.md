@@ -57,6 +57,13 @@ Custom schedules use:
 See `@neat-evolution/evaluation-schedule` for orchestration examples. Semantic
 groups are not implemented as repeated independent environment calls.
 
+Independent pages with an injected learner are memory-bounded: a worker
+creates, evaluates, finalizes, and releases one executor before creating the
+next page member. Vanilla pages retain vectorized environment evaluation.
+`getLastPerformanceSummary()` reports both transported item count and maximum
+live executors, along with phase totals, latency, utilization, heap, and
+process-RSS observations.
+
 ## Lifecycle and telemetry
 
 Inside a worker, finalizers, writeback scheduling, fitness callbacks, and

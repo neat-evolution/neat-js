@@ -1,3 +1,5 @@
+import type { EvaluationOutcome } from '@neat-evolution/core'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
@@ -38,16 +40,21 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
       )
     }
 
-    const { environment } = context.threadInfo
-    const executorCreationStartedAt = performance.now()
-    const executors = genomeOptions.map(
-      (factoryOptions) =>
-        createCachedExecutorEntry(factoryOptions, context, { cache: false })
-          .executor
-    )
-    const executorCreationMs = performance.now() - executorCreationStartedAt
-    const memoryAfterCreation = process.memoryUsage()
-    const boundContexts = executors.map((executor, index) => {
+    const { environment, hasLearner } = context.threadInfo
+    let executorCreationMs = 0
+    let evaluationMs = 0
+    let finalizationMs = 0
+    let maxObservedRssBytes = memoryAtStart.rss
+    let maxObservedHeapUsedBytes = memoryAtStart.heapUsed
+    const observeMemory = (): void => {
+      const memory = process.memoryUsage()
+      maxObservedRssBytes = Math.max(maxObservedRssBytes, memory.rss)
+      maxObservedHeapUsedBytes = Math.max(
+        maxObservedHeapUsedBytes,
+        memory.heapUsed
+      )
+    }
+    const createContext = (executor: StaticExecutor, index: number) => {
       const boundContext = createBoundContext({
         stats: context.stats,
         rng: createRNG(
@@ -56,72 +63,108 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
       })
       boundContext.executorMap.set(executor, 0)
       return boundContext
-    })
+    }
 
-    const evaluationStartedAt = performance.now()
-    let fitnessScores: number[]
-    if (environment.isAsync) {
-      fitnessScores =
-        environment.evaluateBatchAsync != null
+    let outcomes: EvaluationOutcome[]
+    let maximumLiveExecutors: number
+    if (hasLearner) {
+      outcomes = []
+      maximumLiveExecutors = genomeOptions.length === 0 ? 0 : 1
+      for (let index = 0; index < genomeOptions.length; index++) {
+        const factoryOptions = genomeOptions[index]
+        if (factoryOptions == null) {
+          throw new Error(`Missing genome factory options at index ${index}`)
+        }
+        const creationStartedAt = performance.now()
+        const executor = createCachedExecutorEntry(factoryOptions, context, {
+          cache: false,
+        }).executor
+        executorCreationMs += performance.now() - creationStartedAt
+        observeMemory()
+        const boundContext = createContext(executor, index)
+        const evaluationStartedAt = performance.now()
+        const fitness = environment.isAsync
+          ? await environment.evaluateAsync(executor, boundContext)
+          : environment.evaluate(executor, boundContext)
+        evaluationMs += performance.now() - evaluationStartedAt
+        observeMemory()
+        const finalizationStartedAt = performance.now()
+        const outcome = (await boundContext.finalize([fitness]))[0]
+        finalizationMs += performance.now() - finalizationStartedAt
+        if (outcome == null) {
+          throw new Error(`Missing independent outcome at index ${index}`)
+        }
+        outcomes.push(outcome)
+        observeMemory()
+      }
+    } else {
+      const executorCreationStartedAt = performance.now()
+      const executors = genomeOptions.map(
+        (factoryOptions) =>
+          createCachedExecutorEntry(factoryOptions, context, { cache: false })
+            .executor
+      )
+      executorCreationMs = performance.now() - executorCreationStartedAt
+      maximumLiveExecutors = executors.length
+      observeMemory()
+      const boundContexts = executors.map((executor, index) =>
+        createContext(executor, index)
+      )
+      const evaluationStartedAt = performance.now()
+      const fitnessScores = environment.isAsync
+        ? environment.evaluateBatchAsync != null
           ? await environment.evaluateBatchAsync(executors, boundContexts)
           : await Promise.all(
               executors.map((executor, index) =>
                 environment.evaluateAsync(executor, boundContexts[index])
               )
             )
-    } else {
-      fitnessScores =
-        environment.evaluateBatch != null
+        : environment.evaluateBatch != null
           ? environment.evaluateBatch(executors, boundContexts)
           : executors.map((executor, index) =>
               environment.evaluate(executor, boundContexts[index])
             )
-    }
-    if (fitnessScores.length !== executors.length) {
-      throw new Error(
-        `Expected ${executors.length} independent fitness scores, received ${fitnessScores.length}`
+      if (fitnessScores.length !== executors.length) {
+        throw new Error(
+          `Expected ${executors.length} independent fitness scores, received ${fitnessScores.length}`
+        )
+      }
+      evaluationMs = performance.now() - evaluationStartedAt
+      observeMemory()
+      const finalizationStartedAt = performance.now()
+      outcomes = await Promise.all(
+        boundContexts.map(async (boundContext, index) => {
+          const fitness = fitnessScores[index]
+          if (fitness === undefined) {
+            throw new Error(`Missing independent fitness at index ${index}`)
+          }
+          const outcome = (await boundContext.finalize([fitness]))[0]
+          if (outcome == null) {
+            throw new Error(`Missing independent outcome at index ${index}`)
+          }
+          return outcome
+        })
       )
+      finalizationMs = performance.now() - finalizationStartedAt
+      observeMemory()
     }
-    const evaluationMs = performance.now() - evaluationStartedAt
-    const memoryAfterEvaluation = process.memoryUsage()
-    const finalizationStartedAt = performance.now()
-    const outcomes = await Promise.all(
-      boundContexts.map(async (boundContext, index) => {
-        const fitness = fitnessScores[index]
-        if (fitness === undefined) {
-          throw new Error(`Missing independent fitness at index ${index}`)
-        }
-        const outcome = (await boundContext.finalize([fitness]))[0]
-        if (outcome == null) {
-          throw new Error(`Missing independent outcome at index ${index}`)
-        }
-        return outcome
-      })
-    )
-    const finalizationMs = performance.now() - finalizationStartedAt
     const memoryAtEnd = process.memoryUsage()
     return {
       outcomes,
       performance: {
-        itemCount: executors.length,
+        itemCount: genomeOptions.length,
+        maximumLiveExecutors,
         executorCreationMs,
         evaluationMs,
         finalizationMs,
         elapsedMs: performance.now() - startedAt,
         rssStartBytes: memoryAtStart.rss,
         rssEndBytes: memoryAtEnd.rss,
-        maxObservedRssBytes: Math.max(
-          memoryAtStart.rss,
-          memoryAfterCreation.rss,
-          memoryAfterEvaluation.rss,
-          memoryAtEnd.rss
-        ),
+        maxObservedRssBytes: Math.max(maxObservedRssBytes, memoryAtEnd.rss),
         heapUsedStartBytes: memoryAtStart.heapUsed,
         heapUsedEndBytes: memoryAtEnd.heapUsed,
         maxObservedHeapUsedBytes: Math.max(
-          memoryAtStart.heapUsed,
-          memoryAfterCreation.heapUsed,
-          memoryAfterEvaluation.heapUsed,
+          maxObservedHeapUsedBytes,
           memoryAtEnd.heapUsed
         ),
       },

@@ -77,6 +77,7 @@ export const handleInitEvaluator: HandleInitEvaluatorFn = async (
     createPhenotype,
     createState,
     environment,
+    hasLearner: runtimeOptions.createAgent != null,
     ...(executorCacheMaxSize != null ? { executorCacheMaxSize } : {}),
   }
 

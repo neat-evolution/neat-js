@@ -18,5 +18,6 @@ export interface ThreadInfo {
   createPhenotype: PhenotypeFactory<Genome<AlgorithmContext>, AlgorithmContext>
   createState: StateFactory<AlgorithmContext>
   environment: Environment
+  hasLearner: boolean
   executorCacheMaxSize?: number
 }

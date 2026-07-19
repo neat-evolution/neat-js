@@ -73,6 +73,7 @@ export interface EvaluateEntriesResult {
 
 export interface WorkerEvaluationPagePerformance {
   itemCount: number
+  maximumLiveExecutors: number
   executorCreationMs: number
   evaluationMs: number
   finalizationMs: number

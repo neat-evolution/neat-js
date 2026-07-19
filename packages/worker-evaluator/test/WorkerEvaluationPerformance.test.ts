@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { summarizeWorkerEvaluationPerformance } from '../src/WorkerEvaluationPerformance.js'
+import {
+  combineWorkerEvaluationPerformance,
+  compactWorkerEvaluationPerformance,
+  summarizeWorkerEvaluationPerformance,
+} from '../src/WorkerEvaluationPerformance.js'
 
 describe('summarizeWorkerEvaluationPerformance', () => {
   test('summarizes page latency, residency, utilization, and memory', () => {
@@ -7,6 +11,7 @@ describe('summarizeWorkerEvaluationPerformance', () => {
       [
         {
           itemCount: 2,
+          maximumLiveExecutors: 1,
           executorCreationMs: 2,
           evaluationMs: 8,
           finalizationMs: 1,
@@ -21,6 +26,7 @@ describe('summarizeWorkerEvaluationPerformance', () => {
         },
         {
           itemCount: 1,
+          maximumLiveExecutors: 1,
           executorCreationMs: 1,
           evaluationMs: 4,
           finalizationMs: 1,
@@ -43,10 +49,21 @@ describe('summarizeWorkerEvaluationPerformance', () => {
     expect(summary.organisms).toBe(3)
     expect(summary.workerTimeMs).toBe(18)
     expect(summary.approximateUtilization).toBe(0.75)
-    expect(summary.maximumLiveExecutorsPerWorker).toBe(2)
+    expect(summary.maximumLiveExecutorsPerWorker).toBe(1)
     expect(summary.pageLatencyP50Ms).toBe(8)
     expect(summary.pageLatencyP95Ms).toBe(14)
     expect(summary.peakObservedRssBytes).toBe(140)
     expect(summary.peakObservedHeapUsedBytes).toBe(70)
+
+    const compact = compactWorkerEvaluationPerformance(summary)
+    expect(compact).not.toHaveProperty('pageDetails')
+    expect(
+      combineWorkerEvaluationPerformance([compact, compact])
+    ).toMatchObject({
+      pages: 4,
+      organisms: 6,
+      maximumLiveExecutorsPerWorker: 1,
+      executorCreationMs: 6,
+    })
   })
 })
