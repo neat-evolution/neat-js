@@ -11,6 +11,9 @@ import {
   resolveLearningInheritance,
 } from '../runtime/LearningInheritance.js'
 import {
+  BACKPROP_LEARNER_SUMMARY_TELEMETRY,
+  BACKPROP_LEARNER_SUMMARY_VERSION,
+  type BackpropLearnerSummary,
   LEARNER_UPDATE_METRIC,
   LEARNER_UPDATE_METRICS_VERSION,
   type LearnerUpdateMetrics,
@@ -30,6 +33,8 @@ export interface BackpropTrainerFactoryOptions extends TrainerFactoryOptions {
   batchSize?: number
   /** Dataset environments may use this to choose canonical learned fitness. */
   selectionSplit?: 'training' | 'validation'
+  /** Retain per-update telemetry only when explicitly requested. */
+  telemetry?: 'summary' | 'updates'
   inheritance?: LearningInheritance
 }
 
@@ -77,10 +82,22 @@ export const createAgent: TrainerFactory = (
   ) {
     throw new Error('Backprop trainer batchSize must be a positive integer')
   }
+  if (
+    trainerOptions.telemetry != null &&
+    trainerOptions.telemetry !== 'summary' &&
+    trainerOptions.telemetry !== 'updates'
+  ) {
+    throw new Error('Backprop trainer telemetry must be "summary" or "updates"')
+  }
   const optimizer = createOptimizer(optimizerConfig)
-  const learnerUpdates: LearnerUpdateMetrics[] = []
+  const learnerUpdates: LearnerUpdateMetrics[] | undefined =
+    trainerOptions.telemetry === 'updates' ? [] : undefined
   let pendingSamples = 0
   let pendingLoss = 0
+  let updateCount = 0
+  let sampleCount = 0
+  let totalLoss = 0
+  let updatedParameterCount = 0
 
   const recordUpdate = (optimizerMetrics: OptimizerUpdateMetrics): void => {
     const update: LearnerUpdateMetrics = {
@@ -92,7 +109,11 @@ export const createAgent: TrainerFactory = (
       },
       optimizer: optimizerMetrics,
     }
-    learnerUpdates.push(update)
+    learnerUpdates?.push(update)
+    updateCount++
+    sampleCount += pendingSamples
+    totalLoss += pendingLoss
+    updatedParameterCount += optimizerMetrics.updatedParameterCount
     if (context?.stats?.wants(LEARNER_UPDATE_METRIC) === true) {
       context.stats.record(LEARNER_UPDATE_METRIC, update)
     }
@@ -102,6 +123,7 @@ export const createAgent: TrainerFactory = (
 
   const trainer: Trainer = {
     train(data: TrainingData): void {
+      const startedAt = performance.now()
       if (!Number.isSafeInteger(data.count) || data.count <= 0) {
         throw new Error(
           'Backprop training data count must be a positive integer'
@@ -120,6 +142,7 @@ export const createAgent: TrainerFactory = (
       }
       const outputBuffer = new Float64Array(firstTarget.length)
       const outputGradients = new Float64Array(firstTarget.length)
+      let usedFusedBatch = false
       for (let epoch = 0; epoch < epochs; epoch++) {
         for (
           let batchStart = 0;
@@ -127,42 +150,77 @@ export const createAgent: TrainerFactory = (
           batchStart += batchSize
         ) {
           const batchEnd = Math.min(data.count, batchStart + batchSize)
-          const sampleCount = batchEnd - batchStart
+          const currentBatchSize = batchEnd - batchStart
           executor.zeroGradients()
-          for (
-            let sampleIndex = batchStart;
-            sampleIndex < batchEnd;
-            sampleIndex++
-          ) {
-            const input = data.inputs[sampleIndex]
-            const target = data.targets[sampleIndex]
-            if (input === undefined || target === undefined) {
-              throw new Error(
-                `Backprop training sample ${sampleIndex} is missing`
-              )
-            }
-            const output =
-              executor.forwardInto?.(input, outputBuffer) ??
-              executor.forward(input)
-            const sampleLoss = supervisedLossInto(
-              data.loss,
-              output,
-              target,
-              outputGradients
+          if (executor.accumulateBatchGradients != null) {
+            usedFusedBatch = true
+            pendingLoss += executor.accumulateBatchGradients(
+              data.inputs,
+              batchStart,
+              batchEnd,
+              (output, sampleIndex, gradients) => {
+                const target = data.targets[sampleIndex]
+                if (target == null) {
+                  throw new Error(
+                    `Backprop training target ${sampleIndex} is missing`
+                  )
+                }
+                const loss = supervisedLossInto(
+                  data.loss,
+                  output,
+                  target,
+                  gradients
+                )
+                for (
+                  let outputIndex = 0;
+                  outputIndex < gradients.length;
+                  outputIndex++
+                ) {
+                  gradients[outputIndex] =
+                    (gradients[outputIndex] as number) / currentBatchSize
+                }
+                return loss
+              }
             )
+            pendingSamples += currentBatchSize
+          } else {
             for (
-              let outputIndex = 0;
-              outputIndex < outputGradients.length;
-              outputIndex++
+              let sampleIndex = batchStart;
+              sampleIndex < batchEnd;
+              sampleIndex++
             ) {
-              outputGradients[outputIndex] =
-                (outputGradients[outputIndex] as number) / sampleCount
+              const input = data.inputs[sampleIndex]
+              const target = data.targets[sampleIndex]
+              if (input === undefined || target === undefined) {
+                throw new Error(
+                  `Backprop training sample ${sampleIndex} is missing`
+                )
+              }
+              const output =
+                executor.forwardInto?.(input, outputBuffer) ??
+                executor.forward(input)
+              const loss = supervisedLossInto(
+                data.loss,
+                output,
+                target,
+                outputGradients
+              )
+              for (
+                let outputIndex = 0;
+                outputIndex < outputGradients.length;
+                outputIndex++
+              ) {
+                outputGradients[outputIndex] =
+                  (outputGradients[outputIndex] as number) / currentBatchSize
+              }
+              executor.accumulateBackward(outputGradients)
+              pendingSamples++
+              pendingLoss += loss
             }
-            executor.accumulateBackward(outputGradients)
-            pendingSamples++
-            pendingLoss += sampleLoss
           }
-          const metrics = optimizer.update(executor, { weight: sampleCount })
+          const metrics = optimizer.update(executor, {
+            weight: currentBatchSize,
+          })
           if (metrics != null) recordUpdate(metrics)
         }
       }
@@ -175,9 +233,31 @@ export const createAgent: TrainerFactory = (
       ) {
         context.scheduleWriteback?.(executor)
       }
-      context?.recordTelemetry?.(executor, 'learner-updates', [
-        ...learnerUpdates,
-      ])
+      const development = executor.getDevelopmentMetrics()
+      const summary: BackpropLearnerSummary = {
+        version: BACKPROP_LEARNER_SUMMARY_VERSION,
+        learner: 'supervised-backprop',
+        updates: updateCount,
+        samples: sampleCount,
+        totalLoss,
+        meanLoss: sampleCount === 0 ? 0 : totalLoss / sampleCount,
+        updatedParameterCount,
+        elapsedMs: performance.now() - startedAt,
+        fusedBatch: usedFusedBatch,
+        retainedUpdateDetails: learnerUpdates?.length ?? 0,
+        zeroGradientUpdates: development.zeroGradientUpdateCount,
+        zeroDisplacementUpdates: development.zeroDisplacementUpdateCount,
+      }
+      context?.recordTelemetry?.(
+        executor,
+        BACKPROP_LEARNER_SUMMARY_TELEMETRY,
+        summary
+      )
+      if (learnerUpdates != null) {
+        context?.recordTelemetry?.(executor, 'learner-updates', [
+          ...learnerUpdates,
+        ])
+      }
     },
   }
 

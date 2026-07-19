@@ -76,6 +76,7 @@ describe('backprop learner entrypoint', () => {
         },
         epochs: 1,
         batchSize: 1,
+        telemetry: 'updates',
       },
       {
         rng: createRNG('backprop-optimizer'),
@@ -115,6 +116,16 @@ describe('backprop learner entrypoint', () => {
       executor,
       'learner-updates',
       expect.any(Array)
+    )
+    expect(telemetry).toHaveBeenCalledWith(
+      executor,
+      'backprop-learner-summary',
+      expect.objectContaining({
+        updates: 1,
+        samples: 2,
+        fusedBatch: false,
+        retainedUpdateDetails: 1,
+      })
     )
     expect(scheduleWriteback).toHaveBeenCalledOnce()
   })
@@ -182,6 +193,83 @@ describe('backprop learner entrypoint', () => {
     expect(applied).toEqual([expect.closeTo(-0.4, 12)])
     expect(ownedGradientReads).toBe(1)
     expect(scheduleWriteback).not.toHaveBeenCalled()
+  })
+
+  test('uses fused batches and retains constant-size summary telemetry', () => {
+    const ownerId = { kind: 'direct-genome' } as const
+    const parameterId = {
+      kind: 'link-weight',
+      fromNodeKey: 0,
+      toNodeKey: 1,
+    } as const
+    let accumulatedGradient = 0
+    const executor: TrainableExecutor = {
+      forward: () => new Float64Array([0]),
+      forwardBatch: () => [],
+      backward: () => {},
+      getParameterActions: () => [],
+      getWeightGradients: () => new Float64Array([accumulatedGradient]),
+      getOwnedParameters: () => [{ ownerId, parameterId, value: 0 }],
+      getOwnedGradients: () => [
+        { ownerId, parameterId, value: accumulatedGradient },
+      ],
+      applyOwnedGradients: () => {},
+      createSnapshot: () => ({ forward: () => [], forwardBatch: () => [] }),
+      createRedevelopedCandidate: () => {
+        throw new Error('Redevelopment is outside this telemetry test')
+      },
+      getDevelopmentMetrics: () => ({
+        numericRefreshCount: 100,
+        fullRedevelopmentCount: 0,
+        zeroGradientUpdateCount: 0,
+        zeroDisplacementUpdateCount: 0,
+      }),
+      accumulateBackward: () => {},
+      accumulateBatchGradients: (inputs, start, end, outputGradient) => {
+        let loss = 0
+        const output = new Float64Array(1)
+        const gradients = new Float64Array(1)
+        for (let index = start; index < end; index++) {
+          gradients.fill(0)
+          loss += outputGradient(output, index, gradients)
+          accumulatedGradient += gradients[0] ?? 0
+        }
+        expect(inputs).toHaveLength(2)
+        return loss
+      },
+      applyGradients: () => {},
+      zeroGradients: () => {
+        accumulatedGradient = 0
+      },
+    }
+    const telemetry = vi.fn()
+    const trainer = createAgent(
+      executor,
+      {
+        optimizer: { kind: 'sgd', learningRate: 0.1, reduction: 'mean' },
+        epochs: 100,
+      },
+      { rng: createRNG('bounded-telemetry'), recordTelemetry: telemetry }
+    )
+
+    trainer.train({
+      inputs: [[1], [2]],
+      targets: [[1], [3]],
+      count: 2,
+      loss: { kind: 'mean-squared-error' },
+    })
+
+    expect(telemetry).toHaveBeenCalledTimes(1)
+    expect(telemetry).toHaveBeenCalledWith(
+      executor,
+      'backprop-learner-summary',
+      expect.objectContaining({
+        updates: 100,
+        samples: 200,
+        fusedBatch: true,
+        retainedUpdateDetails: 0,
+      })
+    )
   })
 
   test('applies one update per batch and uses the actual tail size', () => {

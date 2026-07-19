@@ -2,6 +2,9 @@ import type { OptimizerUpdateMetrics } from '@neat-evolution/optimizer'
 
 export const LEARNER_UPDATE_METRICS_VERSION = 1 as const
 export const LEARNER_UPDATE_METRIC = 'learner-update' as const
+export const BACKPROP_LEARNER_SUMMARY_VERSION = 1 as const
+export const BACKPROP_LEARNER_SUMMARY_TELEMETRY =
+  'backprop-learner-summary' as const
 
 export interface LearnerLossMetrics {
   total: number
@@ -42,6 +45,21 @@ export interface LearnerUpdateMetrics {
   loss?: LearnerLossMetrics
   ppo?: PPOUpdateDiagnostics
   optimizer: OptimizerUpdateMetrics
+}
+
+export interface BackpropLearnerSummary {
+  version: typeof BACKPROP_LEARNER_SUMMARY_VERSION
+  learner: 'supervised-backprop'
+  updates: number
+  samples: number
+  totalLoss: number
+  meanLoss: number
+  updatedParameterCount: number
+  elapsedMs: number
+  fusedBatch: boolean
+  retainedUpdateDetails: number
+  zeroGradientUpdates: number
+  zeroDisplacementUpdates: number
 }
 
 export interface LearnerMetricMap {

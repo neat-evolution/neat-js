@@ -44,6 +44,12 @@ writeback commits parameters only. `EvolutionSession` derives runtime
 inheritance and the default trainable executor from this learner contract;
 environment code does not schedule writeback itself.
 
+The default retained telemetry is one bounded `backprop-learner-summary` per
+lifetime. Set `telemetry: 'updates'` only when per-update detail is required;
+metric sinks may independently stream requested update metrics. The built-in
+trainable executor uses a fused, allocation-stable full-batch accumulation path
+while preserving scalar sample order and deterministic gradient reduction.
+
 ```ts
 import type {
   EnvironmentRuntimeOptions,
