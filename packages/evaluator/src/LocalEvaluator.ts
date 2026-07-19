@@ -14,7 +14,7 @@ import {
   IndependentEvaluationSchedule,
 } from '@neat-evolution/evaluation-schedule'
 import type { ExecutorFactory, StaticExecutor } from '@neat-evolution/executor'
-import type { MetricSink } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/telemetry'
 import { createRNG, type RNG } from '@neat-evolution/utils'
 import { createBoundContext } from './createBoundContext.js'
 import { EvaluationAccumulator } from './EvaluationAccumulator.js'
@@ -36,7 +36,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   private executorFactory: ExecutorFactory | undefined
   private readonly runtimeConfig: RuntimeConfig | undefined
   private readonly schedule: NonNullable<EvaluatorFactoryOptions['schedule']>
-  private readonly stats?: MetricSink
+  private readonly telemetry?: MetricSink
   private readonly telemetryByGenome = new WeakMap<
     AnyGenome,
     readonly EvaluationTelemetryRecord[]
@@ -51,7 +51,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     this.environment = environment
     this.runtimeConfig = options.runtimeConfig
     this.schedule = options.schedule ?? new IndependentEvaluationSchedule()
-    if (options.stats != null) this.stats = options.stats
+    if (options.telemetry != null) this.telemetry = options.telemetry
   }
 
   async initGenomeFactory<CD extends ConfigData>(
@@ -161,7 +161,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
         const outcomes = await this.evaluateGroup(entries, seed)
         return accumulator.stage(entries, outcomes, evaluationIndex)
       },
-      ...(this.stats != null ? { stats: this.stats } : {}),
+      ...(this.telemetry != null ? { telemetry: this.telemetry } : {}),
       rng,
     }
   }
@@ -196,7 +196,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     const [executor] = this.createExecutors([entry])
     if (executor == null) throw new Error('Failed to create executor')
     const context = createBoundContext({
-      stats: this.stats,
+      telemetry: this.telemetry,
       rng: createRNG(seed),
     })
     context.executorMap.set(executor, 0)
@@ -215,7 +215,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   ): Promise<EvaluationOutcome[]> {
     const executors = this.createExecutors(entries)
     const context = createBoundContext({
-      stats: this.stats,
+      telemetry: this.telemetry,
       rng: createRNG(seed),
     })
     executors.forEach((executor, index) => {
@@ -254,7 +254,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     const executors = this.createExecutors(entries)
     const contexts = executors.map((executor, index) => {
       const context = createBoundContext({
-        stats: this.stats,
+        telemetry: this.telemetry,
         rng: createRNG(
           explicitSeeds == null
             ? `${typeof seeds === 'string' ? seeds : ''}:independent:${index}`

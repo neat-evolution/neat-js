@@ -52,7 +52,7 @@
     "@neat-evolution/evaluation-runtime": "workspace:^",
     "@neat-evolution/evaluation-schedule": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
-    "@neat-evolution/stats": "workspace:^",
+    "@neat-evolution/telemetry": "workspace:^",
     "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {

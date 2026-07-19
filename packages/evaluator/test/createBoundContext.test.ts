@@ -54,7 +54,7 @@ describe('createBoundContext', () => {
     const events: string[] = []
     const context = createBoundContext({
       rng: createRNG('metric-flush'),
-      stats: {
+      telemetry: {
         wants: () => true,
         record: () => {},
         flush: () => {
