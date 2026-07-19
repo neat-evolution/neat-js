@@ -150,7 +150,7 @@ export function createIndependentWorkerEvaluationConfig(
     },
     ...(stats == null ? {} : { stats }),
   }
-  normalizeSchedule(evaluation.schedule)
+  normalizeSchedule(evaluation.schedule, false)
   normalizeBackend(evaluation.backend, undefined)
   return evaluation
 }
@@ -311,14 +311,21 @@ export function createModuleLearnerConfig<
 }
 
 function normalizeSchedule(
-  config: EvaluationScheduleConfig | undefined
+  config: EvaluationScheduleConfig | undefined,
+  hasLearner: boolean
 ): EvaluationSchedule {
   if (config == null || config.kind === 'independent') {
     return new IndependentEvaluationSchedule(
       config == null
-        ? {}
+        ? hasLearner
+          ? { pageSize: 1 }
+          : {}
         : {
-            ...(config.pageSize == null ? {} : { pageSize: config.pageSize }),
+            ...(config.pageSize == null
+              ? hasLearner
+                ? { pageSize: 1 }
+                : {}
+              : { pageSize: config.pageSize }),
             ...(config.seedMode == null ? {} : { seedMode: config.seedMode }),
           }
     )
@@ -478,7 +485,10 @@ export function createEvolutionSessionConfig<
     task: config.task.descriptor,
     taskModuleSpecifier: config.task.moduleSpecifier,
     ...(config.learner != null ? { learner: { ...config.learner } } : {}),
-    schedule: normalizeSchedule(config.evaluation?.schedule),
+    schedule: normalizeSchedule(
+      config.evaluation?.schedule,
+      config.learner != null
+    ),
     backend: normalizeBackend(config.evaluation?.backend, config.learner),
     ...(config.evolution != null ? { evolutionOptions: config.evolution } : {}),
     ...(checkpoint != null

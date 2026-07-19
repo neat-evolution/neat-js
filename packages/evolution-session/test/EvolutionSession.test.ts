@@ -1,3 +1,4 @@
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import { NEATAlgorithm, type NEATContext } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
@@ -202,6 +203,29 @@ describe('EvolutionSession', () => {
         inheritance: 'lamarckian',
         options: { learningRate: 0.1 },
       })
+      expect(config.schedule).toBeInstanceOf(IndependentEvaluationSchedule)
+      expect((config.schedule as IndependentEvaluationSchedule).pageSize).toBe(
+        3
+      )
+    })
+
+    test('defaults learned independent work to one organism per lane', () => {
+      const learned = createEvolutionSessionConfig({
+        ...slotConfig,
+        learner: createModuleLearnerConfig({
+          moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
+          inheritance: 'lamarckian',
+          options: { optimizer: { kind: 'sgd', learningRate: 0.1 }, epochs: 1 },
+        }),
+      })
+      const vanilla = createEvolutionSessionConfig(slotConfig)
+
+      expect((learned.schedule as IndependentEvaluationSchedule).pageSize).toBe(
+        1
+      )
+      expect(
+        (vanilla.schedule as IndependentEvaluationSchedule).pageSize
+      ).toBeUndefined()
     })
 
     test('constructs and validates module learners before session creation', () => {

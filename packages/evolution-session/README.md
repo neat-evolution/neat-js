@@ -52,6 +52,12 @@ explicitly supplies another trainable executor (for example, a browser-bundled
 module URL). Learner inheritance is transported as the explicit `baldwinian` or
 `lamarckian` runtime discriminant and cannot conflict with learner options.
 
+For the standard independent schedule, an omitted page size resolves to one
+organism whenever a learner is installed. This keeps expensive learned
+executors organism-granular and work-conserving across worker lanes. Vanilla
+sessions retain automatic transport page sizing. An explicit `pageSize` remains
+available, but learned workers still evaluate its members one at a time.
+
 ## Checkpoint and resume
 
 Checkpoints are available only after a complete population evaluation while the
