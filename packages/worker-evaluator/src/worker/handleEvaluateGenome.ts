@@ -29,7 +29,7 @@ export const handleEvaluateGenome: HandleEvaluateGenomeFn = async (
 
   // Create a bound context for this evaluation
   const boundContext = createBoundContext({
-    stats: context.stats,
+    telemetry: context.telemetry,
     rng,
   })
 

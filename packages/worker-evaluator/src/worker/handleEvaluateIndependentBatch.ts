@@ -56,7 +56,7 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
     }
     const createContext = (executor: StaticExecutor, index: number) => {
       const boundContext = createBoundContext({
-        stats: context.stats,
+        telemetry: context.telemetry,
         rng: createRNG(
           seeds == null ? `${seed ?? ''}:independent:${index}` : seeds[index]
         ),

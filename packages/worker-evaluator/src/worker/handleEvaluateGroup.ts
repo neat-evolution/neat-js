@@ -25,7 +25,7 @@ export const handleEvaluateGroup: HandleEvaluateGroupFn = async (
   }
 
   const boundContext = createBoundContext({
-    stats: context.stats,
+    telemetry: context.telemetry,
     rng: createRNG(seed),
   })
   const executors: StaticExecutor[] = genomeOptions.map((options, index) => {

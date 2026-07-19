@@ -5,7 +5,7 @@ import type {
   GenomeOptions,
   InitConfig,
 } from '@neat-evolution/core'
-import type { MetricRecord, MetricSinkConfig } from '@neat-evolution/stats'
+import type { MetricRecord, MetricSinkConfig } from '@neat-evolution/telemetry'
 import {
   createMessage,
   type WorkerMessage,

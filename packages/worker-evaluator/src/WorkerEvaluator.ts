@@ -22,7 +22,7 @@ import {
   type GenomeEntries,
   type GenomeEntry,
 } from '@neat-evolution/evaluator'
-import type { MetricSink } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
 import {
   type CallOptions,
@@ -78,7 +78,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     AnyGenome,
     readonly EvaluationTelemetryRecord[]
   >()
-  private readonly stats: MetricSink | undefined
+  private readonly telemetry: MetricSink | undefined
   private lastPerformanceSummary: WorkerEvaluationPerformanceSummary | undefined
 
   /**
@@ -104,7 +104,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     this.executorCacheMaxSize = options.executorCacheMaxSize ?? 0
     this.runtimeModuleSpecifiers = options.runtimeModuleSpecifiers
     this.runtimeData = options.runtimeData
-    this.stats = options.stats
+    this.telemetry = options.telemetry
     this.callOptions = {
       ...(options.callTimeoutMs != null
         ? { timeout: options.callTimeoutMs }
@@ -183,15 +183,15 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     }
 
     // Serialize sink config and register one handler for buffered worker metrics.
-    if (this.stats != null) {
-      const metricSinkConfig = this.stats.toJSON()
+    if (this.telemetry != null) {
+      const metricSinkConfig = this.telemetry.toJSON()
       if (metricSinkConfig.wantedMetrics.length > 0) {
         data.metricSinkConfig = metricSinkConfig
-        const stats = this.stats
+        const telemetry = this.telemetry
         this.dispatcher.addMessageHandler(recordMetrics, (message) => {
           const payload = message.payload as RecordMetricsPayload
           for (const record of payload.records) {
-            stats.record(record.metric, record.value)
+            telemetry.record(record.metric, record.value)
           }
         })
       }
@@ -344,7 +344,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         )
         return accumulator.stage(entries, result.outcomes, evaluationIndex)
       },
-      ...(this.stats != null ? { stats: this.stats } : {}),
+      ...(this.telemetry != null ? { telemetry: this.telemetry } : {}),
       rng,
     }
   }

@@ -1,5 +1,5 @@
 import type { EnvironmentRuntimeOptions } from '@neat-evolution/evaluation-runtime'
-import { createWorkerMetricSink } from '@neat-evolution/stats'
+import { createWorkerMetricSink } from '@neat-evolution/telemetry'
 import type { WorkerContext } from '@neat-evolution/worker-runtime'
 import type { InitPayload } from '../actions.js'
 import { recordMetrics } from '../actions.js'
@@ -44,7 +44,7 @@ export const handleInitEvaluator: HandleInitEvaluatorFn = async (
   // Buffer worker metrics and bridge bounded batches to the main thread.
   if (metricSinkConfig != null) {
     const send = context.send
-    context.stats = createWorkerMetricSink(metricSinkConfig, (records) => {
+    context.telemetry = createWorkerMetricSink(metricSinkConfig, (records) => {
       send(recordMetrics({ records: [...records] }))
     })
   }
