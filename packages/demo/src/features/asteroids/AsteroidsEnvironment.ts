@@ -567,6 +567,13 @@ export class AsteroidsEnvironment
               lives: ale.lives(),
               events,
               attribution,
+              ...(truncated
+                ? {
+                    truncationReason: aleTruncated
+                      ? ('ale' as const)
+                      : ('decision-cap' as const),
+                  }
+                : {}),
             } satisfies AsteroidsStepInfo,
           })
           episodeReturn += rawReward
@@ -678,6 +685,7 @@ export type AsteroidsEpisodeTerminalReason =
   | 'game-over'
   | 'ale-truncated'
   | 'decision-cap'
+  | 'checkpoint-restart'
 
 export interface AsteroidsStepAttribution {
   firedProjectileIds: number[]
@@ -693,6 +701,7 @@ export interface AsteroidsStepInfo {
   lives: number
   events: AsteroidsEvent[]
   attribution: AsteroidsStepAttribution
+  truncationReason?: 'ale' | 'decision-cap'
 }
 
 export interface AsteroidsAgentRunOptions {
@@ -735,7 +744,7 @@ export interface AsteroidsEpisodeSeed {
   terminalReason: AsteroidsEpisodeTerminalReason
 }
 
-function summarizeAsteroidsEvents(
+export function summarizeAsteroidsEvents(
   events: readonly AsteroidsEvent[]
 ): AsteroidsStepAttribution {
   const firedProjectileIds: number[] = []

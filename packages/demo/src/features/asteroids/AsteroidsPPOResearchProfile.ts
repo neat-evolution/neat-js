@@ -16,7 +16,11 @@ import {
 export const ASTEROIDS_PPO_RESEARCH_PROFILE_VERSION = 1 as const
 export const ASTEROIDS_PPO_RESEARCH_PROFILE_NAME =
   'verified-semantic-ppo-v1' as const
+export const ASTEROIDS_PPO_VECTOR_RESEARCH_PROFILE_NAME =
+  'verified-semantic-vector-ppo-v1' as const
 export const ASTEROIDS_PPO_FULL_DECISION_BUDGET = 10_000_000
+/** Largest complete 1,024-transition rollout budget not exceeding 10 million. */
+export const ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET = 9_999_360
 export const ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT = 128
 export const ASTEROIDS_PPO_EPOCHS = 4
 
@@ -27,7 +31,9 @@ export interface AsteroidsPPOResearchProfileOptions {
 
 export interface AsteroidsPPOResearchProfile {
   version: typeof ASTEROIDS_PPO_RESEARCH_PROFILE_VERSION
-  name: typeof ASTEROIDS_PPO_RESEARCH_PROFILE_NAME
+  name:
+    | typeof ASTEROIDS_PPO_RESEARCH_PROFILE_NAME
+    | typeof ASTEROIDS_PPO_VECTOR_RESEARCH_PROFILE_NAME
   observationEncoding: AsteroidsPolicyEncoding
   inputCount: number
   actionCount: number
@@ -47,9 +53,9 @@ export interface AsteroidsPPOResearchProfile {
     criticGain: 1
   }
   rollout: {
-    streams: 1
+    streams: number
     decisionsPerStream: 128
-    batchTransitions: 128
+    batchTransitions: number
   }
   totalDecisions: number
   maximumRollouts: number
@@ -61,22 +67,55 @@ export interface AsteroidsPPOResearchProfile {
 export function createAsteroidsPPOResearchProfile(
   options: AsteroidsPPOResearchProfileOptions = {}
 ): AsteroidsPPOResearchProfile {
+  return createProfile(options, {
+    name: ASTEROIDS_PPO_RESEARCH_PROFILE_NAME,
+    streams: 1,
+    minibatchSize: ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
+  })
+}
+
+export function createAsteroidsPPOVectorResearchProfile(
+  options: AsteroidsPPOResearchProfileOptions = {}
+): AsteroidsPPOResearchProfile {
+  return createProfile(
+    {
+      ...options,
+      totalDecisions:
+        options.totalDecisions ?? ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET,
+    },
+    {
+      name: ASTEROIDS_PPO_VECTOR_RESEARCH_PROFILE_NAME,
+      streams: 8,
+      minibatchSize: 256,
+    }
+  )
+}
+
+function createProfile(
+  options: AsteroidsPPOResearchProfileOptions,
+  shape: {
+    name: AsteroidsPPOResearchProfile['name']
+    streams: number
+    minibatchSize: number
+  }
+): AsteroidsPPOResearchProfile {
   const totalDecisions =
     options.totalDecisions ?? ASTEROIDS_PPO_FULL_DECISION_BUDGET
   if (!Number.isSafeInteger(totalDecisions) || totalDecisions <= 0) {
     throw new Error('Asteroids PPO total decisions must be a positive integer')
   }
-  if (totalDecisions % ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT !== 0) {
+  const batchTransitions = shape.streams * ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT
+  if (totalDecisions % batchTransitions !== 0) {
     throw new Error(
-      `Asteroids PPO total decisions must be divisible by ${ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT}`
+      `Asteroids PPO total decisions must be divisible by ${batchTransitions}`
     )
   }
   const observationEncoding =
     options.observationEncoding ?? ASTEROIDS_DEFAULT_POLICY_ENCODING
-  const maximumRollouts = Math.ceil(
-    totalDecisions / ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT
-  )
-  const maximumOptimizerUpdates = maximumRollouts * ASTEROIDS_PPO_EPOCHS
+  const maximumRollouts = Math.ceil(totalDecisions / batchTransitions)
+  const minibatchesPerEpoch = batchTransitions / shape.minibatchSize
+  const maximumOptimizerUpdates =
+    maximumRollouts * ASTEROIDS_PPO_EPOCHS * minibatchesPerEpoch
   const ppo: PPOStepAgentConfig = {
     optimizer: {
       kind: 'adam',
@@ -98,16 +137,16 @@ export function createAsteroidsPPOResearchProfile(
     valueClipRange: 0.1,
     targetKL: 0.015,
     normalizeAdvantages: true,
-    minibatchSize: ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
+    minibatchSize: shape.minibatchSize,
     epochs: ASTEROIDS_PPO_EPOCHS,
     trajectoryConfig: {
       rolloutLength: ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
-      batchTransitions: ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
+      batchTransitions,
     },
   }
   return {
     version: ASTEROIDS_PPO_RESEARCH_PROFILE_VERSION,
-    name: ASTEROIDS_PPO_RESEARCH_PROFILE_NAME,
+    name: shape.name,
     observationEncoding,
     inputCount: asteroidsPolicyInputCount(observationEncoding),
     actionCount: ASTEROIDS_ACTION_COUNT,
@@ -130,9 +169,9 @@ export function createAsteroidsPPOResearchProfile(
       criticGain: 1,
     },
     rollout: {
-      streams: 1,
+      streams: shape.streams,
       decisionsPerStream: ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
-      batchTransitions: ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
+      batchTransitions,
     },
     totalDecisions,
     maximumRollouts,

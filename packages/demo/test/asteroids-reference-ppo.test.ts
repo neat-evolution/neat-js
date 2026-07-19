@@ -3,8 +3,13 @@ import { createPPOStepAgent } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import {
+  asteroidsPPOCampaignSeeds,
+  runAsteroidsPPOCampaignRun,
+} from '../src/features/asteroids/AsteroidsPPOCampaign.js'
+import {
   ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
   createAsteroidsPPOResearchProfile,
+  createAsteroidsPPOVectorResearchProfile,
 } from '../src/features/asteroids/AsteroidsPPOResearchProfile.js'
 import {
   ASTEROIDS_REFERENCE_ARCHITECTURE_HASH,
@@ -12,6 +17,7 @@ import {
   createAsteroidsReferenceActorCritic,
 } from '../src/features/asteroids/AsteroidsReferenceActorCritic.js'
 import { createAsteroidsStandalonePPOSession } from '../src/features/asteroids/AsteroidsStandalonePPO.js'
+import { runAsteroidsVectorPPO } from '../src/features/asteroids/AsteroidsVectorPPO.js'
 
 describe('Asteroids standalone PPO reference', () => {
   test('resolves every conventional single-stream setting explicitly', () => {
@@ -55,6 +61,35 @@ describe('Asteroids standalone PPO reference', () => {
     })
     expect(() =>
       createAsteroidsPPOResearchProfile({ totalDecisions: 129 })
+    ).toThrow('divisible')
+  })
+
+  test('resolves the canonical eight-stream batch and update schedule', () => {
+    const profile = createAsteroidsPPOVectorResearchProfile({
+      totalDecisions: 2_048,
+    })
+
+    expect(profile).toMatchObject({
+      name: 'verified-semantic-vector-ppo-v1',
+      totalDecisions: 2_048,
+      maximumRollouts: 2,
+      maximumOptimizerUpdates: 32,
+      rollout: {
+        streams: 8,
+        decisionsPerStream: 128,
+        batchTransitions: 1_024,
+      },
+      ppo: {
+        minibatchSize: 256,
+        epochs: 4,
+        trajectoryConfig: {
+          rolloutLength: 128,
+          batchTransitions: 1_024,
+        },
+      },
+    })
+    expect(() =>
+      createAsteroidsPPOVectorResearchProfile({ totalDecisions: 1_025 })
     ).toThrow('divisible')
   })
 
@@ -221,6 +256,111 @@ describe('Asteroids standalone PPO reference', () => {
       expected.diagnostics.optimizerUpdates
     )
   }, 20_000)
+
+  test('runs one persistent eight-stream ALE rollout with complete work accounting', async () => {
+    const report = await runAsteroidsVectorPPO({
+      totalDecisions: 1_024,
+      validationEpisodes: 1,
+      heldOutEpisodes: 1,
+      evaluationMaxEpisodeSteps: 32,
+    })
+
+    expect(report.profile.rollout).toEqual({
+      streams: 8,
+      decisionsPerStream: 128,
+      batchTransitions: 1_024,
+    })
+    expect(report.training.decisions).toBe(1_024)
+    expect(report.training.emulatorFrames).toBeGreaterThanOrEqual(4_096)
+    expect(report.training.decisionCapTruncations).toBe(0)
+    expect(report.training.activeEpisodes).toHaveLength(8)
+    expect(
+      report.training.activeEpisodes.every(({ decisions }) => decisions === 128)
+    ).toBe(true)
+    expect(report.diagnostics.rollouts).toBe(1)
+    expect(report.diagnostics.transitions).toBe(1_024)
+    expect(report.diagnostics.optimizerUpdates).toBeGreaterThan(0)
+    expect(report.diagnostics.lastRollout?.streamCount).toBe(8)
+    expect(report.diagnostics.lastRollout?.trajectoryLengths).toEqual(
+      new Array<number>(8).fill(128)
+    )
+    expect(report.diagnostics.actionCounts).toHaveLength(14)
+    expect(
+      report.diagnostics.actionCounts.reduce((sum, count) => sum + count, 0)
+    ).toBe(1_024)
+    expect(report.diagnostics.actionCounts.every((count) => count > 0)).toBe(
+      true
+    )
+  }, 30_000)
+
+  test('runs and resumes a bounded production campaign with honest stream restarts', async () => {
+    const checkpoints: number[] = []
+    const progress: number[] = []
+    const options = {
+      campaignId: 'project-37-test',
+      phase: 'smoke' as const,
+      runSeed: 'smoke-00',
+      totalDecisions: 1_024,
+      validationIntervalDecisions: 1_024,
+      validationEpisodes: 1,
+      heldOutEpisodes: 1,
+      evaluationMaxEpisodeSteps: 32,
+    }
+    const report = await runAsteroidsPPOCampaignRun({
+      ...options,
+      onCheckpoint(checkpoint) {
+        checkpoints.push(checkpoint.session.decisions)
+      },
+      onProgress(update) {
+        progress.push(update.decisions)
+      },
+    })
+
+    expect(report.validations.map(({ decisions }) => decisions)).toEqual([
+      0, 1_024,
+    ])
+    expect(checkpoints).toEqual([1_024])
+    expect(progress).toEqual([1_024])
+    expect(report.finalCheckpoint.session.continuation).toBe(
+      'exact-learner-restart-stream-episodes'
+    )
+    expect(
+      report.finalCheckpoint.session.environment?.summary.checkpointRestarts
+    ).toBe(8)
+    expect(report.training?.activeEpisodes).toEqual([])
+    expect(report.hardware.logicalCpuCount).toBeGreaterThan(0)
+    expect(report.configurationHash).toMatch(/^sha256:/)
+
+    const resumed = await runAsteroidsPPOCampaignRun({
+      ...options,
+      resume: structuredClone(report.finalCheckpoint),
+    })
+    expect(resumed.validations).toEqual(report.validations)
+    expect(resumed.heldOut).toEqual(report.heldOut)
+    expect(resumed.finalCheckpoint.session.parameterSnapshot).toEqual(
+      report.finalCheckpoint.session.parameterSnapshot
+    )
+    expect(resumed.finalCheckpoint.session.learner).toEqual(
+      report.finalCheckpoint.session.learner
+    )
+  }, 40_000)
+
+  test('requires the frozen configuration hash for confirmation runs', async () => {
+    expect(asteroidsPPOCampaignSeeds('development')).toHaveLength(5)
+    expect(asteroidsPPOCampaignSeeds('confirmation')).toHaveLength(20)
+    await expect(
+      runAsteroidsPPOCampaignRun({
+        campaignId: 'project-37-confirmation',
+        phase: 'confirmation',
+        runSeed: 'confirmation-00',
+        totalDecisions: 1_024,
+        validationIntervalDecisions: 1_024,
+        validationEpisodes: 1,
+        heldOutEpisodes: 1,
+        evaluationMaxEpisodeSteps: 32,
+      })
+    ).rejects.toThrow('frozen configuration hash')
+  })
 })
 
 function extractMatrix(
