@@ -32,6 +32,7 @@ export interface EvaluationTelemetryRecord<
 /** Scores and exact learned candidate produced by a phased evaluation. */
 export interface LearningEvaluation {
   onlineAdaptationScore: number
+  learnedFixedTopologyScore?: number
   redevelopedFinalScore: number
   candidateId: string
   candidateUpdate: GenomeUpdate
