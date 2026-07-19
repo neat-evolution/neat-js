@@ -14,10 +14,12 @@
   ],
   "scripts": {
     "build": "TURBO_NO_UPDATE_NOTIFIER=1 turbo run build --output-logs=errors-only",
+    "benchmark:optimizer-footprint": "node ./scripts/measure-optimizer-footprint.mjs",
     "change": "beachball change --no-commit && git commit -a -m \"chore: add change files\"",
     "check": "TURBO_NO_UPDATE_NOTIFIER=1 turbo run check --output-logs=errors-only",
     "check:package-exports": "node ./scripts/check-package-exports.mjs",
-    "check:repo": "yarn check && yarn check:manypkg && yarn check:beachball:local",
+    "check:ml-vocabulary": "node ./scripts/check-ml-vocabulary.mjs",
+    "check:repo": "yarn check && yarn check:ml-vocabulary && yarn check:manypkg && yarn check:beachball:local",
     "check:beachball": "true",
     "check:beachball:local": "true",
     "check:manypkg": "manypkg check",

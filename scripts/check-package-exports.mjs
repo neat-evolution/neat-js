@@ -51,6 +51,59 @@ function smokeEntryPoint(name, exportName, condition) {
   }
 }
 
+async function smokeOptimizerState() {
+  try {
+    const { createOptimizer, restoreOptimizer } = await import(
+      '@neat-evolution/optimizer'
+    )
+    const parameters = [
+      {
+        ownerId: { kind: 'direct-genome' },
+        parameterId: {
+          kind: 'link-weight',
+          fromNodeKey: 1,
+          toNodeKey: 2,
+        },
+        value: 0.5,
+      },
+    ]
+    const gradients = parameters.map((parameter) => ({
+      ...parameter,
+      value: 0.25,
+    }))
+    const target = {
+      getOwnedParameters: () => parameters,
+      getOwnedGradients: () => gradients,
+      applyOwnedGradients: () => {},
+      zeroGradients: () => {},
+    }
+    const original = createOptimizer({ kind: 'adam', learningRate: 0.01 })
+    original.update(target)
+    const version2 = original.toJSON()
+    const restoredVersion2 = restoreOptimizer(version2)
+    original.update(target)
+    restoredVersion2.update(target)
+    if (
+      JSON.stringify(original.toJSON()) !==
+      JSON.stringify(restoredVersion2.toJSON())
+    ) {
+      fail('@neat-evolution/optimizer version-2 continuation smoke diverged')
+    }
+
+    const version1 = structuredClone(version2)
+    version1.version = 1
+    for (const slot of version1.slots) delete slot.updateStep
+    const migrated = restoreOptimizer(version1).toJSON()
+    if (migrated.version !== 2 || migrated.config.kind !== 'adam') {
+      fail('@neat-evolution/optimizer version-1 migration smoke failed')
+    }
+  } catch (error) {
+    fail(
+      `@neat-evolution/optimizer built-state smoke failed: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+}
+
 const workspaceDirectories = readdirSync(packagesRoot)
   .map((name) => join(packagesRoot, name))
   .filter((pathname) => existsSync(join(pathname, 'package.json')))
@@ -110,6 +163,8 @@ for (const packageDirectory of workspaceDirectories) {
 
   console.log(`verified ${manifest.name} (ESM + CJS)`)
 }
+
+await smokeOptimizerState()
 
 if (failures.length > 0) {
   console.error(`\nPackage export verification failed (${failures.length}):`)
