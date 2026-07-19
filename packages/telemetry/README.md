@@ -50,7 +50,7 @@ been removed:
   `telemetry`;
 - import descriptive aggregation from
   `@neat-evolution/ml-core/statistics`; and
-- import the existing MSE and binary cross-entropy helpers from
-  `@neat-evolution/ml-core/loss`.
+- import numerical losses such as `meanSquaredError` and
+  `binaryCrossEntropy` from `@neat-evolution/ml-core/loss`.
 
 There is intentionally no compatibility re-export under the old package name.
