@@ -48,7 +48,7 @@
   },
   "dependencies": {
     "@neat-evolution/core": "workspace:^",
-    "@neat-evolution/stats": "workspace:^",
+    "@neat-evolution/telemetry": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",
     "@swc/helpers": "^0.5.19"
