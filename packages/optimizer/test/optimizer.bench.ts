@@ -21,8 +21,12 @@ const target: OwnedGradientTarget = {
 
 const sgd = createOptimizer({ kind: 'sgd', learningRate: 0.001 })
 const adam = createOptimizer({ kind: 'adam', learningRate: 0.001 })
+const adamw = createOptimizer({ kind: 'adamw', learningRate: 0.001 })
+const rmsprop = createOptimizer({ kind: 'rmsprop', learningRate: 0.001 })
 sgd.update(target)
 adam.update(target)
+adamw.update(target)
+rmsprop.update(target)
 
 describe(`optimizer fixed work (${PARAMETER_COUNT} owned parameters)`, () => {
   bench(
@@ -37,6 +41,22 @@ describe(`optimizer fixed work (${PARAMETER_COUNT} owned parameters)`, () => {
     'Adam update',
     () => {
       adam.update(target)
+    },
+    { iterations: 100 }
+  )
+
+  bench(
+    'AdamW update',
+    () => {
+      adamw.update(target)
+    },
+    { iterations: 100 }
+  )
+
+  bench(
+    'RMSprop update',
+    () => {
+      rmsprop.update(target)
     },
     { iterations: 100 }
   )

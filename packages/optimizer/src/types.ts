@@ -3,6 +3,7 @@ import type {
   OwnedParameterValue,
   ParameterId,
   ParameterOwnerId,
+  ParameterRole,
 } from '@neat-evolution/core'
 import type {
   ConstantScalarSchedule,
@@ -12,8 +13,8 @@ import type {
   ScalarScheduleConfig,
 } from '@neat-evolution/ml-core/schedule'
 
-export const OPTIMIZER_STATE_VERSION = 1 as const
-export const OPTIMIZER_METRICS_VERSION = 1 as const
+export const OPTIMIZER_STATE_VERSION = 2 as const
+export const OPTIMIZER_METRICS_VERSION = 2 as const
 
 export type GradientReduction = 'sum' | 'mean'
 
@@ -27,6 +28,8 @@ export interface OwnerOptimizerPolicy {
   ownerId: ParameterOwnerId
   frozen?: boolean
   learningRateScale?: number
+  /** AdamW-only override of the optimizer-wide decay role selection. */
+  weightDecayParameterRoles?: readonly ParameterRole[]
 }
 
 interface OptimizerConfigBase {
@@ -48,7 +51,29 @@ export interface AdamOptimizerConfig extends OptimizerConfigBase {
   epsilon?: number
 }
 
-export type OptimizerConfig = SGDOptimizerConfig | AdamOptimizerConfig
+export interface AdamWOptimizerConfig extends OptimizerConfigBase {
+  kind: 'adamw'
+  beta1?: number
+  beta2?: number
+  epsilon?: number
+  /** Defaults to 0.004, matching the conventional AdamW default. */
+  weightDecay?: number
+  /** Defaults to weights only. */
+  weightDecayParameterRoles?: readonly ParameterRole[]
+}
+
+export interface RMSpropOptimizerConfig extends OptimizerConfigBase {
+  kind: 'rmsprop'
+  /** Uncentered squared-gradient decay. Defaults to 0.9. */
+  rho?: number
+  epsilon?: number
+}
+
+export type OptimizerConfig =
+  | SGDOptimizerConfig
+  | AdamOptimizerConfig
+  | AdamWOptimizerConfig
+  | RMSpropOptimizerConfig
 
 interface NormalizedOptimizerConfigBase {
   learningRate: LearningRateSchedule
@@ -71,9 +96,40 @@ export interface NormalizedAdamOptimizerConfig
   epsilon: number
 }
 
+export interface NormalizedAdamWOptimizerConfig
+  extends NormalizedOptimizerConfigBase {
+  kind: 'adamw'
+  beta1: number
+  beta2: number
+  epsilon: number
+  weightDecay: number
+  weightDecayParameterRoles: ParameterRole[]
+}
+
+export interface NormalizedRMSpropOptimizerConfig
+  extends NormalizedOptimizerConfigBase {
+  kind: 'rmsprop'
+  rho: number
+  epsilon: number
+}
+
 export type NormalizedOptimizerConfig =
   | NormalizedSGDOptimizerConfig
   | NormalizedAdamOptimizerConfig
+  | NormalizedAdamWOptimizerConfig
+  | NormalizedRMSpropOptimizerConfig
+
+export interface OptimizerStateV1 {
+  version: 1
+  config: NormalizedSGDOptimizerConfig | NormalizedAdamOptimizerConfig
+  updateStep: number
+  accumulationCount: number
+  contributionWeight: number
+  parameterSetInitialized: boolean
+  slots: OptimizerSlotState[]
+}
+
+export type RestorableOptimizerState = OptimizerState | OptimizerStateV1
 
 export interface OptimizerSlotState {
   ownerId: ParameterOwnerId
@@ -110,6 +166,10 @@ export interface OptimizerUpdateMetrics {
   clippedGradientNorm: number
   clipScale: number
   learningRate: number
+  weightDecay?: {
+    coefficient: number
+    decayedParameterCount: number
+  }
 }
 
 export interface OptimizerUpdateOptions {

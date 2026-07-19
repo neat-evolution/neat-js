@@ -6,6 +6,7 @@ import {
   ownedParameterKey,
   ownedParameterSetSignature,
   parameterOwnerKey,
+  parameterRole,
 } from '@neat-evolution/core'
 import { learningRateAt, normalizeLearningRate } from './learningRate.js'
 import {
@@ -20,18 +21,23 @@ import {
   type OwnedGradientTarget,
   type OwnedOptimizer,
   type OwnerOptimizerPolicy,
+  type RestorableOptimizerState,
 } from './types.js'
 
 const DEFAULT_BETA1 = 0.9
 const DEFAULT_BETA2 = 0.999
 const DEFAULT_EPSILON = 1e-7
+const DEFAULT_RHO = 0.9
+const DEFAULT_WEIGHT_DECAY = 0.004
 const MAX_FINITE = Number.MAX_VALUE
 
 export function createOptimizer(config: OptimizerConfig): OwnedOptimizer {
   return createOptimizerFromState(createInitialState(normalizeConfig(config)))
 }
 
-export function restoreOptimizer(state: OptimizerState): OwnedOptimizer {
+export function restoreOptimizer(
+  state: RestorableOptimizerState
+): OwnedOptimizer {
   return createOptimizerFromState(validateAndCloneState(state))
 }
 
@@ -53,11 +59,13 @@ function createOptimizerFromState(
   ): OptimizerUpdateMetrics | null => {
     const weight = options.weight ?? 1
     assertPositiveFinite(weight, 'Optimizer contribution weight')
-    const manifest = state.parameterSetInitialized
-      ? state.slots
-      : createParameterManifest(
-          normalizeOwnedParameterValues(target.getOwnedParameters())
-        )
+    const initialParameters = state.parameterSetInitialized
+      ? undefined
+      : normalizeOwnedParameterValues(target.getOwnedParameters())
+    const manifest =
+      initialParameters == null
+        ? state.slots
+        : createParameterManifest(initialParameters)
     const manifestIndex = state.parameterSetInitialized
       ? parameterIndexByKey
       : createParameterIndex(manifest)
@@ -80,7 +88,22 @@ function createOptimizerFromState(
       return null
     }
 
-    const plan = createUpdate(state, policyByOwner, manifest, gradients, weight)
+    const parameterValues =
+      state.config.kind === 'adamw'
+        ? alignParameterValues(
+            manifest,
+            initialParameters ??
+              normalizeOwnedParameterValues(target.getOwnedParameters())
+          )
+        : undefined
+    const plan = createUpdate(
+      state,
+      policyByOwner,
+      manifest,
+      gradients,
+      weight,
+      parameterValues
+    )
     if (plan.transformed.length > 0) {
       target.applyOwnedGradients(plan.transformed, 1)
     }
@@ -94,7 +117,21 @@ function createOptimizerFromState(
     update,
     flush(target) {
       if (state.accumulationCount === 0) return null
-      const plan = createUpdate(state, policyByOwner, state.slots)
+      const parameterValues =
+        state.config.kind === 'adamw'
+          ? alignParameterValues(
+              state.slots,
+              normalizeOwnedParameterValues(target.getOwnedParameters())
+            )
+          : undefined
+      const plan = createUpdate(
+        state,
+        policyByOwner,
+        state.slots,
+        undefined,
+        0,
+        parameterValues
+      )
       if (plan.transformed.length > 0) {
         target.applyOwnedGradients(plan.transformed, 1)
       }
@@ -165,6 +202,40 @@ function createParameterIndex(
   return result
 }
 
+function alignParameterValues(
+  manifest: readonly OptimizerSlotState[],
+  parameters: readonly OwnedParameterValue[]
+): Float64Array {
+  if (manifest.length !== parameters.length) {
+    throw new Error(
+      'AdamW owned-parameter manifest changed during optimization'
+    )
+  }
+  const values = new Float64Array(manifest.length)
+  for (let index = 0; index < manifest.length; index++) {
+    const identity = manifest[index]
+    const parameter = parameters[index]
+    if (identity == null || parameter == null) {
+      throw new Error('AdamW owned-parameter manifest is incomplete')
+    }
+    const expectedKey = ownedParameterKey(
+      identity.ownerId,
+      identity.parameterId
+    )
+    const actualKey = ownedParameterKey(
+      parameter.ownerId,
+      parameter.parameterId
+    )
+    if (expectedKey !== actualKey) {
+      throw new Error(
+        `AdamW owned-parameter manifest changed: expected ${expectedKey}, received ${actualKey}`
+      )
+    }
+    values[index] = parameter.value
+  }
+  return values
+}
+
 interface UpdatePlan {
   transformed: OwnedGradient[]
   metrics: OptimizerUpdateMetrics
@@ -179,7 +250,8 @@ function createUpdate(
   policyByOwner: ReadonlyMap<string, OwnerOptimizerPolicy>,
   identities: readonly OptimizerSlotState[],
   gradients?: readonly OwnedGradient[],
-  weight = 0
+  weight = 0,
+  parameterValues?: Float64Array
 ): UpdatePlan {
   const accumulationCount =
     state.accumulationCount + (gradients == null ? 0 : 1)
@@ -231,17 +303,20 @@ function createUpdate(
 
   const transformed: OwnedGradient[] = []
   const firstMoments =
-    state.config.kind === 'adam'
+    state.config.kind === 'adam' || state.config.kind === 'adamw'
       ? new Float64Array(identities.length)
       : undefined
   const secondMoments =
-    state.config.kind === 'adam'
+    state.config.kind === 'adam' ||
+    state.config.kind === 'adamw' ||
+    state.config.kind === 'rmsprop'
       ? new Float64Array(identities.length)
       : undefined
   const slotUpdateSteps =
-    state.config.kind === 'adam'
+    state.config.kind === 'adam' || state.config.kind === 'adamw'
       ? new Array<number>(identities.length)
       : undefined
+  let decayedParameterCount = 0
   for (let index = 0; index < identities.length; index++) {
     const slot = identities[index]
     if (slot == null) continue
@@ -264,7 +339,7 @@ function createUpdate(
       clipScale
     const ownerScale = policy?.learningRateScale ?? 1
     let transformedValue: number
-    if (state.config.kind === 'adam') {
+    if (state.config.kind === 'adam' || state.config.kind === 'adamw') {
       const nextSlotUpdateStep =
         (state.slots[index]?.updateStep ?? state.updateStep) + 1
       const firstMoment =
@@ -286,11 +361,42 @@ function createUpdate(
       const beta2Power = 1 - state.config.beta2 ** nextSlotUpdateStep
       const correctedFirst = firstMoment / beta1Power
       const correctedSecond = secondMoment / beta2Power
+      const usesAdamArithmetic =
+        state.config.kind === 'adam' || state.config.weightDecay === 0
+      transformedValue = usesAdamArithmetic
+        ? (learningRate * ownerScale * correctedFirst) /
+          (Math.sqrt(correctedSecond) + state.config.epsilon)
+        : correctedFirst / (Math.sqrt(correctedSecond) + state.config.epsilon)
+    } else if (state.config.kind === 'rmsprop') {
+      const secondMoment =
+        state.config.rho * (state.slots[index]?.secondMoment ?? 0) +
+        (1 - state.config.rho) * clipped * clipped
+      if (secondMoments == null) {
+        throw new Error('RMSprop optimizer moment buffer is missing')
+      }
+      secondMoments[index] = secondMoment
       transformedValue =
-        (learningRate * ownerScale * correctedFirst) /
-        (Math.sqrt(correctedSecond) + state.config.epsilon)
+        clipped / Math.sqrt(secondMoment + state.config.epsilon)
     } else {
-      transformedValue = learningRate * ownerScale * clipped
+      transformedValue = clipped
+    }
+    if (
+      state.config.kind === 'adamw' &&
+      shouldDecayParameter(state.config, policy, slot.parameterId)
+    ) {
+      if (parameterValues == null) {
+        throw new Error('AdamW optimizer parameter values are missing')
+      }
+      const decay =
+        state.config.weightDecay * (parameterValues[index] as number)
+      transformedValue += decay
+      if (decay !== 0) decayedParameterCount++
+    }
+    if (
+      state.config.kind !== 'adam' &&
+      !(state.config.kind === 'adamw' && state.config.weightDecay === 0)
+    ) {
+      transformedValue *= learningRate * ownerScale
     }
     const key = ownedParameterKey(slot.ownerId, slot.parameterId)
     if (!Number.isFinite(transformedValue)) {
@@ -319,11 +425,30 @@ function createUpdate(
       clippedGradientNorm,
       clipScale,
       learningRate,
+      ...(state.config.kind === 'adamw'
+        ? {
+            weightDecay: {
+              coefficient: state.config.weightDecay,
+              decayedParameterCount,
+            },
+          }
+        : {}),
     },
     ...(firstMoments == null ? {} : { firstMoments }),
     ...(secondMoments == null ? {} : { secondMoments }),
     ...(slotUpdateSteps == null ? {} : { slotUpdateSteps }),
   }
+}
+
+function shouldDecayParameter(
+  config: Extract<NormalizedOptimizerConfig, { kind: 'adamw' }>,
+  policy: OwnerOptimizerPolicy | undefined,
+  parameterId: OptimizerSlotState['parameterId']
+): boolean {
+  if (config.weightDecay === 0) return false
+  const roles =
+    policy?.weightDecayParameterRoles ?? config.weightDecayParameterRoles
+  return roles.includes(parameterRole(parameterId))
 }
 
 function reduceSlotGradient(
@@ -410,8 +535,16 @@ function initializeSlots(
 }
 
 function normalizeConfig(config: OptimizerConfig): NormalizedOptimizerConfig {
-  if (config == null || (config.kind !== 'sgd' && config.kind !== 'adam')) {
-    throw new TypeError('Optimizer kind must be "sgd" or "adam"')
+  if (
+    config == null ||
+    (config.kind !== 'sgd' &&
+      config.kind !== 'adam' &&
+      config.kind !== 'adamw' &&
+      config.kind !== 'rmsprop')
+  ) {
+    throw new TypeError(
+      'Optimizer kind must be "sgd", "adam", "adamw", or "rmsprop"'
+    )
   }
   const accumulationSteps = config.accumulationSteps ?? 1
   if (!Number.isSafeInteger(accumulationSteps) || accumulationSteps <= 0) {
@@ -424,7 +557,10 @@ function normalizeConfig(config: OptimizerConfig): NormalizedOptimizerConfig {
   if (config.clipGlobalNorm != null) {
     assertPositiveFinite(config.clipGlobalNorm, 'Optimizer clipGlobalNorm')
   }
-  const ownerPolicies = normalizeOwnerPolicies(config.ownerPolicies ?? [])
+  const ownerPolicies = normalizeOwnerPolicies(
+    config.ownerPolicies ?? [],
+    config.kind === 'adamw'
+  )
   const base = {
     learningRate: normalizeLearningRate(config.learningRate),
     reduction,
@@ -435,17 +571,41 @@ function normalizeConfig(config: OptimizerConfig): NormalizedOptimizerConfig {
       : { clipGlobalNorm: config.clipGlobalNorm }),
   }
   if (config.kind === 'sgd') return { ...base, kind: 'sgd' }
+  if (config.kind === 'rmsprop') {
+    const rho = config.rho ?? DEFAULT_RHO
+    const epsilon = config.epsilon ?? DEFAULT_EPSILON
+    assertExclusiveProbability(rho, 'RMSprop rho')
+    assertPositiveFinite(epsilon, 'RMSprop epsilon')
+    return { ...base, kind: 'rmsprop', rho, epsilon }
+  }
   const beta1 = config.beta1 ?? DEFAULT_BETA1
   const beta2 = config.beta2 ?? DEFAULT_BETA2
   const epsilon = config.epsilon ?? DEFAULT_EPSILON
   assertExclusiveProbability(beta1, 'Adam beta1')
   assertExclusiveProbability(beta2, 'Adam beta2')
   assertPositiveFinite(epsilon, 'Adam epsilon')
-  return { ...base, kind: 'adam', beta1, beta2, epsilon }
+  if (config.kind === 'adam') {
+    return { ...base, kind: 'adam', beta1, beta2, epsilon }
+  }
+  const weightDecay = config.weightDecay ?? DEFAULT_WEIGHT_DECAY
+  assertNonnegativeFinite(weightDecay, 'AdamW weight decay')
+  return {
+    ...base,
+    kind: 'adamw',
+    beta1,
+    beta2,
+    epsilon,
+    weightDecay,
+    weightDecayParameterRoles: normalizeParameterRoles(
+      config.weightDecayParameterRoles ?? ['weight'],
+      'AdamW weight-decay parameter roles'
+    ),
+  }
 }
 
 function normalizeOwnerPolicies(
-  policies: readonly OwnerOptimizerPolicy[]
+  policies: readonly OwnerOptimizerPolicy[],
+  allowWeightDecayRoles: boolean
 ): OwnerOptimizerPolicy[] {
   const result: OwnerOptimizerPolicy[] = []
   const owners = new Set<string>()
@@ -461,15 +621,42 @@ function normalizeOwnerPolicies(
         `Optimizer learning-rate scale for ${key}`
       )
     }
+    if (policy.weightDecayParameterRoles != null && !allowWeightDecayRoles) {
+      throw new Error(
+        `Optimizer weight-decay parameter roles for ${key} require AdamW`
+      )
+    }
     result.push({
       ownerId: structuredClone(policy.ownerId),
       ...(policy.frozen == null ? {} : { frozen: policy.frozen }),
       ...(policy.learningRateScale == null
         ? {}
         : { learningRateScale: policy.learningRateScale }),
+      ...(policy.weightDecayParameterRoles == null
+        ? {}
+        : {
+            weightDecayParameterRoles: normalizeParameterRoles(
+              policy.weightDecayParameterRoles,
+              `Optimizer weight-decay parameter roles for ${key}`
+            ),
+          }),
     })
   }
   return result
+}
+
+function normalizeParameterRoles(
+  roles: readonly ('weight' | 'bias')[],
+  label: string
+): ('weight' | 'bias')[] {
+  const selected = new Set<'weight' | 'bias'>()
+  for (const role of roles) {
+    if (role !== 'weight' && role !== 'bias') {
+      throw new TypeError(`${label} contains unsupported role ${String(role)}`)
+    }
+    selected.add(role)
+  }
+  return (['weight', 'bias'] as const).filter((role) => selected.has(role))
 }
 
 function createInitialState(config: NormalizedOptimizerConfig): OptimizerState {
@@ -484,11 +671,16 @@ function createInitialState(config: NormalizedOptimizerConfig): OptimizerState {
   }
 }
 
-function validateAndCloneState(state: OptimizerState): OptimizerState {
-  if (state.version !== OPTIMIZER_STATE_VERSION) {
-    throw new Error(
-      `Unsupported optimizer state version ${String(state.version)}`
-    )
+function validateAndCloneState(
+  state: RestorableOptimizerState
+): OptimizerState {
+  const version: number = state.version
+  if (version !== 1 && version !== OPTIMIZER_STATE_VERSION) {
+    throw new Error(`Unsupported optimizer state version ${String(version)}`)
+  }
+  const configKind: string = state.config.kind
+  if (version === 1 && configKind !== 'sgd' && configKind !== 'adam') {
+    throw new Error(`Optimizer state version 1 does not support ${configKind}`)
   }
   const normalizedConfig = normalizeConfig(state.config)
   assertNonnegativeInteger(state.updateStep, 'Optimizer updateStep')
@@ -511,6 +703,10 @@ function validateAndCloneState(state: OptimizerState): OptimizerState {
   if (!state.parameterSetInitialized && state.slots.length > 0) {
     throw new Error('Uninitialized optimizer state cannot contain slots')
   }
+  const usesFirstMoment =
+    normalizedConfig.kind === 'adam' || normalizedConfig.kind === 'adamw'
+  const usesSecondMoment =
+    usesFirstMoment || normalizedConfig.kind === 'rmsprop'
   const slots = state.slots.map((slot) => {
     assertFinite(slot.accumulatedGradient, 'Optimizer accumulated gradient')
     assertFinite(slot.firstMoment, 'Optimizer first moment')
@@ -518,7 +714,17 @@ function validateAndCloneState(state: OptimizerState): OptimizerState {
     if (slot.secondMoment < 0) {
       throw new Error('Optimizer second moment must be non-negative')
     }
-    const slotUpdateStep = slot.updateStep ?? state.updateStep
+    if (!usesFirstMoment && slot.firstMoment !== 0) {
+      throw new Error(
+        `${normalizedConfig.kind} optimizer state cannot contain first moments`
+      )
+    }
+    if (!usesSecondMoment && slot.secondMoment !== 0) {
+      throw new Error('SGD optimizer state cannot contain second moments')
+    }
+    const slotUpdateStep = usesFirstMoment
+      ? (slot.updateStep ?? state.updateStep)
+      : 0
     assertNonnegativeInteger(slotUpdateStep, 'Optimizer slot updateStep')
     return cloneSerializableSlot({ ...slot, updateStep: slotUpdateStep })
   })
