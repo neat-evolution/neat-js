@@ -76,6 +76,8 @@ export interface AsteroidsDecodedRamScene {
   shipPhaseTimer: number
   fireInputArmed: boolean
   freePlayerMissileSlots: number
+  /** Raw $D9/$DA lifetime-and-direction bytes, indexed by missile slot. */
+  playerMissileLifetimes: readonly [number, number]
 }
 
 /**
@@ -342,6 +344,10 @@ export function decodeAsteroidsRamScene(
       sizeScale: dimensions.sizeScale,
     })
   }
+  const playerMissileLifetimes = [
+    ram[PLAYER_MISSILE_LIFETIME_INDICES[0]] as number,
+    ram[PLAYER_MISSILE_LIFETIME_INDICES[1]] as number,
+  ] as const
   const playerMissiles: AsteroidsSceneEntity[] = []
   for (let slot = 0; slot < PLAYER_MISSILE_X_INDICES.length; slot++) {
     const xIndex = PLAYER_MISSILE_X_INDICES[slot]
@@ -349,7 +355,13 @@ export function decodeAsteroidsRamScene(
     if (xIndex == null || yIndex == null) continue
     const packedX = ram[xIndex] as number
     const packedY = ram[yIndex] as number
-    if (packedX === 0 || (packedY & 0x80) !== 0) continue
+    if (
+      playerMissileLifetimes[slot] === 0 ||
+      packedX === 0 ||
+      (packedY & 0x80) !== 0
+    ) {
+      continue
+    }
     playerMissiles.push(
       createSceneEntity({
         slot,
@@ -370,9 +382,10 @@ export function decodeAsteroidsRamScene(
     shipPhaseTimer: ram[PLAYER_PHASE_TIMER_INDEX] as number,
     fireInputArmed:
       ((ram[PLAYER_INPUT_LATCH_INDEX] as number) & FIRE_INPUT_LATCH_MASK) === 0,
-    freePlayerMissileSlots: PLAYER_MISSILE_LIFETIME_INDICES.filter(
-      (index) => ram[index] === 0
+    freePlayerMissileSlots: playerMissileLifetimes.filter(
+      (lifetime) => lifetime === 0
     ).length,
+    playerMissileLifetimes,
   }
 }
 

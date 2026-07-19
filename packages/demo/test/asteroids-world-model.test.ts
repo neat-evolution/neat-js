@@ -35,10 +35,13 @@ describe('AsteroidsWorldModel', () => {
     const model = new AsteroidsWorldModel()
     model.observe(frame(0))
     const fired = model.observe(
-      frame(1, { decisionIndex: 4, playerMissiles: [entity(0, 20, 40, 1, 2)] })
+      frame(1, {
+        decisionIndex: 4,
+        playerMissiles: [entity(0, 20, 40, 1, 2)],
+        playerMissileLifetimes: [0x12, 0],
+      })
     )
-    model.observe(frame(2))
-    const expired = model.observe(frame(3))
+    const expired = model.observe(frame(2))
     const reused = model.observe(
       frame(4, { decisionIndex: 9, playerMissiles: [entity(0, 80, 90, 1, 2)] })
     )
@@ -111,7 +114,7 @@ describe('AsteroidsWorldModel', () => {
         targetId: parentId,
         targetSize: 'large',
         reward: 20,
-        evidence: 'inferred',
+        evidence: 'ram',
       })
     )
     expect(resolved.events).toContainEqual(
@@ -167,7 +170,10 @@ describe('AsteroidsWorldModel', () => {
 
   test('tracks collision, reentry delay, safe-wait, and return without treating relocation as destruction', () => {
     const model = new AsteroidsWorldModel()
-    model.observe(frame(10))
+    const active = model.observe(
+      frame(10, { asteroids: [asteroid(3, 75, 100, 'medium')] })
+    )
+    const collisionSourceId = active.state.asteroids[0]?.id
     const exploding = model.observe(frame(11, { shipPhaseTimer: 0x80 }))
     const delay = model.observe(
       frame(12, { playerPresent: false, shipPhaseTimer: 63, lives: 2 })
@@ -185,14 +191,24 @@ describe('AsteroidsWorldModel', () => {
       authoritative: true,
     })
     expect(exploding.events).toContainEqual(
-      expect.objectContaining({ type: 'ship_hit', evidence: 'ram' })
+      expect.objectContaining({
+        type: 'ship_hit',
+        sourceType: 'asteroid',
+        sourceId: collisionSourceId,
+        evidence: 'ram',
+      })
     )
     expect(delay.state.shipLifecycle).toMatchObject({
       phase: 'reentry-delay',
       reentryReason: 'collision',
     })
     expect(delay.events).toContainEqual(
-      expect.objectContaining({ type: 'ship_destroyed', evidence: 'ram' })
+      expect.objectContaining({
+        type: 'ship_destroyed',
+        sourceType: 'asteroid',
+        sourceId: collisionSourceId,
+        evidence: 'ram',
+      })
     )
     expect(waiting.state.shipLifecycle).toMatchObject({
       phase: 'waiting-for-safe-reentry',
@@ -266,11 +282,12 @@ describe('AsteroidsWorldModel', () => {
   test('keeps unreconciled positive reward explicitly unattributed', () => {
     const model = new AsteroidsWorldModel()
     model.observe(frame(0))
-    const rewarded = model.observe(frame(1, { rawReward: 200 }))
+    model.observe(frame(1, { rawReward: 200 }))
+    const rewarded = model.observe(frame(2))
 
     expect(rewarded.events).toContainEqual({
       type: 'reward_unattributed',
-      emulatorFrame: 1,
+      emulatorFrame: 2,
       rawReward: 200,
       unattributedReward: 200,
       reason: 'no-verified-target-transition',
@@ -288,7 +305,8 @@ describe('AsteroidsWorldModel', () => {
         playerMissiles: [entity(0, 30, 40, 1, 2)],
       })
     )
-    const rewarded = model.observe(frame(2, { rawReward: 200 }))
+    model.observe(frame(2, { rawReward: 200 }))
+    const rewarded = model.observe(frame(3))
     const projectileId = fired.state.playerProjectiles[0]?.id
 
     expect(rewarded.events).toContainEqual(
@@ -307,6 +325,101 @@ describe('AsteroidsWorldModel', () => {
       })
     )
   })
+
+  test('uses an early lifetime reset instead of geometry to attribute a scored hit', () => {
+    const model = new AsteroidsWorldModel()
+    model.observe(frame(0, { asteroids: [asteroid(0, 120, 140, 'large')] }))
+    const fired = model.observe(
+      frame(1, {
+        decisionIndex: 11,
+        asteroids: [asteroid(0, 120, 140, 'large')],
+        playerMissiles: [entity(0, 10, 30, 1, 2)],
+        playerMissileLifetimes: [0x52, 0],
+      })
+    )
+    const hit = model.observe(
+      frame(2, {
+        rawReward: 20,
+        asteroids: [
+          asteroid(0, 120, 140, 'medium'),
+          asteroid(1, 124, 140, 'medium'),
+        ],
+      })
+    )
+
+    expect(hit.events).toContainEqual(
+      expect.objectContaining({
+        type: 'target_hit',
+        projectileId: fired.state.playerProjectiles[0]?.id,
+        firedDecisionIndex: 11,
+        evidence: 'ram',
+        confidence: 1,
+      })
+    )
+  })
+
+  test('does not assign a simultaneous natural expiration to a scored hit', () => {
+    const model = new AsteroidsWorldModel()
+    model.observe(frame(0, { asteroids: [asteroid(0, 50, 50, 'small')] }))
+    const fired = model.observe(
+      frame(1, {
+        asteroids: [asteroid(0, 50, 50, 'small')],
+        playerMissiles: [entity(0, 50, 50, 1, 2), entity(1, 140, 150, 1, 2)],
+        playerMissileLifetimes: [0x53, 0x13],
+      })
+    )
+    const hit = model.observe(frame(2, { rawReward: 100 }))
+    const collisionProjectileId = fired.state.playerProjectiles[0]?.id
+    const naturalProjectileId = fired.state.playerProjectiles[1]?.id
+
+    expect(hit.events).toContainEqual(
+      expect.objectContaining({
+        type: 'target_hit',
+        projectileId: collisionProjectileId,
+      })
+    )
+    expect(hit.events).toContainEqual(
+      expect.objectContaining({
+        type: 'player_projectile_expired',
+        projectileId: naturalProjectileId,
+        outcome: 'wasted',
+        evidence: 'ram',
+      })
+    )
+  })
+
+  test('reconciles a small target removed one frame after its score', () => {
+    const model = new AsteroidsWorldModel()
+    model.observe(frame(0, { asteroids: [asteroid(0, 70, 70, 'small')] }))
+    const fired = model.observe(
+      frame(1, {
+        asteroids: [asteroid(0, 70, 70, 'small')],
+        playerMissiles: [entity(0, 70, 70, 1, 2)],
+        playerMissileLifetimes: [0x53, 0],
+      })
+    )
+    const scored = model.observe(
+      frame(2, {
+        rawReward: 100,
+        asteroids: [asteroid(0, 70, 70, 'small')],
+      })
+    )
+    const resolved = model.observe(frame(3))
+
+    expect(scored.events).not.toContainEqual(
+      expect.objectContaining({ type: 'reward_unattributed' })
+    )
+    expect(resolved.events).toContainEqual(
+      expect.objectContaining({
+        type: 'target_hit',
+        emulatorFrame: 3,
+        projectileId: fired.state.playerProjectiles[0]?.id,
+        targetSlot: 0,
+        reward: 100,
+        evidence: 'ram',
+      })
+    )
+  })
 })
 
 function frame(
@@ -319,10 +432,17 @@ function frame(
     shipPhaseTimer?: number
     fireInputArmed?: boolean
     freePlayerMissileSlots?: number
+    playerMissileLifetimes?: readonly [number, number]
     asteroids?: AsteroidsAsteroidEntity[]
     playerMissiles?: AsteroidsSceneEntity[]
   } = {}
 ): AsteroidsWorldObservation {
+  const playerMissiles = options.playerMissiles ?? []
+  const playerMissileLifetimes =
+    options.playerMissileLifetimes ??
+    ([0, 1].map((slot) =>
+      playerMissiles.some((missile) => missile.slot === slot) ? 0x40 : 0
+    ) as [number, number])
   return {
     emulatorFrame,
     decisionIndex: options.decisionIndex ?? emulatorFrame,
@@ -335,10 +455,13 @@ function frame(
           : entity(-1, 75, 100, 5, 10),
       heading: 0,
       asteroids: options.asteroids ?? [],
-      playerMissiles: options.playerMissiles ?? [],
+      playerMissiles,
       shipPhaseTimer: options.shipPhaseTimer ?? 0,
       fireInputArmed: options.fireInputArmed ?? true,
-      freePlayerMissileSlots: options.freePlayerMissileSlots ?? 2,
+      freePlayerMissileSlots:
+        options.freePlayerMissileSlots ??
+        playerMissileLifetimes.filter((lifetime) => lifetime === 0).length,
+      playerMissileLifetimes,
     } satisfies AsteroidsDecodedRamScene,
   }
 }

@@ -269,6 +269,7 @@ describe('Asteroids ALE environment', () => {
     first[39] = 32
     first[84] = 29
     first[87] = 40
+    first[90] = 0x42
 
     const scene = decodeAsteroidsRamScene(first)
     expect(scene.asteroids[0]).toMatchObject({
@@ -288,6 +289,7 @@ describe('Asteroids ALE environment', () => {
         centerY: 97.5,
       },
     ])
+    expect(scene.playerMissileLifetimes).toEqual([0, 0x42])
 
     const firstObservation = encoder.encode(first)
     const asteroidFeatures = populatedAsteroidFeatures(firstObservation)
@@ -654,11 +656,16 @@ describe('Asteroids ALE environment', () => {
     let sawCollisionPhase = false
     let sawDestroyedTransition = false
     let sawSafeReentryWait = false
+    let shipCollisionSourceId: number | undefined
+    let attributedReward = 0
+    let unattributedReward = 0
+    let attributedHits = 0
     try {
       ale.resetGame()
       for (let frame = 1; frame <= 1_943; frame++) {
         actionState = (Math.imul(actionState, 1_664_525) + 1_013_904_223) >>> 0
-        totalReward += ale.act(actionState % ASTEROIDS_ACTION_COUNT)
+        const frameReward = ale.act(actionState % ASTEROIDS_ACTION_COUNT)
+        totalReward += frameReward
         const ram = Uint8Array.from(ale.getRAM())
         const scene = decodeAsteroidsRamScene(ram)
         const observation = encoder.encode(ram)
@@ -666,9 +673,23 @@ describe('Asteroids ALE environment', () => {
           scene,
           emulatorFrame: frame,
           decisionIndex: frame,
-          rawReward: 0,
+          rawReward: frameReward,
           lives: ale.lives(),
         })
+        for (const event of worldStep.events) {
+          if (event.type === 'target_hit') {
+            expect(event).toMatchObject({
+              projectileSlot: expect.any(Number),
+              targetSlot: expect.any(Number),
+              evidence: 'ram',
+              confidence: 1,
+            })
+            attributedReward += event.reward
+            attributedHits++
+          } else if (event.type === 'reward_unattributed') {
+            unattributedReward += event.unattributedReward
+          }
+        }
         if (frame === 371) {
           splitScene = scene
           splitRGB = Uint8ClampedArray.from(ale.getScreenRGB())
@@ -685,6 +706,14 @@ describe('Asteroids ALE environment', () => {
           sawDestroyedTransition = worldStep.events.some(
             ({ type }) => type === 'ship_destroyed'
           )
+          expect(worldStep.events).toContainEqual(
+            expect.objectContaining({
+              type: 'ship_destroyed',
+              sourceType: 'asteroid',
+              sourceId: shipCollisionSourceId,
+              evidence: 'ram',
+            })
+          )
         }
         if (frame === 1_673) {
           expect(worldStep.state.shipLifecycle).toMatchObject({
@@ -695,6 +724,20 @@ describe('Asteroids ALE environment', () => {
           sawCollisionPhase = worldStep.events.some(
             ({ type }) => type === 'ship_hit'
           )
+          const shipHit = worldStep.events.find(
+            ({ type }) => type === 'ship_hit'
+          )
+          expect(shipHit).toEqual(
+            expect.objectContaining({
+              sourceType: 'asteroid',
+              sourceId: expect.any(Number),
+              evidence: 'ram',
+              confidence: 1,
+            })
+          )
+          if (shipHit?.type === 'ship_hit') {
+            shipCollisionSourceId = shipHit.sourceId
+          }
         }
         if (frame === 1_810) {
           expect(worldStep.state.shipLifecycle).toMatchObject({
@@ -717,6 +760,10 @@ describe('Asteroids ALE environment', () => {
       }
 
       expect(totalReward).toBe(680)
+      expect(attributedHits).toBe(12)
+      expect(attributedReward).toBe(630)
+      expect(unattributedReward).toBe(50)
+      expect(attributedReward + unattributedReward).toBe(totalReward)
       expect(sawCollisionPhase).toBe(true)
       expect(sawDestroyedTransition).toBe(true)
       expect(sawSafeReentryWait).toBe(true)

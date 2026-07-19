@@ -60,6 +60,8 @@ export interface AsteroidsPlayerProjectile extends AsteroidsTrackedEntity {
   owner: 'player'
   spawnFrame: number
   firedDecisionIndex: number
+  /** Raw cartridge lifetime-and-direction byte for this slot. */
+  lifetime: number
 }
 
 export interface AsteroidsGameplayState {
@@ -119,8 +121,10 @@ export type AsteroidsEvent =
   | (EventBase & {
       type: 'target_hit'
       projectileId: number
+      projectileSlot: number
       firedDecisionIndex: number
       targetId: number
+      targetSlot: number
       targetType: 'asteroid'
       targetSize: AsteroidSize
       reward: number
@@ -129,7 +133,9 @@ export type AsteroidsEvent =
   | (EventBase & {
       type: 'asteroid_destroyed'
       projectileId: number
+      projectileSlot: number
       asteroidId: number
+      asteroidSlot: number
       size: AsteroidSize
     })
   | (EventBase & {
@@ -140,12 +146,12 @@ export type AsteroidsEvent =
   | (EventBase & {
       type: 'ship_hit'
       sourceId?: number
-      sourceType: 'unknown'
+      sourceType: 'asteroid' | 'unknown'
     })
   | (EventBase & {
       type: 'ship_destroyed'
       sourceId?: number
-      sourceType: 'unknown'
+      sourceType: 'asteroid' | 'unknown'
     })
   | (EventBase & {
       type: 'wave_started'
@@ -171,9 +177,20 @@ export interface AsteroidsWorldObservation {
   lives: number
 }
 
-interface PendingProjectileExpiration {
+interface ProjectileTermination {
   projectile: AsteroidsPlayerProjectile
-  disappearedFrame: number
+  reason: 'lifetime' | 'early' | 'slot-replaced'
+}
+
+interface PendingOutcome {
+  reward: number
+  terminations: ProjectileTermination[]
+}
+
+interface ShipCollisionSource {
+  id: number
+  evidence: AsteroidsEvidenceSource
+  confidence: number
 }
 
 const COVERAGE: AsteroidsWorldCoverage = {
@@ -193,15 +210,17 @@ export class AsteroidsWorldModel {
   private nextId = 1
   private waveId = 0
   private previous: AsteroidsWorldState | undefined
-  private pendingExpirations: PendingProjectileExpiration[] = []
+  private pendingOutcome: PendingOutcome | undefined
   private shipReentryReason: AsteroidsShipReentryReason | undefined
+  private shipCollisionSource: ShipCollisionSource | undefined
 
   reset(): void {
     this.nextId = 1
     this.waveId = 0
     this.previous = undefined
-    this.pendingExpirations = []
+    this.pendingOutcome = undefined
     this.shipReentryReason = undefined
+    this.shipCollisionSource = undefined
   }
 
   observe(observation: AsteroidsWorldObservation): AsteroidsWorldStep {
@@ -243,10 +262,15 @@ export class AsteroidsWorldModel {
       observation,
       asteroidTracking.disappeared,
       asteroidTracking.spawned,
-      projectileTracking.disappeared,
+      projectileTracking.terminated,
       events
     )
-    this.emitShipEvents(observation, shipLifecycle, events)
+    this.emitShipEvents(
+      observation,
+      shipLifecycle,
+      asteroidTracking.disappeared,
+      events
+    )
 
     const state: AsteroidsWorldState = {
       emulatorFrame: observation.emulatorFrame,
@@ -269,9 +293,23 @@ export class AsteroidsWorldModel {
   }
 
   finish(emulatorFrame: number): readonly AsteroidsEvent[] {
-    const events: AsteroidsEvent[] = this.pendingExpirations.map(
-      ({ projectile }) => expiredEvent(projectile, emulatorFrame, 'wasted')
-    )
+    const events: AsteroidsEvent[] = []
+    const pending = this.pendingOutcome
+    if (pending != null) {
+      events.push(
+        unattributedRewardEvent(emulatorFrame, pending.reward, pending.reward)
+      )
+      for (const termination of pending.terminations) {
+        events.push(
+          expiredEvent(
+            termination.projectile,
+            emulatorFrame,
+            termination.reason === 'lifetime' ? 'wasted' : 'unknown'
+          )
+        )
+      }
+      this.pendingOutcome = undefined
+    }
     for (const projectile of this.previous?.playerProjectiles ?? []) {
       events.push({
         type: 'player_projectile_unresolved',
@@ -283,7 +321,6 @@ export class AsteroidsWorldModel {
         confidence: 1,
       })
     }
-    this.pendingExpirations = []
     return events
   }
 
@@ -352,7 +389,7 @@ export class AsteroidsWorldModel {
     events: AsteroidsEvent[]
   ): {
     projectiles: AsteroidsPlayerProjectile[]
-    disappeared: AsteroidsPlayerProjectile[]
+    terminated: ProjectileTermination[]
   } {
     const previous = new Map(
       this.previous?.playerProjectiles.map((projectile) => [
@@ -370,12 +407,16 @@ export class AsteroidsWorldModel {
             owner: 'player',
             spawnFrame: prior.spawnFrame,
             firedDecisionIndex: prior.firedDecisionIndex,
+            lifetime:
+              observation.scene.playerMissileLifetimes[entity.slot] ?? 0,
           }
         : {
             ...createTrackedEntity(this.allocateId(), entity, 0, 0),
             owner: 'player',
             spawnFrame: observation.emulatorFrame,
             firedDecisionIndex: observation.decisionIndex,
+            lifetime:
+              observation.scene.playerMissileLifetimes[entity.slot] ?? 0,
           }
       projectiles.push(projectile)
       if (continues) {
@@ -392,40 +433,80 @@ export class AsteroidsWorldModel {
         })
       }
     }
-    return { projectiles, disappeared: Array.from(previous.values()) }
+    const terminated = Array.from(previous.values()).map((projectile) => ({
+      projectile,
+      reason: projectileTerminationReason(
+        projectile,
+        observation.scene.playerMissileLifetimes[projectile.slot] ?? 0
+      ),
+    }))
+    return { projectiles, terminated }
   }
 
   private attributeProjectileOutcomes(
     observation: AsteroidsWorldObservation,
     disappearedAsteroids: readonly AsteroidsTrackedAsteroid[],
     spawnedAsteroids: readonly AsteroidsTrackedAsteroid[],
-    disappearedProjectiles: readonly AsteroidsPlayerProjectile[],
+    terminatedProjectiles: readonly ProjectileTermination[],
     events: AsteroidsEvent[]
   ): void {
+    const pending = this.pendingOutcome
+    this.pendingOutcome = undefined
     const candidates = [
-      ...this.pendingExpirations.map(({ projectile }) => projectile),
-      ...disappearedProjectiles,
+      ...(pending?.terminations ?? []),
+      ...terminatedProjectiles,
     ]
     const matchedProjectileIds = new Set<number>()
     const destroyedAsteroidIds = new Set<number>()
-    let unattributedReward = observation.rawReward
-    if (observation.rawReward > 0) {
-      for (const asteroid of disappearedAsteroids) {
+    const rawReward = (pending?.reward ?? 0) + observation.rawReward
+    let unattributedReward = rawReward
+    if (rawReward > 0) {
+      for (
+        let asteroidIndex = 0;
+        asteroidIndex < disappearedAsteroids.length;
+        asteroidIndex++
+      ) {
+        const asteroid = disappearedAsteroids[asteroidIndex]
+        if (asteroid == null) continue
         const targetReward = asteroidReward(asteroid.size)
         if (targetReward > unattributedReward) continue
-        const projectile = bestProjectileMatch(candidates, asteroid)
-        if (projectile == null || matchedProjectileIds.has(projectile.id)) {
+        const remainingTargets = disappearedAsteroids
+          .slice(asteroidIndex)
+          .filter(
+            (candidate) => asteroidReward(candidate.size) <= unattributedReward
+          )
+        const exactRewardTargets = remainingTargets.filter(
+          (candidate) => asteroidReward(candidate.size) === unattributedReward
+        )
+        const rewardCompatibleTargets =
+          exactRewardTargets.length > 0 ? exactRewardTargets : remainingTargets
+        if (!rewardCompatibleTargets.includes(asteroid)) continue
+        const unmatchedCandidates = candidates.filter(
+          ({ projectile }) => !matchedProjectileIds.has(projectile.id)
+        )
+        const termination = bestProjectileMatch(unmatchedCandidates, asteroid)
+        if (termination == null) {
           continue
         }
+        const { projectile } = termination
         matchedProjectileIds.add(projectile.id)
         destroyedAsteroidIds.add(asteroid.id)
-        const confidence = collisionConfidence(projectile, asteroid)
+        const confidence =
+          termination.reason === 'early' &&
+          unmatchedCandidates.filter(({ reason }) => reason === 'early')
+            .length === 1 &&
+          rewardCompatibleTargets.length === 1
+            ? 1
+            : 0.8
+        const evidence = confidence === 1 ? 'ram' : 'inferred'
         events.push({
           type: 'target_hit',
           emulatorFrame: observation.emulatorFrame,
           projectileId: projectile.id,
+          projectileSlot: projectile.slot,
           firedDecisionIndex: projectile.firedDecisionIndex,
           targetId: asteroid.id,
+          targetSlot: asteroid.slot,
           targetType: 'asteroid',
           targetSize: asteroid.size,
           reward: targetReward,
@@ -433,39 +514,31 @@ export class AsteroidsWorldModel {
             0,
             observation.emulatorFrame - projectile.spawnFrame
           ),
-          evidence: 'inferred',
+          evidence,
           confidence,
         })
         events.push({
           type: 'asteroid_destroyed',
           emulatorFrame: observation.emulatorFrame,
           projectileId: projectile.id,
+          projectileSlot: projectile.slot,
           asteroidId: asteroid.id,
+          asteroidSlot: asteroid.slot,
           size: asteroid.size,
-          evidence: 'inferred',
+          evidence,
           confidence,
         })
-        events.push(expiredEvent(projectile, observation.emulatorFrame, 'hit'))
+        events.push(
+          expiredEvent(
+            projectile,
+            observation.emulatorFrame,
+            'hit',
+            evidence,
+            confidence
+          )
+        )
         unattributedReward -= targetReward
       }
-    }
-    if (unattributedReward > 0) {
-      for (const projectile of candidates) {
-        if (matchedProjectileIds.has(projectile.id)) continue
-        matchedProjectileIds.add(projectile.id)
-        events.push(
-          expiredEvent(projectile, observation.emulatorFrame, 'unknown')
-        )
-      }
-      events.push({
-        type: 'reward_unattributed',
-        emulatorFrame: observation.emulatorFrame,
-        rawReward: observation.rawReward,
-        unattributedReward,
-        reason: 'no-verified-target-transition',
-        evidence: 'inferred',
-        confidence: 1,
-      })
     }
 
     for (const asteroidId of destroyedAsteroidIds) {
@@ -484,32 +557,40 @@ export class AsteroidsWorldModel {
       }
     }
 
-    const expiredPending = this.pendingExpirations.filter(
-      ({ projectile, disappearedFrame }) =>
-        !matchedProjectileIds.has(projectile.id) &&
-        observation.emulatorFrame > disappearedFrame
+    const unmatchedTerminations = candidates.filter(
+      ({ projectile }) => !matchedProjectileIds.has(projectile.id)
     )
-    for (const { projectile } of expiredPending) {
-      events.push(expiredEvent(projectile, observation.emulatorFrame, 'wasted'))
+    if (unattributedReward > 0 && pending == null) {
+      this.pendingOutcome = {
+        reward: unattributedReward,
+        terminations: unmatchedTerminations,
+      }
+      return
     }
-    this.pendingExpirations = [
-      ...this.pendingExpirations.filter(
-        ({ projectile, disappearedFrame }) =>
-          !matchedProjectileIds.has(projectile.id) &&
-          observation.emulatorFrame <= disappearedFrame
-      ),
-      ...disappearedProjectiles
-        .filter(({ id }) => !matchedProjectileIds.has(id))
-        .map((projectile) => ({
-          projectile,
-          disappearedFrame: observation.emulatorFrame,
-        })),
-    ]
+    if (unattributedReward > 0) {
+      events.push(
+        unattributedRewardEvent(
+          observation.emulatorFrame,
+          rawReward,
+          unattributedReward
+        )
+      )
+    }
+    for (const termination of unmatchedTerminations) {
+      events.push(
+        expiredEvent(
+          termination.projectile,
+          observation.emulatorFrame,
+          termination.reason === 'lifetime' ? 'wasted' : 'unknown'
+        )
+      )
+    }
   }
 
   private emitShipEvents(
     observation: AsteroidsWorldObservation,
     lifecycle: AsteroidsShipLifecycleState,
+    disappearedAsteroids: readonly AsteroidsTrackedAsteroid[],
     events: AsteroidsEvent[]
   ): void {
     const previous = this.previous
@@ -518,12 +599,15 @@ export class AsteroidsWorldModel {
       lifecycle.phase === 'exploding' &&
       previous.shipLifecycle.phase !== 'exploding'
     ) {
+      this.shipCollisionSource = selectShipCollisionSource(disappearedAsteroids)
+      const source = this.shipCollisionSource
       events.push({
         type: 'ship_hit',
         emulatorFrame: observation.emulatorFrame,
-        sourceType: 'unknown',
-        evidence: 'ram',
-        confidence: 1,
+        ...(source == null ? {} : { sourceId: source.id }),
+        sourceType: source == null ? 'unknown' : 'asteroid',
+        evidence: source?.evidence ?? 'ram',
+        confidence: source?.confidence ?? 1,
       })
     }
     if (
@@ -531,14 +615,17 @@ export class AsteroidsWorldModel {
       previous.shipLifecycle.phase === 'exploding' &&
       lifecycle.phase === 'reentry-delay'
     ) {
+      const source = this.shipCollisionSource
       events.push({
         type: 'ship_destroyed',
         emulatorFrame: observation.emulatorFrame,
-        sourceType: 'unknown',
-        evidence: 'ram',
-        confidence: 1,
+        ...(source == null ? {} : { sourceId: source.id }),
+        sourceType: source == null ? 'unknown' : 'asteroid',
+        evidence: source?.evidence ?? 'ram',
+        confidence: source?.confidence ?? 1,
       })
     }
+    if (lifecycle.phase === 'active') this.shipCollisionSource = undefined
   }
 
   private decodeShipLifecycle(
@@ -652,29 +739,47 @@ function nearestSplitParent(
   return best
 }
 
+function selectShipCollisionSource(
+  disappearedAsteroids: readonly AsteroidsTrackedAsteroid[]
+): ShipCollisionSource | undefined {
+  if (disappearedAsteroids.length !== 1) return undefined
+  const source = disappearedAsteroids[0]
+  if (source == null) return undefined
+  return { id: source.id, evidence: 'ram', confidence: 1 }
+}
+
 function bestProjectileMatch(
-  projectiles: readonly AsteroidsPlayerProjectile[],
+  terminations: readonly ProjectileTermination[],
   asteroid: AsteroidsTrackedAsteroid
-): AsteroidsPlayerProjectile | undefined {
-  let best: AsteroidsPlayerProjectile | undefined
+): ProjectileTermination | undefined {
+  let best: ProjectileTermination | undefined
+  let bestReasonRank = Number.POSITIVE_INFINITY
   let bestDistance = Number.POSITIVE_INFINITY
-  for (const projectile of projectiles) {
+  for (const termination of terminations) {
+    const { projectile } = termination
     const distance = toroidalDistance(projectile, asteroid)
     const collisionRange = Math.max(asteroid.width, asteroid.height) / 2 + 10
-    if (distance > collisionRange || distance >= bestDistance) continue
-    best = projectile
+    if (termination.reason !== 'early' && distance > collisionRange) continue
+    const reasonRank = termination.reason === 'early' ? 0 : 1
+    if (
+      reasonRank > bestReasonRank ||
+      (reasonRank === bestReasonRank && distance >= bestDistance)
+    ) {
+      continue
+    }
+    best = termination
+    bestReasonRank = reasonRank
     bestDistance = distance
   }
   return best
 }
 
-function collisionConfidence(
+function projectileTerminationReason(
   projectile: AsteroidsPlayerProjectile,
-  asteroid: AsteroidsTrackedAsteroid
-): number {
-  const distance = toroidalDistance(projectile, asteroid)
-  const range = Math.max(asteroid.width, asteroid.height) / 2 + 10
-  return Math.max(0.5, Math.min(0.95, 1 - distance / (range * 2)))
+  currentLifetime: number
+): ProjectileTermination['reason'] {
+  if (currentLifetime !== 0) return 'slot-replaced'
+  return (projectile.lifetime & 0xf0) === 0x10 ? 'lifetime' : 'early'
 }
 
 function toroidalDistance(
@@ -694,7 +799,9 @@ function wrappedDelta(from: number, to: number, span: number): number {
 function expiredEvent(
   projectile: AsteroidsPlayerProjectile,
   emulatorFrame: number,
-  outcome: 'hit' | 'wasted' | 'unknown'
+  outcome: 'hit' | 'wasted' | 'unknown',
+  evidence: AsteroidsEvidenceSource = outcome === 'wasted' ? 'ram' : 'inferred',
+  confidence = outcome === 'hit' ? 0.8 : 1
 ): AsteroidsEvent {
   return {
     type: 'player_projectile_expired',
@@ -702,8 +809,24 @@ function expiredEvent(
     projectileId: projectile.id,
     firedDecisionIndex: projectile.firedDecisionIndex,
     outcome,
-    evidence: outcome === 'wasted' ? 'ram' : 'inferred',
-    confidence: outcome === 'hit' ? 0.8 : 1,
+    evidence,
+    confidence,
+  }
+}
+
+function unattributedRewardEvent(
+  emulatorFrame: number,
+  rawReward: number,
+  unattributedReward: number
+): AsteroidsEvent {
+  return {
+    type: 'reward_unattributed',
+    emulatorFrame,
+    rawReward,
+    unattributedReward,
+    reason: 'no-verified-target-transition',
+    evidence: 'inferred',
+    confidence: 1,
   }
 }
 
