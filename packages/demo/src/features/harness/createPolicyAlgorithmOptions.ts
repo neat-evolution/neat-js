@@ -7,9 +7,13 @@ import {
   defaultBackpropDESHyperNEATGenomeOptions,
   defaultDESHyperNEATGenomeOptions,
 } from '@neat-evolution/des-hyperneat'
-import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
+import {
+  defaultBackpropESHyperNEATGenomeOptions,
+  defaultESHyperNEATGenomeOptions,
+} from '@neat-evolution/es-hyperneat'
 import type { EvolutionSessionOptions } from '@neat-evolution/evolution-session'
 import {
+  defaultBackpropHyperNEATGenomeOptions,
   defaultHyperNEATGenomeOptions,
   type Point,
 } from '@neat-evolution/hyperneat'
@@ -65,7 +69,9 @@ export function createPolicyAlgorithmOptions(
       return {
         name: options.algorithm,
         genomeOptions: {
-          ...defaultHyperNEATGenomeOptions,
+          ...(options.trainable
+            ? defaultBackpropHyperNEATGenomeOptions
+            : defaultHyperNEATGenomeOptions),
           hiddenActivation: Activation.Tanh,
           hiddenLayerSizes: options.hiddenLayerSizes ?? [4, 4],
           ...(options.inputPoints == null
@@ -78,7 +84,9 @@ export function createPolicyAlgorithmOptions(
       return {
         name: options.algorithm,
         genomeOptions: {
-          ...defaultESHyperNEATGenomeOptions,
+          ...(options.trainable
+            ? defaultBackpropESHyperNEATGenomeOptions
+            : defaultESHyperNEATGenomeOptions),
           hiddenActivation: Activation.Tanh,
           outputActivation,
           ...(options.inputPoints == null

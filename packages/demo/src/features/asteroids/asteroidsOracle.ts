@@ -106,6 +106,8 @@ export interface AsteroidsOracleCompletedResult
   selectionRawReturn: number
   selectionPreLearningRawReturn?: number
   selectionAdaptationRawReturn?: number
+  selectionFixedTopologyRawReturn?: number
+  selectionAttribution: AsteroidsAttributionSummary
   inheritedTestRawReturn: number
   populationSize: number
   initialMutations: number
@@ -119,6 +121,7 @@ export interface AsteroidsOracleCompletedResult
   maxEpisodeSteps: number
   ppoLearningBudget?: AsteroidsPPOLearningBudget
   learningWork: LearningWorkSummary
+  redevelopment?: AsteroidsRedevelopmentSummary
   generations: AsteroidsOracleGenerationResult[]
   validationSelection: AsteroidsValidationSelection
   validationControls: AsteroidsBaselineResult
@@ -135,6 +138,8 @@ export interface AsteroidsOracleGenerationResult
   rawReturn: number
   preLearningRawReturn?: number
   adaptationRawReturn?: number
+  fixedTopologyRawReturn?: number
+  attribution: AsteroidsAttributionSummary
   meanDecisionSteps: number
   meanEmulatorFrames: number
   naturalTerminations: number
@@ -149,8 +154,28 @@ export interface AsteroidsOracleGenerationResult
 export interface AsteroidsGenerationEnvironmentWork {
   preLearningDecisions: number
   adaptationDecisions: number
+  fixedTopologyScoringDecisions: number
   frozenScoringDecisions: number
   totalDecisions: number
+}
+
+export interface AsteroidsAttributionSummary {
+  playerProjectilesFired: number
+  attributedTargetHits: number
+  wastedPlayerProjectiles: number
+  unattributedPositiveReward: number
+}
+
+export interface AsteroidsRedevelopmentSummary {
+  fixedTopologyRawReturn: number
+  redevelopedRawReturn: number
+  rawReturnDelta: number
+  retentionRatio: number | null
+  policyKLSamples: number
+  policyKLMean: number
+  policyKLMaximum: number
+  topologyChanged: boolean
+  disconnected: boolean
 }
 
 export interface AsteroidsPerformanceSummary
@@ -308,6 +333,11 @@ export async function runAsteroidsOracleCase(
         best.genome,
         'asteroids.adaptationMeanRawReturn'
       )
+      const fixedTopologyRawReturn = readTelemetryNumber(
+        population.evaluator,
+        best.genome,
+        'asteroids.fixedTopologyMeanRawReturn'
+      )
       const result = {
         ...generation,
         ...species,
@@ -324,6 +354,11 @@ export async function runAsteroidsOracleCase(
         ),
         ...(preLearningRawReturn == null ? {} : { preLearningRawReturn }),
         ...(adaptationRawReturn == null ? {} : { adaptationRawReturn }),
+        ...(fixedTopologyRawReturn == null ? {} : { fixedTopologyRawReturn }),
+        attribution: readAsteroidsAttribution(
+          population.evaluator,
+          best.genome
+        ),
         meanDecisionSteps:
           readTelemetryNumber(
             population.evaluator,
@@ -492,6 +527,7 @@ export async function runAsteroidsOracleCase(
     ...experiment.summary,
     inheritedTestFitness: experiment.heldOut.fitness,
     selectionRawReturn: experiment.championGeneration.rawReturn,
+    selectionAttribution: experiment.championGeneration.attribution,
     ...(experiment.championGeneration.preLearningRawReturn == null
       ? {}
       : {
@@ -503,6 +539,17 @@ export async function runAsteroidsOracleCase(
       : {
           selectionAdaptationRawReturn:
             experiment.championGeneration.adaptationRawReturn,
+        }),
+    ...(experiment.championGeneration.fixedTopologyRawReturn == null
+      ? {}
+      : {
+          selectionFixedTopologyRawReturn:
+            experiment.championGeneration.fixedTopologyRawReturn,
+          redevelopment: createAsteroidsRedevelopmentSummary(
+            experiment.championGeneration.fixedTopologyRawReturn,
+            experiment.championGeneration.rawReturn,
+            learningWork
+          ),
         }),
     inheritedTestRawReturn: experiment.heldOut.rawReturn,
     populationSize,
@@ -653,12 +700,45 @@ function readEpisodeReturns(
   return undefined
 }
 
+function readAsteroidsAttribution(
+  evaluator: unknown,
+  genome: AnyGenome
+): AsteroidsAttributionSummary {
+  return {
+    playerProjectilesFired:
+      readTelemetryNumber(
+        evaluator,
+        genome,
+        'asteroids.playerProjectilesFired'
+      ) ?? 0,
+    attributedTargetHits:
+      readTelemetryNumber(
+        evaluator,
+        genome,
+        'asteroids.attributedTargetHits'
+      ) ?? 0,
+    wastedPlayerProjectiles:
+      readTelemetryNumber(
+        evaluator,
+        genome,
+        'asteroids.wastedPlayerProjectiles'
+      ) ?? 0,
+    unattributedPositiveReward:
+      readTelemetryNumber(
+        evaluator,
+        genome,
+        'asteroids.unattributedPositiveReward'
+      ) ?? 0,
+  }
+}
+
 function summarizeGenerationEnvironmentWork(
   evaluator: unknown,
   genomes: readonly AnyGenome[]
 ): AsteroidsGenerationEnvironmentWork {
   let preLearningDecisions = 0
   let adaptationDecisions = 0
+  let fixedTopologyScoringDecisions = 0
   let frozenScoringDecisions = 0
   for (const genome of genomes) {
     preLearningDecisions += readEpisodeDecisions(
@@ -671,6 +751,11 @@ function summarizeGenerationEnvironmentWork(
       genome,
       'asteroids.adaptationSeedPack'
     )
+    fixedTopologyScoringDecisions += readEpisodeDecisions(
+      evaluator,
+      genome,
+      'asteroids.fixedTopologySeedPack'
+    )
     frozenScoringDecisions += readEpisodeDecisions(
       evaluator,
       genome,
@@ -680,9 +765,36 @@ function summarizeGenerationEnvironmentWork(
   return {
     preLearningDecisions,
     adaptationDecisions,
+    fixedTopologyScoringDecisions,
     frozenScoringDecisions,
     totalDecisions:
-      preLearningDecisions + adaptationDecisions + frozenScoringDecisions,
+      preLearningDecisions +
+      adaptationDecisions +
+      fixedTopologyScoringDecisions +
+      frozenScoringDecisions,
+  }
+}
+
+function createAsteroidsRedevelopmentSummary(
+  fixedTopologyRawReturn: number,
+  redevelopedRawReturn: number,
+  work: LearningWorkSummary
+): AsteroidsRedevelopmentSummary {
+  return {
+    fixedTopologyRawReturn,
+    redevelopedRawReturn,
+    rawReturnDelta: redevelopedRawReturn - fixedTopologyRawReturn,
+    retentionRatio:
+      fixedTopologyRawReturn === 0
+        ? null
+        : redevelopedRawReturn / fixedTopologyRawReturn,
+    policyKLSamples: work.redevelopmentPolicyKLSamples,
+    policyKLMean: work.redevelopmentPolicyKLMean,
+    policyKLMaximum: work.redevelopmentPolicyKLMaximum,
+    topologyChanged:
+      work.fixedTopologyHash !== work.redevelopedTopologyHash ||
+      work.fixedQueryMapHash !== work.redevelopedQueryMapHash,
+    disconnected: work.redevelopedLinks === 0,
   }
 }
 

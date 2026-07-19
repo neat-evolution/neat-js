@@ -146,5 +146,8 @@ function emptyLearningWork(): LearningWorkSummary {
     removedOwners: 0,
     addedOwnedParameters: 0,
     removedOwnedParameters: 0,
+    redevelopmentPolicyKLSamples: 0,
+    redevelopmentPolicyKLMean: 0,
+    redevelopmentPolicyKLMaximum: 0,
   }
 }

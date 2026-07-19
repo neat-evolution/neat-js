@@ -111,4 +111,37 @@ describe('summarizeLearningWork', () => {
       retainedUpdateDetails: 0,
     })
   })
+
+  test('reads fixed-policy retention and redevelopment policy KL', () => {
+    const genome = {} as AnyGenome
+    const evaluator = {
+      getTelemetry: () => [
+        {
+          evaluationIndex: 0,
+          participantIndex: 0,
+          values: {
+            'learning-phases': {
+              onlineAdaptationScore: 0.4,
+              learnedFixedTopologyScore: 0.6,
+              redevelopedFinalScore: 0.5,
+            },
+            'redevelopment-policy-kl': {
+              samples: 32,
+              mean: 0.0125,
+              maximum: 0.05,
+            },
+          },
+        },
+      ],
+    }
+
+    expect(summarizeLearningWork(evaluator, genome)).toMatchObject({
+      onlineAdaptationScore: 0.4,
+      learnedFixedTopologyScore: 0.6,
+      redevelopedFinalScore: 0.5,
+      redevelopmentPolicyKLSamples: 32,
+      redevelopmentPolicyKLMean: 0.0125,
+      redevelopmentPolicyKLMaximum: 0.05,
+    })
+  })
 })

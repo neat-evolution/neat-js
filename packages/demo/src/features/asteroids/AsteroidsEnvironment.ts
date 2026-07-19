@@ -13,6 +13,7 @@ import {
   type StaticExecutor,
 } from '@neat-evolution/executor'
 import {
+  computePolicyKLDivergence,
   createFrozenStepAgent,
   createVanillaStepAgent,
   type StepAgent,
@@ -20,12 +21,17 @@ import {
   type StepAgentFactoryOptions,
 } from '@neat-evolution/rl-core'
 import { createRNG, type RNG } from '@neat-evolution/utils'
+import { AsteroidsPolicyObservationEncoder } from './AsteroidsPolicyObservation.js'
 import {
   ASTEROIDS_INPUT_ENCODING,
   ASTEROIDS_RAM_SIZE,
   ASTEROIDS_SCENE_INPUT_COUNT,
-  AsteroidsRamSceneEncoder,
+  decodeAsteroidsRamScene,
 } from './AsteroidsRamScene.js'
+import {
+  type AsteroidsEvent,
+  AsteroidsWorldModel,
+} from './AsteroidsWorldModel.js'
 import { disposeALE, loadALEModule } from './loadALE.js'
 
 export const ASTEROIDS_ACTION_COUNT = 14
@@ -39,6 +45,7 @@ export const ASTEROIDS_ACHIEVEMENT_SCORE = 9_500
 export const ASTEROIDS_LEARNING_REWARD_SCALE = 100
 /** ALE's conventional 108,000-frame evaluation cap at frame skip four. */
 export const ASTEROIDS_STANDARD_MAX_DECISION_STEPS = 27_000
+const REDEVELOPMENT_POLICY_PROBE_LIMIT = 256
 
 export function asteroidsReturnToFitness(
   meanReturn: number,
@@ -158,6 +165,7 @@ export class AsteroidsEnvironment
     const options = (this.runtimeOptions?.agentOptions ??
       {}) as StepAgentFactoryOptions
     const agent = factory(executor, options, context)
+    const policyProbes: Float64Array[] = []
     // Score the unadapted deterministic actor on the exact game pack used by
     // the final frozen actor. Asteroids PPO deliberately leaves observation
     // normalization disabled, so this forward-only policy is an exact control.
@@ -165,7 +173,8 @@ export class AsteroidsEnvironment
       ? this.runEpisodes(
           module,
           createVanillaStepAgent(executor),
-          this.createPhaseRNG(context, 'score')
+          this.createPhaseRNG(context, 'score'),
+          policyProbes
         )
       : undefined
     // Vanilla is already a frozen scoring policy. Give it the same score-phase
@@ -184,23 +193,51 @@ export class AsteroidsEnvironment
           'Asteroids post-learning scoring requires a trainable executor'
         )
       }
+      const scoreFrozenCandidate = (candidateExecutor: StaticExecutor) => {
+        const frozenAgent = createFrozenStepAgent(agent, candidateExecutor)
+        const result = this.runEpisodes(
+          module,
+          frozenAgent,
+          this.createPhaseRNG(context, 'score')
+        )
+        frozenAgent.finalize()
+        return { score: this.toFitness(result.meanReturn), result }
+      }
       const finalization = finalizeLearningEvaluation({
         executor,
         context,
         onlineAdaptationScore: this.toFitness(adaptation.meanReturn),
         finalizeAdaptation: () => agent.finalize(),
-        scoreCandidate: (candidateExecutor) => {
-          const frozenAgent = createFrozenStepAgent(agent, candidateExecutor)
-          const result = this.runEpisodes(
-            module,
-            frozenAgent,
-            this.createPhaseRNG(context, 'score')
-          )
-          frozenAgent.finalize()
-          return { score: this.toFitness(result.meanReturn), result }
-        },
+        scoreFixedCandidate: scoreFrozenCandidate,
+        shouldScoreFixedCandidate: () =>
+          (executor.getDevelopmentMetrics().initialMaterializationCount ?? 0) >
+          0,
+        scoreCandidate: scoreFrozenCandidate,
       })
       scored = finalization.result
+      if (finalization.fixedTopologyResult != null) {
+        const fixedResult = finalization.fixedTopologyResult
+        context?.recordTelemetry?.(
+          executor,
+          'asteroids.fixedTopologyMeanRawReturn',
+          fixedResult.meanReturn
+        )
+        context?.recordTelemetry?.(
+          executor,
+          'asteroids.fixedTopologySeedPack',
+          fixedResult.seedPack
+        )
+        context?.recordTelemetry?.(
+          executor,
+          'redevelopment-policy-kl',
+          computePolicyKLDivergence(
+            finalization.fixedTopologyExecutor,
+            finalization.candidate.executor,
+            policyProbes,
+            { kind: 'categorical', categories: ASTEROIDS_ACTION_COUNT }
+          )
+        )
+      }
     } else {
       agent.finalize()
     }
@@ -229,6 +266,26 @@ export class AsteroidsEnvironment
       executor,
       'asteroids.meanEmulatorFrames',
       scored.meanEmulatorFrames
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.playerProjectilesFired',
+      scored.playerProjectilesFired
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.attributedTargetHits',
+      scored.attributedTargetHits
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.wastedPlayerProjectiles',
+      scored.wastedPlayerProjectiles
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.unattributedPositiveReward',
+      scored.unattributedPositiveReward
     )
     context?.recordTelemetry?.(
       executor,
@@ -277,13 +334,18 @@ export class AsteroidsEnvironment
   private runEpisodes(
     module: ALEModule,
     agent: StepAgent,
-    rng: RNG
+    rng: RNG,
+    policyProbes?: Float64Array[]
   ): AsteroidsEpisodeBatch {
     let totalReturn = 0
     let totalSteps = 0
     let totalRewardEvents = 0
     let totalActiveAsteroids = 0
     let totalEmulatorFrames = 0
+    let playerProjectilesFired = 0
+    let attributedTargetHits = 0
+    let wastedPlayerProjectiles = 0
+    let unattributedPositiveReward = 0
     let naturalTerminations = 0
     let aleTruncations = 0
     let decisionCapTruncations = 0
@@ -305,6 +367,15 @@ export class AsteroidsEnvironment
           )
         }
         ale.resetGame()
+        const worldModel = new AsteroidsWorldModel()
+        const policyEncoder = new AsteroidsPolicyObservationEncoder()
+        let worldStep = worldModel.observe({
+          scene: decodeAsteroidsRamScene(Uint8Array.from(ale.getRAM())),
+          emulatorFrame: ale.getFrameNumber(),
+          decisionIndex: -1,
+          rawReward: 0,
+          lives: ale.lives(),
+        })
         const noopCount =
           this.options.maxNoops === 0
             ? 0
@@ -312,15 +383,38 @@ export class AsteroidsEnvironment
                 .derive('initial-noops')
                 .genIntRange(0, this.options.maxNoops + 1)
         for (let noop = 0; noop < noopCount && !ale.gameOver(); noop++) {
-          ale.act(0)
+          for (
+            let heldFrame = 0;
+            heldFrame < this.options.frameSkip && !ale.gameOver();
+            heldFrame++
+          ) {
+            const rawReward = ale.act(0)
+            worldStep = worldModel.observe({
+              scene: decodeAsteroidsRamScene(Uint8Array.from(ale.getRAM())),
+              emulatorFrame: ale.getFrameNumber(),
+              decisionIndex: -1,
+              rawReward,
+              lives: ale.lives(),
+            })
+          }
         }
-        if (ale.gameOver()) ale.resetGame()
+        if (ale.gameOver()) {
+          ale.resetGame()
+          worldModel.reset()
+          worldStep = worldModel.observe({
+            scene: decodeAsteroidsRamScene(Uint8Array.from(ale.getRAM())),
+            emulatorFrame: ale.getFrameNumber(),
+            decisionIndex: -1,
+            rawReward: 0,
+            lives: ale.lives(),
+          })
+        }
 
-        const sceneEncoder = new AsteroidsRamSceneEncoder()
-        let observation = sceneEncoder.encode(Uint8Array.from(ale.getRAM()))
+        let observation = policyEncoder.encode(worldStep.state)
         let episodeReturn = 0
         let steps = 0
         let rewardEvents = 0
+        let previousAction = 0
         let terminalReason: AsteroidsEpisodeTerminalReason = 'decision-cap'
         agent.startEpisode({
           episodeIndex,
@@ -333,6 +427,12 @@ export class AsteroidsEnvironment
         })
 
         for (let step = 0; step < this.options.maxEpisodeSteps; step++) {
+          if (
+            policyProbes != null &&
+            policyProbes.length < REDEVELOPMENT_POLICY_PROBE_LIMIT
+          ) {
+            policyProbes.push(Float64Array.from(observation))
+          }
           const actionValues = agent.act(observation)
           let actionIndex: number
           try {
@@ -340,12 +440,35 @@ export class AsteroidsEnvironment
           } finally {
             releaseOutput(actionValues)
           }
-          const action = actions[actionIndex]
-          if (action == null) throw new Error('Asteroids action is missing')
-          const rawReward = ale.act(action)
-          const nextObservation = sceneEncoder.encode(
-            Uint8Array.from(ale.getRAM())
-          )
+          const selectedAction = actions[actionIndex]
+          if (selectedAction == null)
+            throw new Error('Asteroids action is missing')
+          const action =
+            episodeRNG.derive('sticky-actions').deriveInt(step).gen() < 0.25
+              ? previousAction
+              : selectedAction
+          previousAction = action
+          let rawReward = 0
+          const events: AsteroidsEvent[] = []
+          for (
+            let heldFrame = 0;
+            heldFrame < this.options.frameSkip &&
+            !ale.gameOver() &&
+            !ale.gameTruncated();
+            heldFrame++
+          ) {
+            const frameReward = ale.act(action)
+            rawReward += frameReward
+            worldStep = worldModel.observe({
+              scene: decodeAsteroidsRamScene(Uint8Array.from(ale.getRAM())),
+              emulatorFrame: ale.getFrameNumber(),
+              decisionIndex: step,
+              rawReward: frameReward,
+              lives: ale.lives(),
+            })
+            events.push(...worldStep.events)
+          }
+          const nextObservation = policyEncoder.encode(worldStep.state)
           const terminated = ale.gameOver()
           const aleTruncated = ale.gameTruncated()
           const decisionCapTruncated =
@@ -353,16 +476,29 @@ export class AsteroidsEnvironment
             !aleTruncated &&
             step + 1 >= this.options.maxEpisodeSteps
           const truncated = aleTruncated || decisionCapTruncated
+          if (terminated || truncated) {
+            events.push(...worldModel.finish(ale.getFrameNumber()))
+          }
+          const attribution = summarizeAsteroidsEvents(events)
           agent.completeStep({
             reward: asteroidsRawRewardToLearningReward(rawReward),
             nextState: nextObservation,
             terminated,
             truncated,
-            info: { rawReward, lives: ale.lives() },
+            info: {
+              rawReward,
+              lives: ale.lives(),
+              events,
+              attribution,
+            } satisfies AsteroidsStepInfo,
           })
           episodeReturn += rawReward
           if (rawReward !== 0) rewardEvents++
-          totalActiveAsteroids += sceneEncoder.activeAsteroidCount
+          totalActiveAsteroids += worldStep.state.asteroids.length
+          playerProjectilesFired += attribution.firedProjectileIds.length
+          attributedTargetHits += attribution.hitProjectileIds.length
+          wastedPlayerProjectiles += attribution.wastedProjectileIds.length
+          unattributedPositiveReward += attribution.unattributedPositiveReward
           steps = step + 1
           observation = nextObservation
           if (terminated || truncated) {
@@ -411,6 +547,10 @@ export class AsteroidsEnvironment
       meanActiveAsteroids:
         totalSteps === 0 ? 0 : totalActiveAsteroids / totalSteps,
       meanEmulatorFrames: totalEmulatorFrames / this.options.episodes,
+      playerProjectilesFired,
+      attributedTargetHits,
+      wastedPlayerProjectiles,
+      unattributedPositiveReward,
       naturalTerminations,
       aleTruncations,
       decisionCapTruncations,
@@ -421,8 +561,8 @@ export class AsteroidsEnvironment
   private createALE(module: ALEModule, randomSeed: number): ALEInterface {
     const ale = new module.ALEInterface()
     ale.setInt('random_seed', randomSeed)
-    ale.setInt('frame_skip', this.options.frameSkip)
-    ale.setFloat('repeat_action_probability', 0.25)
+    ale.setInt('frame_skip', 1)
+    ale.setFloat('repeat_action_probability', 0)
     ale.setBool('color_averaging', true)
     withoutConsoleNoise(() => ale.loadROM('/roms/asteroids.bin'))
     return ale
@@ -451,12 +591,31 @@ export type AsteroidsEpisodeTerminalReason =
   | 'ale-truncated'
   | 'decision-cap'
 
+export interface AsteroidsStepAttribution {
+  firedProjectileIds: number[]
+  hitProjectileIds: number[]
+  wastedProjectileIds: number[]
+  originatingDecisionIndices: number[]
+  unattributedPositiveReward: number
+}
+
+export interface AsteroidsStepInfo {
+  rawReward: number
+  lives: number
+  events: AsteroidsEvent[]
+  attribution: AsteroidsStepAttribution
+}
+
 interface AsteroidsEpisodeBatch {
   meanReturn: number
   meanDecisionSteps: number
   meanRewardEvents: number
   meanActiveAsteroids: number
   meanEmulatorFrames: number
+  playerProjectilesFired: number
+  attributedTargetHits: number
+  wastedPlayerProjectiles: number
+  unattributedPositiveReward: number
   naturalTerminations: number
   aleTruncations: number
   decisionCapTruncations: number
@@ -473,6 +632,42 @@ interface AsteroidsEpisodeSeed {
   decisions: number
   emulatorFrames: number
   terminalReason: AsteroidsEpisodeTerminalReason
+}
+
+function summarizeAsteroidsEvents(
+  events: readonly AsteroidsEvent[]
+): AsteroidsStepAttribution {
+  const firedProjectileIds: number[] = []
+  const hitProjectileIds: number[] = []
+  const wastedProjectileIds: number[] = []
+  const originatingDecisionIndices = new Set<number>()
+  let unattributedPositiveReward = 0
+  for (const event of events) {
+    if (event.type === 'player_projectile_fired') {
+      firedProjectileIds.push(event.projectileId)
+      originatingDecisionIndices.add(event.firedDecisionIndex)
+    } else if (event.type === 'target_hit') {
+      hitProjectileIds.push(event.projectileId)
+      originatingDecisionIndices.add(event.firedDecisionIndex)
+    } else if (
+      event.type === 'player_projectile_expired' &&
+      event.outcome === 'wasted'
+    ) {
+      wastedProjectileIds.push(event.projectileId)
+      originatingDecisionIndices.add(event.firedDecisionIndex)
+    } else if (event.type === 'reward_unattributed') {
+      unattributedPositiveReward += event.unattributedReward
+    }
+  }
+  return {
+    firedProjectileIds,
+    hitProjectileIds,
+    wastedProjectileIds,
+    originatingDecisionIndices: Array.from(originatingDecisionIndices).sort(
+      (left, right) => left - right
+    ),
+    unattributedPositiveReward,
+  }
 }
 
 function uniqueAleSeed(rng: RNG, used: Set<number>): number {

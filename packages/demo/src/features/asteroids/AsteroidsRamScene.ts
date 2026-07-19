@@ -1,6 +1,6 @@
 import type { Point } from '@neat-evolution/hyperneat'
 
-export const ASTEROIDS_INPUT_ENCODING = 'ram-egocentric-v3'
+export const ASTEROIDS_INPUT_ENCODING = 'tracked-egocentric-v4'
 export const ASTEROIDS_RAM_SIZE = 128
 export const ASTEROIDS_SCREEN_WIDTH = 160
 export const ASTEROIDS_PLAYFIELD_TOP = 18

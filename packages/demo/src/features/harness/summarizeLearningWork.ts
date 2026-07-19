@@ -47,7 +47,11 @@ export interface LearningWorkSummary {
   addedOwnedParameters: number
   removedOwnedParameters: number
   onlineAdaptationScore?: number
+  learnedFixedTopologyScore?: number
   redevelopedFinalScore?: number
+  redevelopmentPolicyKLSamples: number
+  redevelopmentPolicyKLMean: number
+  redevelopmentPolicyKLMaximum: number
   fixedTopologyHash?: string
   redevelopedTopologyHash?: string
   fixedQueryMapHash?: string
@@ -110,6 +114,9 @@ export function summarizeLearningWork(
     removedOwners: 0,
     addedOwnedParameters: 0,
     removedOwnedParameters: 0,
+    redevelopmentPolicyKLSamples: 0,
+    redevelopmentPolicyKLMean: 0,
+    redevelopmentPolicyKLMaximum: 0,
   }
   if (!isEvaluationTelemetryReader(evaluator)) return summary
 
@@ -273,13 +280,24 @@ export function summarizeLearningWork(
     const phases = record.values['learning-phases']
     if (isRecord(phases)) {
       const online = phases.onlineAdaptationScore
+      const fixed = phases.learnedFixedTopologyScore
       const final = phases.redevelopedFinalScore
       if (typeof online === 'number' && Number.isFinite(online)) {
         summary.onlineAdaptationScore = online
       }
+      if (typeof fixed === 'number' && Number.isFinite(fixed)) {
+        summary.learnedFixedTopologyScore = fixed
+      }
       if (typeof final === 'number' && Number.isFinite(final)) {
         summary.redevelopedFinalScore = final
       }
+    }
+
+    const policyKL = record.values['redevelopment-policy-kl']
+    if (isRecord(policyKL)) {
+      summary.redevelopmentPolicyKLSamples = finiteField(policyKL, 'samples')
+      summary.redevelopmentPolicyKLMean = finiteField(policyKL, 'mean')
+      summary.redevelopmentPolicyKLMaximum = finiteField(policyKL, 'maximum')
     }
   }
   return summary

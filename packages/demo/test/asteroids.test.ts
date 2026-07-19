@@ -1,5 +1,6 @@
 import { Activation } from '@neat-evolution/core'
 import type { StaticExecutor } from '@neat-evolution/executor'
+import type { StepAgent } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 import {
@@ -10,6 +11,7 @@ import {
   ASTEROIDS_RAM_SIZE,
   ASTEROIDS_SCENE_INPUT_COUNT,
   AsteroidsEnvironment,
+  type AsteroidsStepInfo,
   asteroidsRawRewardToLearningReward,
   asteroidsReturnToFitness,
 } from '../src/features/asteroids/AsteroidsEnvironment.js'
@@ -159,6 +161,49 @@ describe('Asteroids ALE environment', () => {
         [1, Activation.Linear],
       ],
     })
+  })
+
+  test('HyperNEAT PPO uses the backprop-safe root-CPPN profile', () => {
+    const options = createPolicyAlgorithmOptions({
+      algorithm: 'HyperNEAT',
+      actionCount: ASTEROIDS_ACTION_COUNT,
+      valueHead: true,
+      trainable: true,
+      hiddenLayerSizes: [16, 16],
+      inputPoints: createAsteroidsSceneInputPoints(),
+    })
+    const genomeOptions = options.genomeOptions as Record<string, unknown>
+    const hiddenActivations = genomeOptions.hiddenActivations as Activation[]
+
+    expect(genomeOptions).toMatchObject({
+      enableBackprop: true,
+      outputActivation: [
+        [ASTEROIDS_ACTION_COUNT, Activation.Softmax],
+        [1, Activation.Linear],
+      ],
+    })
+    expect(hiddenActivations).toContain(Activation.Abs)
+    expect(hiddenActivations).not.toContain(Activation.Step)
+    expect(hiddenActivations).not.toContain(Activation.Square)
+    expect(hiddenActivations).not.toContain(Activation.Exp)
+  })
+
+  test('ES-HyperNEAT PPO uses the backprop-safe root-CPPN profile', () => {
+    const options = createPolicyAlgorithmOptions({
+      algorithm: 'ES-HyperNEAT',
+      actionCount: ASTEROIDS_ACTION_COUNT,
+      valueHead: true,
+      trainable: true,
+      inputPoints: createAsteroidsSceneInputPoints(),
+    })
+    const genomeOptions = options.genomeOptions as Record<string, unknown>
+    const hiddenActivations = genomeOptions.hiddenActivations as Activation[]
+
+    expect(genomeOptions).toMatchObject({ enableBackprop: true })
+    expect(hiddenActivations).toContain(Activation.Abs)
+    expect(hiddenActivations).not.toContain(Activation.Step)
+    expect(hiddenActivations).not.toContain(Activation.Square)
+    expect(hiddenActivations).not.toContain(Activation.Exp)
   })
 
   test('decodes packed TIA geometry before encoding relative velocity', () => {
@@ -582,6 +627,7 @@ describe('Asteroids ALE environment', () => {
           episodes?: Array<{
             aleSeed?: number
             decisions?: number
+            emulatorFrames?: number
             terminalReason?: string
           }>
         }
@@ -593,12 +639,75 @@ describe('Asteroids ALE environment', () => {
       1, 1, 1,
     ])
     expect(
+      seedPack?.episodes?.map((episode) => episode.emulatorFrames)
+    ).toEqual([4, 4, 4])
+    expect(
       seedPack?.episodes?.every(
         (episode) => episode.terminalReason === 'decision-cap'
       )
     ).toBe(true)
     expect(telemetry['asteroids.decisionCapTruncations']).toBe(3)
     expect(telemetry['asteroids.naturalTerminations']).toBe(0)
+  })
+
+  test('exposes frame-resolved projectile attribution to the trainer hook', async () => {
+    const stepInfo: AsteroidsStepInfo[] = []
+    const agent: StepAgent = {
+      act() {
+        const action = new Float64Array(ASTEROIDS_ACTION_COUNT)
+        action[1] = 1
+        return action
+      },
+      completeStep(outcome) {
+        stepInfo.push(outcome.info as AsteroidsStepInfo)
+      },
+      startEpisode() {},
+      endEpisode() {},
+      finalize() {},
+    }
+    const environment = new AsteroidsEnvironment(
+      {
+        episodes: 1,
+        maxEpisodeSteps: 32,
+        frameSkip: 4,
+        maxNoops: 0,
+      },
+      { createAgent: () => agent }
+    )
+
+    await environment.evaluateAsync({
+      forward: () => new Float64Array(ASTEROIDS_ACTION_COUNT),
+      forwardBatch: () => [],
+    })
+
+    const events = stepInfo.flatMap(({ events }) => events)
+    const fired = new Map(
+      events
+        .filter((event) => event.type === 'player_projectile_fired')
+        .map((event) => [event.projectileId, event.firedDecisionIndex])
+    )
+    expect(fired.size).toBeGreaterThan(0)
+    for (const event of events) {
+      if (
+        event.type !== 'target_hit' &&
+        event.type !== 'player_projectile_expired'
+      ) {
+        continue
+      }
+      expect(fired.get(event.projectileId)).toBe(event.firedDecisionIndex)
+    }
+    expect(
+      stepInfo.every(({ events, attribution }) =>
+        events.every((event) =>
+          event.type === 'target_hit' ||
+          event.type === 'player_projectile_expired'
+            ? attribution.originatingDecisionIndices.includes(
+                event.firedDecisionIndex
+              )
+            : true
+        )
+      )
+    ).toBe(true)
   })
 
   test('reports no-op and random controls on a shared held-out suite', async () => {
@@ -667,9 +776,15 @@ describe('Asteroids ALE environment', () => {
     })
 
     expect(result.status).toBe('completed')
+    expect(result.selectionAttribution).toEqual({
+      playerProjectilesFired: expect.any(Number),
+      attributedTargetHits: expect.any(Number),
+      wastedPlayerProjectiles: expect.any(Number),
+      unattributedPositiveReward: expect.any(Number),
+    })
     expect(Number.isFinite(result.selectionFitness)).toBe(true)
     expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)
-    expect(result.inputEncoding).toBe('ram-egocentric-v3')
+    expect(result.inputEncoding).toBe('tracked-egocentric-v4')
     expect(result.scoreProfile).toBe('development')
     expect(result.fitnessNormalizerScore).toBe(10_000)
     expect(result.validationSelection.candidates).toHaveLength(1)
@@ -679,6 +794,48 @@ describe('Asteroids ALE environment', () => {
     expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
     expect(result.learningWork.fullRedevelopments).toBe(1)
+    expect(result.learningWork.learnedFixedTopologyScore).toBeTypeOf('number')
+    expect(result.selectionFixedTopologyRawReturn).toBeTypeOf('number')
+    expect(result.redevelopment).toMatchObject({
+      disconnected: result.learningWork.redevelopedLinks === 0,
+    })
+    expect(result.redevelopment?.policyKLSamples).toBeGreaterThan(0)
+    expect(Number.isFinite(result.redevelopment?.policyKLMean)).toBe(true)
+    expect(Number.isFinite(result.redevelopment?.policyKLMaximum)).toBe(true)
+    expect(result.redevelopment?.policyKLMean).toBeGreaterThanOrEqual(0)
+    expect(result.redevelopment?.policyKLMaximum).toBeGreaterThanOrEqual(0)
+    const generationWork = result.generations[0]?.environmentWork
+    expect(generationWork?.fixedTopologyScoringDecisions).toBeGreaterThan(0)
+    expect(result.learningWork.fixedTopologyHash).toBeTypeOf('string')
+    expect(result.learningWork.redevelopedTopologyHash).toBeTypeOf('string')
+    expect(result.learningWork.fixedQueryMapHash).toBeTypeOf('string')
+    expect(result.learningWork.redevelopedQueryMapHash).toBeTypeOf('string')
+    if (algorithm === 'HyperNEAT') {
+      expect(result.learningWork.numericRefreshes).toBeLessThanOrEqual(
+        result.learningWork.learnerUpdates
+      )
+      expect(result.learningWork.generatorVersion).toBe(
+        result.learningWork.numericRefreshes
+      )
+      expect(result.learningWork.materializedVersion).toBe(
+        result.learningWork.numericRefreshes
+      )
+      expect(result.learningWork.expressionFlips).toBe(0)
+      expect(result.learningWork.addedNodes).toBe(0)
+      expect(result.learningWork.removedNodes).toBe(0)
+      expect(result.learningWork.addedLinks).toBe(0)
+      expect(result.learningWork.removedLinks).toBe(0)
+      expect(result.learningWork.fixedTopologyHash).toBeTypeOf('string')
+      expect(result.learningWork.fixedQueryMapHash).toBeTypeOf('string')
+      expect(result.learningWork.redevelopedTopologyHash).toBe(
+        result.learningWork.fixedTopologyHash
+      )
+      expect(result.learningWork.redevelopedQueryMapHash).toBe(
+        result.learningWork.fixedQueryMapHash
+      )
+      expect(result.learningWork.onlineAdaptationScore).toBeTypeOf('number')
+      expect(result.learningWork.redevelopedFinalScore).toBeTypeOf('number')
+    }
     expect(result.firstTargetGeneration).toBeNull()
   }, 30_000)
 

@@ -321,14 +321,20 @@ function printResult(result: AsteroidsOracleResult): void {
     result.selectionPreLearningRawReturn == null ||
     result.selectionAdaptationRawReturn == null
       ? ''
-      : ` phases=${result.selectionPreLearningRawReturn.toFixed(1)} pre/${result.selectionAdaptationRawReturn.toFixed(1)} online/${result.selectionRawReturn.toFixed(1)} frozen`
+      : ` phases=${result.selectionPreLearningRawReturn.toFixed(1)} pre/${result.selectionAdaptationRawReturn.toFixed(1)} online${result.selectionFixedTopologyRawReturn == null ? '' : `/${result.selectionFixedTopologyRawReturn.toFixed(1)} fixed`}/${result.selectionRawReturn.toFixed(1)} frozen`
+  const redevelopment =
+    result.redevelopment == null
+      ? ''
+      : ` redevelopment=delta:${result.redevelopment.rawReturnDelta.toFixed(1)} retention:${result.redevelopment.retentionRatio == null ? 'n/a' : result.redevelopment.retentionRatio.toFixed(3)} policy-kl:${result.redevelopment.policyKLMean.toFixed(6)} topology:${result.redevelopment.topologyChanged ? 'changed' : 'stable'}${result.redevelopment.disconnected ? '/disconnected' : ''}`
   const ppoDiagnostics =
     result.ppoLearningBudget == null
       ? ''
       : ` loss=${work.ppoMeanTotalLoss.toFixed(4)} policy=${work.ppoMeanPolicyLoss.toFixed(4)} value=${work.ppoMeanValueLoss.toFixed(4)} kl=${work.ppoMeanApproximateKL.toFixed(5)} clip=${work.ppoMeanClipFraction.toFixed(3)} adam-step=${work.ppoFirstOptimizerUpdateStep}->${work.ppoLastOptimizerUpdateStep} kl-stops=${work.ppoTargetKLEarlyStops}`
   const species = result.speciesStability
+  const attribution = result.selectionAttribution
+  const attributionSummary = ` shots=${attribution.playerProjectilesFired} hits=${attribution.attributedTargetHits} wasted=${attribution.wastedPlayerProjectiles} unattributed-reward=${attribution.unattributedPositiveReward.toFixed(1)}`
   console.log(
-    `  ${label} training=${result.selectionRawReturn.toFixed(1)} validation=${result.validationSelection.rawReturn.toFixed(1)}(gen=${result.validationSelection.generation}) held-out=${result.inheritedTestRawReturn.toFixed(1)} controls=${result.testControls.noopRawReturn.toFixed(1)}/${result.testControls.randomRawReturn.toFixed(1)} ${solved}${learning}${learningScores}${measuredWork}${ppoDiagnostics} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} effective>=${species.minimumEffectiveSpecies.toFixed(2)} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} training=${result.selectionRawReturn.toFixed(1)} validation=${result.validationSelection.rawReturn.toFixed(1)}(gen=${result.validationSelection.generation}) held-out=${result.inheritedTestRawReturn.toFixed(1)} controls=${result.testControls.noopRawReturn.toFixed(1)}/${result.testControls.randomRawReturn.toFixed(1)} ${solved}${learning}${learningScores}${redevelopment}${measuredWork}${ppoDiagnostics}${attributionSummary} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} effective>=${species.minimumEffectiveSpecies.toFixed(2)} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
   if (result.achievementConfirmed) {
     console.log('    ACHIEVEMENT CONFIRMED on validation and held-out games')

@@ -27,6 +27,7 @@ describe('Asteroids PPO study', () => {
     generation.environmentWork.adaptationDecisions = 0
     generation.environmentWork.totalDecisions =
       generation.environmentWork.preLearningDecisions +
+      generation.environmentWork.fixedTopologyScoringDecisions +
       generation.environmentWork.frozenScoringDecisions
 
     expect(() => computeValidationAUC(result)).toThrow('missing a required')
@@ -141,6 +142,7 @@ function completedResult(
         environmentWork: {
           preLearningDecisions: learned ? work : 0,
           adaptationDecisions: learned ? work : 0,
+          fixedTopologyScoringDecisions: 0,
           frozenScoringDecisions: work,
           totalDecisions: learned ? work * 3 : work,
         },
