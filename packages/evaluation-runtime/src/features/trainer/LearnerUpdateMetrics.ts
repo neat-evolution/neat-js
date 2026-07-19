@@ -25,6 +25,8 @@ export interface PPOUpdateDiagnostics {
   targetKLEarlyStopCount: number
   epoch: number
   samplesPerSecond: number
+  meanCurrentValue: number
+  meanReturnTarget: number
 }
 
 export interface PPOTargetKLEarlyStopMetrics {
@@ -86,6 +88,21 @@ export interface PPOLearnerSummary {
   retainedUpdateDetails: number
   zeroGradientUpdates: number
   zeroDisplacementUpdates: number
+  rollouts: number
+  acceptedMinibatches: number
+  rejectedMinibatches: number
+  transitionsCollected: number
+  actionCounts: number[]
+  meanReward: number
+  rewardStandardDeviation: number
+  meanRawAdvantage: number
+  rawAdvantageStandardDeviation: number
+  meanNormalizedAdvantage: number
+  normalizedAdvantageStandardDeviation: number
+  meanOldValue: number
+  meanNextValue: number
+  meanReturnTarget: number
+  meanCurrentValue: number
 }
 
 export interface LearnerMetricMap {
