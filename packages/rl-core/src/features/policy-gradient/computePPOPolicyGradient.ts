@@ -1,14 +1,19 @@
 import { chosenGroupedCategoricalIndices } from '../action-space/groupedCategorical.js'
-import { computeActionLogProbability } from './actionLogProbabilities.js'
+import {
+  computeActionLogProbability,
+  computeActionLogProbabilityFromLogs,
+} from './actionLogProbabilities.js'
 
 export interface PPOPolicyGradientOptions {
   action: Float64Array
   currentProbabilities: Float64Array
+  currentLogProbabilities?: Float64Array
   oldActionLogProbability: number
   advantage: number
   clipEpsilon: number
   factorSizes?: readonly number[]
   errors?: Float64Array
+  gradientSpace?: 'probability' | 'softmax-logit'
 }
 
 export interface PPOPolicyGradient {
@@ -16,6 +21,8 @@ export interface PPOPolicyGradient {
   ratio: number
   clipped: boolean
 }
+
+const MAX_FINITE_LOG_RATIO = Math.log(Number.MAX_VALUE)
 
 /**
  * Compute the output-space derivative of PPO's clipped policy loss.
@@ -45,11 +52,19 @@ export function computePPOPolicyGradient(
     )
   }
 
-  const currentLogProbability = computeActionLogProbability(
-    action,
-    currentProbabilities
+  const currentLogProbability =
+    options.currentLogProbabilities == null
+      ? computeActionLogProbability(action, currentProbabilities)
+      : computeActionLogProbabilityFromLogs(
+          action,
+          options.currentLogProbabilities
+        )
+  const ratio = Math.exp(
+    Math.min(
+      currentLogProbability - oldActionLogProbability,
+      MAX_FINITE_LOG_RATIO
+    )
   )
-  const ratio = Math.exp(currentLogProbability - oldActionLogProbability)
   const clippedRatio = Math.min(
     Math.max(ratio, 1 - clipEpsilon),
     1 + clipEpsilon
@@ -74,12 +89,32 @@ export function computePPOPolicyGradient(
       ? chosenSingleCategoricalIndex(action)
       : chosenGroupedCategoricalIndices(action, factorSizes, 'PPO policy')
 
-  for (const chosenIndex of chosenIndices) {
-    const currentProbability = Math.max(
-      currentProbabilities[chosenIndex] as number,
-      1e-10
-    )
-    errors[chosenIndex] = (-advantage * ratio) / currentProbability
+  if (options.gradientSpace === 'softmax-logit') {
+    const coefficient = -advantage * ratio
+    let offset = 0
+    const sizes = factorSizes ?? [currentProbabilities.length]
+    for (let factor = 0; factor < sizes.length; factor++) {
+      const size = sizes[factor] as number
+      const chosenIndex = chosenIndices[factor]
+      if (chosenIndex == null) {
+        throw new Error(`PPO policy factor ${factor} has no chosen index`)
+      }
+      for (let localIndex = 0; localIndex < size; localIndex++) {
+        const index = offset + localIndex
+        const indicator = index === chosenIndex ? 1 : 0
+        errors[index] =
+          coefficient * (indicator - (currentProbabilities[index] as number))
+      }
+      offset += size
+    }
+  } else {
+    for (const chosenIndex of chosenIndices) {
+      const currentProbability = Math.max(
+        currentProbabilities[chosenIndex] as number,
+        1e-10
+      )
+      errors[chosenIndex] = (-advantage * ratio) / currentProbability
+    }
   }
 
   return { errors, ratio, clipped }

@@ -1,4 +1,7 @@
-import { computeActionLogProbability } from './actionLogProbabilities.js'
+import {
+  computeActionLogProbability,
+  computeActionLogProbabilityFromLogs,
+} from './actionLogProbabilities.js'
 import {
   computePPOPolicyGradient,
   type PPOPolicyGradientOptions,
@@ -57,6 +60,9 @@ export function computePPOSample(options: PPOSampleOptions): PPOSampleResult {
   const policyGradient = computePPOPolicyGradient({
     action: options.action,
     currentProbabilities: options.currentProbabilities,
+    ...(options.currentLogProbabilities == null
+      ? {}
+      : { currentLogProbabilities: options.currentLogProbabilities }),
     oldActionLogProbability: options.oldActionLogProbability,
     advantage: options.advantage,
     clipEpsilon: options.clipRange,
@@ -64,11 +70,20 @@ export function computePPOSample(options: PPOSampleOptions): PPOSampleResult {
       ? {}
       : { factorSizes: options.factorSizes }),
     ...(options.errors == null ? {} : { errors: options.errors }),
+    ...(options.gradientSpace == null
+      ? {}
+      : { gradientSpace: options.gradientSpace }),
   })
-  const currentActionLogProbability = computeActionLogProbability(
-    options.action,
-    options.currentProbabilities
-  )
+  const currentActionLogProbability =
+    options.currentLogProbabilities == null
+      ? computeActionLogProbability(
+          options.action,
+          options.currentProbabilities
+        )
+      : computeActionLogProbabilityFromLogs(
+          options.action,
+          options.currentLogProbabilities
+        )
   const logRatio = currentActionLogProbability - options.oldActionLogProbability
   const ratio = policyGradient.ratio
   const clippedRatio = Math.min(
@@ -88,13 +103,30 @@ export function computePPOSample(options: PPOSampleOptions): PPOSampleResult {
         `PPO probability at index ${index} must be finite and between 0 and 1`
       )
     }
-    const safeProbability = Math.max(probability, 1e-10)
-    entropy -= probability * Math.log(safeProbability)
-    if (options.entropyCoefficient !== 0) {
+    const logProbability =
+      options.currentLogProbabilities?.[index] ??
+      Math.log(Math.max(probability, 1e-10))
+    entropy -= probability * logProbability
+    if (
+      options.entropyCoefficient !== 0 &&
+      options.gradientSpace !== 'softmax-logit'
+    ) {
       policyGradient.errors[index] =
         (policyGradient.errors[index] as number) +
-        options.entropyCoefficient * (Math.log(safeProbability) + 1)
+        options.entropyCoefficient * (logProbability + 1)
     }
+  }
+  if (
+    options.entropyCoefficient !== 0 &&
+    options.gradientSpace === 'softmax-logit'
+  ) {
+    addSoftmaxLogitEntropyGradient(
+      policyGradient.errors,
+      options.currentProbabilities,
+      options.currentLogProbabilities,
+      options.factorSizes,
+      options.entropyCoefficient
+    )
   }
 
   const ordinaryValueError = options.currentValueEstimate - options.returnTarget
@@ -140,6 +172,39 @@ export function computePPOSample(options: PPOSampleOptions): PPOSampleResult {
     policyClipped: policyGradient.clipped,
     valueClipped,
     loss,
+  }
+}
+
+function addSoftmaxLogitEntropyGradient(
+  errors: Float64Array,
+  probabilities: Float64Array,
+  suppliedLogProbabilities: Float64Array | undefined,
+  factorSizes: readonly number[] | undefined,
+  coefficient: number
+): void {
+  const sizes = factorSizes ?? [probabilities.length]
+  let offset = 0
+  for (const size of sizes) {
+    let meanLogTerm = 0
+    for (let localIndex = 0; localIndex < size; localIndex++) {
+      const index = offset + localIndex
+      const probability = probabilities[index] as number
+      const logProbability =
+        suppliedLogProbabilities?.[index] ??
+        Math.log(Math.max(probability, 1e-10))
+      meanLogTerm += probability * (logProbability + 1)
+    }
+    for (let localIndex = 0; localIndex < size; localIndex++) {
+      const index = offset + localIndex
+      const probability = probabilities[index] as number
+      const logProbability =
+        suppliedLogProbabilities?.[index] ??
+        Math.log(Math.max(probability, 1e-10))
+      errors[index] =
+        (errors[index] as number) +
+        coefficient * probability * (logProbability + 1 - meanLogTerm)
+    }
+    offset += size
   }
 }
 

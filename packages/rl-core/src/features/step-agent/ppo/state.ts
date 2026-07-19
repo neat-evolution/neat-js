@@ -159,6 +159,8 @@ function validatePendingDiagnostics(
   assertFiniteDiagnostic(pending.approximateKL, 'approximate KL')
   assertFiniteDiagnostic(pending.clipFraction, 'clip fraction')
   assertFiniteDiagnostic(pending.explainedVariance, 'explained variance')
+  assertFiniteDiagnostic(pending.currentValueSum, 'current value sum')
+  assertFiniteDiagnostic(pending.returnTargetSum, 'return target sum')
   assertNonnegativeFinite(
     pending.clipRange,
     'PPO learner diagnostic clip range'

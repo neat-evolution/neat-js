@@ -69,6 +69,21 @@ export const createStepAgent: StepAgentFactory = (
   let targetKLEarlyStopCount = 0
   let zeroGradientUpdates = 0
   let zeroDisplacementUpdates = 0
+  let rolloutCount = 0
+  let acceptedMinibatches = 0
+  let rejectedMinibatches = 0
+  let transitionsCollected = 0
+  let actionCounts: number[] = []
+  let rewardSum = 0
+  let rewardSquaredSum = 0
+  let rawAdvantageSum = 0
+  let rawAdvantageSquaredSum = 0
+  let normalizedAdvantageSum = 0
+  let normalizedAdvantageSquaredSum = 0
+  let oldValueSum = 0
+  let nextValueSum = 0
+  let returnTargetSum = 0
+  let currentValueSum = 0
   const agent = createPPOStepAgent(executor, config, agentRng.gen, {
     onUpdate(update) {
       updateCount++
@@ -91,15 +106,41 @@ export const createStepAgent: StepAgentFactory = (
       clipFraction += (update.ppo?.clipFraction ?? 0) * representedSamples
       explainedVariance +=
         (update.ppo?.explainedVariance ?? 0) * representedSamples
+      currentValueSum +=
+        (update.ppo?.meanCurrentValue ?? 0) * representedSamples
       if (context.telemetry?.wants(LEARNER_UPDATE_METRIC) === true) {
         context.telemetry.record(LEARNER_UPDATE_METRIC, update)
       }
     },
     onTargetKLEarlyStop(metrics) {
       targetKLEarlyStopCount++
+      rejectedMinibatches++
       if (context.telemetry?.wants(PPO_TARGET_KL_EARLY_STOP_METRIC) === true) {
         context.telemetry.record(PPO_TARGET_KL_EARLY_STOP_METRIC, metrics)
       }
+    },
+    onMinibatchAccepted() {
+      acceptedMinibatches++
+    },
+    onRollout(metrics) {
+      rolloutCount++
+      transitionsCollected += metrics.transitions
+      if (actionCounts.length === 0) {
+        actionCounts = new Array<number>(metrics.actionCounts.length).fill(0)
+      }
+      for (let index = 0; index < metrics.actionCounts.length; index++) {
+        actionCounts[index] =
+          (actionCounts[index] ?? 0) + (metrics.actionCounts[index] ?? 0)
+      }
+      rewardSum += metrics.rewards.sum
+      rewardSquaredSum += metrics.rewards.squaredSum
+      rawAdvantageSum += metrics.rawAdvantages.sum
+      rawAdvantageSquaredSum += metrics.rawAdvantages.squaredSum
+      normalizedAdvantageSum += metrics.normalizedAdvantages.sum
+      normalizedAdvantageSquaredSum += metrics.normalizedAdvantages.squaredSum
+      oldValueSum += metrics.oldValues.mean * metrics.transitions
+      nextValueSum += metrics.nextValues.mean * metrics.transitions
+      returnTargetSum += metrics.returnTargets.mean * metrics.transitions
     },
   })
   context.scheduleEvaluationFinalizer?.(executor, () => {
@@ -112,6 +153,8 @@ export const createStepAgent: StepAgentFactory = (
       context.scheduleWriteback?.(executor)
     }
     const inverseSamples = sampleCount === 0 ? 0 : 1 / sampleCount
+    const inverseTransitions =
+      transitionsCollected === 0 ? 0 : 1 / transitionsCollected
     const summary: PPOLearnerSummary = {
       version: PPO_LEARNER_SUMMARY_VERSION,
       learner: 'ppo',
@@ -133,6 +176,33 @@ export const createStepAgent: StepAgentFactory = (
       retainedUpdateDetails: 0,
       zeroGradientUpdates,
       zeroDisplacementUpdates,
+      rollouts: rolloutCount,
+      acceptedMinibatches,
+      rejectedMinibatches,
+      transitionsCollected,
+      actionCounts,
+      meanReward: rewardSum * inverseTransitions,
+      rewardStandardDeviation: pooledStandardDeviation(
+        rewardSum,
+        rewardSquaredSum,
+        transitionsCollected
+      ),
+      meanRawAdvantage: rawAdvantageSum * inverseTransitions,
+      rawAdvantageStandardDeviation: pooledStandardDeviation(
+        rawAdvantageSum,
+        rawAdvantageSquaredSum,
+        transitionsCollected
+      ),
+      meanNormalizedAdvantage: normalizedAdvantageSum * inverseTransitions,
+      normalizedAdvantageStandardDeviation: pooledStandardDeviation(
+        normalizedAdvantageSum,
+        normalizedAdvantageSquaredSum,
+        transitionsCollected
+      ),
+      meanOldValue: oldValueSum * inverseTransitions,
+      meanNextValue: nextValueSum * inverseTransitions,
+      meanReturnTarget: returnTargetSum * inverseTransitions,
+      meanCurrentValue: currentValueSum * inverseSamples,
     }
     context.recordTelemetry?.(executor, PPO_LEARNER_SUMMARY_TELEMETRY, summary)
   })
@@ -140,3 +210,13 @@ export const createStepAgent: StepAgentFactory = (
 }
 
 export default createStepAgent
+
+function pooledStandardDeviation(
+  sum: number,
+  squaredSum: number,
+  count: number
+): number {
+  if (count <= 1) return 0
+  const variance = Math.max(0, squaredSum / count - (sum / count) ** 2)
+  return Math.sqrt(variance)
+}

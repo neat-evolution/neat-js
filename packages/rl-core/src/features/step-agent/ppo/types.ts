@@ -17,7 +17,7 @@ import type {
 } from '../../trajectory/TrajectoryBatchCollector.js'
 import type { StepAgent } from '../core/StepAgent.js'
 
-export const PPO_LEARNER_STATE_VERSION = 1 as const
+export const PPO_LEARNER_STATE_VERSION = 2 as const
 export const PPO_FROZEN_POLICY_STATE_VERSION = 1 as const
 
 export interface PPONormalizationOptions {
@@ -56,6 +56,27 @@ export type PPOTargetKLEarlyStopCallback = (
 export interface PPOStepAgentCallbacks {
   onUpdate?(metrics: LearnerUpdateMetrics): void
   onTargetKLEarlyStop?: PPOTargetKLEarlyStopCallback
+  onRollout?(metrics: PPORolloutMetrics): void
+  onMinibatchAccepted?(samples: number): void
+}
+
+export interface PPONumericSummary {
+  mean: number
+  standardDeviation: number
+  sum: number
+  squaredSum: number
+}
+
+export interface PPORolloutMetrics {
+  version: 1
+  transitions: number
+  actionCounts: number[]
+  rewards: PPONumericSummary
+  rawAdvantages: PPONumericSummary
+  normalizedAdvantages: PPONumericSummary
+  oldValues: PPONumericSummary
+  nextValues: PPONumericSummary
+  returnTargets: PPONumericSummary
 }
 
 export interface PPOLearnerState {
@@ -86,6 +107,8 @@ export interface PPODiagnosticAccumulatorState {
   clipRange: number
   valueClipRange?: number
   epoch: number
+  currentValueSum: number
+  returnTargetSum: number
 }
 
 export interface PPOStepAgent extends StepAgent {

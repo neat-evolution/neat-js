@@ -37,3 +37,25 @@ export function computeActionLogProbability(
     'Action and action probabilities must have compatible lengths'
   )
 }
+
+export function computeActionLogProbabilityFromLogs(
+  action: Float64Array,
+  logProbabilities: Float64Array
+): number {
+  if (action.length !== logProbabilities.length) {
+    throw new Error('Action and log probabilities must have the same length')
+  }
+  let chosenCount = 0
+  let logProbability = 0
+  for (let index = 0; index < action.length; index++) {
+    if (action[index] !== 1) continue
+    const value = logProbabilities[index]
+    if (value == null || !Number.isFinite(value)) {
+      throw new Error(`Chosen action log probability ${index} must be finite`)
+    }
+    chosenCount++
+    logProbability += value
+  }
+  if (chosenCount === 0) throw new Error('Action must contain a chosen index')
+  return logProbability
+}

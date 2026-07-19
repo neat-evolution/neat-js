@@ -18,7 +18,10 @@ import {
   resolveDiscretePolicy,
   validateDiscretePolicyOutput,
 } from '../../policy/DiscretePolicy.js'
-import { computeActionLogProbability } from '../../policy-gradient/actionLogProbabilities.js'
+import {
+  computeActionLogProbability,
+  computeActionLogProbabilityFromLogs,
+} from '../../policy-gradient/actionLogProbabilities.js'
 import { TrajectoryBatchCollector } from '../../trajectory/TrajectoryBatchCollector.js'
 import type { StepAgent } from '../core/StepAgent.js'
 import type {
@@ -197,7 +200,8 @@ export function createPPOStepAgent(
         )
       }
       const state = normalizeActionObservation(observation)
-      const output = trainable.forward(state)
+      const softmaxContext = trainable.forwardWithSoftmaxContext?.(state)
+      const output = softmaxContext?.output ?? trainable.forward(state)
       validateDiscretePolicyOutput(
         output,
         normalized.policy,
@@ -215,10 +219,16 @@ export function createPPOStepAgent(
         action,
         actionProbabilities,
         valueEstimate: output[normalized.policyOutputCount] as number,
-        actionLogProbability: computeActionLogProbability(
-          action,
-          actionProbabilities
-        ),
+        actionLogProbability:
+          softmaxContext == null
+            ? computeActionLogProbability(action, actionProbabilities)
+            : computeActionLogProbabilityFromLogs(
+                action,
+                softmaxContext.logProbabilities.subarray(
+                  0,
+                  normalized.policyOutputCount
+                )
+              ),
       }
       return action
     },

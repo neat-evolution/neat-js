@@ -27,6 +27,50 @@ function finiteDifference(
 }
 
 describe('computePPOSample', () => {
+  test('keeps rare-action PPO gradients finite in softmax-logit space', () => {
+    const sample = computePPOSample({
+      action: new Float64Array([0, 1]),
+      currentProbabilities: new Float64Array([1, 0]),
+      currentLogProbabilities: new Float64Array([0, -2_000]),
+      oldActionLogProbability: -2_000,
+      advantage: 1,
+      currentValueEstimate: 0,
+      oldValueEstimate: 0,
+      returnTarget: 0,
+      clipRange: 0.1,
+      entropyCoefficient: 0,
+      valueLossCoefficient: 0,
+      gradientSpace: 'softmax-logit',
+    })
+
+    expect(sample.ratio).toBe(1)
+    expect(Array.from(sample.errors)).toEqual([1, -1])
+    expect(Array.from(sample.errors).every(Number.isFinite)).toBe(true)
+    expect(Number.isFinite(sample.loss.total)).toBe(true)
+  })
+
+  test('keeps an extreme positive likelihood ratio finite', () => {
+    const sample = computePPOSample({
+      action: new Float64Array([1, 0]),
+      currentProbabilities: new Float64Array([1, 0]),
+      currentLogProbabilities: new Float64Array([0, -2_000]),
+      oldActionLogProbability: -2_000,
+      advantage: -1,
+      currentValueEstimate: 0,
+      oldValueEstimate: 0,
+      returnTarget: 0,
+      clipRange: 0.2,
+      entropyCoefficient: 0,
+      valueLossCoefficient: 0.5,
+      gradientSpace: 'softmax-logit',
+    })
+
+    expect(Number.isFinite(sample.ratio)).toBe(true)
+    expect(Number.isFinite(sample.approximateKL)).toBe(true)
+    expect(Number.isFinite(sample.loss.total)).toBe(true)
+    expect(Array.from(sample.errors).every(Number.isFinite)).toBe(true)
+  })
+
   test('matches the combined categorical policy, entropy, and critic objective', () => {
     const probabilities = new Float64Array([0.55, 0.45])
     const options = {

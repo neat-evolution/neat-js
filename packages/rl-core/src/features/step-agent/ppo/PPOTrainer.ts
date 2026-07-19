@@ -1,5 +1,6 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { explainedVariance } from '@neat-evolution/ml-core/metric'
+import { mean, standardDeviation } from '@neat-evolution/ml-core/statistics'
 import {
   createOptimizer,
   type OptimizerState,
@@ -63,6 +64,7 @@ export function createPPOTrainer(
           startedAt: performance.now(),
         }
   const trainProbabilities = new Float64Array(config.policyOutputCount)
+  const trainLogProbabilities = new Float64Array(config.policyOutputCount)
   const trainPolicyErrors = new Float64Array(config.policyOutputCount)
   const trainErrors = new Float64Array(config.totalOutputCount)
 
@@ -98,6 +100,8 @@ export function createPPOTrainer(
         targetKLEarlyStopCount,
         epoch: pending.epoch,
         samplesPerSecond: pending.samples / elapsedSeconds,
+        meanCurrentValue: pending.currentValueSum * inverseSamples,
+        meanReturnTarget: pending.returnTargetSum * inverseSamples,
       },
       optimizer: optimizerMetrics,
     })
@@ -122,11 +126,12 @@ export function createPPOTrainer(
       pendingDiagnostics.valueClipRange = next.valueClipRange
     }
     pendingDiagnostics.epoch = next.epoch
+    pendingDiagnostics.currentValueSum += next.currentValueSum
+    pendingDiagnostics.returnTargetSum += next.returnTargetSum
   }
 
   function trainBatch(transitions: readonly ActorCriticTransition[]): void {
     if (transitions.length === 0) return
-    if (!config.updatesEnabled) return
 
     const rawAdvantages = computeGeneralizedAdvantages(transitions, {
       discountFactor: config.discountFactor,
@@ -144,6 +149,25 @@ export function createPPOTrainer(
       oldValues[index] = transition.valueEstimate
     }
     const explainedVarianceValue = explainedVariance(oldValues, returnTargets)
+    callbacks.onRollout?.({
+      version: 1,
+      transitions: transitions.length,
+      actionCounts: countActions(transitions, config.policyOutputCount),
+      rewards: summarizeValues(
+        Float64Array.from(transitions, ({ reward }) => reward)
+      ),
+      rawAdvantages: summarizeValues(rawAdvantages),
+      normalizedAdvantages: summarizeValues(advantages),
+      oldValues: summarizeValues(oldValues),
+      nextValues: summarizeValues(
+        Float64Array.from(
+          transitions,
+          ({ nextValueEstimate }) => nextValueEstimate
+        )
+      ),
+      returnTargets: summarizeValues(returnTargets),
+    })
+    if (!config.updatesEnabled) return
     const indices = new Uint32Array(transitions.length)
     for (let index = 0; index < indices.length; index++) indices[index] = index
 
@@ -175,11 +199,19 @@ export function createPPOTrainer(
         }
         let batchApproximateKL = 0
         let batchClipFraction = 0
+        let batchCurrentValueSum = 0
+        let batchReturnTargetSum = 0
 
         for (let position = start; position < end; position++) {
           const index = indices[position] as number
           const transition = requiredTransition(transitions, index)
-          const currentOutput = trainable.forward(transition.state)
+          const softmaxContext =
+            trainable.forwardWithSoftmaxContext == null ||
+            trainable.accumulateBackwardFromSoftmaxLogits == null
+              ? undefined
+              : trainable.forwardWithSoftmaxContext(transition.state)
+          const currentOutput =
+            softmaxContext?.output ?? trainable.forward(transition.state)
           validateDiscretePolicyOutput(
             currentOutput,
             config.policy,
@@ -188,12 +220,26 @@ export function createPPOTrainer(
           trainProbabilities.set(
             currentOutput.subarray(0, config.policyOutputCount)
           )
+          if (softmaxContext != null) {
+            trainLogProbabilities.set(
+              softmaxContext.logProbabilities.subarray(
+                0,
+                config.policyOutputCount
+              )
+            )
+          }
           const currentValueEstimate = currentOutput[
             config.policyOutputCount
           ] as number
           const sample = computePPOSample({
             action: transition.action,
             currentProbabilities: trainProbabilities,
+            ...(softmaxContext == null
+              ? {}
+              : {
+                  currentLogProbabilities: trainLogProbabilities,
+                  gradientSpace: 'softmax-logit' as const,
+                }),
             oldActionLogProbability: transition.actionLogProbability,
             advantage: advantages[index] as number,
             currentValueEstimate,
@@ -217,10 +263,16 @@ export function createPPOTrainer(
           }
           trainErrors[config.policyOutputCount] =
             sample.valueError * inverseBatchSize
-          trainable.accumulateBackward(trainErrors)
+          if (softmaxContext == null) {
+            trainable.accumulateBackward(trainErrors)
+          } else {
+            trainable.accumulateBackwardFromSoftmaxLogits?.(trainErrors)
+          }
           addLoss(batchLoss, sample.loss)
           batchApproximateKL += sample.approximateKL
           batchClipFraction += sample.clipFraction
+          batchCurrentValueSum += currentValueEstimate
+          batchReturnTargetSum += returnTargets[index] as number
         }
 
         const meanApproximateKL = batchApproximateKL / sampleCount
@@ -249,8 +301,11 @@ export function createPPOTrainer(
           clipRange,
           ...(valueClipRange == null ? {} : { valueClipRange }),
           epoch,
+          currentValueSum: batchCurrentValueSum,
+          returnTargetSum: batchReturnTargetSum,
           startedAt: performance.now(),
         })
+        callbacks.onMinibatchAccepted?.(sampleCount)
         const optimizerMetrics = optimizer.update(trainable, {
           weight: sourceConfig.optimizer.reduction === 'mean' ? sampleCount : 1,
         })
@@ -295,7 +350,38 @@ function serializeDiagnostics(
       ? {}
       : { valueClipRange: pending.valueClipRange }),
     epoch: pending.epoch,
+    currentValueSum: pending.currentValueSum,
+    returnTargetSum: pending.returnTargetSum,
   }
+}
+
+function summarizeValues(values: Float64Array) {
+  let sum = 0
+  let squaredSum = 0
+  for (const value of values) {
+    sum += value
+    squaredSum += value * value
+  }
+  return {
+    mean: values.length === 0 ? 0 : mean(values),
+    standardDeviation: values.length <= 1 ? 0 : standardDeviation(values),
+    sum,
+    squaredSum,
+  }
+}
+
+function countActions(
+  transitions: readonly ActorCriticTransition[],
+  policyOutputCount: number
+): number[] {
+  const counts = new Array<number>(policyOutputCount).fill(0)
+  for (const transition of transitions) {
+    for (let index = 0; index < policyOutputCount; index++) {
+      if (transition.action[index] === 1)
+        counts[index] = (counts[index] ?? 0) + 1
+    }
+  }
+  return counts
 }
 
 function requiredTransition(
