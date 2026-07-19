@@ -60,6 +60,7 @@ export interface DemoMatrixArgs {
   fitnessProfile?: string
   startProfile?: string
   studyPhase?: DemoStudyPhase
+  observationProfile?: string
   bootstrapSamples?: number
   runCount: number
 }
@@ -141,6 +142,17 @@ export function parseDemoMatrixArgs(
         )
       }
       args.studyPhase = next
+      index++
+    } else if (arg === '--observation' && next) {
+      if (task !== 'asteroids') {
+        throw new Error('--observation is supported only by the Asteroids demo')
+      }
+      if (!['legacy', 'complete', 'compare', 'v4', 'v5'].includes(next)) {
+        throw new Error(
+          'Asteroids observation must be legacy, complete, or compare'
+        )
+      }
+      args.observationProfile = next
       index++
     } else if (arg === '--bootstrap-samples' && next) {
       if (task !== 'asteroids') {

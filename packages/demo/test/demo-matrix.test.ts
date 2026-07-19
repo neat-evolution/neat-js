@@ -109,4 +109,17 @@ describe('demo matrix CLI', () => {
       parseDemoMatrixArgs('cartpole', ['--study', 'development'])
     ).toThrow('supported only by the Asteroids demo')
   })
+
+  test('parses the Asteroids policy representation control', () => {
+    expect(
+      parseDemoMatrixArgs('asteroids', ['--observation', 'compare'])
+        .observationProfile
+    ).toBe('compare')
+    expect(() =>
+      parseDemoMatrixArgs('cartpole', ['--observation', 'complete'])
+    ).toThrow('supported only by the Asteroids demo')
+    expect(() =>
+      parseDemoMatrixArgs('asteroids', ['--observation', 'difficulty-3'])
+    ).toThrow('legacy, complete, or compare')
+  })
 })

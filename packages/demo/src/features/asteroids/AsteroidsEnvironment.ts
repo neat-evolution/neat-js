@@ -21,9 +21,15 @@ import {
   type StepAgentFactoryOptions,
 } from '@neat-evolution/rl-core'
 import { createRNG, type RNG } from '@neat-evolution/utils'
-import { AsteroidsPolicyObservationEncoder } from './AsteroidsPolicyObservation.js'
 import {
-  ASTEROIDS_INPUT_ENCODING,
+  ASTEROIDS_DEFAULT_POLICY_ENCODING,
+  ASTEROIDS_POLICY_ENCODINGS,
+  ASTEROIDS_POLICY_INPUT_COUNT,
+  type AsteroidsPolicyEncoding,
+  AsteroidsPolicyObservationEncoder,
+  asteroidsPolicyInputCount,
+} from './AsteroidsPolicyObservation.js'
+import {
   ASTEROIDS_RAM_SIZE,
   ASTEROIDS_SCENE_INPUT_COUNT,
   decodeAsteroidsRamScene,
@@ -37,7 +43,11 @@ import { disposeALE, loadALEModule } from './loadALE.js'
 export const ASTEROIDS_ACTION_COUNT = 14
 export const ASTEROIDS_ALE_MODE = 0
 export const ASTEROIDS_ALE_DIFFICULTY = 0
-export { ASTEROIDS_RAM_SIZE, ASTEROIDS_SCENE_INPUT_COUNT }
+export {
+  ASTEROIDS_POLICY_INPUT_COUNT,
+  ASTEROIDS_RAM_SIZE,
+  ASTEROIDS_SCENE_INPUT_COUNT,
+}
 
 /** Practical 4,096-decision development-profile score scale. */
 export const ASTEROIDS_FITNESS_NORMALIZER_SCORE = 10_000
@@ -83,6 +93,7 @@ export interface AsteroidsFactoryOptions {
   normalizeFitness?: boolean
   fitnessNormalizerScore?: number
   scoreAfterLearning?: boolean
+  observationEncoding?: AsteroidsPolicyEncoding
 }
 
 export interface AsteroidsEnvironmentOptions {
@@ -95,6 +106,7 @@ export interface AsteroidsEnvironmentOptions {
   normalizeFitness: boolean
   fitnessNormalizerScore: number
   scoreAfterLearning: boolean
+  observationEncoding: AsteroidsPolicyEncoding
 }
 
 const DEFAULT_OPTIONS: AsteroidsEnvironmentOptions = {
@@ -107,6 +119,7 @@ const DEFAULT_OPTIONS: AsteroidsEnvironmentOptions = {
   normalizeFitness: true,
   fitnessNormalizerScore: ASTEROIDS_FITNESS_NORMALIZER_SCORE,
   scoreAfterLearning: false,
+  observationEncoding: ASTEROIDS_DEFAULT_POLICY_ENCODING,
 }
 
 export class AsteroidsEnvironment
@@ -138,11 +151,13 @@ export class AsteroidsEnvironment
         DEFAULT_OPTIONS.fitnessNormalizerScore,
       scoreAfterLearning:
         options.scoreAfterLearning ?? DEFAULT_OPTIONS.scoreAfterLearning,
+      observationEncoding:
+        options.observationEncoding ?? DEFAULT_OPTIONS.observationEncoding,
     }
     validateOptions(resolved)
     this.options = resolved
     this.description = {
-      inputs: ASTEROIDS_SCENE_INPUT_COUNT,
+      inputs: asteroidsPolicyInputCount(resolved.observationEncoding),
       outputs: resolved.outputCount,
     }
     this.runtimeOptions = runtimeOptions as
@@ -376,7 +391,9 @@ export class AsteroidsEnvironment
         }
         ale.resetGame()
         const worldModel = new AsteroidsWorldModel()
-        const policyEncoder = new AsteroidsPolicyObservationEncoder()
+        const policyEncoder = new AsteroidsPolicyObservationEncoder(
+          this.options.observationEncoding
+        )
         let worldStep = worldModel.observe({
           scene: decodeAsteroidsRamScene(Uint8Array.from(ale.getRAM())),
           emulatorFrame: ale.getFrameNumber(),
@@ -430,7 +447,7 @@ export class AsteroidsEnvironment
           phase: 'evaluation',
           metadata: {
             frameSkip: this.options.frameSkip,
-            observation: ASTEROIDS_INPUT_ENCODING,
+            observation: this.options.observationEncoding,
           },
         })
 
@@ -739,6 +756,11 @@ function withoutConsoleNoise(callback: () => void): void {
 }
 
 function validateOptions(options: AsteroidsEnvironmentOptions): void {
+  if (!ASTEROIDS_POLICY_ENCODINGS.includes(options.observationEncoding)) {
+    throw new Error(
+      `Unknown Asteroids observation encoding: ${options.observationEncoding}`
+    )
+  }
   for (const [label, value] of [
     ['output count', options.outputCount],
     ['episodes', options.episodes],

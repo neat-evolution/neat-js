@@ -77,8 +77,6 @@ export interface AsteroidsWorldCoverage {
   fireControl: 'authoritative-ram'
   asteroids: 'authoritative-ram'
   playerProjectiles: 'authoritative-ram'
-  saucers: 'absent-in-mode-0-difficulty-0'
-  hostileProjectiles: 'absent-in-mode-0-difficulty-0'
 }
 
 export interface AsteroidsWorldState {
@@ -87,8 +85,6 @@ export interface AsteroidsWorldState {
   shipLifecycle: AsteroidsShipLifecycleState
   asteroids: readonly AsteroidsTrackedAsteroid[]
   playerProjectiles: readonly AsteroidsPlayerProjectile[]
-  saucers: readonly never[]
-  hostileProjectiles: readonly never[]
   gameplay: AsteroidsGameplayState
   coverage: AsteroidsWorldCoverage
 }
@@ -199,8 +195,6 @@ const COVERAGE: AsteroidsWorldCoverage = {
   fireControl: 'authoritative-ram',
   asteroids: 'authoritative-ram',
   playerProjectiles: 'authoritative-ram',
-  saucers: 'absent-in-mode-0-difficulty-0',
-  hostileProjectiles: 'absent-in-mode-0-difficulty-0',
 }
 const MAX_TRACK_DELTA_X = 40
 const MAX_TRACK_DELTA_Y = 44
@@ -278,8 +272,6 @@ export class AsteroidsWorldModel {
       shipLifecycle,
       asteroids: asteroidTracking.asteroids,
       playerProjectiles: projectileTracking.projectiles,
-      saucers: [],
-      hostileProjectiles: [],
       gameplay: {
         rawReward: observation.rawReward,
         lives: observation.lives,

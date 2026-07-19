@@ -8,6 +8,7 @@ import {
   ASTEROIDS_ACTION_COUNT,
   ASTEROIDS_FITNESS_NORMALIZER_SCORE,
   ASTEROIDS_LEARNING_REWARD_SCALE,
+  ASTEROIDS_POLICY_INPUT_COUNT,
   ASTEROIDS_RAM_SIZE,
   ASTEROIDS_SCENE_INPUT_COUNT,
   AsteroidsEnvironment,
@@ -15,7 +16,11 @@ import {
   asteroidsRawRewardToLearningReward,
   asteroidsReturnToFitness,
 } from '../src/features/asteroids/AsteroidsEnvironment.js'
-import { AsteroidsPolicyObservationEncoder } from '../src/features/asteroids/AsteroidsPolicyObservation.js'
+import {
+  ASTEROIDS_LEGACY_POLICY_ENCODING,
+  AsteroidsPolicyObservationEncoder,
+  createAsteroidsPolicyInputPoints,
+} from '../src/features/asteroids/AsteroidsPolicyObservation.js'
 import {
   ASTEROIDS_FEATURES_PER_ASTEROID,
   ASTEROIDS_FEATURES_PER_PLAYER_MISSILE,
@@ -72,14 +77,25 @@ describe('Asteroids ALE environment', () => {
     ;(ale as typeof ale & { delete?: () => void }).delete?.()
   })
 
-  test('advertises one compact geometric scene observation', () => {
+  test('advertises the complete policy view and retains an explicit v4 control', () => {
     expect(new AsteroidsEnvironment().description).toEqual({
+      inputs: ASTEROIDS_POLICY_INPUT_COUNT,
+      outputs: ASTEROIDS_ACTION_COUNT,
+    })
+    expect(
+      new AsteroidsEnvironment({
+        observationEncoding: ASTEROIDS_LEGACY_POLICY_ENCODING,
+      }).description
+    ).toEqual({
       inputs: ASTEROIDS_SCENE_INPUT_COUNT,
       outputs: ASTEROIDS_ACTION_COUNT,
     })
-    const points = createAsteroidsSceneInputPoints()
-    expect(points).toHaveLength(ASTEROIDS_SCENE_INPUT_COUNT)
+    const points = createAsteroidsPolicyInputPoints()
+    expect(points).toHaveLength(ASTEROIDS_POLICY_INPUT_COUNT)
     expect(new Set(points.map((point) => point.join(','))).size).toBe(
+      ASTEROIDS_POLICY_INPUT_COUNT
+    )
+    expect(createAsteroidsSceneInputPoints()).toHaveLength(
       ASTEROIDS_SCENE_INPUT_COUNT
     )
   })
@@ -136,7 +152,7 @@ describe('Asteroids ALE environment', () => {
       valueHead: false,
       trainable: false,
       hiddenLayerSizes: [16, 16],
-      inputPoints: createAsteroidsSceneInputPoints(),
+      inputPoints: createAsteroidsPolicyInputPoints(),
     })
     const genomeOptions = options.genomeOptions as Record<string, unknown>
     const outputActivation =
@@ -172,7 +188,7 @@ describe('Asteroids ALE environment', () => {
       valueHead: true,
       trainable: true,
       hiddenLayerSizes: [16, 16],
-      inputPoints: createAsteroidsSceneInputPoints(),
+      inputPoints: createAsteroidsPolicyInputPoints(),
     })
     const genomeOptions = options.genomeOptions as Record<string, unknown>
     const hiddenActivations = genomeOptions.hiddenActivations as Activation[]
@@ -196,7 +212,7 @@ describe('Asteroids ALE environment', () => {
       actionCount: ASTEROIDS_ACTION_COUNT,
       valueHead: true,
       trainable: true,
-      inputPoints: createAsteroidsSceneInputPoints(),
+      inputPoints: createAsteroidsPolicyInputPoints(),
     })
     const genomeOptions = options.genomeOptions as Record<string, unknown>
     const hiddenActivations = genomeOptions.hiddenActivations as Activation[]
@@ -419,7 +435,7 @@ describe('Asteroids ALE environment', () => {
         tracked61.asteroids.map(({ id }) => id)
       )
       const trackedObservation = policyEncoder.encode(tracked63)
-      expect(trackedObservation).toHaveLength(ASTEROIDS_SCENE_INPUT_COUNT)
+      expect(trackedObservation).toHaveLength(ASTEROIDS_POLICY_INPUT_COUNT)
       expect(Array.from(trackedObservation).every(Number.isFinite)).toBe(true)
       expect(
         tracked63.asteroids.some(({ vx, vy }) => vx !== 0 || vy !== 0)
@@ -990,7 +1006,7 @@ describe('Asteroids ALE environment', () => {
     })
     expect(Number.isFinite(result.selectionFitness)).toBe(true)
     expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)
-    expect(result.inputEncoding).toBe('tracked-egocentric-v4')
+    expect(result.inputEncoding).toBe('tracked-egocentric-v5')
     expect(result.scoreProfile).toBe('development')
     expect(result.fitnessNormalizerScore).toBe(10_000)
     expect(result.validationSelection.candidates).toHaveLength(1)

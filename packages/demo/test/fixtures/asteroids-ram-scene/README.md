@@ -39,15 +39,14 @@ This validates every field currently emitted by `ram-egocentric-v3`: ship
 velocity; asteroid proximity, bearing, relative velocity, and size; and both
 player-missile slots with presence, proximity, bearing, and relative velocity.
 It does not prove that 92 values are a complete Markov state for Asteroids. The
-schema does not currently encode hostile projectiles, satellites/UFOs, lives,
-or score as a policy input. Those omissions must remain explicit when
-interpreting learning results; success or failure cannot yet be attributed
-solely to NEAT or PPO.
+schema does not encode lifecycle, fire availability, lives, or score as policy
+input. Project 34 adds the first two verified facts in v5 while keeping lives
+and score excluded.
 
 The byte annotations are pinned to AtariARI, while the packed TIA coordinate,
 presence, size, missile, and orientation rules are pinned to OCAtari. The game
-state machine and satellite/UFO sprite distinction are documented by the linked
-Computer Archeology disassembly. The exact source SHAs and URLs are recorded in
+state machine is documented by the linked Computer Archeology disassembly. The
+exact source SHAs and URLs are recorded in
 `trace.json`.
 
 Regenerate after building the demo package:

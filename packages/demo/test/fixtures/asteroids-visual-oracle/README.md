@@ -13,19 +13,14 @@ agreement result. The test suite replays every recipe against the embedded ROM
 and regenerates detection in memory. A changed PNG, RAM snapshot, candidate, or
 missed decoded entity fails the test.
 
-The overlays use red for ship candidates, cyan for unresolved bodies, and
-yellow for unresolved projectiles. “Body” intentionally includes asteroids,
-satellites, and UFOs; “projectile” intentionally does not imply player
-ownership. Extra window candidates are retained rather than called false
+The overlays use red for ship candidates, cyan for unresolved asteroid bodies,
+and yellow for unresolved projectiles. “Projectile” intentionally does not
+imply player ownership. Extra window candidates are retained rather than called false
 positives because an object can wrap, move, appear, or disappear between the
 center RAM sample and either neighboring rendered frame.
 
 All cases use ALE mode 0, difficulty 0, frame skip 1, no sticky actions, and no
-color averaging. Difficulty 0 is the normal cartridge setting and does not add
-satellites, UFOs, or hostile fire. Those objects therefore cannot have an
-honest visit fixture for the task this demo currently trains. The detector
-accepts their 5x3 and 7x5 ROM morphology, but a real visit belongs in a separate
-difficulty-3 corpus if that game contract is introduced.
+color averaging.
 
 Regenerate after building the demo package:
 

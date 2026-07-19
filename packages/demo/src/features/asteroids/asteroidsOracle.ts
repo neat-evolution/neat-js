@@ -45,9 +45,10 @@ import {
   asteroidsReturnToFitness,
 } from './AsteroidsEnvironment.js'
 import {
-  ASTEROIDS_INPUT_ENCODING,
-  createAsteroidsSceneInputPoints,
-} from './AsteroidsRamScene.js'
+  ASTEROIDS_DEFAULT_POLICY_ENCODING,
+  type AsteroidsPolicyEncoding,
+  createAsteroidsPolicyInputPoints,
+} from './AsteroidsPolicyObservation.js'
 import {
   ASTEROIDS_DEVELOPMENT_SCORE_PROFILE,
   type AsteroidsScoreProfileName,
@@ -89,6 +90,7 @@ export interface AsteroidsOracleRunOptions {
   rolloutLength?: number
   stopOnTarget?: boolean
   scoreProfile?: AsteroidsScoreProfileName
+  observationEncoding?: AsteroidsPolicyEncoding
   onGeneration?: (progress: {
     algorithm: DemoAlgorithm
     mode: AsteroidsMode
@@ -111,7 +113,7 @@ export interface AsteroidsOracleCompletedResult
   inheritedTestRawReturn: number
   populationSize: number
   initialMutations: number
-  inputEncoding: typeof ASTEROIDS_INPUT_ENCODING
+  inputEncoding: AsteroidsPolicyEncoding
   scoreProfile: AsteroidsScoreProfileName
   fitnessNormalizerScore: number
   achievementScore: number | null
@@ -200,6 +202,7 @@ export interface AsteroidsValidationSelection {
 export interface AsteroidsOracleFailedResult {
   algorithm: DemoAlgorithm
   mode: AsteroidsMode
+  inputEncoding: AsteroidsPolicyEncoding
   status: 'failed'
   error: string
 }
@@ -243,6 +246,8 @@ export async function runAsteroidsOracleCase(
         )
   const seed = options.seed ?? 'demo:asteroids'
   const ppo = options.mode !== 'vanilla'
+  const observationEncoding =
+    options.observationEncoding ?? ASTEROIDS_DEFAULT_POLICY_ENCODING
   const outputCount = ASTEROIDS_ACTION_COUNT + (ppo ? 1 : 0)
   const environmentOptions: AsteroidsFactoryOptions = {
     outputCount,
@@ -254,6 +259,7 @@ export async function runAsteroidsOracleCase(
     normalizeFitness: true,
     fitnessNormalizerScore: scoreProfile.fitnessNormalizerScore,
     scoreAfterLearning: ppo,
+    observationEncoding,
   }
   const environment = new AsteroidsEnvironment(environmentOptions)
   let learningWork: LearningWorkSummary | undefined
@@ -267,7 +273,7 @@ export async function runAsteroidsOracleCase(
       valueHead: ppo,
       trainable: ppo,
       hiddenLayerSizes: [16, 16],
-      inputPoints: createAsteroidsSceneInputPoints(),
+      inputPoints: createAsteroidsPolicyInputPoints(observationEncoding),
     }),
     task: createModuleEvaluationTaskConfig({
       descriptor: environment,
@@ -509,6 +515,7 @@ export async function runAsteroidsOracleCase(
     frameSkip: environmentOptions.frameSkip ?? 4,
     maxNoops: environmentOptions.maxNoops ?? 30,
     fitnessNormalizerScore: scoreProfile.fitnessNormalizerScore,
+    observationEncoding,
   }
   const validationControls = await runAsteroidsBaselines({
     ...baselineOptions,
@@ -555,7 +562,7 @@ export async function runAsteroidsOracleCase(
     inheritedTestRawReturn: experiment.heldOut.rawReturn,
     populationSize,
     initialMutations,
-    inputEncoding: ASTEROIDS_INPUT_ENCODING,
+    inputEncoding: observationEncoding,
     scoreProfile: scoreProfile.name,
     fitnessNormalizerScore: scoreProfile.fitnessNormalizerScore,
     achievementScore: scoreProfile.achievementScore,
@@ -880,6 +887,8 @@ export async function runAsteroidsOracleMatrix(
     failure: ({ algorithm, mode }, error): AsteroidsOracleFailedResult => ({
       algorithm,
       mode,
+      inputEncoding:
+        options.observationEncoding ?? ASTEROIDS_DEFAULT_POLICY_ENCODING,
       status: 'failed',
       error,
     }),

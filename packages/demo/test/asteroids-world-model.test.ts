@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { AsteroidsPolicyObservationEncoder } from '../src/features/asteroids/AsteroidsPolicyObservation.js'
+import {
+  ASTEROIDS_COMPLETE_POLICY_INPUT_COUNT,
+  ASTEROIDS_LEGACY_POLICY_ENCODING,
+  AsteroidsPolicyObservationEncoder,
+} from '../src/features/asteroids/AsteroidsPolicyObservation.js'
 import type {
   AsteroidSize,
   AsteroidsAsteroidEntity,
@@ -154,7 +158,7 @@ describe('AsteroidsWorldModel', () => {
       },
     })
 
-    expect(baseline).toHaveLength(ASTEROIDS_SCENE_INPUT_COUNT)
+    expect(baseline).toHaveLength(ASTEROIDS_COMPLETE_POLICY_INPUT_COUNT)
     expect(privilegedChange).toEqual(baseline)
     expect(Array.from(baseline).every(Number.isFinite)).toBe(true)
     expect(state.coverage).toEqual({
@@ -163,8 +167,6 @@ describe('AsteroidsWorldModel', () => {
       fireControl: 'authoritative-ram',
       asteroids: 'authoritative-ram',
       playerProjectiles: 'authoritative-ram',
-      saucers: 'absent-in-mode-0-difficulty-0',
-      hostileProjectiles: 'absent-in-mode-0-difficulty-0',
     })
   })
 
@@ -218,6 +220,38 @@ describe('AsteroidsWorldModel', () => {
       phase: 'active',
       reentryReason: undefined,
     })
+
+    const completeEncoder = new AsteroidsPolicyObservationEncoder()
+    expect(
+      Array.from(
+        completeEncoder
+          .encode(exploding.state)
+          .slice(ASTEROIDS_SCENE_INPUT_COUNT)
+      )
+    ).toEqual([0, 1, 0, 0, 0])
+    expect(
+      Array.from(
+        completeEncoder.encode(delay.state).slice(ASTEROIDS_SCENE_INPUT_COUNT)
+      )
+    ).toEqual([0, 0, 1, 0, 0])
+    expect(
+      Array.from(
+        completeEncoder.encode(waiting.state).slice(ASTEROIDS_SCENE_INPUT_COUNT)
+      )
+    ).toEqual([0, 0, 0, 1, 0])
+    expect(
+      Array.from(
+        completeEncoder
+          .encode(returned.state)
+          .slice(ASTEROIDS_SCENE_INPUT_COUNT)
+      )
+    ).toEqual([1, 0, 0, 0, 1])
+    const legacyEncoder = new AsteroidsPolicyObservationEncoder(
+      ASTEROIDS_LEGACY_POLICY_ENCODING
+    )
+    expect(legacyEncoder.encode(delay.state)).toEqual(
+      legacyEncoder.encode(waiting.state)
+    )
 
     const relocation = new AsteroidsWorldModel()
     relocation.observe(frame(0))

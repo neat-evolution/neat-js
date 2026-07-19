@@ -384,6 +384,7 @@ function configuredWorkMatches(
   right: AsteroidsOracleCompletedResult
 ): boolean {
   return (
+    left.inputEncoding === right.inputEncoding &&
     left.populationSize === right.populationSize &&
     left.trainingEpisodes === right.trainingEpisodes &&
     left.validationEpisodes === right.validationEpisodes &&

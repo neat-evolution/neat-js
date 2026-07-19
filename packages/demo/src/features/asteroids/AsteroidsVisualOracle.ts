@@ -80,8 +80,7 @@ interface MutableComponent extends AsteroidsVisualObservation {
  *
  * The morphology and palette were cross-checked against OCAtari's MIT-licensed
  * vision extractor (k4ntz/OC_Atari, commit 99c8746). Unlike OCAtari, this API
- * deliberately does not call every large component an asteroid or every tiny
- * component a player missile: saucers and hostile fire share these shapes.
+ * deliberately keeps morphology separate from object identity and ownership.
  */
 export function detectAsteroidsVisualFrame(
   input: AsteroidsVisualFrame
@@ -91,8 +90,7 @@ export function detectAsteroidsVisualFrame(
 
   for (const color of ASTEROIDS_BODY_COLORS) {
     for (const component of componentsForColor(input, color)) {
-      // Asteroids are at least 4x8; the ROM's interactive satellite and UFO
-      // images are only 5x3 and 7x5. Keep all three as unresolved bodies.
+      // Keep morphology broad enough to retain clipped and wrapping asteroids.
       if (component.width > 2 && component.height > 2) {
         candidates.push(candidate('body', color, component))
       }
@@ -152,8 +150,8 @@ export function detectAsteroidsVisualWindow(
 /**
  * Compares decoded RAM entities with independently detected pixels. Extra
  * visual candidates remain "unmatched", not false positives: they can belong
- * to a neighboring frame or, in a future difficulty-3 corpus, to an object
- * class that the current RAM scene omits.
+ * to a neighboring frame or to a wrapped fragment that the matcher did not
+ * associate.
  */
 export function compareAsteroidsVisualWindow(
   scene: AsteroidsDecodedRamScene,

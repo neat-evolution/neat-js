@@ -5,6 +5,7 @@ import {
   AsteroidsEnvironment,
   asteroidsReturnToFitness,
 } from './AsteroidsEnvironment.js'
+import type { AsteroidsPolicyEncoding } from './AsteroidsPolicyObservation.js'
 
 export interface AsteroidsBaselineOptions {
   seed: string
@@ -14,6 +15,7 @@ export interface AsteroidsBaselineOptions {
   maxNoops: number
   phase?: 'validation' | 'test'
   fitnessNormalizerScore?: number
+  observationEncoding?: AsteroidsPolicyEncoding
 }
 
 export interface AsteroidsBaselineResult {
@@ -35,6 +37,9 @@ export async function runAsteroidsBaselines(
     maxNoops: options.maxNoops,
     seed: `${options.seed}:${phase}`,
     normalizeFitness: false,
+    ...(options.observationEncoding == null
+      ? {}
+      : { observationEncoding: options.observationEncoding }),
   })
   const contextSeed = `${options.seed}:${phase}-policy`
   const noopRawReturn = await environment.evaluateAsync(
