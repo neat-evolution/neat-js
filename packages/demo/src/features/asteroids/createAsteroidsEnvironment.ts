@@ -10,3 +10,4 @@ export const createEnvironment: EnvironmentFactory<AsteroidsFactoryOptions> = (
 ) => new AsteroidsEnvironment(options, runtimeOptions)
 
 export * from './AsteroidsEnvironment.js'
+export * from './AsteroidsScoreProfile.js'

@@ -18,17 +18,27 @@ import {
 } from '@neat-evolution/evolution-session'
 import type { PPOStepAgentConfig } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
+import {
+  combineWorkerEvaluationPerformance,
+  compactWorkerEvaluationPerformance,
+  type WorkerEvaluationPerformanceAggregate,
+  type WorkerEvaluationPerformanceSummary,
+} from '@neat-evolution/worker-evaluator'
 import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOptions.js'
 import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
+import {
+  readSpeciesGenerationTelemetry,
+  type SpeciesGenerationTelemetry,
+  type SpeciesStabilitySummary,
+  summarizeSpeciesStability,
+} from '../harness/speciesTelemetry.js'
 import {
   type LearningWorkSummary,
   summarizeLearningWork,
 } from '../harness/summarizeLearningWork.js'
 import {
-  ASTEROIDS_ACHIEVEMENT_SCORE,
   ASTEROIDS_ACTION_COUNT,
-  ASTEROIDS_STANDARD_MAX_DECISION_STEPS,
   AsteroidsEnvironment,
   type AsteroidsFactoryOptions,
   asteroidsFitnessToReturn,
@@ -38,6 +48,19 @@ import {
   ASTEROIDS_INPUT_ENCODING,
   createAsteroidsSceneInputPoints,
 } from './AsteroidsRamScene.js'
+import {
+  ASTEROIDS_DEVELOPMENT_SCORE_PROFILE,
+  type AsteroidsScoreProfileName,
+  parseAsteroidsScoreProfile,
+} from './AsteroidsScoreProfile.js'
+import {
+  type AsteroidsWorkloadCalibration,
+  createAsteroidsWorkloadCalibration,
+} from './AsteroidsWorkloadCalibration.js'
+import {
+  type AsteroidsBaselineResult,
+  runAsteroidsBaselines,
+} from './asteroidsBaselines.js'
 
 export type AsteroidsMode = Extract<
   DemoMode,
@@ -52,6 +75,7 @@ export interface AsteroidsOracleRunOptions {
   populationSize?: number
   initialMutations?: number
   episodes?: number
+  validationEpisodes?: number
   testEpisodes?: number
   maxEpisodeSteps?: number
   frameSkip?: number
@@ -64,6 +88,13 @@ export interface AsteroidsOracleRunOptions {
   minibatchSize?: number
   rolloutLength?: number
   stopOnTarget?: boolean
+  scoreProfile?: AsteroidsScoreProfileName
+  onGeneration?: (progress: {
+    algorithm: DemoAlgorithm
+    mode: AsteroidsMode
+    generation: AsteroidsOracleGenerationResult
+  }) => void
+  collectWorkloadCalibration?: boolean
 }
 
 export interface AsteroidsOracleCompletedResult
@@ -77,20 +108,55 @@ export interface AsteroidsOracleCompletedResult
   populationSize: number
   initialMutations: number
   inputEncoding: typeof ASTEROIDS_INPUT_ENCODING
+  scoreProfile: AsteroidsScoreProfileName
+  fitnessNormalizerScore: number
+  achievementScore: number | null
   trainingEpisodes: number
+  validationEpisodes: number
   testEpisodes: number
   maxEpisodeSteps: number
   ppoLearningBudget?: AsteroidsPPOLearningBudget
   learningWork: LearningWorkSummary
   generations: AsteroidsOracleGenerationResult[]
+  validationSelection: AsteroidsValidationSelection
+  validationControls: AsteroidsBaselineResult
+  testControls: AsteroidsBaselineResult
+  workloadCalibration?: AsteroidsWorkloadCalibration
+  speciesStability: SpeciesStabilitySummary
+  performance: AsteroidsPerformanceSummary
   achievementConfirmed: boolean
 }
 
 export interface AsteroidsOracleGenerationResult
-  extends IndependentExperimentGeneration {
+  extends IndependentExperimentGeneration,
+    SpeciesGenerationTelemetry {
   rawReturn: number
+  meanDecisionSteps: number
+  meanEmulatorFrames: number
+  naturalTerminations: number
+  aleTruncations: number
+  decisionCapTruncations: number
   populationMeanFitness: number
   populationMedianFitness: number
+  evaluationPerformance: WorkerEvaluationPerformanceAggregate
+}
+
+export interface AsteroidsPerformanceSummary
+  extends WorkerEvaluationPerformanceAggregate {
+  evaluatedGenerations: number
+}
+
+export interface AsteroidsValidationCandidate {
+  generation: number
+  trainingRawReturn: number
+  validationRawReturn: number
+}
+
+export interface AsteroidsValidationSelection {
+  generation: number
+  rawReturn: number
+  fitness: number
+  candidates: AsteroidsValidationCandidate[]
 }
 
 export interface AsteroidsOracleFailedResult {
@@ -103,10 +169,6 @@ export interface AsteroidsOracleFailedResult {
 export type AsteroidsOracleResult =
   | AsteroidsOracleCompletedResult
   | AsteroidsOracleFailedResult
-
-const ASTEROIDS_TARGET_FITNESS = asteroidsReturnToFitness(
-  ASTEROIDS_ACHIEVEMENT_SCORE
-)
 
 export interface AsteroidsPPOLearningBudget {
   epochsPerBatch: number
@@ -123,10 +185,23 @@ export async function runAsteroidsOracleCase(
   const populationSize = options.populationSize ?? 32
   const initialMutations = options.initialMutations ?? 100
   const maxGenerations = options.iterations ?? 500
-  const episodes = options.episodes ?? 16
-  const testEpisodes = options.testEpisodes ?? 100
+  const scoreProfile = parseAsteroidsScoreProfile(
+    options.scoreProfile,
+    ASTEROIDS_DEVELOPMENT_SCORE_PROFILE.name
+  )
+  const episodes = options.episodes ?? scoreProfile.episodes
+  const validationEpisodes =
+    options.validationEpisodes ?? scoreProfile.validationEpisodes
+  const testEpisodes = options.testEpisodes ?? scoreProfile.testEpisodes
   const maxEpisodeSteps =
-    options.maxEpisodeSteps ?? ASTEROIDS_STANDARD_MAX_DECISION_STEPS
+    options.maxEpisodeSteps ?? scoreProfile.maxEpisodeSteps
+  const targetFitness =
+    scoreProfile.achievementScore == null
+      ? Number.MAX_VALUE
+      : asteroidsReturnToFitness(
+          scoreProfile.achievementScore,
+          scoreProfile.fitnessNormalizerScore
+        )
   const seed = options.seed ?? 'demo:asteroids'
   const ppo = options.mode !== 'vanilla'
   const outputCount = ASTEROIDS_ACTION_COUNT + (ppo ? 1 : 0)
@@ -138,10 +213,14 @@ export async function runAsteroidsOracleCase(
     maxNoops: options.maxNoops ?? 30,
     seed,
     normalizeFitness: true,
+    fitnessNormalizerScore: scoreProfile.fitnessNormalizerScore,
     scoreAfterLearning: ppo,
   }
   const environment = new AsteroidsEnvironment(environmentOptions)
   let learningWork: LearningWorkSummary | undefined
+  const learningWorkByGeneration = new Map<number, LearningWorkSummary>()
+  let validationSelection: AsteroidsValidationSelection | undefined
+  let workloadCalibration: AsteroidsWorkloadCalibration | undefined
   const session = new EvolutionSession({
     algorithm: createPolicyAlgorithmOptions({
       algorithm: options.algorithm,
@@ -179,7 +258,10 @@ export async function runAsteroidsOracleCase(
           ),
         }
       : {}),
-    rng: createRNG(`${seed}:evolution:${options.algorithm}`),
+    // Keep the generation game schedule paired across algorithm and mode arms.
+    // Algorithm-specific random consumption remains isolated behind derived
+    // evolution paths; the evaluator receives the same shared generation RNG.
+    rng: createRNG(`${seed}:evolution`),
   })
 
   const experiment = await runIndependentEvolutionExperiment<
@@ -189,43 +271,153 @@ export async function runAsteroidsOracleCase(
   >({
     session,
     maxGenerations,
-    targetFitness: ASTEROIDS_TARGET_FITNESS,
+    targetFitness,
     ...(options.stopOnTarget == null
       ? {}
       : { stopOnTarget: options.stopOnTarget }),
     label: 'Asteroids',
     createGeneration: (generation, best, activeSession) => {
-      const fitnesses = Array.from(
-        activeSession.currentPopulation?.organismValues() ?? []
-      ).map((organism) => organism.fitness ?? 0)
+      const population = activeSession.currentPopulation
+      if (population == null) {
+        throw new Error('Asteroids generation telemetry requires a population')
+      }
+      const fitnesses = Array.from(population.organismValues()).map(
+        (organism) => organism.fitness ?? 0
+      )
       fitnesses.sort((left, right) => left - right)
-      return {
+      const species = readSpeciesGenerationTelemetry(population)
+      const result = {
         ...generation,
+        ...species,
         // A primed population can be capable, but it has not learned through
         // evolution yet. Never report generation zero as an achievement.
         targetReached:
           generation.generation > 0 &&
-          generation.selectionFitness >= ASTEROIDS_TARGET_FITNESS,
+          generation.selectionFitness >= targetFitness,
         rawReturn: readRawReturn(
-          activeSession.currentPopulation?.evaluator,
+          population.evaluator,
           best.genome,
-          generation.selectionFitness
+          generation.selectionFitness,
+          scoreProfile.fitnessNormalizerScore
         ),
+        meanDecisionSteps:
+          readTelemetryNumber(
+            population.evaluator,
+            best.genome,
+            'asteroids.meanDecisionSteps'
+          ) ?? 0,
+        meanEmulatorFrames:
+          readTelemetryNumber(
+            population.evaluator,
+            best.genome,
+            'asteroids.meanEmulatorFrames'
+          ) ?? 0,
+        naturalTerminations:
+          readTelemetryNumber(
+            population.evaluator,
+            best.genome,
+            'asteroids.naturalTerminations'
+          ) ?? 0,
+        aleTruncations:
+          readTelemetryNumber(
+            population.evaluator,
+            best.genome,
+            'asteroids.aleTruncations'
+          ) ?? 0,
+        decisionCapTruncations:
+          readTelemetryNumber(
+            population.evaluator,
+            best.genome,
+            'asteroids.decisionCapTruncations'
+          ) ?? 0,
         populationMeanFitness: mean(fitnesses),
         populationMedianFitness: median(fitnesses),
+        evaluationPerformance: readEvaluationPerformance(population.evaluator),
       }
+      learningWorkByGeneration.set(
+        generation.generation,
+        summarizeLearningWork(population.evaluator, best.genome)
+      )
+      if (
+        options.collectWorkloadCalibration === true &&
+        generation.generation === 0
+      ) {
+        const evaluator = population.evaluator
+        const calibrationCandidates = Array.from(
+          population.organismValues()
+        ).flatMap((organism) => {
+          const episodeReturns = readEpisodeReturns(evaluator, organism.genome)
+          return episodeReturns == null ? [] : [{ episodeReturns }]
+        })
+        workloadCalibration = createAsteroidsWorkloadCalibration(
+          calibrationCandidates
+        )
+      }
+      options.onGeneration?.({
+        algorithm: options.algorithm,
+        mode: options.mode,
+        generation: result,
+      })
+      return result
+    },
+    selectChampion: async ({ candidates, session: activeSession }) => {
+      const validationEnvironment = createFrozenScoreEnvironment({
+        environmentOptions,
+        episodes: validationEpisodes,
+        seed: `${seed}:validation`,
+      })
+      const scored: Array<{
+        candidate: (typeof candidates)[number]
+        result: AsteroidsValidationCandidate
+      }> = []
+      for (const candidate of candidates) {
+        const validationRawReturn = await validationEnvironment.evaluateAsync(
+          activeSession.organismToExecutor(candidate.champion),
+          { rng: createRNG(`${seed}:validation-policy`) }
+        )
+        scored.push({
+          candidate,
+          result: {
+            generation: candidate.generation.generation,
+            trainingRawReturn: candidate.generation.rawReturn,
+            validationRawReturn,
+          },
+        })
+      }
+      scored.sort((left, right) => {
+        const scoreDifference =
+          right.result.validationRawReturn - left.result.validationRawReturn
+        if (scoreDifference !== 0) return scoreDifference
+        return left.result.generation - right.result.generation
+      })
+      const selected = scored[0]
+      if (selected == null) {
+        throw new Error('Asteroids validation received no candidates')
+      }
+      validationSelection = {
+        generation: selected.result.generation,
+        rawReturn: selected.result.validationRawReturn,
+        fitness: asteroidsReturnToFitness(
+          selected.result.validationRawReturn,
+          scoreProfile.fitnessNormalizerScore
+        ),
+        candidates: scored
+          .map(({ result }) => result)
+          .sort((left, right) => left.generation - right.generation),
+      }
+      learningWork = learningWorkByGeneration.get(selected.result.generation)
+      if (learningWork == null) {
+        throw new Error(
+          `Asteroids validation selected generation ${selected.result.generation} without learning telemetry`
+        )
+      }
+      return selected.candidate
     },
     evaluateChampion: async ({ champion, session: activeSession }) => {
-      learningWork = summarizeLearningWork(
-        activeSession.currentPopulation?.evaluator,
-        champion.genome
-      )
-      const inheritedEnvironment = new AsteroidsEnvironment({
-        ...environmentOptions,
+      const inheritedEnvironment = createFrozenScoreEnvironment({
+        environmentOptions,
         episodes: testEpisodes,
         seed: `${seed}:test`,
-        normalizeFitness: false,
-        scoreAfterLearning: false,
       })
       const rawReturn = await inheritedEnvironment.evaluateAsync(
         activeSession.organismToExecutor(champion),
@@ -233,13 +425,37 @@ export async function runAsteroidsOracleCase(
       )
       return {
         rawReturn,
-        fitness: asteroidsReturnToFitness(rawReturn),
+        fitness: asteroidsReturnToFitness(
+          rawReturn,
+          scoreProfile.fitnessNormalizerScore
+        ),
       }
     },
   })
   if (learningWork == null) {
     throw new Error('Asteroids experiment did not summarize champion work')
   }
+  if (validationSelection == null) {
+    throw new Error('Asteroids experiment did not select a validation champion')
+  }
+
+  const baselineOptions = {
+    seed,
+    maxEpisodeSteps,
+    frameSkip: environmentOptions.frameSkip ?? 4,
+    maxNoops: environmentOptions.maxNoops ?? 30,
+    fitnessNormalizerScore: scoreProfile.fitnessNormalizerScore,
+  }
+  const validationControls = await runAsteroidsBaselines({
+    ...baselineOptions,
+    episodes: validationEpisodes,
+    phase: 'validation',
+  })
+  const testControls = await runAsteroidsBaselines({
+    ...baselineOptions,
+    episodes: testEpisodes,
+    phase: 'test',
+  })
 
   return {
     algorithm: options.algorithm,
@@ -252,14 +468,26 @@ export async function runAsteroidsOracleCase(
     populationSize,
     initialMutations,
     inputEncoding: ASTEROIDS_INPUT_ENCODING,
+    scoreProfile: scoreProfile.name,
+    fitnessNormalizerScore: scoreProfile.fitnessNormalizerScore,
+    achievementScore: scoreProfile.achievementScore,
     trainingEpisodes: episodes,
+    validationEpisodes,
     testEpisodes,
     maxEpisodeSteps,
     learningWork,
     generations: experiment.generations,
+    validationSelection,
+    validationControls,
+    testControls,
+    ...(workloadCalibration == null ? {} : { workloadCalibration }),
+    speciesStability: summarizeSpeciesStability(experiment.generations),
+    performance: summarizePerformance(experiment.generations),
     achievementConfirmed:
       experiment.summary.firstTargetGeneration != null &&
-      experiment.heldOut.rawReturn >= ASTEROIDS_ACHIEVEMENT_SCORE,
+      scoreProfile.achievementScore != null &&
+      validationSelection.rawReturn >= scoreProfile.achievementScore &&
+      experiment.heldOut.rawReturn >= scoreProfile.achievementScore,
     ...(ppo
       ? {
           ppoLearningBudget: resolvePPOLearningBudget(
@@ -278,6 +506,10 @@ interface EvaluationTelemetryReader {
   ): readonly EvaluationTelemetryRecord[] | undefined
 }
 
+interface WorkerPerformanceReader {
+  getLastPerformanceSummary(): WorkerEvaluationPerformanceSummary | undefined
+}
+
 function isEvaluationTelemetryReader(
   value: unknown
 ): value is EvaluationTelemetryReader {
@@ -289,20 +521,110 @@ function isEvaluationTelemetryReader(
   )
 }
 
+function isWorkerPerformanceReader(
+  value: unknown
+): value is WorkerPerformanceReader {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'getLastPerformanceSummary' in value &&
+    typeof value.getLastPerformanceSummary === 'function'
+  )
+}
+
+function readEvaluationPerformance(
+  evaluator: unknown
+): WorkerEvaluationPerformanceAggregate {
+  if (!isWorkerPerformanceReader(evaluator)) {
+    throw new Error(
+      'Asteroids evaluation requires worker performance telemetry'
+    )
+  }
+  const summary = evaluator.getLastPerformanceSummary()
+  if (summary == null) {
+    throw new Error('Asteroids evaluation did not report worker performance')
+  }
+  return compactWorkerEvaluationPerformance(summary)
+}
+
+function summarizePerformance(
+  generations: readonly AsteroidsOracleGenerationResult[]
+): AsteroidsPerformanceSummary {
+  return {
+    ...combineWorkerEvaluationPerformance(
+      generations.map(({ evaluationPerformance }) => evaluationPerformance)
+    ),
+    evaluatedGenerations: generations.length,
+  }
+}
+
 function readRawReturn(
   evaluator: unknown,
   genome: AnyGenome,
-  fallbackFitness: number
+  fallbackFitness: number,
+  fitnessNormalizerScore: number
 ): number {
-  if (isEvaluationTelemetryReader(evaluator)) {
-    for (const record of evaluator.getTelemetry(genome) ?? []) {
-      const rawReturn = record.values['asteroids.meanRawReturn']
-      if (typeof rawReturn === 'number' && Number.isFinite(rawReturn)) {
-        return rawReturn
-      }
-    }
+  const rawReturn = readTelemetryNumber(
+    evaluator,
+    genome,
+    'asteroids.meanRawReturn'
+  )
+  if (rawReturn != null) return rawReturn
+  return asteroidsFitnessToReturn(fallbackFitness, fitnessNormalizerScore)
+}
+
+function readTelemetryNumber(
+  evaluator: unknown,
+  genome: AnyGenome,
+  key: string
+): number | undefined {
+  if (!isEvaluationTelemetryReader(evaluator)) return undefined
+  for (const record of evaluator.getTelemetry(genome) ?? []) {
+    const value = record.values[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return value
   }
-  return asteroidsFitnessToReturn(fallbackFitness)
+  return undefined
+}
+
+function readEpisodeReturns(
+  evaluator: unknown,
+  genome: AnyGenome
+): number[] | undefined {
+  if (!isEvaluationTelemetryReader(evaluator)) return undefined
+  for (const record of evaluator.getTelemetry(genome) ?? []) {
+    const seedPack = record.values['asteroids.seedPack']
+    if (typeof seedPack !== 'object' || seedPack == null) continue
+    if (!('episodes' in seedPack) || !Array.isArray(seedPack.episodes)) continue
+    const returns: number[] = []
+    for (const episode of seedPack.episodes) {
+      if (
+        typeof episode !== 'object' ||
+        episode == null ||
+        !('rawReturn' in episode) ||
+        typeof episode.rawReturn !== 'number' ||
+        !Number.isFinite(episode.rawReturn)
+      ) {
+        return undefined
+      }
+      returns.push(episode.rawReturn)
+    }
+    return returns
+  }
+  return undefined
+}
+
+function createFrozenScoreEnvironment(options: {
+  environmentOptions: AsteroidsFactoryOptions
+  episodes: number
+  seed: string
+}): AsteroidsEnvironment {
+  return new AsteroidsEnvironment({
+    ...options.environmentOptions,
+    episodes: options.episodes,
+    seed: options.seed,
+    normalizeFitness: false,
+    scoreAfterLearning: false,
+  })
 }
 
 function mean(values: readonly number[]): number {

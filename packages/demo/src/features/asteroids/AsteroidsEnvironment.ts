@@ -31,24 +31,33 @@ import { disposeALE, loadALEModule } from './loadALE.js'
 export const ASTEROIDS_ACTION_COUNT = 14
 export { ASTEROIDS_RAM_SIZE, ASTEROIDS_SCENE_INPUT_COUNT }
 
-/** Atari 2600 Asteroids rolls its displayed score after this value. */
-export const ASTEROIDS_FITNESS_NORMALIZER_SCORE = 100_000
-/** Stop short of rollover so the observed mean remains unambiguous. */
-export const ASTEROIDS_ACHIEVEMENT_SCORE = 95_000
+/** Practical 4,096-decision development-profile score scale. */
+export const ASTEROIDS_FITNESS_NORMALIZER_SCORE = 10_000
+/** A demanding development-profile score just below normalized saturation. */
+export const ASTEROIDS_ACHIEVEMENT_SCORE = 9_500
 /** Preserve native point ratios while keeping PPO value targets manageable. */
 export const ASTEROIDS_LEARNING_REWARD_SCALE = 100
 /** ALE's conventional 108,000-frame evaluation cap at frame skip four. */
 export const ASTEROIDS_STANDARD_MAX_DECISION_STEPS = 27_000
 
-export function asteroidsReturnToFitness(meanReturn: number): number {
-  return Math.min(
-    1,
-    Math.max(0, meanReturn) / ASTEROIDS_FITNESS_NORMALIZER_SCORE
-  )
+export function asteroidsReturnToFitness(
+  meanReturn: number,
+  normalizerScore = ASTEROIDS_FITNESS_NORMALIZER_SCORE
+): number {
+  if (!Number.isFinite(normalizerScore) || normalizerScore <= 0) {
+    throw new Error('Asteroids fitness normalizer must be positive and finite')
+  }
+  return Math.min(1, Math.max(0, meanReturn) / normalizerScore)
 }
 
-export function asteroidsFitnessToReturn(fitness: number): number {
-  return Math.min(1, Math.max(0, fitness)) * ASTEROIDS_FITNESS_NORMALIZER_SCORE
+export function asteroidsFitnessToReturn(
+  fitness: number,
+  normalizerScore = ASTEROIDS_FITNESS_NORMALIZER_SCORE
+): number {
+  if (!Number.isFinite(normalizerScore) || normalizerScore <= 0) {
+    throw new Error('Asteroids fitness normalizer must be positive and finite')
+  }
+  return Math.min(1, Math.max(0, fitness)) * normalizerScore
 }
 
 export function asteroidsRawRewardToLearningReward(rawReward: number): number {
@@ -63,6 +72,7 @@ export interface AsteroidsFactoryOptions {
   maxNoops?: number
   seed?: string
   normalizeFitness?: boolean
+  fitnessNormalizerScore?: number
   scoreAfterLearning?: boolean
 }
 
@@ -74,6 +84,7 @@ export interface AsteroidsEnvironmentOptions {
   maxNoops: number
   seed: string
   normalizeFitness: boolean
+  fitnessNormalizerScore: number
   scoreAfterLearning: boolean
 }
 
@@ -85,6 +96,7 @@ const DEFAULT_OPTIONS: AsteroidsEnvironmentOptions = {
   maxNoops: 30,
   seed: 'demo:asteroids',
   normalizeFitness: true,
+  fitnessNormalizerScore: ASTEROIDS_FITNESS_NORMALIZER_SCORE,
   scoreAfterLearning: false,
 }
 
@@ -112,6 +124,9 @@ export class AsteroidsEnvironment
       seed: options.seed ?? DEFAULT_OPTIONS.seed,
       normalizeFitness:
         options.normalizeFitness ?? DEFAULT_OPTIONS.normalizeFitness,
+      fitnessNormalizerScore:
+        options.fitnessNormalizerScore ??
+        DEFAULT_OPTIONS.fitnessNormalizerScore,
       scoreAfterLearning:
         options.scoreAfterLearning ?? DEFAULT_OPTIONS.scoreAfterLearning,
     }
@@ -143,7 +158,13 @@ export class AsteroidsEnvironment
     const options = (this.runtimeOptions?.agentOptions ??
       {}) as StepAgentFactoryOptions
     const agent = factory(executor, options, context)
-    const adaptationRng = this.createPhaseRNG(context, 'adaptation')
+    // Vanilla is already a frozen scoring policy. Give it the same score-phase
+    // game pack used to score a finalized learned candidate; only PPO receives
+    // the separate adaptation pack.
+    const adaptationRng = this.createPhaseRNG(
+      context,
+      this.options.scoreAfterLearning ? 'adaptation' : 'score'
+    )
     const adaptation = this.runEpisodes(module, agent, adaptationRng)
 
     let scored = adaptation
@@ -194,6 +215,26 @@ export class AsteroidsEnvironment
       'asteroids.meanActiveAsteroids',
       scored.meanActiveAsteroids
     )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.meanEmulatorFrames',
+      scored.meanEmulatorFrames
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.naturalTerminations',
+      scored.naturalTerminations
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.aleTruncations',
+      scored.aleTruncations
+    )
+    context?.recordTelemetry?.(
+      executor,
+      'asteroids.decisionCapTruncations',
+      scored.decisionCapTruncations
+    )
     if (this.options.scoreAfterLearning) {
       context?.recordTelemetry?.(
         executor,
@@ -219,6 +260,10 @@ export class AsteroidsEnvironment
     let totalSteps = 0
     let totalRewardEvents = 0
     let totalActiveAsteroids = 0
+    let totalEmulatorFrames = 0
+    let naturalTerminations = 0
+    let aleTruncations = 0
+    let decisionCapTruncations = 0
     const episodeSeeds: AsteroidsEpisodeSeed[] = []
     const usedAleSeeds = new Set<number>()
     for (
@@ -243,11 +288,6 @@ export class AsteroidsEnvironment
             : episodeRNG
                 .derive('initial-noops')
                 .genIntRange(0, this.options.maxNoops + 1)
-        episodeSeeds.push({
-          episodeSeed: episodeRNG.toSeed(),
-          aleSeed,
-          noopCount,
-        })
         for (let noop = 0; noop < noopCount && !ale.gameOver(); noop++) {
           ale.act(0)
         }
@@ -258,6 +298,7 @@ export class AsteroidsEnvironment
         let episodeReturn = 0
         let steps = 0
         let rewardEvents = 0
+        let terminalReason: AsteroidsEpisodeTerminalReason = 'decision-cap'
         agent.startEpisode({
           episodeIndex,
           type: 'ALE/Asteroids-v5',
@@ -283,8 +324,12 @@ export class AsteroidsEnvironment
             Uint8Array.from(ale.getRAM())
           )
           const terminated = ale.gameOver()
-          const truncated =
-            ale.gameTruncated() || step + 1 >= this.options.maxEpisodeSteps
+          const aleTruncated = ale.gameTruncated()
+          const decisionCapTruncated =
+            !terminated &&
+            !aleTruncated &&
+            step + 1 >= this.options.maxEpisodeSteps
+          const truncated = aleTruncated || decisionCapTruncated
           agent.completeStep({
             reward: asteroidsRawRewardToLearningReward(rawReward),
             nextState: nextObservation,
@@ -298,6 +343,11 @@ export class AsteroidsEnvironment
           steps = step + 1
           observation = nextObservation
           if (terminated || truncated) {
+            terminalReason = terminated
+              ? 'game-over'
+              : aleTruncated
+                ? 'ale-truncated'
+                : 'decision-cap'
             agent.endEpisode({
               fitness: episodeReturn,
               episodeReturn,
@@ -312,6 +362,20 @@ export class AsteroidsEnvironment
         totalReturn += episodeReturn
         totalSteps += steps
         totalRewardEvents += rewardEvents
+        const emulatorFrames = ale.getFrameNumber()
+        totalEmulatorFrames += emulatorFrames
+        if (terminalReason === 'game-over') naturalTerminations++
+        else if (terminalReason === 'ale-truncated') aleTruncations++
+        else decisionCapTruncations++
+        episodeSeeds.push({
+          episodeSeed: episodeRNG.toSeed(),
+          aleSeed,
+          noopCount,
+          rawReturn: episodeReturn,
+          decisions: steps,
+          emulatorFrames,
+          terminalReason,
+        })
       } finally {
         disposeALE(ale)
       }
@@ -323,6 +387,10 @@ export class AsteroidsEnvironment
       meanRewardEvents: totalRewardEvents / this.options.episodes,
       meanActiveAsteroids:
         totalSteps === 0 ? 0 : totalActiveAsteroids / totalSteps,
+      meanEmulatorFrames: totalEmulatorFrames / this.options.episodes,
+      naturalTerminations,
+      aleTruncations,
+      decisionCapTruncations,
       seedPack: { episodes: episodeSeeds },
     }
   }
@@ -348,15 +416,27 @@ export class AsteroidsEnvironment
 
   private toFitness(meanReturn: number): number {
     if (!this.options.normalizeFitness) return meanReturn
-    return asteroidsReturnToFitness(meanReturn)
+    return asteroidsReturnToFitness(
+      meanReturn,
+      this.options.fitnessNormalizerScore
+    )
   }
 }
+
+export type AsteroidsEpisodeTerminalReason =
+  | 'game-over'
+  | 'ale-truncated'
+  | 'decision-cap'
 
 interface AsteroidsEpisodeBatch {
   meanReturn: number
   meanDecisionSteps: number
   meanRewardEvents: number
   meanActiveAsteroids: number
+  meanEmulatorFrames: number
+  naturalTerminations: number
+  aleTruncations: number
+  decisionCapTruncations: number
   seedPack: {
     episodes: AsteroidsEpisodeSeed[]
   }
@@ -366,6 +446,10 @@ interface AsteroidsEpisodeSeed {
   episodeSeed: string
   aleSeed: number
   noopCount: number
+  rawReturn: number
+  decisions: number
+  emulatorFrames: number
+  terminalReason: AsteroidsEpisodeTerminalReason
 }
 
 function uniqueAleSeed(rng: RNG, used: Set<number>): number {
@@ -423,6 +507,12 @@ function validateOptions(options: AsteroidsEnvironmentOptions): void {
   }
   if (!Number.isInteger(options.maxNoops) || options.maxNoops < 0) {
     throw new Error('Asteroids maximum no-ops must be a non-negative integer')
+  }
+  if (
+    !Number.isFinite(options.fitnessNormalizerScore) ||
+    options.fitnessNormalizerScore <= 0
+  ) {
+    throw new Error('Asteroids fitness normalizer must be positive and finite')
   }
   if (options.seed.length === 0)
     throw new Error('Asteroids seed cannot be empty')

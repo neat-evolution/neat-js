@@ -56,4 +56,26 @@ describe('demo matrix CLI', () => {
     expect(args.pageSize).toBe(1)
     expect(args.reportPath).toBe('.artifacts/iris.json')
   })
+
+  test('accepts separate Asteroids selection, validation, and test workloads', () => {
+    const args = parseDemoMatrixArgs('asteroids', [
+      '--episodes',
+      '4',
+      '--validation-episodes',
+      '8',
+      '--test-episodes',
+      '20',
+      '--fitness',
+      'development',
+      '--calibrate',
+    ])
+    expect(args.episodes).toBe(4)
+    expect(args.validationEpisodes).toBe(8)
+    expect(args.testEpisodes).toBe(20)
+    expect(args.fitnessProfile).toBe('development')
+    expect(args.calibrate).toBe(true)
+    expect(() => parseDemoMatrixArgs('iris', ['--calibrate'])).toThrow(
+      'supported only by the Asteroids demo'
+    )
+  })
 })

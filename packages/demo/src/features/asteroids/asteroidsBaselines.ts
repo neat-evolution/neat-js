@@ -12,6 +12,8 @@ export interface AsteroidsBaselineOptions {
   maxEpisodeSteps: number
   frameSkip: number
   maxNoops: number
+  phase?: 'validation' | 'test'
+  fitnessNormalizerScore?: number
 }
 
 export interface AsteroidsBaselineResult {
@@ -25,15 +27,16 @@ export interface AsteroidsBaselineResult {
 export async function runAsteroidsBaselines(
   options: AsteroidsBaselineOptions
 ): Promise<AsteroidsBaselineResult> {
+  const phase = options.phase ?? 'test'
   const environment = new AsteroidsEnvironment({
     episodes: options.episodes,
     maxEpisodeSteps: options.maxEpisodeSteps,
     frameSkip: options.frameSkip,
     maxNoops: options.maxNoops,
-    seed: `${options.seed}:test`,
+    seed: `${options.seed}:${phase}`,
     normalizeFitness: false,
   })
-  const contextSeed = `${options.seed}:test-policy`
+  const contextSeed = `${options.seed}:${phase}-policy`
   const noopRawReturn = await environment.evaluateAsync(
     createConstantActionExecutor(0),
     { rng: createRNG(contextSeed) }
@@ -45,8 +48,14 @@ export async function runAsteroidsBaselines(
   return {
     noopRawReturn,
     randomRawReturn,
-    noopFitness: asteroidsReturnToFitness(noopRawReturn),
-    randomFitness: asteroidsReturnToFitness(randomRawReturn),
+    noopFitness: asteroidsReturnToFitness(
+      noopRawReturn,
+      options.fitnessNormalizerScore
+    ),
+    randomFitness: asteroidsReturnToFitness(
+      randomRawReturn,
+      options.fitnessNormalizerScore
+    ),
   }
 }
 

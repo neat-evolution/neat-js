@@ -1,102 +1,251 @@
+import { execFileSync } from 'node:child_process'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
+import { dirname, resolve } from 'node:path'
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
-import {
-  ASTEROIDS_ACHIEVEMENT_SCORE,
-  ASTEROIDS_FITNESS_NORMALIZER_SCORE,
-  ASTEROIDS_LEARNING_REWARD_SCALE,
-  ASTEROIDS_STANDARD_MAX_DECISION_STEPS,
-} from './AsteroidsEnvironment.js'
+import { ASTEROIDS_LEARNING_REWARD_SCALE } from './AsteroidsEnvironment.js'
 import {
   ASTEROIDS_INPUT_ENCODING,
   ASTEROIDS_SCENE_INPUT_COUNT,
 } from './AsteroidsRamScene.js'
-import { runAsteroidsBaselines } from './asteroidsBaselines.js'
+import { parseAsteroidsScoreProfile } from './AsteroidsScoreProfile.js'
 import {
   type AsteroidsMode,
+  type AsteroidsOracleCompletedResult,
+  type AsteroidsOracleResult,
   runAsteroidsOracleMatrix,
 } from './asteroidsOracle.js'
 
 const args = parseDemoMatrixArgs('asteroids', process.argv.slice(2))
 if (args.algorithms.length === 0) process.exit(0)
 
-const preset = args.full
+const scoreProfile = parseAsteroidsScoreProfile(
+  args.fitnessProfile,
+  args.full ? 'development' : 'smoke'
+)
+const preset = args.calibrate
   ? {
-      iterations: 500,
-      populationSize: 32,
-      initialMutations: 100,
-      episodes: 16,
-      testEpisodes: 100,
-      maxEpisodeSteps: ASTEROIDS_STANDARD_MAX_DECISION_STEPS,
+      iterations: 0,
+      populationSize: 16,
+      initialMutations: 50,
+      episodes: 32,
+      validationEpisodes: 4,
+      testEpisodes: 4,
+      maxEpisodeSteps: 4_096,
       frameSkip: 4,
       maxNoops: 30,
     }
-  : {
-      iterations: 2,
-      populationSize: 8,
-      initialMutations: 50,
-      episodes: 4,
-      testEpisodes: 20,
-      maxEpisodeSteps: 512,
-      frameSkip: 4,
-      maxNoops: 10,
-      threadCount: 4,
-      taskCount: 8,
-    }
+  : args.full
+    ? {
+        iterations: 50,
+        populationSize: 32,
+        initialMutations: 100,
+        episodes: scoreProfile.episodes,
+        validationEpisodes: scoreProfile.validationEpisodes,
+        testEpisodes: scoreProfile.testEpisodes,
+        maxEpisodeSteps: scoreProfile.maxEpisodeSteps,
+        frameSkip: 4,
+        maxNoops: 30,
+      }
+    : {
+        iterations: 2,
+        populationSize: 8,
+        initialMutations: 50,
+        episodes: scoreProfile.episodes,
+        validationEpisodes: scoreProfile.validationEpisodes,
+        testEpisodes: scoreProfile.testEpisodes,
+        maxEpisodeSteps: scoreProfile.maxEpisodeSteps,
+        frameSkip: 4,
+        maxNoops: 10,
+        threadCount: 4,
+        taskCount: 8,
+      }
 
-console.log(`Asteroids demo matrix (${args.full ? 'full' : 'smoke'})`)
+const resolved = {
+  iterations: args.generations ?? preset.iterations,
+  populationSize: args.populationSize ?? preset.populationSize,
+  initialMutations: args.initialMutations ?? preset.initialMutations,
+  episodes: args.episodes ?? preset.episodes,
+  validationEpisodes: args.validationEpisodes ?? preset.validationEpisodes,
+  testEpisodes: args.testEpisodes ?? preset.testEpisodes,
+  maxEpisodeSteps: args.maxEpisodeSteps ?? preset.maxEpisodeSteps,
+  frameSkip: args.frameSkip ?? preset.frameSkip,
+  maxNoops: args.maxNoops ?? preset.maxNoops,
+  threadCount: args.threadCount ?? preset.threadCount,
+  taskCount: args.taskCount ?? preset.taskCount,
+}
+
+console.log(
+  `Asteroids demo matrix (${args.calibrate ? 'calibration' : args.full ? 'full' : 'smoke'})`
+)
 console.log(
   `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
 )
 console.log(
-  `  observation=${ASTEROIDS_INPUT_ENCODING} (${ASTEROIDS_SCENE_INPUT_COUNT} features); 14-way categorical action; fitness=clamp(mean native score/${ASTEROIDS_FITNESS_NORMALIZER_SCORE}, 0, 1); achievement=${ASTEROIDS_ACHIEVEMENT_SCORE}`
+  `  paired-runs=${args.runCount} base-seed=${args.seed} score-profile=${scoreProfile.name}`
 )
 console.log(
-  '  every genome shares the same ordered, independently seeded games; each generation gets a fresh game pack'
+  `  observation=${ASTEROIDS_INPUT_ENCODING} (${ASTEROIDS_SCENE_INPUT_COUNT} features); 14-way categorical action`
 )
 console.log(
-  `  training-games=${args.episodes ?? preset.episodes} held-out-games=${args.testEpisodes ?? preset.testEpisodes} max-decisions/game=${args.maxEpisodeSteps ?? preset.maxEpisodeSteps}`
+  `  fitness=clamp(mean native score/${scoreProfile.fitnessNormalizerScore}, 0, 1); achievement=${scoreProfile.achievementScore ?? 'none'}`
 )
+console.log(
+  '  every genome shares the same ordered game pack within a generation; each generation gets a fresh pack'
+)
+console.log(
+  '  detached generation champions are selected after evolution on one common validation pack; held-out test never selects a candidate'
+)
+console.log(
+  '  execution is fixed-work; a changing training pack may record a target crossing but cannot stop before common-pack validation'
+)
+console.log(
+  `  training-games=${resolved.episodes} validation-games=${resolved.validationEpisodes} held-out-games=${resolved.testEpisodes} max-decisions/game=${resolved.maxEpisodeSteps} frame-skip=${resolved.frameSkip}`
+)
+console.log(
+  `  generations=${resolved.iterations} population=${resolved.populationSize} initial-mutations=${resolved.initialMutations} threads=${resolved.threadCount ?? 'auto'} tasks=${resolved.taskCount ?? 'population'}`
+)
+printMaximumWork()
 if (args.modes.some((mode) => mode.startsWith('ppo-'))) {
   console.log(
     `  PPO reward=native score delta/${ASTEROIDS_LEARNING_REWARD_SCALE}; zero-reward transitions retained; --epochs repeats each rollout batch inside one organism lifetime`
   )
 }
 
-const results = await runAsteroidsOracleMatrix({
-  ...preset,
-  algorithms: args.algorithms,
-  modes: args.modes as AsteroidsMode[],
-  seed: args.seed,
-  ...(args.generations == null ? {} : { iterations: args.generations }),
-  ...(args.populationSize == null
-    ? {}
-    : { populationSize: args.populationSize }),
-  ...(args.initialMutations == null
-    ? {}
-    : { initialMutations: args.initialMutations }),
-  ...(args.episodes == null ? {} : { episodes: args.episodes }),
-  ...(args.testEpisodes == null ? {} : { testEpisodes: args.testEpisodes }),
-  ...(args.maxEpisodeSteps == null
-    ? {}
-    : { maxEpisodeSteps: args.maxEpisodeSteps }),
-  ...(args.frameSkip == null ? {} : { frameSkip: args.frameSkip }),
-  ...(args.maxNoops == null ? {} : { maxNoops: args.maxNoops }),
-  ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
-  ...(args.taskCount == null ? {} : { taskCount: args.taskCount }),
-  ...(args.learningRate == null ? {} : { learningRate: args.learningRate }),
-  ...(args.epochs == null ? {} : { ppoEpochs: args.epochs }),
-  ...(args.batchTransitions == null
-    ? {}
-    : { batchTransitions: args.batchTransitions }),
-  ...(args.minibatchSize == null ? {} : { minibatchSize: args.minibatchSize }),
-  ...(args.rolloutLength == null ? {} : { rolloutLength: args.rolloutLength }),
-  stopOnTarget: args.full && !args.fixedWork,
-})
+const results: Array<{
+  run: number
+  seed: string
+  result: AsteroidsOracleResult
+}> = []
+for (let run = 0; run < args.runCount; run++) {
+  const seed = args.runCount === 1 ? args.seed : `${args.seed}:run:${run}`
+  if (args.runCount > 1) {
+    console.log(`run=${run + 1}/${args.runCount} seed=${seed}`)
+  }
+  const runResults = await runAsteroidsOracleMatrix({
+    ...preset,
+    algorithms: args.algorithms,
+    modes: args.modes as AsteroidsMode[],
+    seed,
+    scoreProfile: scoreProfile.name,
+    iterations: resolved.iterations,
+    populationSize: resolved.populationSize,
+    initialMutations: resolved.initialMutations,
+    episodes: resolved.episodes,
+    validationEpisodes: resolved.validationEpisodes,
+    testEpisodes: resolved.testEpisodes,
+    maxEpisodeSteps: resolved.maxEpisodeSteps,
+    frameSkip: resolved.frameSkip,
+    maxNoops: resolved.maxNoops,
+    ...(resolved.threadCount == null
+      ? {}
+      : { threadCount: resolved.threadCount }),
+    ...(resolved.taskCount == null ? {} : { taskCount: resolved.taskCount }),
+    ...(args.learningRate == null ? {} : { learningRate: args.learningRate }),
+    ...(args.epochs == null ? {} : { ppoEpochs: args.epochs }),
+    ...(args.batchTransitions == null
+      ? {}
+      : { batchTransitions: args.batchTransitions }),
+    ...(args.minibatchSize == null
+      ? {}
+      : { minibatchSize: args.minibatchSize }),
+    ...(args.rolloutLength == null
+      ? {}
+      : { rolloutLength: args.rolloutLength }),
+    // Generation packs change, so a training-pack threshold cannot safely stop
+    // Asteroids before post-run common-pack validation.
+    stopOnTarget: false,
+    collectWorkloadCalibration: args.calibrate,
+    onGeneration: ({ algorithm, mode, generation }) => {
+      console.log(
+        `    ${`${algorithm}/${mode}`.padEnd(38)} gen=${generation.generation.toString().padStart(3)} best=${generation.rawReturn.toFixed(1)} mean-fitness=${generation.populationMeanFitness.toFixed(4)} median-fitness=${generation.populationMedianFitness.toFixed(4)} decisions=${generation.meanDecisionSteps.toFixed(0)} terminal=${generation.naturalTerminations}/${generation.aleTruncations}/${generation.decisionCapTruncations} species=${generation.activeSpecies}/${generation.effectiveSpecies.toFixed(1)} elapsed=${(generation.elapsedMs / 1000).toFixed(2)}s${generation.targetReached ? ' TARGET' : ''}`
+      )
+    },
+  })
+  for (const result of runResults) {
+    results.push({ run, seed, result })
+    printResult(result)
+  }
+}
 
-for (const result of results) {
+if (args.runCount > 1) printAggregates(results.map(({ result }) => result))
+
+if (args.reportPath != null) {
+  const reportPath = resolve(
+    process.env.INIT_CWD ?? process.cwd(),
+    args.reportPath
+  )
+  await mkdir(dirname(reportPath), { recursive: true })
+  await writeFile(
+    reportPath,
+    `${JSON.stringify(
+      {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        gitRevision: readGitRevision(),
+        command: [process.execPath, ...process.argv.slice(1)],
+        hardware: {
+          availableParallelism: availableParallelism(),
+          architecture: process.arch,
+          platform: process.platform,
+          node: process.version,
+        },
+        task: 'asteroids',
+        preset: args.calibrate ? 'calibration' : args.full ? 'full' : 'smoke',
+        scoreProfile,
+        seed: args.seed,
+        runCount: args.runCount,
+        algorithms: args.algorithms,
+        modes: args.modes,
+        controls: {
+          ...resolved,
+          fixedWork: args.fixedWork,
+          learningRate: args.learningRate ?? null,
+          ppoEpochs: args.epochs ?? null,
+          batchTransitions: args.batchTransitions ?? null,
+          minibatchSize: args.minibatchSize ?? null,
+          rolloutLength: args.rolloutLength ?? null,
+        },
+        aggregates: createAggregates(results.map(({ result }) => result)),
+        results,
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  )
+  console.log(`report=${reportPath}`)
+}
+
+if (args.strict && results.some(({ result }) => result.status === 'failed')) {
+  process.exitCode = 1
+}
+
+function printMaximumWork(): void {
+  const caseCount = args.algorithms.length * args.modes.length * args.runCount
+  const generationCount = resolved.iterations + 1
+  const populationEvaluations =
+    caseCount * generationCount * resolved.populationSize
+  const learnedMultiplier = args.modes.some((mode) => mode !== 'vanilla')
+    ? 2
+    : 1
+  const populationGames =
+    populationEvaluations * resolved.episodes * learnedMultiplier
+  const validationGames =
+    caseCount * generationCount * resolved.validationEpisodes
+  const testGames = caseCount * resolved.testEpisodes
+  const maximumDecisions =
+    (populationGames + validationGames + testGames) * resolved.maxEpisodeSteps
+  console.log(
+    `  worst-case<=${populationEvaluations} population-evaluations ${populationGames + validationGames + testGames} games ${maximumDecisions} agent-decisions (natural game-over usually reduces this)`
+  )
+}
+
+function printResult(result: AsteroidsOracleResult): void {
   const label = `${result.algorithm}/${result.mode}`.padEnd(38)
   if (result.status === 'failed') {
     console.log(`  ${label} FAILED ${result.error}`)
-    continue
+    return
   }
   const solved =
     result.firstTargetGeneration == null
@@ -111,50 +260,147 @@ for (const result of results) {
     result.ppoLearningBudget == null
       ? ''
       : ` work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved zero-gradient=${work.zeroGradientUpdates} zero-displacement=${work.zeroDisplacementUpdates}`
+  const species = result.speciesStability
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)} raw=${result.selectionRawReturn.toFixed(1)} held-out=${result.inheritedTestFitness.toFixed(4)} raw=${result.inheritedTestRawReturn.toFixed(1)} ${solved}${learning}${measuredWork} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} training=${result.selectionRawReturn.toFixed(1)} validation=${result.validationSelection.rawReturn.toFixed(1)}(gen=${result.validationSelection.generation}) held-out=${result.inheritedTestRawReturn.toFixed(1)} controls=${result.testControls.noopRawReturn.toFixed(1)}/${result.testControls.randomRawReturn.toFixed(1)} ${solved}${learning}${measuredWork} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} effective>=${species.minimumEffectiveSpecies.toFixed(2)} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
-  let bestRawReturn = -Infinity
-  for (let index = 0; index < result.generations.length; index++) {
-    const generation = result.generations[index]
-    if (generation == null) continue
-    const improved = generation.rawReturn > bestRawReturn
-    const last = index === result.generations.length - 1
-    if (improved) bestRawReturn = generation.rawReturn
-    if (!improved && !last && !generation.targetReached) continue
-    console.log(
-      `    gen ${generation.generation.toString().padStart(3)} best=${generation.rawReturn.toFixed(1)} mean-fitness=${generation.populationMeanFitness.toFixed(4)} median-fitness=${generation.populationMedianFitness.toFixed(4)} elapsed=${(generation.elapsedMs / 1000).toFixed(2)}s${generation.targetReached ? ' TARGET' : ''}`
-    )
-  }
   if (result.achievementConfirmed) {
-    console.log('    ACHIEVEMENT CONFIRMED on held-out games')
+    console.log('    ACHIEVEMENT CONFIRMED on validation and held-out games')
+  }
+  if (result.workloadCalibration != null) {
+    console.log(
+      `    workload calibration candidates=${result.workloadCalibration.candidates} reference-games=${result.workloadCalibration.referenceEpisodes}`
+    )
+    for (const point of result.workloadCalibration.points) {
+      console.log(
+        `      games=${point.episodes.toString().padStart(2)} rank=${point.spearmanRankCorrelation.toFixed(3)} top-${point.topCount}=${point.topOverlap.toFixed(3)} champion=${point.championAgreement ? 'same' : 'different'} mean-se=${point.meanScoreStandardError.toFixed(1)}`
+      )
+    }
   }
 }
 
-const resolvedTestEpisodes = args.testEpisodes ?? preset.testEpisodes
-const resolvedMaxEpisodeSteps = args.maxEpisodeSteps ?? preset.maxEpisodeSteps
-const resolvedFrameSkip = args.frameSkip ?? preset.frameSkip
-const resolvedMaxNoops = args.maxNoops ?? preset.maxNoops
-const baselines = await runAsteroidsBaselines({
-  seed: args.seed,
-  episodes: resolvedTestEpisodes,
-  maxEpisodeSteps: resolvedMaxEpisodeSteps,
-  frameSkip: resolvedFrameSkip,
-  maxNoops: resolvedMaxNoops,
-})
-console.log(
-  `  held-out controls: noop=${baselines.noopRawReturn.toFixed(1)} random=${baselines.randomRawReturn.toFixed(1)} games=${resolvedTestEpisodes}`
-)
+interface AsteroidsAggregate {
+  algorithm: string
+  mode: string
+  completed: number
+  failed: number
+  meanValidationRawReturn: number | null
+  medianValidationRawReturn: number | null
+  meanHeldOutRawReturn: number | null
+  medianHeldOutRawReturn: number | null
+  meanRandomControlRawReturn: number | null
+  meanEvolvedMinusGenerationZeroValidation: number | null
+  meanHeldOutMinusRandom: number | null
+  meanElapsedMs: number | null
+}
 
-if (
-  args.strict &&
-  results.some(
-    (result) =>
-      result.status === 'failed' ||
-      (args.full &&
-        result.status === 'completed' &&
-        !result.achievementConfirmed)
+function createAggregates(
+  input: readonly AsteroidsOracleResult[]
+): AsteroidsAggregate[] {
+  const keys = new Set(
+    input.map((result) => `${result.algorithm}\u0000${result.mode}`)
   )
-) {
-  process.exitCode = 1
+  const aggregates: AsteroidsAggregate[] = []
+  for (const key of keys) {
+    const [algorithm, mode] = key.split('\u0000')
+    if (algorithm == null || mode == null) continue
+    const matching = input.filter(
+      (result) => result.algorithm === algorithm && result.mode === mode
+    )
+    const completed = matching.filter(
+      (result): result is AsteroidsOracleCompletedResult =>
+        result.status === 'completed'
+    )
+    aggregates.push({
+      algorithm,
+      mode,
+      completed: completed.length,
+      failed: matching.length - completed.length,
+      meanValidationRawReturn: meanOrNull(
+        completed.map((result) => result.validationSelection.rawReturn)
+      ),
+      medianValidationRawReturn: medianOrNull(
+        completed.map((result) => result.validationSelection.rawReturn)
+      ),
+      meanHeldOutRawReturn: meanOrNull(
+        completed.map((result) => result.inheritedTestRawReturn)
+      ),
+      medianHeldOutRawReturn: medianOrNull(
+        completed.map((result) => result.inheritedTestRawReturn)
+      ),
+      meanRandomControlRawReturn: meanOrNull(
+        completed.map((result) => result.testControls.randomRawReturn)
+      ),
+      meanEvolvedMinusGenerationZeroValidation: meanOrNull(
+        completed.flatMap((result) => {
+          const initial = result.validationSelection.candidates.find(
+            (candidate) => candidate.generation === 0
+          )
+          return initial == null
+            ? []
+            : [
+                result.validationSelection.rawReturn -
+                  initial.validationRawReturn,
+              ]
+        })
+      ),
+      meanHeldOutMinusRandom: meanOrNull(
+        completed.map(
+          (result) =>
+            result.inheritedTestRawReturn - result.testControls.randomRawReturn
+        )
+      ),
+      meanElapsedMs: meanOrNull(completed.map((result) => result.elapsedMs)),
+    })
+  }
+  return aggregates
+}
+
+function printAggregates(input: readonly AsteroidsOracleResult[]): void {
+  console.log('Asteroids repeated-run summary')
+  for (const aggregate of createAggregates(input)) {
+    console.log(
+      `  ${`${aggregate.algorithm}/${aggregate.mode}`.padEnd(38)} completed=${aggregate.completed} failed=${aggregate.failed} validation=${formatNumber(aggregate.meanValidationRawReturn)}/${formatNumber(aggregate.medianValidationRawReturn)} mean/median held-out=${formatNumber(aggregate.meanHeldOutRawReturn)}/${formatNumber(aggregate.medianHeldOutRawReturn)} evolved-delta=${formatSignedNumber(aggregate.meanEvolvedMinusGenerationZeroValidation)} random=${formatNumber(aggregate.meanRandomControlRawReturn)} heldout-vs-random=${formatSignedNumber(aggregate.meanHeldOutMinusRandom)} elapsed=${formatSeconds(aggregate.meanElapsedMs)}`
+    )
+  }
+}
+
+function meanOrNull(values: readonly number[]): number | null {
+  if (values.length === 0) return null
+  return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+function medianOrNull(values: readonly number[]): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((left, right) => left - right)
+  const middle = Math.floor(sorted.length / 2)
+  const right = sorted[middle]
+  if (right == null) return null
+  if (sorted.length % 2 !== 0) return right
+  const left = sorted[middle - 1]
+  return left == null ? right : (left + right) / 2
+}
+
+function formatNumber(value: number | null): string {
+  return value == null ? 'n/a' : value.toFixed(1)
+}
+
+function formatSignedNumber(value: number | null): string {
+  if (value == null) return 'n/a'
+  return `${value >= 0 ? '+' : ''}${value.toFixed(1)}`
+}
+
+function formatSeconds(value: number | null): string {
+  return value == null ? 'n/a' : `${(value / 1000).toFixed(2)}s`
+}
+
+function readGitRevision(): string | null {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return null
+  }
 }

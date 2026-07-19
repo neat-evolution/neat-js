@@ -29,10 +29,12 @@ export interface DemoMatrixArgs {
   seed: string
   strict: boolean
   fixedWork: boolean
+  calibrate: boolean
   generations?: number
   populationSize?: number
   initialMutations?: number
   episodes?: number
+  validationEpisodes?: number
   testEpisodes?: number
   maxEpisodeSteps?: number
   threadCount?: number
@@ -76,6 +78,7 @@ export function parseDemoMatrixArgs(
     seed: `demo:${task}`,
     strict: true,
     fixedWork: false,
+    calibrate: false,
     runCount: 1,
   }
 
@@ -90,6 +93,11 @@ export function parseDemoMatrixArgs(
       args.strict = false
     } else if (arg === '--fixed-work') {
       args.fixedWork = true
+    } else if (arg === '--calibrate') {
+      if (task !== 'asteroids') {
+        throw new Error('--calibrate is supported only by the Asteroids demo')
+      }
+      args.calibrate = true
     } else if (arg === '--vanilla') {
       selectedKinds.add('vanilla')
     } else if (arg === '--backprop') {
@@ -124,6 +132,17 @@ export function parseDemoMatrixArgs(
       index++
     } else if (arg === '--episodes' && next) {
       args.episodes = parsePositiveInteger(next, 'episodes')
+      index++
+    } else if (arg === '--validation-episodes' && next) {
+      if (task !== 'asteroids') {
+        throw new Error(
+          '--validation-episodes is supported only by the Asteroids demo'
+        )
+      }
+      args.validationEpisodes = parsePositiveInteger(
+        next,
+        'validation episodes'
+      )
       index++
     } else if (arg === '--test-episodes' && next) {
       args.testEpisodes = parsePositiveInteger(next, 'test episodes')
@@ -334,8 +353,13 @@ export function printDemoHelp(task: DemoTask): void {
   console.log('  --vanilla | --backprop | --ppo')
   console.log('  --baldwinian | --lamarckian')
   console.log('  --generations N --population N --initial-mutations N')
-  console.log('  --episodes N --test-episodes N --steps N')
+  console.log(
+    '  --episodes N --validation-episodes N --test-episodes N --steps N'
+  )
   if (task === 'asteroids') {
+    console.log(
+      '  --calibrate                    inspect 4/8/16/32-game rank stability'
+    )
     console.log(
       '  --epochs N --batch-transitions N --minibatch-size N --rollout-length N'
     )

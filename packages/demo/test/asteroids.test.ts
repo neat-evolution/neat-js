@@ -23,6 +23,11 @@ import {
   createAsteroidsSceneInputPoints,
   decodeAsteroidsRamScene,
 } from '../src/features/asteroids/AsteroidsRamScene.js'
+import {
+  ASTEROIDS_DEVELOPMENT_SCORE_PROFILE,
+  ASTEROIDS_STANDARD_SCORE_PROFILE,
+  parseAsteroidsScoreProfile,
+} from '../src/features/asteroids/AsteroidsScoreProfile.js'
 import { runAsteroidsBaselines } from '../src/features/asteroids/asteroidsBaselines.js'
 import { runAsteroidsOracleCase } from '../src/features/asteroids/asteroidsOracle.js'
 import { disposeALE, loadALEModule } from '../src/features/asteroids/loadALE.js'
@@ -76,14 +81,34 @@ describe('Asteroids ALE environment', () => {
   })
 
   test('separates linear score normalization from the achievement threshold', () => {
-    expect(ASTEROIDS_FITNESS_NORMALIZER_SCORE).toBe(100_000)
-    expect(ASTEROIDS_ACHIEVEMENT_SCORE).toBe(95_000)
+    expect(ASTEROIDS_FITNESS_NORMALIZER_SCORE).toBe(10_000)
+    expect(ASTEROIDS_ACHIEVEMENT_SCORE).toBe(9_500)
     expect(asteroidsReturnToFitness(0)).toBe(0)
-    expect(asteroidsReturnToFitness(1_000)).toBe(0.01)
-    expect(asteroidsReturnToFitness(10_000)).toBe(0.1)
+    expect(asteroidsReturnToFitness(1_000)).toBe(0.1)
+    expect(asteroidsReturnToFitness(10_000)).toBe(1)
     expect(asteroidsReturnToFitness(ASTEROIDS_ACHIEVEMENT_SCORE)).toBe(0.95)
     expect(asteroidsReturnToFitness(ASTEROIDS_FITNESS_NORMALIZER_SCORE)).toBe(1)
     expect(asteroidsReturnToFitness(200_000)).toBe(1)
+    expect(asteroidsReturnToFitness(10_000, 100_000)).toBe(0.1)
+  })
+
+  test('pairs development and standard scoring with their decision horizons', () => {
+    expect(ASTEROIDS_DEVELOPMENT_SCORE_PROFILE).toMatchObject({
+      maxEpisodeSteps: 4_096,
+      fitnessNormalizerScore: 10_000,
+      achievementScore: 9_500,
+    })
+    expect(ASTEROIDS_STANDARD_SCORE_PROFILE).toMatchObject({
+      maxEpisodeSteps: 27_000,
+      fitnessNormalizerScore: 100_000,
+      achievementScore: 95_000,
+    })
+    expect(parseAsteroidsScoreProfile(undefined, 'development').name).toBe(
+      'development'
+    )
+    expect(() => parseAsteroidsScoreProfile('unknown', 'smoke')).toThrow(
+      'Unknown Asteroids fitness profile'
+    )
   })
 
   test('preserves native point ratios in the PPO learning reward', () => {
@@ -536,11 +561,27 @@ describe('Asteroids ALE environment', () => {
     })
 
     const seedPack = telemetry['asteroids.seedPack'] as
-      | { episodes?: Array<{ aleSeed?: number }> }
+      | {
+          episodes?: Array<{
+            aleSeed?: number
+            decisions?: number
+            terminalReason?: string
+          }>
+        }
       | undefined
     const aleSeeds = seedPack?.episodes?.map((episode) => episode.aleSeed)
     expect(aleSeeds).toHaveLength(3)
     expect(new Set(aleSeeds).size).toBe(3)
+    expect(seedPack?.episodes?.map((episode) => episode.decisions)).toEqual([
+      1, 1, 1,
+    ])
+    expect(
+      seedPack?.episodes?.every(
+        (episode) => episode.terminalReason === 'decision-cap'
+      )
+    ).toBe(true)
+    expect(telemetry['asteroids.decisionCapTruncations']).toBe(3)
+    expect(telemetry['asteroids.naturalTerminations']).toBe(0)
   })
 
   test('reports no-op and random controls on a shared held-out suite', async () => {
@@ -560,6 +601,32 @@ describe('Asteroids ALE environment', () => {
     expect(baselines.randomFitness).toBe(
       asteroidsReturnToFitness(baselines.randomRawReturn)
     )
+  })
+
+  test('selects generation champions on one common post-run validation pack', async () => {
+    const result = await runAsteroidsOracleCase({
+      algorithm: 'NEAT',
+      mode: 'vanilla',
+      seed: 'asteroids-validation-selection-test',
+      iterations: 1,
+      populationSize: 2,
+      initialMutations: 0,
+      episodes: 1,
+      validationEpisodes: 1,
+      testEpisodes: 1,
+      maxEpisodeSteps: 1,
+      maxNoops: 0,
+      threadCount: 1,
+      taskCount: 2,
+      stopOnTarget: false,
+    })
+
+    expect(result.validationSelection.candidates).toHaveLength(2)
+    expect(
+      result.validationSelection.candidates.map(({ generation }) => generation)
+    ).toEqual([0, 1])
+    expect(result.validationSelection.generation).toBe(0)
+    expect(result.firstTargetGeneration).toBeNull()
   })
 
   test.each([
@@ -586,6 +653,11 @@ describe('Asteroids ALE environment', () => {
     expect(Number.isFinite(result.selectionFitness)).toBe(true)
     expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)
     expect(result.inputEncoding).toBe('ram-egocentric-v3')
+    expect(result.scoreProfile).toBe('development')
+    expect(result.fitnessNormalizerScore).toBe(10_000)
+    expect(result.validationSelection.candidates).toHaveLength(1)
+    expect(Number.isFinite(result.validationSelection.rawReturn)).toBe(true)
+    expect(Number.isFinite(result.testControls.randomRawReturn)).toBe(true)
     expect(result.ppoLearningBudget?.epochsPerBatch).toBe(4)
     expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
