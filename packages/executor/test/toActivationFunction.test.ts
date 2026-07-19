@@ -60,6 +60,7 @@ describe('Rust-compatible CPPN activations', () => {
     [Activation.Sine, 0.37],
     [Activation.Cos, 0.37],
     [Activation.Square, 0.37],
+    [Activation.Abs, -0.42],
     [Activation.Softsign, -0.42],
     [Activation.Exp, 0.37],
     [Activation.ClippedExp, 0.37],
@@ -75,13 +76,13 @@ describe('Rust-compatible CPPN activations', () => {
     expect(analytic).toBeCloseTo(numerical, 6)
   })
 
-  test.each([
-    Activation.Step,
-    Activation.Abs,
-  ])('%s explicitly rejects scalar backpropagation', (activation) => {
-    const fn = toActivationFunction(activation)
-    expect(() => toActivationDerivative(activation)(0.37, fn(0.37))).toThrow(
-      new RegExp(activation)
-    )
+  test('defines Step and Abs derivative boundaries explicitly', () => {
+    const stepDerivative = toActivationDerivative(Activation.Step)
+    const absoluteDerivative = toActivationDerivative(Activation.Abs)
+
+    expect(stepDerivative(-0.37, 0)).toBe(0)
+    expect(stepDerivative(0.37, 1)).toBe(0)
+    expect(() => stepDerivative(0, 0)).toThrow(/Step/)
+    expect(absoluteDerivative(0, 0)).toBe(0)
   })
 })
