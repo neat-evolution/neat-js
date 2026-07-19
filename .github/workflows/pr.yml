@@ -49,6 +49,9 @@ jobs:
     - name: Check package exports
       run: yarn check:package-exports
 
+    - name: Check ML vocabulary boundaries
+      run: yarn check:ml-vocabulary
+
     - name: Type-check
       run: yarn turbo check
 
