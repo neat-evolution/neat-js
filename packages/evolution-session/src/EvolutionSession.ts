@@ -35,7 +35,7 @@ import {
 } from '@neat-evolution/evolution'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { createExecutor } from '@neat-evolution/executor'
-import type { MetricSink } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/telemetry'
 import { createRNG, type RNG } from '@neat-evolution/utils'
 import {
   createEvaluator as createWorkerEvaluator,
@@ -85,7 +85,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     | undefined
   private readonly backend: WorkerEvaluationBackendConfig
   private readonly rng: RNG
-  private readonly stats: MetricSink | undefined
+  private readonly telemetry: MetricSink | undefined
   private readonly signal: AbortSignal | undefined
   private readonly initialEvolutionIteration: number
   private readonly initialPopulationInitialized: boolean
@@ -135,7 +135,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.populationFactoryOptions = resolvedConfig.populationFactoryOptions
     this.backend = resolvedConfig.backend
     this.rng = resolvedConfig.rng ?? createRNG()
-    this.stats = resolvedConfig.stats
+    this.telemetry = resolvedConfig.telemetry
     this.signal = resolvedConfig.signal
     this.initialEvolutionIteration =
       resolvedConfig.restoredNextEvolutionIteration ?? 0
@@ -250,8 +250,8 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       this.checkpointSafe = true
       onIterationComplete?.(currentPopulation, iteration)
     }
-    if (this.stats != null) {
-      evolveOptions.stats = this.stats
+    if (this.telemetry != null) {
+      evolveOptions.telemetry = this.telemetry
     }
     if (this.signal != null) {
       evolveOptions.signal = this.signal
@@ -466,8 +466,8 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         },
       }
     }
-    if (this.stats != null) {
-      evaluatorOptions.stats = this.stats
+    if (this.telemetry != null) {
+      evaluatorOptions.telemetry = this.telemetry
     }
     const algorithm = this.algorithm as unknown as AnyErasedAlgorithm
     // WorkerEvaluator only uses toFactoryOptions() from the environment —

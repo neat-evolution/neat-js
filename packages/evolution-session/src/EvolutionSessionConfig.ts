@@ -20,7 +20,7 @@ import type {
   PopulationFactoryOptions,
   PopulationOptions,
 } from '@neat-evolution/evolution'
-import type { MetricSink } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
 import { createRNG } from '@neat-evolution/utils'
 
@@ -123,21 +123,21 @@ export interface EvolutionSessionPopulationOptions<
 export interface EvolutionSessionEvaluationOptions {
   backend?: EvaluationBackendConfig
   schedule?: EvaluationScheduleConfig
-  stats?: MetricSink
+  telemetry?: MetricSink
 }
 
 export interface IndependentWorkerEvaluationOptions
   extends Omit<WorkerEvaluationBackendConfig, 'kind'> {
   pageSize?: number
   seedMode?: IndependentScheduleConfig['seedMode']
-  stats?: MetricSink
+  telemetry?: MetricSink
 }
 
 /** Build the standard worker-backed independent-evaluation rig. */
 export function createIndependentWorkerEvaluationConfig(
   options: IndependentWorkerEvaluationOptions = {}
 ): EvolutionSessionEvaluationOptions {
-  const { pageSize, seedMode, stats, ...backend } = options
+  const { pageSize, seedMode, telemetry, ...backend } = options
   const evaluation: EvolutionSessionEvaluationOptions = {
     schedule: {
       kind: 'independent',
@@ -148,7 +148,7 @@ export function createIndependentWorkerEvaluationConfig(
       kind: 'workers',
       ...backend,
     },
-    ...(stats == null ? {} : { stats }),
+    ...(telemetry == null ? {} : { telemetry }),
   }
   normalizeSchedule(evaluation.schedule, false)
   normalizeBackend(evaluation.backend, undefined)
@@ -191,7 +191,7 @@ export interface NormalizedEvolutionSessionConfig<
     GenomeOptionsOf<Ctx>
   >
   rng?: RNG
-  stats?: MetricSink
+  telemetry?: MetricSink
   signal?: AbortSignal
   restoredNextEvolutionIteration?: number
   restoredPopulationInitialized?: true
@@ -505,8 +505,8 @@ export function createEvolutionSessionConfig<
       : config.population?.factoryOptions != null
         ? { populationFactoryOptions: config.population.factoryOptions }
         : {}),
-    ...(config.evaluation?.stats != null
-      ? { stats: config.evaluation.stats }
+    ...(config.evaluation?.telemetry != null
+      ? { telemetry: config.evaluation.telemetry }
       : {}),
     ...(checkpoint != null
       ? { rng: createRNG(checkpoint.rngSeed) }
