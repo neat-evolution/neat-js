@@ -20,7 +20,9 @@ import {
 } from '@neat-evolution/evolution-session'
 import { createRNG } from '@neat-evolution/utils'
 import {
-  summarizeWorkerEvaluationPerformance,
+  combineWorkerEvaluationPerformance,
+  compactWorkerEvaluationPerformance,
+  type WorkerEvaluationPerformanceAggregate,
   type WorkerEvaluationPerformanceSummary,
 } from '@neat-evolution/worker-evaluator'
 import { createDemoAlgorithmConfig, type Methods } from '../../demo.js'
@@ -80,11 +82,11 @@ export interface IrisSpeciesGeneration extends IndependentExperimentGeneration {
   largestSpeciesShare: number
   speciationThreshold: number
   validationAccuracy: number
-  evaluationPerformance: WorkerEvaluationPerformanceSummary
+  evaluationPerformance: WorkerEvaluationPerformanceAggregate
 }
 
 export interface IrisPerformanceSummary
-  extends Omit<WorkerEvaluationPerformanceSummary, 'pageDetails'> {
+  extends WorkerEvaluationPerformanceAggregate {
   evaluatedGenerations: number
 }
 
@@ -350,7 +352,7 @@ function readSelectionAccuracy(evaluator: unknown, genome: AnyGenome): number {
 
 function readEvaluationPerformance(
   evaluator: unknown
-): WorkerEvaluationPerformanceSummary {
+): WorkerEvaluationPerformanceAggregate {
   if (!isWorkerPerformanceReader(evaluator)) {
     throw new Error('Iris evaluation requires worker performance telemetry')
   }
@@ -358,7 +360,7 @@ function readEvaluationPerformance(
   if (summary == null) {
     throw new Error('Iris evaluation did not report worker performance')
   }
-  return summary
+  return compactWorkerEvaluationPerformance(summary)
 }
 
 function summarizePerformance(
@@ -368,22 +370,11 @@ function summarizePerformance(
   if (first == null) {
     throw new Error('Iris performance summary requires one generation')
   }
-  const details = generations.flatMap(
-    ({ evaluationPerformance }) => evaluationPerformance.pageDetails
+  const combined = combineWorkerEvaluationPerformance(
+    generations.map(({ evaluationPerformance }) => evaluationPerformance)
   )
-  const elapsedMs = generations.reduce(
-    (sum, { evaluationPerformance }) => sum + evaluationPerformance.elapsedMs,
-    0
-  )
-  const combined = summarizeWorkerEvaluationPerformance(
-    details,
-    elapsedMs,
-    first.threadCount
-  )
-  const { pageDetails, ...summary } = combined
-  void pageDetails
   return {
-    ...summary,
+    ...combined,
     evaluatedGenerations: generations.length,
   }
 }

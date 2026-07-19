@@ -4,11 +4,16 @@ export interface LearningWorkSummary {
   learnerUpdates: number
   learnerSamples: number
   updatedParameters: number
+  learnerElapsedMs: number
+  fusedBatch: boolean
+  retainedUpdateDetails: number
   numericRefreshes: number
+  initialMaterializations: number
   fullRedevelopments: number
   zeroGradientUpdates: number
   zeroDisplacementUpdates: number
   redevelopmentTimeMs: number
+  numericRefreshTimeMs: number
   generatorVersion: number
   materializedVersion: number
   numericRefreshCacheHits: number
@@ -52,11 +57,16 @@ export function summarizeLearningWork(
     learnerUpdates: 0,
     learnerSamples: 0,
     updatedParameters: 0,
+    learnerElapsedMs: 0,
+    fusedBatch: false,
+    retainedUpdateDetails: 0,
     numericRefreshes: 0,
+    initialMaterializations: 0,
     fullRedevelopments: 0,
     zeroGradientUpdates: 0,
     zeroDisplacementUpdates: 0,
     redevelopmentTimeMs: 0,
+    numericRefreshTimeMs: 0,
     generatorVersion: 0,
     materializedVersion: 0,
     numericRefreshCacheHits: 0,
@@ -81,8 +91,25 @@ export function summarizeLearningWork(
   if (!isEvaluationTelemetryReader(evaluator)) return summary
 
   for (const record of evaluator.getTelemetry(genome) ?? []) {
+    const learnerSummary = record.values['backprop-learner-summary']
+    const hasLearnerSummary = isRecord(learnerSummary)
+    if (hasLearnerSummary) {
+      summary.learnerUpdates += finiteField(learnerSummary, 'updates')
+      summary.learnerSamples += finiteField(learnerSummary, 'samples')
+      summary.updatedParameters += finiteField(
+        learnerSummary,
+        'updatedParameterCount'
+      )
+      summary.learnerElapsedMs += finiteField(learnerSummary, 'elapsedMs')
+      summary.retainedUpdateDetails += finiteField(
+        learnerSummary,
+        'retainedUpdateDetails'
+      )
+      summary.fusedBatch ||= learnerSummary.fusedBatch === true
+    }
+
     const updates = record.values['learner-updates']
-    if (Array.isArray(updates)) {
+    if (!hasLearnerSummary && Array.isArray(updates)) {
       for (const update of updates) {
         if (!isRecord(update)) continue
         summary.learnerUpdates++
@@ -103,6 +130,10 @@ export function summarizeLearningWork(
         development,
         'numericRefreshCount'
       )
+      summary.initialMaterializations += finiteField(
+        development,
+        'initialMaterializationCount'
+      )
       summary.fullRedevelopments += finiteField(
         development,
         'fullRedevelopmentCount'
@@ -118,6 +149,10 @@ export function summarizeLearningWork(
       summary.redevelopmentTimeMs += finiteField(
         development,
         'fullRedevelopmentTimeMs'
+      )
+      summary.numericRefreshTimeMs += finiteField(
+        development,
+        'numericRefreshTimeMs'
       )
       summary.generatorVersion = finiteField(development, 'generatorVersion')
       summary.materializedVersion = finiteField(
