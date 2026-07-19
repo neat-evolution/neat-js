@@ -82,4 +82,46 @@ describe('runIndependentEvolutionExperiment', () => {
     expect(result.summary.firstTargetGeneration).toBe(1)
     expect(result.summary.evolvedGenerations).toBe(1)
   })
+
+  test('can select a detached generation champion after evolution', async () => {
+    const session = createSession()
+    const result = await runIndependentEvolutionExperiment({
+      session,
+      maxGenerations: 2,
+      targetFitness: 2,
+      stopOnTarget: false,
+      selectChampion: ({ candidates }) => {
+        expect(candidates).toHaveLength(3)
+        const initial = candidates[0]
+        if (initial == null) throw new Error('Expected generation zero')
+        expect(initial.generation.generation).toBe(0)
+        return initial
+      },
+      evaluateChampion: ({ championGeneration }) =>
+        championGeneration.generation,
+    })
+
+    expect(result.championGeneration.generation).toBe(0)
+    expect(result.heldOut).toBe(0)
+    expect(result.summary.evaluatedGenerations).toBe(3)
+    expect(session.currentPopulation).toBeUndefined()
+  })
+
+  test('rejects a candidate that did not come from its archive', async () => {
+    const session = createSession()
+    await expect(
+      runIndependentEvolutionExperiment({
+        session,
+        maxGenerations: 0,
+        targetFitness: 2,
+        selectChampion: ({ candidates }) => {
+          const initial = candidates[0]
+          if (initial == null) throw new Error('Expected generation zero')
+          return { ...initial }
+        },
+        evaluateChampion: () => 0,
+      })
+    ).rejects.toThrow('outside its archive')
+    expect(session.currentPopulation).toBeUndefined()
+  })
 })
