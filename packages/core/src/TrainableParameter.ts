@@ -26,6 +26,20 @@ export type ParameterId =
   | { kind: 'node-bias'; nodeKey: NodeKey }
   | { kind: 'owner-scalar'; name: 'weight' | 'bias' }
 
+export type ParameterRole = 'weight' | 'bias'
+
+/** Semantic role without depending on serialized identity strings. */
+export function parameterRole(parameterId: ParameterId): ParameterRole {
+  switch (parameterId.kind) {
+    case 'link-weight':
+      return 'weight'
+    case 'node-bias':
+      return 'bias'
+    case 'owner-scalar':
+      return parameterId.name
+  }
+}
+
 export interface OwnedGradient {
   ownerId: ParameterOwnerId
   parameterId: ParameterId

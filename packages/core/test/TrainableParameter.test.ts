@@ -5,6 +5,7 @@ import {
   type OwnedGradient,
   ownedParameterKey,
   type ParameterOwnerId,
+  parameterRole,
   toNodeKey,
 } from '../src/index.js'
 
@@ -13,6 +14,21 @@ const hidden = toNodeKey(NodeType.Hidden, 2)
 const output = toNodeKey(NodeType.Output, 0)
 
 describe('trainable parameter identity', () => {
+  test('classifies every parameter identity by semantic role', () => {
+    expect(
+      parameterRole({
+        kind: 'link-weight',
+        fromNodeKey: input,
+        toNodeKey: output,
+      })
+    ).toBe('weight')
+    expect(parameterRole({ kind: 'node-bias', nodeKey: output })).toBe('bias')
+    expect(parameterRole({ kind: 'owner-scalar', name: 'weight' })).toBe(
+      'weight'
+    )
+    expect(parameterRole({ kind: 'owner-scalar', name: 'bias' })).toBe('bias')
+  })
+
   test('distinguishes stable direct and nested owners without traversal indexes', () => {
     const owners: ParameterOwnerId[] = [
       { kind: 'direct-genome' },
