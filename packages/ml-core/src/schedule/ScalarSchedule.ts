@@ -43,34 +43,18 @@ export function normalizeScalarSchedule(
   if (config == null || typeof config !== 'object') {
     throw new TypeError(`${label} must be a number or scalar schedule`)
   }
-  switch (config.kind) {
-    case 'constant':
-      assertFinite(config.value, `${label} value`)
-      return { kind: 'constant', value: config.value }
-    case 'linear':
-      assertFinite(config.initialValue, `${label} initial value`)
-      assertFinite(config.finalValue, `${label} final value`)
-      assertPositiveSteps(config.totalSteps, `${label} total steps`)
-      return { ...config }
-    case 'cosine-decay': {
-      assertFinite(config.initialValue, `${label} initial value`)
-      assertFinite(config.finalValue, `${label} final value`)
-      assertPositiveSteps(config.totalSteps, `${label} total steps`)
-      const warmup = config.warmup
-      if (warmup == null) return { ...config }
-      assertFinite(warmup.initialValue, `${label} warmup initial value`)
-      assertPositiveSteps(warmup.steps, `${label} warmup steps`)
-      return { ...config, warmup: { ...warmup } }
-    }
-    default:
-      throw new TypeError(`${label} has an unsupported schedule kind`)
+  assertScalarSchedule(config, label)
+  if (config.kind === 'cosine-decay' && config.warmup != null) {
+    return { ...config, warmup: { ...config.warmup } }
   }
+  return { ...config }
 }
 
 export function scalarScheduleValueAt(
   schedule: ScalarSchedule,
   step: number
 ): number {
+  assertScalarSchedule(schedule, 'Scalar schedule')
   if (!Number.isSafeInteger(step) || step < 0) {
     throw new RangeError('Scalar schedule step must be a non-negative integer')
   }
@@ -105,6 +89,36 @@ export function scalarScheduleValueAt(
         (schedule.initialValue - schedule.finalValue) * cosine
       )
     }
+  }
+}
+
+function assertScalarSchedule(schedule: ScalarSchedule, label: string): void {
+  if (schedule == null || typeof schedule !== 'object') {
+    throw new TypeError(`${label} must be a scalar schedule`)
+  }
+  switch (schedule.kind) {
+    case 'constant':
+      assertFinite(schedule.value, `${label} value`)
+      return
+    case 'linear':
+      assertFinite(schedule.initialValue, `${label} initial value`)
+      assertFinite(schedule.finalValue, `${label} final value`)
+      assertPositiveSteps(schedule.totalSteps, `${label} total steps`)
+      return
+    case 'cosine-decay':
+      assertFinite(schedule.initialValue, `${label} initial value`)
+      assertFinite(schedule.finalValue, `${label} final value`)
+      assertPositiveSteps(schedule.totalSteps, `${label} total steps`)
+      if (schedule.warmup != null) {
+        assertFinite(
+          schedule.warmup.initialValue,
+          `${label} warmup initial value`
+        )
+        assertPositiveSteps(schedule.warmup.steps, `${label} warmup steps`)
+      }
+      return
+    default:
+      throw new TypeError(`${label} has an unsupported schedule kind`)
   }
 }
 

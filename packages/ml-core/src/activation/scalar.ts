@@ -8,8 +8,10 @@ export const identity: ScalarActivation = (value) => value
 export const identityDerivative: ScalarActivationDerivative = () => 1
 
 export const step: ScalarActivation = (value) => (value > 0 ? 1 : 0)
-export const stepDerivative: ScalarActivationDerivative = () => {
-  throw new Error('Step activation is not differentiable')
+export const stepDerivative: ScalarActivationDerivative = (value) => {
+  if (value === 0)
+    throw new Error('Step activation is not differentiable at zero')
+  return 0
 }
 
 export const relu: ScalarActivation = (value) => Math.max(0, value)
@@ -98,9 +100,8 @@ export const cosine2xDerivative: ScalarActivationDerivative = (value) =>
 export const square: ScalarActivation = (value) => value * value
 export const squareDerivative: ScalarActivationDerivative = (value) => 2 * value
 export const absolute: ScalarActivation = (value) => Math.abs(value)
-export const absoluteDerivative: ScalarActivationDerivative = () => {
-  throw new Error('Abs activation is not differentiable at zero')
-}
+export const absoluteDerivative: ScalarActivationDerivative = (value) =>
+  Math.sign(value)
 export const softsign: ScalarActivation = (value) =>
   value / (Math.abs(value) + 1)
 export const softsignDerivative: ScalarActivationDerivative = (value) => {

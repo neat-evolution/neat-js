@@ -35,6 +35,8 @@ describe('aggregation', () => {
     it('accepts typed arrays used by learner hot paths', () => {
       const values = new Float64Array([1, 2, 3])
       expect(mean(values)).toBe(2)
+      expect(median(values)).toBe(2)
+      expect(summary(values).median).toBe(2)
       expect(standardDeviation(values)).toBeCloseTo(Math.sqrt(2 / 3))
     })
 
@@ -106,6 +108,13 @@ describe('aggregation', () => {
         variance: 0,
         standardDeviation: 0,
       })
+    })
+
+    it('rejects nonfinite descriptive inputs consistently', () => {
+      expect(() => mean([Number.NaN])).toThrow(/finite/)
+      expect(() => median([Number.POSITIVE_INFINITY])).toThrow(/finite/)
+      expect(() => variance([Number.NEGATIVE_INFINITY])).toThrow(/finite/)
+      expect(() => summary([1, Number.NaN])).toThrow(/finite/)
     })
   })
 })

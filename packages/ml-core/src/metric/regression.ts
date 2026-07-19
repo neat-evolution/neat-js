@@ -1,7 +1,5 @@
-import { meanAbsoluteError, meanSquaredError } from '../loss/regression.js'
+import { meanSquaredError } from '../loss/regression.js'
 import type { NumericVector } from '../loss/types.js'
-
-export { meanAbsoluteError, meanSquaredError }
 
 /** Root mean squared error over aligned vectors. Empty vectors produce zero. */
 export function rootMeanSquaredError(

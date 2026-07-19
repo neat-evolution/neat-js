@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'vitest'
 import {
-  binaryAccuracy,
-  categoricalAccuracy,
   categoricalCrossEntropy,
-  explainedVariance,
   kullbackLeiblerDivergence,
   meanAbsoluteError,
-  meanAbsolutePercentageError,
   meanSquaredError,
+} from '../src/loss/index.js'
+import {
+  binaryAccuracy,
+  categoricalAccuracy,
+  explainedVariance,
+  meanAbsolutePercentageError,
   rootMeanSquaredError,
   sparseCategoricalAccuracy,
   sparseTopKCategoricalAccuracy,

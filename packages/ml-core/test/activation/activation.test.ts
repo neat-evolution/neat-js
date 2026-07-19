@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  absolute,
   absoluteDerivative,
   clippedExponential,
   clippedExponentialDerivative,
@@ -22,7 +23,6 @@ import {
   identityDerivative,
   leakyRelu,
   leakyReluDerivative,
-  logSoftmax,
   mish,
   mishDerivative,
   offsetGaussian,
@@ -37,7 +37,6 @@ import {
   sine2xDerivative,
   softmax,
   softmaxInto,
-  softmaxJacobianVectorProductInto,
   softplus,
   softplusDerivative,
   softsign,
@@ -67,6 +66,7 @@ describe('scalar activations', () => {
     [sine2x, sine2xDerivative, 0.37],
     [cosine2x, cosine2xDerivative, 0.37],
     [square, squareDerivative, 0.37],
+    [absolute, absoluteDerivative, -0.42],
     [softsign, softsignDerivative, -0.42],
     [exponential, exponentialDerivative, 0.37],
     [clippedExponential, clippedExponentialDerivative, 0.37],
@@ -96,28 +96,20 @@ describe('scalar activations', () => {
     expect(hardTanhDerivative(1, 1)).toBe(1)
     expect(clippedExponentialDerivative(1, Math.E)).toBe(Math.E)
     expect(clippedExponentialDerivative(1.01, Math.E)).toBe(0)
+    expect(stepDerivative(-1, 0)).toBe(0)
     expect(() => stepDerivative(0, 0)).toThrow(/not differentiable/)
-    expect(() => absoluteDerivative(0, 0)).toThrow(/not differentiable/)
+    expect(absoluteDerivative(0, 0)).toBe(0)
   })
 })
 
 describe('vector activations', () => {
-  test('computes stable softmax and log-softmax for typed arrays', () => {
+  test('computes stable softmax for typed arrays', () => {
     const probabilities = softmax(new Float64Array([1001, 1000]))
-    const logProbabilities = logSoftmax([1001, 1000])
 
     expect([...probabilities]).toEqual([
       expect.closeTo(0.7310585786, 9),
       expect.closeTo(0.2689414214, 9),
     ])
-    expect(Math.exp(logProbabilities[0] as number)).toBeCloseTo(
-      probabilities[0] as number,
-      13
-    )
-    expect(Math.exp(logProbabilities[1] as number)).toBeCloseTo(
-      probabilities[1] as number,
-      13
-    )
   })
 
   test('defines infinite-logit behavior without NaN', () => {
@@ -136,31 +128,5 @@ describe('vector activations', () => {
     softmaxInto(values, values)
 
     expect(values.reduce((sum, value) => sum + value, 0)).toBeCloseTo(1, 14)
-  })
-
-  test('softmax Jacobian-vector product matches directional differences', () => {
-    const logits = new Float64Array([0.5, -0.25, 1.25])
-    const direction = new Float64Array([0.3, -0.7, 0.2])
-    const probabilities = softmax(logits)
-    const analytic = new Float64Array(logits.length)
-    softmaxJacobianVectorProductInto(probabilities, direction, analytic)
-    const epsilon = 1e-6
-    const plus = softmax(
-      logits.map(
-        (value, index) => value + epsilon * (direction[index] as number)
-      )
-    )
-    const minus = softmax(
-      logits.map(
-        (value, index) => value - epsilon * (direction[index] as number)
-      )
-    )
-
-    for (let index = 0; index < logits.length; index++) {
-      expect(analytic[index]).toBeCloseTo(
-        ((plus[index] as number) - (minus[index] as number)) / (2 * epsilon),
-        8
-      )
-    }
   })
 })

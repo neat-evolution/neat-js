@@ -4,9 +4,10 @@ Dependency-free numerical primitives shared by neat-js learning packages.
 
 Project 27a established separate public namespaces for activations, losses,
 computed metrics, scalar schedules, and descriptive statistics.
-Project 27b adds scalar activation values and derivatives, stable softmax and
-log-softmax operations, and explicit regression and classification losses with
-typed-array-compatible value/gradient contracts.
+Project 27b adds scalar activation values and derivatives, stable softmax, and
+explicit probability-domain regression and classification losses with
+typed-array-compatible value/gradient contracts. Logits-only APIs are omitted
+because executors expose post-activation outputs.
 Project 27c adds stateless metrics and shared constant, linear, and cosine-decay
 schedules. Objective regularizers are intentionally omitted until a neat-js
 learner demonstrates a benefit.

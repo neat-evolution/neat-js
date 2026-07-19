@@ -1,17 +1,4 @@
-import {
-  binaryCrossEntropy,
-  categoricalCrossEntropy,
-  kullbackLeiblerDivergence,
-  sparseCategoricalCrossEntropy,
-} from '../loss/classification.js'
 import type { NumericVector } from '../loss/types.js'
-
-export {
-  binaryCrossEntropy,
-  categoricalCrossEntropy,
-  kullbackLeiblerDivergence,
-  sparseCategoricalCrossEntropy,
-}
 
 /** Fraction of aligned binary predictions matching targets at a threshold. */
 export function binaryAccuracy(

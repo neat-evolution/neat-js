@@ -13,15 +13,7 @@
     "access": "public",
     "registry": "https://npm.pkg.github.com"
   },
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/types/index.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/types/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js"
-    },
     "./activation": {
       "types": "./dist/types/activation/index.d.ts",
       "import": "./dist/esm/activation/index.js",

@@ -63,5 +63,14 @@ describe('scalar schedules', () => {
     expect(() =>
       scalarScheduleValueAt({ kind: 'constant', value: 1 }, -1)
     ).toThrow(/non-negative integer/)
+    expect(() =>
+      scalarScheduleValueAt({ kind: 'constant', value: Number.NaN }, 0)
+    ).toThrow(/finite/)
+    expect(() =>
+      scalarScheduleValueAt(
+        { kind: 'linear', initialValue: 1, finalValue: 0, totalSteps: 0 },
+        0
+      )
+    ).toThrow(/positive integer/)
   })
 })

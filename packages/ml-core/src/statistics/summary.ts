@@ -1,6 +1,4 @@
-import { mean } from './mean.js'
-import { median } from './median.js'
-import { standardDeviation, variance } from './variance.js'
+import { copyFiniteNumbers } from './finite.js'
 
 export interface Summary {
   count: number
@@ -12,7 +10,7 @@ export interface Summary {
   standardDeviation: number
 }
 
-export const summary = (values: readonly number[]): Summary => {
+export const summary = (values: ArrayLike<number>): Summary => {
   if (values.length === 0) {
     return {
       count: 0,
@@ -25,13 +23,26 @@ export const summary = (values: readonly number[]): Summary => {
     }
   }
 
+  const sorted = copyFiniteNumbers(values, 'Summary').sort((a, b) => a - b)
+  let sum = 0
+  for (const value of sorted) sum += value
+  const average = sum / sorted.length
+  let squaredDeviation = 0
+  for (const value of sorted) squaredDeviation += (value - average) ** 2
+  const populationVariance = squaredDeviation / sorted.length
+  const middle = Math.floor(sorted.length / 2)
+  const medianValue =
+    sorted.length % 2 === 0
+      ? ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2
+      : (sorted[middle] as number)
+
   return {
-    count: values.length,
-    min: Math.min(...values),
-    max: Math.max(...values),
-    mean: mean(values),
-    median: median(values),
-    variance: variance(values),
-    standardDeviation: standardDeviation(values),
+    count: sorted.length,
+    min: sorted[0] as number,
+    max: sorted[sorted.length - 1] as number,
+    mean: average,
+    median: medianValue,
+    variance: populationVariance,
+    standardDeviation: Math.sqrt(populationVariance),
   }
 }

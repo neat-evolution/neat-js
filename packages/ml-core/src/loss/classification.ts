@@ -1,4 +1,3 @@
-import { logSoftmax, logSoftmaxInto, sigmoid } from '../activation/index.js'
 import type {
   CategoricalLossOptions,
   NumericVector,
@@ -51,46 +50,6 @@ function binaryCrossEntropyKernel(
   return loss / predicted.length
 }
 
-export function binaryCrossEntropyFromLogits(
-  logits: NumericVector,
-  expected: NumericVector
-): number {
-  return binaryCrossEntropyFromLogitsKernel(logits, expected)
-}
-
-export function binaryCrossEntropyFromLogitsWithGradient(
-  logits: NumericVector,
-  expected: NumericVector
-): ValueAndGradient {
-  const gradient = new Float64Array(logits.length)
-  return {
-    value: binaryCrossEntropyFromLogitsKernel(logits, expected, gradient),
-    gradient,
-  }
-}
-
-function binaryCrossEntropyFromLogitsKernel(
-  logits: NumericVector,
-  expected: NumericVector,
-  gradient?: Float64Array
-): number {
-  assertAlignedNonempty(logits, expected, 'Binary cross-entropy logits')
-  assertOptionalGradient(logits, gradient, 'Binary cross-entropy logits')
-  let loss = 0
-  for (let index = 0; index < logits.length; index++) {
-    const logit = finiteAt(logits, index, 'logit')
-    const target = probabilityAt(expected, index, 'target')
-    loss +=
-      Math.max(logit, 0) -
-      logit * target +
-      Math.log1p(Math.exp(-Math.abs(logit)))
-    if (gradient != null) {
-      gradient[index] = (sigmoid(logit) - target) / logits.length
-    }
-  }
-  return loss / logits.length
-}
-
 export function categoricalCrossEntropyInto(
   predicted: NumericVector,
   expected: NumericVector,
@@ -120,7 +79,6 @@ function categoricalCrossEntropyKernel(
     expected,
     gradient,
     'Categorical cross-entropy',
-    true,
     options.requireNormalizedTargets ?? true
   )
   let loss = 0
@@ -148,51 +106,6 @@ export function categoricalCrossEntropyWithGradient(
   }
 }
 
-export function categoricalCrossEntropyFromLogits(
-  logits: NumericVector,
-  expected: NumericVector
-): number {
-  return categoricalCrossEntropyFromLogitsKernel(logits, expected)
-}
-
-export function categoricalCrossEntropyFromLogitsWithGradient(
-  logits: NumericVector,
-  expected: NumericVector
-): ValueAndGradient {
-  const gradient = new Float64Array(logits.length)
-  return {
-    value: categoricalCrossEntropyFromLogitsKernel(logits, expected, gradient),
-    gradient,
-  }
-}
-
-function categoricalCrossEntropyFromLogitsKernel(
-  logits: NumericVector,
-  expected: NumericVector,
-  gradient?: Float64Array
-): number {
-  assertCategoricalInputs(
-    logits,
-    expected,
-    gradient,
-    'Categorical cross-entropy logits',
-    false,
-    true
-  )
-  const logProbabilities = new Float64Array(logits.length)
-  logSoftmaxInto(logits, logProbabilities)
-  let loss = 0
-  for (let index = 0; index < logits.length; index++) {
-    const target = expected[index] as number
-    const logProbability = logProbabilities[index] as number
-    loss -= target * logProbability
-    if (gradient != null) {
-      gradient[index] = Math.exp(logProbability) - target
-    }
-  }
-  return loss
-}
-
 export function sparseCategoricalCrossEntropy(
   predicted: NumericVector,
   expectedIndex: number,
@@ -213,25 +126,6 @@ export function sparseCategoricalCrossEntropyWithGradient(
   const expected = new Float64Array(predicted.length)
   expected[expectedIndex] = 1
   return categoricalCrossEntropyWithGradient(predicted, expected, options)
-}
-
-export function sparseCategoricalCrossEntropyFromLogits(
-  logits: NumericVector,
-  expectedIndex: number
-): number {
-  assertCategoryIndex(expectedIndex, logits.length)
-  const logProbabilities = logSoftmax(logits)
-  return -(logProbabilities[expectedIndex] as number)
-}
-
-export function sparseCategoricalCrossEntropyFromLogitsWithGradient(
-  logits: NumericVector,
-  expectedIndex: number
-): ValueAndGradient {
-  assertCategoryIndex(expectedIndex, logits.length)
-  const expected = new Float64Array(logits.length)
-  expected[expectedIndex] = 1
-  return categoricalCrossEntropyFromLogitsWithGradient(logits, expected)
 }
 
 export function kullbackLeiblerDivergence(
@@ -271,14 +165,7 @@ function kullbackLeiblerDivergenceKernel(
   options: ProbabilityLossOptions
 ): number {
   const epsilon = resolveEpsilon(options.epsilon)
-  assertCategoricalInputs(
-    predicted,
-    expected,
-    gradient,
-    'KL divergence',
-    true,
-    true
-  )
+  assertCategoricalInputs(predicted, expected, gradient, 'KL divergence', true)
   let loss = 0
   for (let index = 0; index < predicted.length; index++) {
     const probability = Math.max(epsilon, predicted[index] as number)
@@ -307,7 +194,6 @@ function assertCategoricalInputs(
   expected: NumericVector,
   gradient: Float64Array | undefined,
   label: string,
-  validatePredictions: boolean,
   requireNormalizedTargets: boolean
 ): void {
   assertAlignedNonempty(predicted, expected, label)
@@ -318,8 +204,7 @@ function assertCategoricalInputs(
   }
   let targetSum = 0
   for (let index = 0; index < predicted.length; index++) {
-    if (validatePredictions) probabilityAt(predicted, index, 'prediction')
-    else finiteAt(predicted, index, 'logit')
+    probabilityAt(predicted, index, 'prediction')
     targetSum += probabilityAt(expected, index, 'target')
   }
   if (requireNormalizedTargets && Math.abs(targetSum - 1) > 1e-9) {
