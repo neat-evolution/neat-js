@@ -15,13 +15,12 @@ import {
 } from '../../policy-gradient/computePPOSample.js'
 import { scalarScheduleValueAt } from '../../schedule/ScalarSchedule.js'
 import {
-  computeGeneralizedAdvantages,
+  computeStreamGeneralizedAdvantages,
   normalizeValues,
 } from '../../trajectory/computeAdvantages.js'
 import type {
   NormalizedPPOConfig,
   PPODiagnosticAccumulatorState,
-  PPOLearnerState,
   PPOStepAgentCallbacks,
   PPOStepAgentConfig,
 } from './types.js'
@@ -36,8 +35,17 @@ export interface PPOTrainerState {
   pendingDiagnostics?: PPODiagnosticAccumulatorState
 }
 
+export interface PPOTrainerInitialState {
+  optimizer: OptimizerState
+  targetKLEarlyStopCount: number
+  pendingDiagnostics?: PPODiagnosticAccumulatorState
+}
+
 export interface PPOTrainer {
   trainBatch(transitions: readonly ActorCriticTransition[]): void
+  trainTrajectories(
+    trajectories: readonly (readonly ActorCriticTransition[])[]
+  ): void
   flush(): void
   toJSON(): PPOTrainerState
 }
@@ -48,7 +56,7 @@ export function createPPOTrainer(
   config: NormalizedPPOConfig,
   random: () => number,
   callbacks: PPOStepAgentCallbacks,
-  initialState?: PPOLearnerState
+  initialState?: PPOTrainerInitialState
 ): PPOTrainer {
   const optimizer =
     initialState == null
@@ -130,10 +138,15 @@ export function createPPOTrainer(
     pendingDiagnostics.returnTargetSum += next.returnTargetSum
   }
 
-  function trainBatch(transitions: readonly ActorCriticTransition[]): void {
-    if (transitions.length === 0) return
-
-    const rawAdvantages = computeGeneralizedAdvantages(transitions, {
+  function trainTrajectories(
+    trajectories: readonly (readonly ActorCriticTransition[])[]
+  ): void {
+    if (trajectories.length === 0) return
+    if (trajectories.some((trajectory) => trajectory.length === 0)) {
+      throw new Error('PPO trajectories must not be empty')
+    }
+    const transitions = trajectories.flat()
+    const rawAdvantages = computeStreamGeneralizedAdvantages(trajectories, {
       discountFactor: config.discountFactor,
       lambda: config.gaeLambda,
     })
@@ -151,6 +164,8 @@ export function createPPOTrainer(
     const explainedVarianceValue = explainedVariance(oldValues, returnTargets)
     callbacks.onRollout?.({
       version: 1,
+      streamCount: trajectories.length,
+      trajectoryLengths: trajectories.map((trajectory) => trajectory.length),
       transitions: transitions.length,
       actionCounts: countActions(transitions, config.policyOutputCount),
       rewards: summarizeValues(
@@ -317,7 +332,10 @@ export function createPPOTrainer(
   }
 
   return {
-    trainBatch,
+    trainBatch(transitions) {
+      if (transitions.length > 0) trainTrajectories([transitions])
+    },
+    trainTrajectories,
     flush() {
       const optimizerMetrics = optimizer.flush(trainable)
       if (optimizerMetrics != null) emitUpdate(optimizerMetrics)

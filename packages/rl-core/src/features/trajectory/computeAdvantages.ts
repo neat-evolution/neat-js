@@ -69,6 +69,26 @@ export function computeGeneralizedAdvantages<
   return advantages
 }
 
+/** Concatenate GAE computed independently for each environment stream. */
+export function computeStreamGeneralizedAdvantages<
+  TTransition extends ValueTransition = ValueTransition,
+>(
+  trajectories: readonly (readonly TTransition[])[],
+  config: GeneralizedAdvantageConfig<TTransition>
+): Float64Array {
+  const totalLength = trajectories.reduce(
+    (sum, trajectory) => sum + trajectory.length,
+    0
+  )
+  const advantages = new Float64Array(totalLength)
+  let offset = 0
+  for (const trajectory of trajectories) {
+    advantages.set(computeGeneralizedAdvantages(trajectory, config), offset)
+    offset += trajectory.length
+  }
+  return advantages
+}
+
 export function normalizeValues(values: Float64Array): Float64Array {
   if (values.length <= 1) {
     return Float64Array.from(values)

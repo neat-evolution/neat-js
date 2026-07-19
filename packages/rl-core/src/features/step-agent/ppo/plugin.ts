@@ -70,6 +70,8 @@ export const createStepAgent: StepAgentFactory = (
   let zeroGradientUpdates = 0
   let zeroDisplacementUpdates = 0
   let rolloutCount = 0
+  let maxConcurrentStreams = 0
+  let trajectoriesCollected = 0
   let acceptedMinibatches = 0
   let rejectedMinibatches = 0
   let transitionsCollected = 0
@@ -124,6 +126,8 @@ export const createStepAgent: StepAgentFactory = (
     },
     onRollout(metrics) {
       rolloutCount++
+      maxConcurrentStreams = Math.max(maxConcurrentStreams, metrics.streamCount)
+      trajectoriesCollected += metrics.trajectoryLengths.length
       transitionsCollected += metrics.transitions
       if (actionCounts.length === 0) {
         actionCounts = new Array<number>(metrics.actionCounts.length).fill(0)
@@ -177,6 +181,8 @@ export const createStepAgent: StepAgentFactory = (
       zeroGradientUpdates,
       zeroDisplacementUpdates,
       rollouts: rolloutCount,
+      maxConcurrentStreams,
+      trajectoriesCollected,
       acceptedMinibatches,
       rejectedMinibatches,
       transitionsCollected,

@@ -69,6 +69,8 @@ export interface PPONumericSummary {
 
 export interface PPORolloutMetrics {
   version: 1
+  streamCount: number
+  trajectoryLengths: number[]
   transitions: number
   actionCounts: number[]
   rewards: PPONumericSummary

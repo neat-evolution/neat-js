@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import type { ValueTransition } from '../src/features/trajectory/computeAdvantages.js'
-import { computeGeneralizedAdvantages } from '../src/features/trajectory/computeAdvantages.js'
+import {
+  computeGeneralizedAdvantages,
+  computeStreamGeneralizedAdvantages,
+} from '../src/features/trajectory/computeAdvantages.js'
 
 const transition = (
   reward: number,
@@ -58,5 +61,17 @@ describe('computeGeneralizedAdvantages', () => {
 
     expect(Array.from(combined)).toEqual(expected)
     expect(Array.from(combined)).toEqual([13, 12, 100])
+  })
+
+  test('never carries an ordinary rollout cutoff across streams', () => {
+    const advantages = computeStreamGeneralizedAdvantages(
+      [
+        [transition(1, 0, 10, false, false)],
+        [transition(100, 0, 20, false, false)],
+      ],
+      { discountFactor: 1, lambda: 1 }
+    )
+
+    expect(Array.from(advantages)).toEqual([11, 120])
   })
 })
