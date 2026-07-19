@@ -356,6 +356,8 @@ describe('ES-HyperNEAT production writeback', () => {
       numericRefreshCount: 1,
       numericRefreshCacheHitCount: 0,
       fullRedevelopmentCount: 0,
+      fixedOwnerCount: 1,
+      activeOwnerCount: 1,
     })
   })
 
@@ -389,6 +391,38 @@ describe('ES-HyperNEAT production writeback', () => {
       fullRedevelopmentCount: 1,
       redevelopedNodeCount: expect.any(Number),
       redevelopedActionCount: expect.any(Number),
+    })
+  })
+
+  test('keeps a thousand-update topology epoch bounded to one development plan', () => {
+    const { genome, phenotype } = createClassificationCandidate()
+    const clone = vi.spyOn(genome, 'clone')
+    const executor = createTrainableExecutor(phenotype)
+
+    for (let step = 0; step < 1000; step++) {
+      const output = executor.forward(classificationInput)
+      executor.backward(
+        categoricalCrossEntropyGradient(output, classificationTarget),
+        0.000001
+      )
+    }
+
+    expect(clone).not.toHaveBeenCalled()
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      generatorVersion: 1000,
+      materializedVersion: 1000,
+      initialMaterializationCount: 1,
+      numericRefreshCount: 1000,
+      fullRedevelopmentCount: 0,
+      fixedOwnerCount: 1,
+      activeOwnerCount: 1,
+    })
+
+    executor.createRedevelopedCandidate()
+    expect(clone).toHaveBeenCalledTimes(1)
+    expect(executor.getDevelopmentMetrics()).toMatchObject({
+      numericRefreshCount: 1000,
+      fullRedevelopmentCount: 1,
     })
   })
 
