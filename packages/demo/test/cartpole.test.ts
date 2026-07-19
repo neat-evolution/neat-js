@@ -320,6 +320,41 @@ describe('CartPole-v1 oracle environment', () => {
     expect(Number.isFinite(result.selectionFitness)).toBe(true)
   })
 
+  test('runs direct PPO through ordinary multi-generation NEAT reproduction', async () => {
+    const result = await runCartPoleOracleCase({
+      algorithm: 'NEAT',
+      mode: 'ppo-lamarckian',
+      seed: 'project-27:ordinary-reproduction',
+      iterations: 2,
+      populationSize: 8,
+      initialMutations: 20,
+      episodes: 2,
+      testEpisodes: 2,
+      maxEpisodeSteps: 16,
+      threadCount: 1,
+      taskCount: 4,
+      stopOnTarget: false,
+    })
+
+    expect(result.status).toBe('completed')
+    if (result.status !== 'completed') {
+      throw new Error(result.reason)
+    }
+    expect(result.generations.map(({ generation }) => generation)).toEqual([
+      0, 1, 2,
+    ])
+    expect(
+      result.generations.some(({ learnerUpdates }) => learnerUpdates > 0)
+    ).toBe(true)
+    expect(
+      result.generations.reduce(
+        (total, { learnerSamples }) => total + learnerSamples,
+        0
+      )
+    ).toBeGreaterThan(0)
+    expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)
+  }, 30_000)
+
   test('requires reliable multi-seed CartPole results above the random control', () => {
     const passing = Array.from({ length: 6 }, (_, index) =>
       createCompletedOracleResult(`passing-${index}`, index === 5 ? 0.7 : 0.95)

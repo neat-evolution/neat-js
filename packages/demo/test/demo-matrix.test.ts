@@ -95,4 +95,18 @@ describe('demo matrix CLI', () => {
       parseDemoMatrixArgs('cartpole', ['--mode', 'ppo-no-update'])
     ).toThrow('cartpole does not support')
   })
+
+  test('parses explicit Asteroids PPO study controls', () => {
+    const args = parseDemoMatrixArgs('asteroids', [
+      '--study',
+      'confirmation',
+      '--bootstrap-samples',
+      '5000',
+    ])
+    expect(args.studyPhase).toBe('confirmation')
+    expect(args.bootstrapSamples).toBe(5_000)
+    expect(() =>
+      parseDemoMatrixArgs('cartpole', ['--study', 'development'])
+    ).toThrow('supported only by the Asteroids demo')
+  })
 })

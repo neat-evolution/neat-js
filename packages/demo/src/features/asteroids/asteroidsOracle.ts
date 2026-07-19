@@ -142,7 +142,15 @@ export interface AsteroidsOracleGenerationResult
   decisionCapTruncations: number
   populationMeanFitness: number
   populationMedianFitness: number
+  environmentWork: AsteroidsGenerationEnvironmentWork
   evaluationPerformance: WorkerEvaluationPerformanceAggregate
+}
+
+export interface AsteroidsGenerationEnvironmentWork {
+  preLearningDecisions: number
+  adaptationDecisions: number
+  frozenScoringDecisions: number
+  totalDecisions: number
 }
 
 export interface AsteroidsPerformanceSummary
@@ -286,9 +294,8 @@ export async function runAsteroidsOracleCase(
       if (population == null) {
         throw new Error('Asteroids generation telemetry requires a population')
       }
-      const fitnesses = Array.from(population.organismValues()).map(
-        (organism) => organism.fitness ?? 0
-      )
+      const organisms = Array.from(population.organismValues())
+      const fitnesses = organisms.map((organism) => organism.fitness ?? 0)
       fitnesses.sort((left, right) => left - right)
       const species = readSpeciesGenerationTelemetry(population)
       const preLearningRawReturn = readTelemetryNumber(
@@ -349,6 +356,10 @@ export async function runAsteroidsOracleCase(
           ) ?? 0,
         populationMeanFitness: mean(fitnesses),
         populationMedianFitness: median(fitnesses),
+        environmentWork: summarizeGenerationEnvironmentWork(
+          population.evaluator,
+          organisms.map(({ genome }) => genome)
+        ),
         evaluationPerformance: readEvaluationPerformance(population.evaluator),
       }
       learningWorkByGeneration.set(
@@ -640,6 +651,67 @@ function readEpisodeReturns(
     return returns
   }
   return undefined
+}
+
+function summarizeGenerationEnvironmentWork(
+  evaluator: unknown,
+  genomes: readonly AnyGenome[]
+): AsteroidsGenerationEnvironmentWork {
+  let preLearningDecisions = 0
+  let adaptationDecisions = 0
+  let frozenScoringDecisions = 0
+  for (const genome of genomes) {
+    preLearningDecisions += readEpisodeDecisions(
+      evaluator,
+      genome,
+      'asteroids.preLearningSeedPack'
+    )
+    adaptationDecisions += readEpisodeDecisions(
+      evaluator,
+      genome,
+      'asteroids.adaptationSeedPack'
+    )
+    frozenScoringDecisions += readEpisodeDecisions(
+      evaluator,
+      genome,
+      'asteroids.seedPack'
+    )
+  }
+  return {
+    preLearningDecisions,
+    adaptationDecisions,
+    frozenScoringDecisions,
+    totalDecisions:
+      preLearningDecisions + adaptationDecisions + frozenScoringDecisions,
+  }
+}
+
+function readEpisodeDecisions(
+  evaluator: unknown,
+  genome: AnyGenome,
+  key: string
+): number {
+  if (!isEvaluationTelemetryReader(evaluator)) return 0
+  for (const record of evaluator.getTelemetry(genome) ?? []) {
+    const seedPack = record.values[key]
+    if (typeof seedPack !== 'object' || seedPack == null) continue
+    if (!('episodes' in seedPack) || !Array.isArray(seedPack.episodes)) continue
+    let decisions = 0
+    for (const episode of seedPack.episodes) {
+      if (
+        typeof episode !== 'object' ||
+        episode == null ||
+        !('decisions' in episode) ||
+        typeof episode.decisions !== 'number' ||
+        !Number.isFinite(episode.decisions)
+      ) {
+        throw new Error(`Asteroids ${key} contains invalid decision work`)
+      }
+      decisions += episode.decisions
+    }
+    return decisions
+  }
+  return 0
 }
 
 function createFrozenScoreEnvironment(options: {

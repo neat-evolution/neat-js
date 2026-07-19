@@ -15,6 +15,10 @@ import {
   type AsteroidsOracleResult,
   runAsteroidsOracleMatrix,
 } from './asteroidsOracle.js'
+import {
+  type AsteroidsPPOStudySummary,
+  createAsteroidsPPOStudySummary,
+} from './asteroidsPPOStudy.js'
 
 const args = parseDemoMatrixArgs('asteroids', process.argv.slice(2))
 if (args.algorithms.length === 0) process.exit(0)
@@ -23,6 +27,7 @@ const scoreProfile = parseAsteroidsScoreProfile(
   args.fitnessProfile,
   args.full ? 'development' : 'smoke'
 )
+validatePPOStudyArgs()
 const preset = args.calibrate
   ? {
       iterations: 0,
@@ -169,10 +174,22 @@ for (let run = 0; run < args.runCount; run++) {
 }
 
 if (args.runCount > 1) printAggregates(results.map(({ result }) => result))
+const ppoStudy =
+  args.studyPhase == null
+    ? null
+    : createAsteroidsPPOStudySummary(results, {
+        phase: args.studyPhase,
+        requestedRuns: args.runCount,
+        ...(args.bootstrapSamples == null
+          ? {}
+          : { bootstrapSamples: args.bootstrapSamples }),
+        seed: args.seed,
+      })
+if (ppoStudy != null) printPPOStudy(ppoStudy)
 
 if (args.reportPath != null) {
   const reportPath = resolve(
-    process.env.INIT_CWD ?? process.cwd(),
+    process.env.PROJECT_CWD ?? process.env.INIT_CWD ?? process.cwd(),
     args.reportPath
   )
   await mkdir(dirname(reportPath), { recursive: true })
@@ -206,6 +223,7 @@ if (args.reportPath != null) {
           minibatchSize: args.minibatchSize ?? null,
           rolloutLength: args.rolloutLength ?? null,
         },
+        ppoStudy,
         aggregates: createAggregates(results.map(({ result }) => result)),
         results,
       },
@@ -215,6 +233,39 @@ if (args.reportPath != null) {
     'utf8'
   )
   console.log(`report=${reportPath}`)
+}
+
+function validatePPOStudyArgs(): void {
+  if (args.studyPhase == null) return
+  if (args.algorithms.length !== 1 || args.algorithms[0] !== 'NEAT') {
+    throw new Error('Asteroids PPO studies require --method NEAT')
+  }
+  const requiredModes: readonly AsteroidsMode[] = [
+    'vanilla',
+    'ppo-no-update',
+    'ppo-baldwinian',
+    'ppo-lamarckian',
+  ]
+  if (
+    args.modes.length !== requiredModes.length ||
+    requiredModes.some((mode) => !args.modes.includes(mode))
+  ) {
+    throw new Error(
+      'Asteroids PPO studies require --mode vanilla,ppo-no-update,ppo-baldwinian,ppo-lamarckian'
+    )
+  }
+  if (!args.fixedWork) {
+    throw new Error('Asteroids PPO studies require --fixed-work')
+  }
+  if (args.reportPath == null) {
+    throw new Error('Asteroids PPO studies require --report PATH')
+  }
+  if (scoreProfile.name !== 'development') {
+    throw new Error('Asteroids PPO studies require --fitness development')
+  }
+  if (args.studyPhase === 'confirmation' && args.runCount < 20) {
+    throw new Error('Asteroids PPO confirmation requires at least 20 runs')
+  }
 }
 
 if (args.strict && results.some(({ result }) => result.status === 'failed')) {
@@ -386,6 +437,19 @@ function printAggregates(input: readonly AsteroidsOracleResult[]): void {
       `  ${`${aggregate.algorithm}/${aggregate.mode}`.padEnd(38)} completed=${aggregate.completed} failed=${aggregate.failed} validation=${formatNumber(aggregate.meanValidationRawReturn)}/${formatNumber(aggregate.medianValidationRawReturn)} mean/median held-out=${formatNumber(aggregate.meanHeldOutRawReturn)}/${formatNumber(aggregate.medianHeldOutRawReturn)} frozen-learning-delta=${formatSignedNumber(aggregate.meanFrozenLearningDelta)} evolved-delta=${formatSignedNumber(aggregate.meanEvolvedMinusGenerationZeroValidation)} random=${formatNumber(aggregate.meanRandomControlRawReturn)} heldout-vs-random=${formatSignedNumber(aggregate.meanHeldOutMinusRandom)} elapsed=${formatSeconds(aggregate.meanElapsedMs)}`
     )
   }
+}
+
+function printPPOStudy(summary: AsteroidsPPOStudySummary): void {
+  console.log(
+    `Asteroids PPO ${summary.phase} study recommendation=${summary.recommendation}`
+  )
+  for (const effect of summary.pairedEffects) {
+    const [lower, upper] = effect.validationAUCDifference95
+    console.log(
+      `  ppo-lamarckian-vs-${effect.control} pairs=${effect.completedPairs} work-matched=${effect.configuredWorkMatchedPairs} validation-auc=${formatSignedNumber(effect.meanValidationAUCDifference)} ci95=[${lower.toFixed(1)},${upper.toFixed(1)}] relative-median=${(100 * effect.medianValidationAUCRelativeDifference).toFixed(1)}% held-out=${formatSignedNumber(effect.meanHeldOutRawReturnDifference)}`
+    )
+  }
+  for (const reason of summary.reasons) console.log(`  ${reason}`)
 }
 
 function meanOrNull(values: readonly number[]): number | null {

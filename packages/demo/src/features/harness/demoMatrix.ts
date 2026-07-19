@@ -15,6 +15,7 @@ export const DEMO_MODES = [
 export type DemoMode = (typeof DEMO_MODES)[number]
 export type DemoAlgorithm = BuiltInEvolutionAlgorithmName
 export type DemoTask = 'iris' | 'cartpole' | 'asteroids'
+export type DemoStudyPhase = 'development' | 'confirmation'
 
 export const DEMO_TASK_MODES = {
   iris: ['vanilla', 'backprop-baldwinian', 'backprop-lamarckian'],
@@ -58,6 +59,8 @@ export interface DemoMatrixArgs {
   maxNoops?: number
   fitnessProfile?: string
   startProfile?: string
+  studyPhase?: DemoStudyPhase
+  bootstrapSamples?: number
   runCount: number
 }
 
@@ -127,6 +130,25 @@ export function parseDemoMatrixArgs(
       index++
     } else if (arg === '--runs' && next) {
       args.runCount = parsePositiveInteger(next, 'runs')
+      index++
+    } else if (arg === '--study' && next) {
+      if (task !== 'asteroids') {
+        throw new Error('--study is supported only by the Asteroids demo')
+      }
+      if (next !== 'development' && next !== 'confirmation') {
+        throw new Error(
+          'Asteroids study must be "development" or "confirmation"'
+        )
+      }
+      args.studyPhase = next
+      index++
+    } else if (arg === '--bootstrap-samples' && next) {
+      if (task !== 'asteroids') {
+        throw new Error(
+          '--bootstrap-samples is supported only by the Asteroids demo'
+        )
+      }
+      args.bootstrapSamples = parsePositiveInteger(next, 'bootstrap samples')
       index++
     } else if (arg === '--generations' && next) {
       args.generations = parseNonNegativeInteger(next, 'generations')
@@ -373,6 +395,7 @@ export function printDemoHelp(task: DemoTask): void {
     console.log(
       '  --epochs N --batch-transitions N --minibatch-size N --rollout-length N'
     )
+    console.log('  --study development|confirmation --bootstrap-samples N')
   }
   console.log(
     '  --seed VALUE --runs N --threads N --tasks N --page-size N --profile NAME --report PATH'

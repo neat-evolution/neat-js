@@ -256,6 +256,11 @@ export class AsteroidsEnvironment
       )
       context?.recordTelemetry?.(
         executor,
+        'asteroids.preLearningSeedPack',
+        preLearning.seedPack
+      )
+      context?.recordTelemetry?.(
+        executor,
         'asteroids.adaptationMeanRawReturn',
         adaptation.meanReturn
       )

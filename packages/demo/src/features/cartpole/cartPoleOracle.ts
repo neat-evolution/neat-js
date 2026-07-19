@@ -1,4 +1,3 @@
-import type { AnyGenome, EvaluationTelemetryRecord } from '@neat-evolution/core'
 import {
   defaultEvolutionOptions,
   defaultPopulationOptions,
@@ -22,6 +21,7 @@ import type {
 import { createRNG } from '@neat-evolution/utils'
 import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOptions.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
+import { summarizeLearningWork } from '../harness/summarizeLearningWork.js'
 import {
   CART_POLE_ACTION_COUNT,
   CART_POLE_STABILITY_TEST_FITNESS,
@@ -236,14 +236,14 @@ export async function runCartPoleOracleCase(
     stopOnTarget,
     label: 'CartPole',
     createGeneration: (generation, best, activeSession) => {
-      const learner = summarizeLearnerTelemetry(
+      const learner = summarizeLearningWork(
         activeSession.currentPopulation?.evaluator,
         best.genome
       )
       return {
         ...generation,
-        learnerUpdates: learner.updates,
-        learnerSamples: learner.samples,
+        learnerUpdates: learner.learnerUpdates,
+        learnerSamples: learner.learnerSamples,
       }
     },
     evaluateChampion: ({ champion, session: activeSession }) => {
@@ -472,48 +472,4 @@ function isPPOMode(mode: CartPoleOracleMode): boolean {
 
 function isBehaviorCloningMode(mode: CartPoleOracleMode): boolean {
   return mode === 'backprop-baldwinian' || mode === 'backprop-lamarckian'
-}
-
-interface EvaluationTelemetryReader {
-  getTelemetry(
-    genome: AnyGenome
-  ): readonly EvaluationTelemetryRecord[] | undefined
-}
-
-function isEvaluationTelemetryReader(
-  value: unknown
-): value is EvaluationTelemetryReader {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'getTelemetry' in value &&
-    typeof value.getTelemetry === 'function'
-  )
-}
-
-function summarizeLearnerTelemetry(
-  evaluator: unknown,
-  genome: AnyGenome
-): { updates: number; samples: number } {
-  if (!isEvaluationTelemetryReader(evaluator)) {
-    return { updates: 0, samples: 0 }
-  }
-  let updates = 0
-  let samples = 0
-  for (const record of evaluator.getTelemetry(genome) ?? []) {
-    const learnerUpdates = record.values['learner-updates']
-    if (!Array.isArray(learnerUpdates)) continue
-    for (const update of learnerUpdates) {
-      if (typeof update !== 'object' || update === null) continue
-      updates++
-      if (
-        'samples' in update &&
-        typeof update.samples === 'number' &&
-        Number.isFinite(update.samples)
-      ) {
-        samples += update.samples
-      }
-    }
-  }
-  return { updates, samples }
 }

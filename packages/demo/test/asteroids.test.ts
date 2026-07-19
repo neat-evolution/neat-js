@@ -709,6 +709,16 @@ describe('Asteroids ALE environment', () => {
       mode !== 'ppo-no-update'
     )
     expect(result.learningWork.ppoUpdatesEnabled).toBe(mode !== 'ppo-no-update')
+    const generationWork = result.generations[0]?.environmentWork
+    expect(generationWork).toBeDefined()
+    expect(generationWork?.preLearningDecisions).toBeGreaterThan(0)
+    expect(generationWork?.adaptationDecisions).toBeGreaterThan(0)
+    expect(generationWork?.frozenScoringDecisions).toBeGreaterThan(0)
+    expect(generationWork?.totalDecisions).toBe(
+      (generationWork?.preLearningDecisions ?? 0) +
+        (generationWork?.adaptationDecisions ?? 0) +
+        (generationWork?.frozenScoringDecisions ?? 0)
+    )
     if (mode === 'ppo-no-update') {
       expect(result.selectionRawReturn).toBe(
         result.selectionPreLearningRawReturn
