@@ -5,6 +5,8 @@ export const LEARNER_UPDATE_METRIC = 'learner-update' as const
 export const BACKPROP_LEARNER_SUMMARY_VERSION = 1 as const
 export const BACKPROP_LEARNER_SUMMARY_TELEMETRY =
   'backprop-learner-summary' as const
+export const PPO_LEARNER_SUMMARY_VERSION = 1 as const
+export const PPO_LEARNER_SUMMARY_TELEMETRY = 'ppo-learner-summary' as const
 
 export interface LearnerLossMetrics {
   total: number
@@ -57,6 +59,30 @@ export interface BackpropLearnerSummary {
   updatedParameterCount: number
   elapsedMs: number
   fusedBatch: boolean
+  retainedUpdateDetails: number
+  zeroGradientUpdates: number
+  zeroDisplacementUpdates: number
+}
+
+/** Bounded lifetime summary; per-minibatch details remain opt-in stats. */
+export interface PPOLearnerSummary {
+  version: typeof PPO_LEARNER_SUMMARY_VERSION
+  learner: 'ppo'
+  updatesEnabled: boolean
+  updates: number
+  samples: number
+  updatedParameterCount: number
+  firstOptimizerUpdateStep: number
+  lastOptimizerUpdateStep: number
+  meanTotalLoss: number
+  meanPolicyLoss: number
+  meanValueLoss: number
+  meanEntropy: number
+  meanApproximateKL: number
+  meanClipFraction: number
+  meanExplainedVariance: number
+  targetKLEarlyStopCount: number
+  elapsedMs: number
   retainedUpdateDetails: number
   zeroGradientUpdates: number
   zeroDisplacementUpdates: number
