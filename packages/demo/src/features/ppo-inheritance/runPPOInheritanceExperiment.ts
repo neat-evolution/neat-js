@@ -36,6 +36,7 @@ import {
   ASTEROIDS_ACTION_COUNT,
   AsteroidsEnvironment,
   type AsteroidsFactoryOptions,
+  asteroidsFitnessToReturn,
 } from '../asteroids/AsteroidsEnvironment.js'
 import {
   ASTEROIDS_INPUT_ENCODING,
@@ -65,6 +66,10 @@ export const PPO_INHERITANCE_STAGES = [
 
 export type PPOInheritanceStage = (typeof PPO_INHERITANCE_STAGES)[number]
 export type PPOInheritanceTask = 'cartpole' | 'asteroids'
+export type PPOInheritanceStudyPhase =
+  | 'mechanical'
+  | 'discovery'
+  | 'confirmation'
 
 export interface PPOInheritanceExperimentOptions {
   task?: PPOInheritanceTask
@@ -75,6 +80,7 @@ export interface PPOInheritanceExperimentOptions {
   populationSize?: number
   initialMutations?: number
   episodes?: number
+  validationEpisodes?: number
   testEpisodes?: number
   maxEpisodeSteps?: number
   learningRate?: number
@@ -90,11 +96,24 @@ export interface PPOInheritanceGenerationResult {
   generation: number
   bestFitness: number
   meanFitness: number
+  validationFitness: number
+  validationRawReturn: number
   transitions: number
   cumulativeTransitions: number
+  learnerUpdates: number
+  learnerSamples: number
+  inheritedOptimizerSlots: number
+  inheritedOptimizerUpdateStep: number
+  inheritedObservationSamples: number
+  inheritedRewardSamples: number
   optimizerSlots: number
   observationSamples: number
-  durableStateGenomes: number
+  rewardSamples: number
+  serializedStateBytes: number
+  durableExperimentalStateGenomes: number
+  durableInferenceTransformGenomes: number
+  durableOptimizerStateGenomes: number
+  durableLearningNormalizationStateGenomes: number
   elapsedMs: number
 }
 
@@ -102,7 +121,13 @@ export interface PPOInheritanceArmResult {
   arm: ExperimentalPPOInheritanceArm
   generations: PPOInheritanceGenerationResult[]
   selectionFitness: number
+  validationSelectionFitness: number
+  validationSelectionRawReturn: number
+  validationSelectionGeneration: number
+  reproducedValidationFitness: number
+  selectedCandidateReproduced: boolean
   heldOutFitness: number
+  heldOutRawReturn: number
   fitnessTransitionAUC: number
   totalTransitions: number
   elapsedMs: number
@@ -116,7 +141,46 @@ export interface PPOInheritanceExperimentResult {
   initialMutations: number
   arms: PPOInheritanceArmResult[]
   identicalInitialPopulation: boolean
+  identicalGenerationZero: boolean
   inputContract: string
+}
+
+export interface PPOInheritanceStudyOptions
+  extends PPOInheritanceExperimentOptions {
+  phase?: PPOInheritanceStudyPhase
+  runCount?: number
+  bootstrapSamples?: number
+}
+
+export interface PPOInheritancePairedEffect {
+  arm: Exclude<ExperimentalPPOInheritanceArm, 'reset'>
+  completedPairs: number
+  meanValidationAUCDifference: number
+  medianValidationAUCRelativeDifference: number
+  validationAUCDifference95: readonly [number, number]
+  meanHeldOutRawReturnDifference: number
+}
+
+export interface PPOInheritanceStudyResult {
+  phase: PPOInheritanceStudyPhase
+  baseSeed: string
+  requestedRuns: number
+  completedRuns: number
+  failedRuns: number
+  runs: Array<
+    | {
+        index: number
+        seed: string
+        status: 'completed'
+        result: PPOInheritanceExperimentResult
+      }
+    | { index: number; seed: string; status: 'failed'; error: string }
+  >
+  pairedEffects: PPOInheritancePairedEffect[]
+  recommendation: 'insufficient-evidence' | 'no-go' | 'narrow-go'
+  candidateArm: Exclude<ExperimentalPPOInheritanceArm, 'reset'> | null
+  parityPassed: boolean
+  candidateReproductionPassed: boolean
 }
 
 interface ResolvedTask {
@@ -124,6 +188,7 @@ interface ResolvedTask {
   inputCount: number
   signature: string
   inputContract: string
+  fitnessToRaw(fitness: number, maxEpisodeSteps: number): number
   createEnvironment(
     options: CommonEnvironmentOptions,
     runtime?: ConstructorParameters<typeof CartPoleEnvironment>[1]
@@ -148,8 +213,16 @@ type ExperimentalPopulationFactoryOptions = PopulationFactoryOptions<
 
 interface TelemetrySummary {
   transitions: number
+  learnerUpdates: number
+  learnerSamples: number
+  inheritedOptimizerSlots: number
+  inheritedOptimizerUpdateStep: number
+  inheritedObservationSamples: number
+  inheritedRewardSamples: number
   optimizerSlots: number
   observationSamples: number
+  rewardSamples: number
+  serializedStateBytes: number
 }
 
 export async function runPPOInheritanceExperiment(
@@ -157,13 +230,15 @@ export async function runPPOInheritanceExperiment(
 ): Promise<PPOInheritanceExperimentResult> {
   const taskName = options.task ?? 'cartpole'
   const task = resolveTask(taskName)
-  const seed = options.seed ?? `project-16:${taskName}`
+  const seed = options.seed ?? `project-27:${taskName}`
   const stage = options.stage ?? 'exact-clone'
   const arms = options.arms ?? PPO_INHERITANCE_ARMS
   const populationSize = options.populationSize ?? 8
   const initialMutations = options.initialMutations ?? 40
   const generations = options.generations ?? 2
   const episodes = options.episodes ?? (taskName === 'asteroids' ? 2 : 4)
+  const validationEpisodes =
+    options.validationEpisodes ?? (taskName === 'asteroids' ? 4 : 20)
   const testEpisodes =
     options.testEpisodes ?? (taskName === 'asteroids' ? 4 : 20)
   const maxEpisodeSteps =
@@ -174,6 +249,7 @@ export async function runPPOInheritanceExperiment(
     initialMutations,
     generations,
     episodes,
+    validationEpisodes,
     testEpisodes,
     maxEpisodeSteps,
   })
@@ -202,6 +278,7 @@ export async function runPPOInheritanceExperiment(
       populationSize,
       generations,
       episodes,
+      validationEpisodes,
       testEpisodes,
       maxEpisodeSteps,
       ppoConfig,
@@ -221,8 +298,236 @@ export async function runPPOInheritanceExperiment(
     initialMutations,
     arms: results,
     identicalInitialPopulation,
+    identicalGenerationZero: generationZeroSignaturesMatch(results),
     inputContract: task.inputContract,
   }
+}
+
+export async function runPPOInheritanceStudy(
+  options: PPOInheritanceStudyOptions = {}
+): Promise<PPOInheritanceStudyResult> {
+  const phase = options.phase ?? 'mechanical'
+  const requestedRuns =
+    options.runCount ??
+    (phase === 'discovery' ? 10 : phase === 'confirmation' ? 20 : 1)
+  if (!Number.isSafeInteger(requestedRuns) || requestedRuns <= 0) {
+    throw new Error('PPO inheritance study runs must be a positive integer')
+  }
+  const bootstrapSamples = options.bootstrapSamples ?? 2_000
+  if (!Number.isSafeInteger(bootstrapSamples) || bootstrapSamples <= 0) {
+    throw new Error(
+      'PPO inheritance bootstrap samples must be a positive integer'
+    )
+  }
+  const arms = options.arms ?? PPO_INHERITANCE_ARMS
+  if (!arms.includes('reset')) {
+    throw new Error('Paired PPO inheritance study requires the reset arm')
+  }
+  const uniqueArms = new Set(arms)
+  if (uniqueArms.size !== arms.length) {
+    throw new Error('Paired PPO inheritance study arms must be unique')
+  }
+  const stage = options.stage ?? 'exact-clone'
+  if (phase !== 'mechanical' && stage !== 'exact-clone') {
+    throw new Error(
+      'Discovery and confirmation are valid only for the exact-clone stage'
+    )
+  }
+  if (
+    phase === 'discovery' &&
+    (arms.length !== PPO_INHERITANCE_ARMS.length ||
+      PPO_INHERITANCE_ARMS.some((arm) => !arms.includes(arm)))
+  ) {
+    throw new Error('Discovery requires all four PPO inheritance arms')
+  }
+  if (phase === 'confirmation' && arms.length !== 2) {
+    throw new Error(
+      'Confirmation requires reset and exactly one nominated treatment arm'
+    )
+  }
+  const baseSeed = options.seed ?? `project-27:${options.task ?? 'asteroids'}`
+  const runs: PPOInheritanceStudyResult['runs'] = []
+  for (let index = 0; index < requestedRuns; index++) {
+    const seed = requestedRuns === 1 ? baseSeed : `${baseSeed}:run:${index}`
+    try {
+      const result = await runPPOInheritanceExperiment({
+        ...options,
+        arms,
+        seed,
+      })
+      runs.push({ index, seed, status: 'completed', result })
+    } catch (error) {
+      runs.push({
+        index,
+        seed,
+        status: 'failed',
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
+  const completed = runs.flatMap((run) =>
+    run.status === 'completed' ? [run.result] : []
+  )
+  const pairedEffects = createPairedEffects(
+    completed,
+    bootstrapSamples,
+    baseSeed
+  )
+  const parityPassed =
+    completed.length === requestedRuns &&
+    completed.every(
+      (run) => run.identicalInitialPopulation && run.identicalGenerationZero
+    )
+  const candidateReproductionPassed = completed.every((run) =>
+    run.arms.every((arm) => arm.selectedCandidateReproduced)
+  )
+  const decision = decideStudy(
+    phase,
+    requestedRuns,
+    parityPassed && candidateReproductionPassed,
+    pairedEffects
+  )
+  return {
+    phase,
+    baseSeed,
+    requestedRuns,
+    completedRuns: completed.length,
+    failedRuns: requestedRuns - completed.length,
+    runs,
+    pairedEffects,
+    recommendation: decision.recommendation,
+    candidateArm: decision.candidateArm,
+    parityPassed,
+    candidateReproductionPassed,
+  }
+}
+
+function createPairedEffects(
+  runs: readonly PPOInheritanceExperimentResult[],
+  bootstrapSamples: number,
+  seed: string
+): PPOInheritancePairedEffect[] {
+  const effects: PPOInheritancePairedEffect[] = []
+  for (const arm of PPO_INHERITANCE_ARMS) {
+    if (arm === 'reset') continue
+    const pairs = runs.flatMap((run) => {
+      const reset = run.arms.find((result) => result.arm === 'reset')
+      const inherited = run.arms.find((result) => result.arm === arm)
+      return reset == null || inherited == null ? [] : [{ reset, inherited }]
+    })
+    if (pairs.length === 0) continue
+    const aucDifferences = pairs.map(
+      ({ reset, inherited }) =>
+        inherited.fitnessTransitionAUC - reset.fitnessTransitionAUC
+    )
+    const relativeDifferences = pairs.map(({ reset, inherited }) =>
+      reset.fitnessTransitionAUC === 0
+        ? 0
+        : (inherited.fitnessTransitionAUC - reset.fitnessTransitionAUC) /
+          Math.abs(reset.fitnessTransitionAUC)
+    )
+    const heldOutDifferences = pairs.map(
+      ({ reset, inherited }) =>
+        inherited.heldOutRawReturn - reset.heldOutRawReturn
+    )
+    effects.push({
+      arm,
+      completedPairs: pairs.length,
+      meanValidationAUCDifference: mean(aucDifferences),
+      medianValidationAUCRelativeDifference: median(relativeDifferences),
+      validationAUCDifference95: bootstrapMeanInterval(
+        aucDifferences,
+        bootstrapSamples,
+        `${seed}:${arm}:validation-auc`
+      ),
+      meanHeldOutRawReturnDifference: mean(heldOutDifferences),
+    })
+  }
+  return effects
+}
+
+function decideStudy(
+  phase: PPOInheritanceStudyPhase,
+  requestedRuns: number,
+  parityPassed: boolean,
+  effects: readonly PPOInheritancePairedEffect[]
+): {
+  recommendation: PPOInheritanceStudyResult['recommendation']
+  candidateArm: PPOInheritanceStudyResult['candidateArm']
+} {
+  if (!parityPassed) {
+    return { recommendation: 'insufficient-evidence', candidateArm: null }
+  }
+  const minimumRuns = phase === 'discovery' ? 10 : 20
+  if (phase === 'mechanical' || requestedRuns < minimumRuns) {
+    return { recommendation: 'insufficient-evidence', candidateArm: null }
+  }
+  const ranked = [...effects].sort(
+    (left, right) =>
+      right.meanValidationAUCDifference - left.meanValidationAUCDifference
+  )
+  const candidate = ranked[0]
+  if (candidate == null || candidate.meanValidationAUCDifference <= 0) {
+    return { recommendation: 'no-go', candidateArm: null }
+  }
+  if (phase === 'discovery') {
+    return {
+      recommendation: 'insufficient-evidence',
+      candidateArm: candidate.arm,
+    }
+  }
+  const [lowerBound] = candidate.validationAUCDifference95
+  const passed =
+    lowerBound > 0 &&
+    candidate.medianValidationAUCRelativeDifference >= 0.1 &&
+    candidate.meanHeldOutRawReturnDifference > 0
+  return passed
+    ? { recommendation: 'narrow-go', candidateArm: candidate.arm }
+    : { recommendation: 'no-go', candidateArm: null }
+}
+
+function bootstrapMeanInterval(
+  values: readonly number[],
+  samples: number,
+  seed: string
+): readonly [number, number] {
+  if (values.length === 0) return [0, 0]
+  const rng = createRNG(seed)
+  const means = new Float64Array(samples)
+  for (let sample = 0; sample < samples; sample++) {
+    let sum = 0
+    for (let index = 0; index < values.length; index++) {
+      sum += values[rng.genIntRange(0, values.length)] as number
+    }
+    means[sample] = sum / values.length
+  }
+  means.sort()
+  return [quantile(means, 0.025), quantile(means, 0.975)]
+}
+
+function quantile(values: Float64Array, probability: number): number {
+  if (values.length === 0) return 0
+  const position = (values.length - 1) * probability
+  const lower = Math.floor(position)
+  const upper = Math.ceil(position)
+  const lowerValue = values[lower] as number
+  const upperValue = values[upper] as number
+  return lowerValue + (upperValue - lowerValue) * (position - lower)
+}
+
+function mean(values: readonly number[]): number {
+  if (values.length === 0) return 0
+  return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+function median(values: readonly number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((left, right) => left - right)
+  const middle = Math.floor(sorted.length / 2)
+  const right = sorted[middle] as number
+  if (sorted.length % 2 !== 0) return right
+  const left = sorted[middle - 1] as number
+  return (left + right) / 2
 }
 
 interface ArmOptions {
@@ -233,6 +538,7 @@ interface ArmOptions {
   populationSize: number
   generations: number
   episodes: number
+  validationEpisodes: number
   testEpisodes: number
   maxEpisodeSteps: number
   ppoConfig: PPOStepAgentConfig
@@ -291,6 +597,10 @@ async function runArm(options: ArmOptions): Promise<{
   const startedAt = performance.now()
   let cumulativeTransitions = 0
   const generationResults: PPOInheritanceGenerationResult[] = []
+  const validationCandidates: Array<{
+    generation: PPOInheritanceGenerationResult
+    genome: NEATGenome
+  }> = []
 
   for (let generation = 0; generation <= options.generations; generation++) {
     if (generation > 0) {
@@ -303,42 +613,97 @@ async function runArm(options: ArmOptions): Promise<{
     )
     const telemetry = summarizeTelemetry(population, evaluator)
     cumulativeTransitions += telemetry.transitions
-    generationResults.push({
+    const champion = population.best()
+    if (champion == null) {
+      throw new Error('Experimental population has no generation champion')
+    }
+    const validationFitness = await evaluateFrozen(
+      options.task,
+      algorithm,
+      champion.genome as NEATGenome,
+      options.validationEpisodes,
+      options.maxEpisodeSteps,
+      `${options.seed}:validation`,
+      options.ppoConfig
+    )
+    const generationResult: PPOInheritanceGenerationResult = {
       generation,
-      bestFitness: requiredFitness(population.best()?.fitness),
+      bestFitness: requiredFitness(champion.fitness),
       meanFitness: meanFitness(population),
+      validationFitness,
+      validationRawReturn: options.task.fitnessToRaw(
+        validationFitness,
+        options.maxEpisodeSteps
+      ),
       transitions: telemetry.transitions,
       cumulativeTransitions,
+      learnerUpdates: telemetry.learnerUpdates,
+      learnerSamples: telemetry.learnerSamples,
+      inheritedOptimizerSlots: telemetry.inheritedOptimizerSlots,
+      inheritedOptimizerUpdateStep: telemetry.inheritedOptimizerUpdateStep,
+      inheritedObservationSamples: telemetry.inheritedObservationSamples,
+      inheritedRewardSamples: telemetry.inheritedRewardSamples,
       optimizerSlots: telemetry.optimizerSlots,
       observationSamples: telemetry.observationSamples,
-      durableStateGenomes: countDurableStateGenomes(population),
+      rewardSamples: telemetry.rewardSamples,
+      serializedStateBytes: telemetry.serializedStateBytes,
+      ...countDurableStateGenomes(population),
       elapsedMs: performance.now() - startedAt,
+    }
+    generationResults.push(generationResult)
+    validationCandidates.push({
+      generation: generationResult,
+      genome: champion.genome.clone() as NEATGenome,
     })
   }
 
-  const champion = population.best()
-  if (champion == null)
-    throw new Error('Experimental population has no champion')
-  const heldOutFitness = await evaluateHeldOut(
+  validationCandidates.sort((left, right) => {
+    const difference =
+      right.generation.validationFitness - left.generation.validationFitness
+    if (difference !== 0) return difference
+    return left.generation.generation - right.generation.generation
+  })
+  const selected = validationCandidates[0]
+  if (selected == null) {
+    throw new Error('Experimental run has no validation candidate')
+  }
+  const reproducedValidationFitness = await evaluateFrozen(
     options.task,
     algorithm,
-    champion.genome as NEATGenome,
+    selected.genome,
+    options.validationEpisodes,
+    options.maxEpisodeSteps,
+    `${options.seed}:validation`,
+    options.ppoConfig
+  )
+  const selectedCandidateReproduced =
+    reproducedValidationFitness === selected.generation.validationFitness
+  const heldOutFitness = await evaluateFrozen(
+    options.task,
+    algorithm,
+    selected.genome,
     options.testEpisodes,
     options.maxEpisodeSteps,
     `${options.seed}:held-out`,
-    options.ppoConfig,
-    statePolicy
+    options.ppoConfig
   )
-  const last = generationResults.at(-1)
-  if (last == null) throw new Error('Experimental run has no generation result')
 
   return {
     initialPopulationSignature,
     result: {
       arm: options.arm,
       generations: generationResults,
-      selectionFitness: last.bestFitness,
+      selectionFitness: selected.generation.bestFitness,
+      validationSelectionFitness: selected.generation.validationFitness,
+      validationSelectionRawReturn: selected.generation.validationRawReturn,
+      validationSelectionGeneration: selected.generation.generation,
+      reproducedValidationFitness,
+      selectedCandidateReproduced,
       heldOutFitness,
+      heldOutRawReturn: options.task.fitnessToRaw(
+        heldOutFitness,
+        options.maxEpisodeSteps
+      ),
       fitnessTransitionAUC: transitionAUC(generationResults),
       totalTransitions: cumulativeTransitions,
       elapsedMs: performance.now() - startedAt,
@@ -467,15 +832,14 @@ function createPPOConfig(
   }
 }
 
-async function evaluateHeldOut(
+async function evaluateFrozen(
   task: ResolvedTask,
   algorithm: ReturnType<typeof createExperimentalNEATAlgorithm>,
   genome: NEATGenome,
   episodes: number,
   maxEpisodeSteps: number,
   seed: string,
-  ppoConfig: PPOStepAgentConfig,
-  statePolicy: ExperimentalPPOStatePolicy
+  ppoConfig: PPOStepAgentConfig
 ): Promise<number> {
   const experimental = genome as unknown as {
     getExperimentalPPOState(): ExperimentalPPOState | undefined
@@ -486,9 +850,7 @@ async function evaluateHeldOut(
   const frozenState: PPOFrozenPolicyState = {
     version: 1,
     policy: structuredClone(ppoConfig.policy),
-    ...((statePolicy.arm === 'normalization' ||
-      statePolicy.arm === 'adam-and-normalization') &&
-    state?.observationMoments != null
+    ...(state?.observationMoments != null
       ? {
           observationNormalization: { clip: 10, epsilon: 1e-8 },
           observationMoments: state.observationMoments,
@@ -513,43 +875,97 @@ function summarizeTelemetry(
   evaluator: LocalEvaluator<CartPoleFactoryOptions | AsteroidsFactoryOptions>
 ): TelemetrySummary {
   let transitions = 0
+  let learnerUpdates = 0
+  let learnerSamples = 0
+  let inheritedOptimizerSlots = 0
+  let inheritedOptimizerUpdateStep = 0
+  let inheritedObservationSamples = 0
+  let inheritedRewardSamples = 0
   let optimizerSlots = 0
   let observationSamples = 0
+  let rewardSamples = 0
+  let serializedStateBytes = 0
   for (const organism of population.organismValues()) {
     for (const record of evaluator.getTelemetry(organism.genome as never) ??
       []) {
       const count = record.values['experimental-ppo-transitions']
       if (typeof count === 'number') transitions += count
+      const initial = record.values['experimental-ppo-initial-state']
+      if (typeof initial === 'object' && initial !== null) {
+        inheritedOptimizerSlots += numericField(initial, 'optimizerSlots')
+        inheritedOptimizerUpdateStep = Math.max(
+          inheritedOptimizerUpdateStep,
+          numericField(initial, 'optimizerUpdateStep')
+        )
+        inheritedObservationSamples += numericField(
+          initial,
+          'observationSamples'
+        )
+        inheritedRewardSamples += numericField(initial, 'rewardSamples')
+      }
+      const learner = record.values['ppo-learner-summary']
+      if (typeof learner === 'object' && learner !== null) {
+        learnerUpdates += numericField(learner, 'updates')
+        learnerSamples += numericField(learner, 'samples')
+      }
       const state = record.values['experimental-ppo-state']
       if (typeof state !== 'object' || state === null) continue
-      if (
-        'optimizerSlots' in state &&
-        typeof state.optimizerSlots === 'number'
-      ) {
-        optimizerSlots += state.optimizerSlots
-      }
-      if (
-        'observationSamples' in state &&
-        typeof state.observationSamples === 'number'
-      ) {
-        observationSamples += state.observationSamples
-      }
+      optimizerSlots += numericField(state, 'optimizerSlots')
+      observationSamples += numericField(state, 'observationSamples')
+      rewardSamples += numericField(state, 'rewardSamples')
+      serializedStateBytes += numericField(state, 'serializedBytes')
     }
   }
-  return { transitions, optimizerSlots, observationSamples }
+  return {
+    transitions,
+    learnerUpdates,
+    learnerSamples,
+    inheritedOptimizerSlots,
+    inheritedOptimizerUpdateStep,
+    inheritedObservationSamples,
+    inheritedRewardSamples,
+    optimizerSlots,
+    observationSamples,
+    rewardSamples,
+    serializedStateBytes,
+  }
 }
 
-function countDurableStateGenomes(
-  population: ExperimentalNEATPopulation
-): number {
-  let count = 0
+function countDurableStateGenomes(population: ExperimentalNEATPopulation): {
+  durableExperimentalStateGenomes: number
+  durableInferenceTransformGenomes: number
+  durableOptimizerStateGenomes: number
+  durableLearningNormalizationStateGenomes: number
+} {
+  let durableExperimentalStateGenomes = 0
+  let durableInferenceTransformGenomes = 0
+  let durableOptimizerStateGenomes = 0
+  let durableLearningNormalizationStateGenomes = 0
   for (const organism of population.organismValues()) {
     const genome = organism.genome as unknown as {
       getExperimentalPPOState(): ExperimentalPPOState | undefined
     }
-    if (genome.getExperimentalPPOState() != null) count++
+    const state = genome.getExperimentalPPOState()
+    if (state == null) continue
+    durableExperimentalStateGenomes++
+    if (state.observationMoments != null) durableInferenceTransformGenomes++
+    if (state.optimizer != null) durableOptimizerStateGenomes++
+    if (state.rewardReturnMoments != null) {
+      durableLearningNormalizationStateGenomes++
+    }
   }
-  return count
+  return {
+    durableExperimentalStateGenomes,
+    durableInferenceTransformGenomes,
+    durableOptimizerStateGenomes,
+    durableLearningNormalizationStateGenomes,
+  }
+}
+
+function numericField(value: object, key: string): number {
+  if (!(key in value)) return 0
+  const field = (value as Record<string, unknown>)[key]
+  return typeof field === 'number' && Number.isFinite(field) ? field : 0
 }
 
 function meanFitness(population: ExperimentalNEATPopulation): number {
@@ -575,12 +991,12 @@ function transitionAUC(
 ): number {
   let area = 0
   let previousTransitions = 0
-  let previousFitness = generations[0]?.bestFitness ?? 0
+  let previousFitness = generations[0]?.validationFitness ?? 0
   for (const generation of generations) {
     const width = generation.cumulativeTransitions - previousTransitions
-    area += width * (previousFitness + generation.bestFitness) * 0.5
+    area += width * (previousFitness + generation.validationFitness) * 0.5
     previousTransitions = generation.cumulativeTransitions
-    previousFitness = generation.bestFitness
+    previousFitness = generation.validationFitness
   }
   return previousTransitions === 0 ? 0 : area / previousTransitions
 }
@@ -591,6 +1007,25 @@ function populationSignature(
   return JSON.stringify(factoryOptions)
 }
 
+function generationZeroSignaturesMatch(
+  results: readonly PPOInheritanceArmResult[]
+): boolean {
+  const signatures = results.map((result) => {
+    const generation = result.generations[0]
+    if (generation == null) return 'missing'
+    return JSON.stringify({
+      bestFitness: generation.bestFitness,
+      meanFitness: generation.meanFitness,
+      validationFitness: generation.validationFitness,
+      transitions: generation.transitions,
+      learnerUpdates: generation.learnerUpdates,
+      learnerSamples: generation.learnerSamples,
+    })
+  })
+  const expected = signatures[0]
+  return expected != null && signatures.every((value) => value === expected)
+}
+
 function resolveTask(task: PPOInheritanceTask): ResolvedTask {
   if (task === 'cartpole') {
     return {
@@ -598,6 +1033,7 @@ function resolveTask(task: PPOInheritanceTask): ResolvedTask {
       inputCount: CART_POLE_INPUT_COUNT,
       signature: `cartpole-v1/${CART_POLE_INPUT_COUNT}/${CART_POLE_ACTION_COUNT}`,
       inputContract: 'CartPole-v1 four-value observation',
+      fitnessToRaw: (fitness, maxEpisodeSteps) => fitness * maxEpisodeSteps,
       createEnvironment(options, runtime) {
         return new CartPoleEnvironment(
           {
@@ -616,6 +1052,7 @@ function resolveTask(task: PPOInheritanceTask): ResolvedTask {
     inputCount: ASTEROIDS_SCENE_INPUT_COUNT,
     signature: `asteroids/${ASTEROIDS_INPUT_ENCODING}/${ASTEROIDS_SCENE_INPUT_COUNT}/${ASTEROIDS_ACTION_COUNT}`,
     inputContract: ASTEROIDS_INPUT_ENCODING,
+    fitnessToRaw: (fitness) => asteroidsFitnessToReturn(fitness),
     createEnvironment(options, runtime) {
       return new AsteroidsEnvironment(
         {
@@ -635,6 +1072,7 @@ function validateOptions(options: {
   initialMutations: number
   generations: number
   episodes: number
+  validationEpisodes: number
   testEpisodes: number
   maxEpisodeSteps: number
 }): void {
@@ -644,6 +1082,7 @@ function validateOptions(options: {
     initialMutations: options.initialMutations,
     generations: options.generations,
     episodes: options.episodes,
+    validationEpisodes: options.validationEpisodes,
     testEpisodes: options.testEpisodes,
     maxEpisodeSteps: options.maxEpisodeSteps,
   }
