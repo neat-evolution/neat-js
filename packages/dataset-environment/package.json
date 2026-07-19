@@ -52,6 +52,7 @@
     "@neat-evolution/evaluation-runtime": "workspace:^",
     "@neat-evolution/evolution": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
+    "@neat-evolution/ml-core": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "@swc/helpers": "^0.5.19"
   },

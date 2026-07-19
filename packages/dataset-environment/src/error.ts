@@ -1,3 +1,7 @@
+import {
+  categoricalCrossEntropy,
+  meanSquaredError,
+} from '@neat-evolution/ml-core/loss'
 import type { Matrix, Vector } from './types.js'
 
 export const normalize = (list: Vector): Vector => {
@@ -57,15 +61,7 @@ export const mseSingle = (
 
   const normalizedPrediction = norm ? normalize(prediction) : prediction
 
-  let error = 0
-
-  for (let i = 0; i < len; i++) {
-    const t = target[i] as number
-    const p = normalizedPrediction[i] as number
-    error += (t - p) ** 2
-  }
-
-  return len > 0 ? error / len : 0
+  return meanSquaredError(normalizedPrediction, target)
 }
 
 export const crossentropy = (
@@ -73,6 +69,10 @@ export const crossentropy = (
   predictions: Matrix,
   norm: boolean
 ): number => {
+  if (targets.length !== predictions.length) {
+    throw new Error('Mismatched lengths between targets and predictions')
+  }
+  if (targets.length === 0) return 0
   let sum = 0
   const len = targets.length // Cache the length
 
@@ -97,6 +97,9 @@ export const crossentropySingle = (
   norm: boolean
 ): number => {
   const len = prediction.length
+  if (target.length !== len) {
+    throw new Error('Mismatched lengths between target and prediction vectors.')
+  }
   if (len === 0) {
     return 0
   }
@@ -111,10 +114,10 @@ export const crossentropySingle = (
   // Normalize again
   const finalPred = normalize(boundedPred)
 
-  let sum = 0
-  for (let i = 0; i < target.length; i++) {
-    sum += (target[i] as number) * Math.log(finalPred[i] as number)
-  }
-
-  return -sum
+  return categoricalCrossEntropy(finalPred, target, {
+    // Values were already clipped and renormalized above. Avoid applying the
+    // public probability floor a second time and preserve legacy scoring.
+    epsilon: Number.MIN_VALUE,
+    requireNormalizedTargets: false,
+  })
 }
