@@ -20,3 +20,9 @@ import { summary } from '@neat-evolution/ml-core/statistics'
 
 This package does not contain tensors, autodiff, models, optimizer state,
 evolutionary types, or telemetry transport.
+
+New exports must follow the repository's
+[ML core extension policy](../../docs/ml-core-extension-policy.md): every
+primitive needs a consumer or named near-term owner, explicit equations and
+domain behavior, a declared reduction, and derivative evidence where
+applicable.

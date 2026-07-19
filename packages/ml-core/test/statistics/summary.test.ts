@@ -32,6 +32,12 @@ describe('aggregation', () => {
       expect(mean([1, 2, 3, 4, 5])).toBe(3)
     })
 
+    it('accepts typed arrays used by learner hot paths', () => {
+      const values = new Float64Array([1, 2, 3])
+      expect(mean(values)).toBe(2)
+      expect(standardDeviation(values)).toBeCloseTo(Math.sqrt(2 / 3))
+    })
+
     it('returns 0 for empty array', () => {
       expect(mean([])).toBe(0)
     })
