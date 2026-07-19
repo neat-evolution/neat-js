@@ -18,6 +18,12 @@ export type BatchOutputGradient = (
   outputGradients: Float64Array
 ) => number
 
+export interface SoftmaxTrainingOutput {
+  output: Float64Array
+  /** Output-aligned log probabilities. Non-softmax positions are `NaN`. */
+  logProbabilities: Float64Array
+}
+
 export interface DevelopmentEpochMetrics {
   generatorVersion?: number
   materializedVersion?: number
@@ -61,6 +67,10 @@ export interface DevelopmentEpochMetrics {
 
 export interface TrainableExecutor extends StaticExecutor {
   forward(inputs: number[] | Float64Array): Float64Array
+  /** Stable categorical training context without changing ordinary forward output. */
+  forwardWithSoftmaxContext?(
+    inputs: number[] | Float64Array
+  ): SoftmaxTrainingOutput
   backward(outputErrors: Float64Array, learningRate: number): void
   /** Current executor parameter values in executable action form. */
   getParameterActions(): PhenotypeAction[]
@@ -106,6 +116,12 @@ export interface TrainableExecutor extends StaticExecutor {
    * then applyGradients once per substrate backward step.
    */
   accumulateBackward(outputErrors: Float64Array): void
+
+  /**
+   * Accumulate derivatives where softmax-group entries are already dL/dlogit.
+   * Non-softmax entries retain the ordinary dL/dactivated-output convention.
+   */
+  accumulateBackwardFromSoftmaxLogits?(outputErrors: Float64Array): void
 
   /**
    * Fused, allocation-stable forward/loss-gradient/backward accumulation.

@@ -54,6 +54,28 @@ function saturatingSum(left: number, right: number): number {
   return result > 0 ? MAX_FINITE : -MAX_FINITE
 }
 
+function updateSoftmaxLogProbabilities(
+  values: Float64Array,
+  groups: readonly { start: number; end: number }[],
+  output: Float64Array
+): void {
+  output.fill(Number.NaN)
+  for (const group of groups) {
+    let maximum = Number.NEGATIVE_INFINITY
+    for (let index = group.start; index < group.end; index++) {
+      maximum = Math.max(maximum, values[index] as number)
+    }
+    let exponentialSum = 0
+    for (let index = group.start; index < group.end; index++) {
+      exponentialSum += Math.exp((values[index] as number) - maximum)
+    }
+    const logNormalizer = maximum + Math.log(exponentialSum)
+    for (let index = group.start; index < group.end; index++) {
+      output[index] = (values[index] as number) - logNormalizer
+    }
+  }
+}
+
 export function createTrainableExecutor(
   phenotype: Phenotype
 ): TrainableExecutor {
@@ -164,6 +186,7 @@ export function createTrainableExecutor(
   const postActivation = new Float64Array(nodeCount)
   const errors = new Float64Array(nodeCount)
   const softmaxProbs = new Float64Array(outputsCount)
+  const softmaxLogProbabilities = new Float64Array(outputsCount)
 
   const forwardInto = (
     inputs: number[] | Float64Array,
@@ -218,6 +241,11 @@ export function createTrainableExecutor(
       }
     }
 
+    updateSoftmaxLogProbabilities(
+      output,
+      softmaxGroups,
+      softmaxLogProbabilities
+    )
     if (softmaxGroups.length > 0) {
       normalizeSoftmaxGroups(output, softmaxGroups)
     }
@@ -234,6 +262,11 @@ export function createTrainableExecutor(
 
   const forward = (inputs: number[] | Float64Array): Float64Array =>
     forwardInto(inputs, new Float64Array(outputsCount))
+
+  const forwardWithSoftmaxContext = (inputs: number[] | Float64Array) => ({
+    output: forward(inputs),
+    logProbabilities: Float64Array.from(softmaxLogProbabilities),
+  })
 
   /**
    * Run the forward pass to populate internal state (preActivation, postActivation)
@@ -286,6 +319,11 @@ export function createTrainableExecutor(
         }
       }
     }
+    updateSoftmaxLogProbabilities(
+      softmaxProbs,
+      softmaxGroups,
+      softmaxLogProbabilities
+    )
     normalizeSoftmaxGroups(softmaxProbs, softmaxGroups)
   }
 
@@ -362,7 +400,10 @@ export function createTrainableExecutor(
    * accumulating per-action gradients into weightGradients. Does NOT update weights.
    * Does NOT zero weightGradients — caller decides whether to zero or accumulate.
    */
-  const computeGradients = (outputErrors: Float64Array): void => {
+  const computeGradients = (
+    outputErrors: Float64Array,
+    softmaxErrorsAreLogits = false
+  ): void => {
     reducedIndirectGradients = undefined
     // Initialize per-node errors to zero (not weightGradients — that's the caller's choice)
     errors.fill(0)
@@ -376,19 +417,21 @@ export function createTrainableExecutor(
     }
 
     // Apply Softmax Jacobian per group: convert dL/dp → dL/dz
-    for (const group of softmaxGroups) {
-      let dot = 0
-      for (let i = group.start; i < group.end; i++) {
-        const o = phenotypeOutputs[i]
-        if (o !== undefined) {
-          dot += (errors[o] as number) * (softmaxProbs[i] as number)
+    if (!softmaxErrorsAreLogits) {
+      for (const group of softmaxGroups) {
+        let dot = 0
+        for (let i = group.start; i < group.end; i++) {
+          const o = phenotypeOutputs[i]
+          if (o !== undefined) {
+            dot += (errors[o] as number) * (softmaxProbs[i] as number)
+          }
         }
-      }
-      for (let i = group.start; i < group.end; i++) {
-        const o = phenotypeOutputs[i]
-        if (o !== undefined) {
-          errors[o] =
-            (softmaxProbs[i] as number) * ((errors[o] as number) - dot)
+        for (let i = group.start; i < group.end; i++) {
+          const o = phenotypeOutputs[i]
+          if (o !== undefined) {
+            errors[o] =
+              (softmaxProbs[i] as number) * ((errors[o] as number) - dot)
+          }
         }
       }
     }
@@ -610,6 +653,12 @@ export function createTrainableExecutor(
   /** Compute gradients and ADD to accumulator without updating weights. */
   const accumulateBackward = (outputErrors: Float64Array): void => {
     computeGradients(outputErrors)
+  }
+
+  const accumulateBackwardFromSoftmaxLogits = (
+    outputErrors: Float64Array
+  ): void => {
+    computeGradients(outputErrors, true)
   }
 
   const batchOutput = new Float64Array(outputsCount)
@@ -952,11 +1001,13 @@ export function createTrainableExecutor(
 
   return {
     forward,
+    forwardWithSoftmaxContext,
     forwardInto,
     forwardInPlace,
     forwardBatch,
     backward,
     accumulateBackward,
+    accumulateBackwardFromSoftmaxLogits,
     accumulateBatchGradients,
     applyGradients,
     zeroGradients,
