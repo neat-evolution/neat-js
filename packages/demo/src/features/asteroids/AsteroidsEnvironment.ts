@@ -89,6 +89,7 @@ export interface AsteroidsFactoryOptions {
   maxEpisodeSteps?: number
   frameSkip?: number
   maxNoops?: number
+  stickyActionProbability?: number
   seed?: string
   normalizeFitness?: boolean
   fitnessNormalizerScore?: number
@@ -102,6 +103,7 @@ export interface AsteroidsEnvironmentOptions {
   maxEpisodeSteps: number
   frameSkip: number
   maxNoops: number
+  stickyActionProbability: number
   seed: string
   normalizeFitness: boolean
   fitnessNormalizerScore: number
@@ -115,6 +117,7 @@ const DEFAULT_OPTIONS: AsteroidsEnvironmentOptions = {
   maxEpisodeSteps: 512,
   frameSkip: 4,
   maxNoops: 30,
+  stickyActionProbability: 0.25,
   seed: 'demo:asteroids',
   normalizeFitness: true,
   fitnessNormalizerScore: ASTEROIDS_FITNESS_NORMALIZER_SCORE,
@@ -143,6 +146,9 @@ export class AsteroidsEnvironment
         options.maxEpisodeSteps ?? DEFAULT_OPTIONS.maxEpisodeSteps,
       frameSkip: options.frameSkip ?? DEFAULT_OPTIONS.frameSkip,
       maxNoops: options.maxNoops ?? DEFAULT_OPTIONS.maxNoops,
+      stickyActionProbability:
+        options.stickyActionProbability ??
+        DEFAULT_OPTIONS.stickyActionProbability,
       seed: options.seed ?? DEFAULT_OPTIONS.seed,
       normalizeFitness:
         options.normalizeFitness ?? DEFAULT_OPTIONS.normalizeFitness,
@@ -167,6 +173,41 @@ export class AsteroidsEnvironment
 
   toFactoryOptions(): AsteroidsFactoryOptions {
     return { ...this.options }
+  }
+
+  /** Run a caller-owned agent without constructing an evolution session. */
+  async runAgent(
+    agent: StepAgent,
+    options: AsteroidsAgentRunOptions
+  ): Promise<AsteroidsEpisodeBatch> {
+    if (options.seed.length === 0) {
+      throw new Error('Asteroids agent-run seed cannot be empty')
+    }
+    if (
+      options.totalDecisionBudget != null &&
+      (!Number.isSafeInteger(options.totalDecisionBudget) ||
+        options.totalDecisionBudget <= 0)
+    ) {
+      throw new Error(
+        'Asteroids agent-run decision budget must be a positive integer'
+      )
+    }
+    if (
+      options.episodeIndexOffset != null &&
+      (!Number.isSafeInteger(options.episodeIndexOffset) ||
+        options.episodeIndexOffset < 0)
+    ) {
+      throw new Error(
+        'Asteroids agent-run episode offset must be a non-negative integer'
+      )
+    }
+    const module = await loadALEModule()
+    return this.runEpisodes(module, agent, createRNG(options.seed), undefined, {
+      episodeIndexOffset: options.episodeIndexOffset ?? 0,
+      ...(options.totalDecisionBudget == null
+        ? {}
+        : { totalDecisionBudget: options.totalDecisionBudget }),
+    })
   }
 
   evaluate(): number {
@@ -357,7 +398,8 @@ export class AsteroidsEnvironment
     module: ALEModule,
     agent: StepAgent,
     rng: RNG,
-    policyProbes?: Float64Array[]
+    policyProbes?: Float64Array[],
+    runOptions: ResolvedAsteroidsAgentRunOptions = { episodeIndexOffset: 0 }
   ): AsteroidsEpisodeBatch {
     let totalReturn = 0
     let totalSteps = 0
@@ -374,11 +416,18 @@ export class AsteroidsEnvironment
     let decisionCapTruncations = 0
     const episodeSeeds: AsteroidsEpisodeSeed[] = []
     const usedAleSeeds = new Set<number>()
-    for (
-      let episodeIndex = 0;
-      episodeIndex < this.options.episodes;
-      episodeIndex++
-    ) {
+    const episodeLimit =
+      runOptions.totalDecisionBudget == null
+        ? this.options.episodes
+        : Number.MAX_SAFE_INTEGER
+    for (let localEpisode = 0; localEpisode < episodeLimit; localEpisode++) {
+      if (
+        runOptions.totalDecisionBudget != null &&
+        totalSteps >= runOptions.totalDecisionBudget
+      ) {
+        break
+      }
+      const episodeIndex = runOptions.episodeIndexOffset + localEpisode
       const episodeRNG = rng.derive('episodes').deriveInt(episodeIndex)
       const aleSeed = uniqueAleSeed(episodeRNG, usedAleSeeds)
       const ale = this.createALE(module, aleSeed)
@@ -469,7 +518,8 @@ export class AsteroidsEnvironment
           if (selectedAction == null)
             throw new Error('Asteroids action is missing')
           const action =
-            episodeRNG.derive('sticky-actions').deriveInt(step).gen() < 0.25
+            episodeRNG.derive('sticky-actions').deriveInt(step).gen() <
+            this.options.stickyActionProbability
               ? previousAction
               : selectedAction
           previousAction = action
@@ -499,7 +549,9 @@ export class AsteroidsEnvironment
           const decisionCapTruncated =
             !terminated &&
             !aleTruncated &&
-            step + 1 >= this.options.maxEpisodeSteps
+            (step + 1 >= this.options.maxEpisodeSteps ||
+              (runOptions.totalDecisionBudget != null &&
+                totalSteps + steps + 1 >= runOptions.totalDecisionBudget))
           const truncated = aleTruncated || decisionCapTruncated
           if (terminated || truncated) {
             events.push(...worldModel.finish(ale.getFrameNumber()))
@@ -568,12 +620,18 @@ export class AsteroidsEnvironment
     }
 
     return {
-      meanReturn: totalReturn / this.options.episodes,
-      meanDecisionSteps: totalSteps / this.options.episodes,
-      meanRewardEvents: totalRewardEvents / this.options.episodes,
+      meanReturn:
+        episodeSeeds.length === 0 ? 0 : totalReturn / episodeSeeds.length,
+      meanDecisionSteps:
+        episodeSeeds.length === 0 ? 0 : totalSteps / episodeSeeds.length,
+      meanRewardEvents:
+        episodeSeeds.length === 0 ? 0 : totalRewardEvents / episodeSeeds.length,
       meanActiveAsteroids:
         totalSteps === 0 ? 0 : totalActiveAsteroids / totalSteps,
-      meanEmulatorFrames: totalEmulatorFrames / this.options.episodes,
+      meanEmulatorFrames:
+        episodeSeeds.length === 0
+          ? 0
+          : totalEmulatorFrames / episodeSeeds.length,
       playerProjectilesFired,
       attributedTargetHits,
       wastedPlayerProjectiles,
@@ -637,7 +695,18 @@ export interface AsteroidsStepInfo {
   attribution: AsteroidsStepAttribution
 }
 
-interface AsteroidsEpisodeBatch {
+export interface AsteroidsAgentRunOptions {
+  seed: string
+  totalDecisionBudget?: number
+  episodeIndexOffset?: number
+}
+
+interface ResolvedAsteroidsAgentRunOptions {
+  episodeIndexOffset: number
+  totalDecisionBudget?: number
+}
+
+export interface AsteroidsEpisodeBatch {
   meanReturn: number
   meanDecisionSteps: number
   meanRewardEvents: number
@@ -656,7 +725,7 @@ interface AsteroidsEpisodeBatch {
   }
 }
 
-interface AsteroidsEpisodeSeed {
+export interface AsteroidsEpisodeSeed {
   episodeSeed: string
   aleSeed: number
   noopCount: number
@@ -773,6 +842,15 @@ function validateOptions(options: AsteroidsEnvironmentOptions): void {
   }
   if (!Number.isInteger(options.maxNoops) || options.maxNoops < 0) {
     throw new Error('Asteroids maximum no-ops must be a non-negative integer')
+  }
+  if (
+    !Number.isFinite(options.stickyActionProbability) ||
+    options.stickyActionProbability < 0 ||
+    options.stickyActionProbability > 1
+  ) {
+    throw new Error(
+      'Asteroids sticky-action probability must be between zero and one'
+    )
   }
   if (
     !Number.isFinite(options.fitnessNormalizerScore) ||

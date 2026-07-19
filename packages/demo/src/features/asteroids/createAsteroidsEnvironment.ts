@@ -11,5 +11,8 @@ export const createEnvironment: EnvironmentFactory<AsteroidsFactoryOptions> = (
 
 export * from './AsteroidsEnvironment.js'
 export * from './AsteroidsPolicyObservation.js'
+export * from './AsteroidsPPOResearchProfile.js'
+export * from './AsteroidsReferenceActorCritic.js'
 export * from './AsteroidsScoreProfile.js'
+export * from './AsteroidsStandalonePPO.js'
 export * from './AsteroidsWorldModel.js'
