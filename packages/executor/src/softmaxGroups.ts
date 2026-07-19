@@ -1,4 +1,5 @@
 import { Activation, type Phenotype } from '@neat-evolution/core'
+import { softmaxInto } from '@neat-evolution/ml-core/activation'
 
 export interface SoftmaxGroup {
   start: number
@@ -57,36 +58,7 @@ export const normalizeSoftmaxGroups = (
   groups: SoftmaxGroup[]
 ): void => {
   for (const group of groups) {
-    let max = Number.NEGATIVE_INFINITY
-    for (let i = group.start; i < group.end; i++) {
-      max = Math.max(max, values[i] as number)
-    }
-
-    if (!Number.isFinite(max)) {
-      const positiveInfinityCount = Array.from(
-        values.subarray(group.start, group.end)
-      ).filter((value) => value === Number.POSITIVE_INFINITY).length
-      const probability =
-        positiveInfinityCount > 0
-          ? 1 / positiveInfinityCount
-          : 1 / (group.end - group.start)
-      for (let i = group.start; i < group.end; i++) {
-        values[i] =
-          positiveInfinityCount === 0 || values[i] === Number.POSITIVE_INFINITY
-            ? probability
-            : 0
-      }
-      continue
-    }
-
-    let sum = 0
-    for (let i = group.start; i < group.end; i++) {
-      const exponent = Math.exp((values[i] as number) - max)
-      values[i] = exponent
-      sum += exponent
-    }
-    for (let i = group.start; i < group.end; i++) {
-      values[i] = (values[i] as number) / sum
-    }
+    const slice = values.subarray(group.start, group.end)
+    softmaxInto(slice, slice)
   }
 }

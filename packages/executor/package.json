@@ -53,6 +53,7 @@
   },
   "dependencies": {
     "@neat-evolution/core": "workspace:^",
+    "@neat-evolution/ml-core": "workspace:^",
     "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {

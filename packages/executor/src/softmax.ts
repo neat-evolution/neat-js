@@ -1,4 +1,4 @@
-import { normalizeSoftmaxGroups } from './softmaxGroups.js'
+import { softmax as computeSoftmax } from '@neat-evolution/ml-core/activation'
 
 export const softmax = (
   values: number[],
@@ -12,11 +12,7 @@ export const softmax = (
   }
 
   if (!isAlreadyExponentiated) {
-    const probabilities = Float64Array.from(values)
-    normalizeSoftmaxGroups(probabilities, [
-      { start: 0, end: probabilities.length },
-    ])
-    return Array.from(probabilities)
+    return Array.from(computeSoftmax(values))
   }
 
   const probabilities = new Array<number>(values.length)
