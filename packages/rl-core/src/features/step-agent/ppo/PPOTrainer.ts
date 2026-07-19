@@ -1,4 +1,5 @@
 import type { TrainableExecutor } from '@neat-evolution/executor'
+import { explainedVariance } from '@neat-evolution/ml-core/metric'
 import {
   createOptimizer,
   type OptimizerState,
@@ -8,7 +9,6 @@ import {
 import type { ActorCriticTransition } from '../../actor-critic/types.js'
 import { validateDiscretePolicyOutput } from '../../policy/DiscretePolicy.js'
 import {
-  computeExplainedVariance,
   computePPOSample,
   type PPOLossTerms,
 } from '../../policy-gradient/computePPOSample.js'
@@ -143,7 +143,7 @@ export function createPPOTrainer(
         (rawAdvantages[index] as number) + transition.valueEstimate
       oldValues[index] = transition.valueEstimate
     }
-    const explainedVariance = computeExplainedVariance(returnTargets, oldValues)
+    const explainedVarianceValue = explainedVariance(oldValues, returnTargets)
     const indices = new Uint32Array(transitions.length)
     for (let index = 0; index < indices.length; index++) indices[index] = index
 
@@ -245,7 +245,7 @@ export function createPPOTrainer(
           loss: batchLoss,
           approximateKL: batchApproximateKL,
           clipFraction: batchClipFraction,
-          explainedVariance: explainedVariance * sampleCount,
+          explainedVariance: explainedVarianceValue * sampleCount,
           clipRange,
           ...(valueClipRange == null ? {} : { valueClipRange }),
           epoch,

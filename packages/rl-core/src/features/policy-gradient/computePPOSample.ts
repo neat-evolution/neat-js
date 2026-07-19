@@ -1,4 +1,3 @@
-import { explainedVariance } from '@neat-evolution/ml-core/metric'
 import { computeActionLogProbability } from './actionLogProbabilities.js'
 import {
   computePPOPolicyGradient,
@@ -142,13 +141,6 @@ export function computePPOSample(options: PPOSampleOptions): PPOSampleResult {
     valueClipped,
     loss,
   }
-}
-
-export function computeExplainedVariance(
-  targets: Float64Array,
-  predictions: Float64Array
-): number {
-  return explainedVariance(predictions, targets)
 }
 
 function assertFinite(value: number, label: string): void {

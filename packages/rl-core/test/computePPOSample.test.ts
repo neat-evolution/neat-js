@@ -1,9 +1,7 @@
+import { explainedVariance } from '@neat-evolution/ml-core/metric'
 import { describe, expect, test } from 'vitest'
 
-import {
-  computeExplainedVariance,
-  computePPOSample,
-} from '../src/features/policy-gradient/computePPOSample.js'
+import { computePPOSample } from '../src/features/policy-gradient/computePPOSample.js'
 
 function finiteDifference(
   evaluate: (probabilities: Float64Array, value: number) => number,
@@ -134,16 +132,13 @@ describe('computePPOSample', () => {
 
   test('computes explained variance and handles constant targets', () => {
     expect(
-      computeExplainedVariance(
-        new Float64Array([1, 2, 3]),
-        new Float64Array([1, 2, 4])
+      explainedVariance(
+        new Float64Array([1, 2, 4]),
+        new Float64Array([1, 2, 3])
       )
     ).toBeCloseTo(2 / 3, 12)
     expect(
-      computeExplainedVariance(
-        new Float64Array([1, 1]),
-        new Float64Array([0, 1])
-      )
+      explainedVariance(new Float64Array([0, 1]), new Float64Array([1, 1]))
     ).toBe(0)
   })
 })

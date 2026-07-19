@@ -1,3 +1,4 @@
+import { mean, standardDeviation } from '@neat-evolution/ml-core/statistics'
 import type { BaseStepTransition } from '../step-agent/core/StepTypes.js'
 import { bootstrapMask } from '../td/computeDiscountedReturns.js'
 
@@ -73,26 +74,15 @@ export function normalizeValues(values: Float64Array): Float64Array {
     return Float64Array.from(values)
   }
 
-  let sum = 0
-  for (let i = 0; i < values.length; i++) {
-    sum += values[i] as number
-  }
-  const mean = sum / values.length
-
-  let variance = 0
-  for (let i = 0; i < values.length; i++) {
-    const centered = (values[i] as number) - mean
-    variance += centered * centered
-  }
-  variance /= values.length
-  const std = Math.sqrt(variance)
+  const average = mean(values)
+  const std = standardDeviation(values)
   if (std === 0) {
     return Float64Array.from(values)
   }
 
   const normalized = new Float64Array(values.length)
   for (let i = 0; i < values.length; i++) {
-    normalized[i] = ((values[i] as number) - mean) / std
+    normalized[i] = ((values[i] as number) - average) / std
   }
   return normalized
 }
