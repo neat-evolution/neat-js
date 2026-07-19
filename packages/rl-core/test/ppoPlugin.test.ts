@@ -5,7 +5,7 @@ import {
   type PPOLearnerSummary,
 } from '@neat-evolution/evaluation-runtime'
 import type { TrainableExecutor } from '@neat-evolution/executor'
-import { createWorkerMetricSink } from '@neat-evolution/stats'
+import { createWorkerMetricSink } from '@neat-evolution/telemetry'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -158,7 +158,7 @@ describe('PPO step-agent plugin', () => {
     const telemetry = vi.fn()
     const context: StepAgentContext = {
       rng: createRNG('ppo-plugin-finalize'),
-      stats: {
+      telemetry: {
         wants: () => true,
         record,
         toJSON: () => ({ wantedMetrics: ['learner-update'] }),
@@ -270,7 +270,7 @@ describe('PPO step-agent plugin', () => {
       },
       {
         rng: createRNG('ppo-plugin-target-kl'),
-        stats: {
+        telemetry: {
           wants: () => true,
           record,
           toJSON: () => ({
@@ -361,7 +361,7 @@ describe('PPO step-agent plugin', () => {
 
   test('delivers complete PPO diagnostics through a bounded worker sink exactly once', () => {
     const sent = vi.fn()
-    const stats = createWorkerMetricSink(
+    const telemetry = createWorkerMetricSink(
       { wantedMetrics: [LEARNER_UPDATE_METRIC], bufferCapacity: 4 },
       sent
     )
@@ -384,7 +384,7 @@ describe('PPO step-agent plugin', () => {
           },
         },
       },
-      { rng: createRNG('ppo-plugin-worker-metrics'), stats }
+      { rng: createRNG('ppo-plugin-worker-metrics'), telemetry }
     )
 
     agent.startEpisode({ episodeIndex: 0 })
@@ -401,8 +401,8 @@ describe('PPO step-agent plugin', () => {
       totalSteps: 1,
       terminated: true,
     })
-    stats.flush?.()
-    stats.flush?.()
+    telemetry.flush?.()
+    telemetry.flush?.()
 
     expect(sent).toHaveBeenCalledOnce()
     expect(sent).toHaveBeenCalledWith([

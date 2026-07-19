@@ -56,8 +56,8 @@ export const createStepAgent: StepAgentFactory = (
     options.config,
     (update) => {
       learnerUpdates.push(update)
-      if (context?.stats?.wants(LEARNER_UPDATE_METRIC) === true) {
-        context.stats.record(LEARNER_UPDATE_METRIC, update)
+      if (context?.telemetry?.wants(LEARNER_UPDATE_METRIC) === true) {
+        context.telemetry.record(LEARNER_UPDATE_METRIC, update)
       }
     }
   )

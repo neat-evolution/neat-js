@@ -91,14 +91,14 @@ export const createStepAgent: StepAgentFactory = (
       clipFraction += (update.ppo?.clipFraction ?? 0) * representedSamples
       explainedVariance +=
         (update.ppo?.explainedVariance ?? 0) * representedSamples
-      if (context.stats?.wants(LEARNER_UPDATE_METRIC) === true) {
-        context.stats.record(LEARNER_UPDATE_METRIC, update)
+      if (context.telemetry?.wants(LEARNER_UPDATE_METRIC) === true) {
+        context.telemetry.record(LEARNER_UPDATE_METRIC, update)
       }
     },
     onTargetKLEarlyStop(metrics) {
       targetKLEarlyStopCount++
-      if (context.stats?.wants(PPO_TARGET_KL_EARLY_STOP_METRIC) === true) {
-        context.stats.record(PPO_TARGET_KL_EARLY_STOP_METRIC, metrics)
+      if (context.telemetry?.wants(PPO_TARGET_KL_EARLY_STOP_METRIC) === true) {
+        context.telemetry.record(PPO_TARGET_KL_EARLY_STOP_METRIC, metrics)
       }
     },
   })

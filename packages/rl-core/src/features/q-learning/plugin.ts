@@ -57,7 +57,7 @@ export const createStepAgent: StepAgentFactory = (
   const onSegmentTrained = (
     segment: StepRolloutSegment<QLearningTransition>
   ): void => {
-    context.stats?.record('step.ql.segmentTrained', {
+    context.telemetry?.record('step.ql.segmentTrained', {
       transitions: segment.transitions.length,
       completedBy: segment.completedBy,
       episodeIndex: segment.episodeIndex,

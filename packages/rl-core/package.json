@@ -85,7 +85,7 @@
     "@neat-evolution/evaluation-runtime": "workspace:*",
     "@neat-evolution/executor": "workspace:*",
     "@neat-evolution/optimizer": "workspace:*",
-    "@neat-evolution/stats": "workspace:*",
+    "@neat-evolution/telemetry": "workspace:*",
     "@neat-evolution/utils": "workspace:*",
     "@swc/helpers": "^0.5.19"
   },
