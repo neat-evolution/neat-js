@@ -1,2 +1,2 @@
-/** Activation primitives are introduced by Project 27b. */
-export {}
+export * from './scalar.js'
+export * from './vector.js'

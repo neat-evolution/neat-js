@@ -2,13 +2,14 @@
 
 Dependency-free numerical primitives shared by neat-js learning packages.
 
-Project 27a establishes separate public namespaces for activations, losses,
+Project 27a established separate public namespaces for activations, losses,
 computed metrics, regularizers, scalar schedules, and descriptive statistics.
-The first implementation contains the existing loss and statistics helpers;
-Projects 27b through 27d fill the remaining namespaces with tested primitives.
+Project 27b adds scalar activation values and derivatives, stable softmax and
+log-softmax operations, and explicit regression and classification losses with
+typed-array-compatible value/gradient contracts.
 
 ```ts
-import { mse } from '@neat-evolution/ml-core/loss'
+import { meanSquaredError } from '@neat-evolution/ml-core/loss'
 import { summary } from '@neat-evolution/ml-core/statistics'
 ```
 
