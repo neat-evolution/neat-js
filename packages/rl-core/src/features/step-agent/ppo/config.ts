@@ -31,6 +31,7 @@ export function normalizePPOConfig(
     throw new Error('PPO epochs must be a positive integer')
   }
   return {
+    updatesEnabled: config.updatesEnabled !== false,
     policy: structuredClone(config.policy),
     ...resolvedPolicy,
     discountFactor: config.discountFactor,

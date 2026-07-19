@@ -32,6 +32,8 @@ export interface PPONormalizationConfig {
 
 export interface PPOStepAgentConfig {
   optimizer: OptimizerConfig
+  /** Collect on-policy rollouts without applying gradients. Experimental control only. */
+  updatesEnabled?: boolean
   policy: DiscretePolicySpec
   discountFactor: number
   clipRange: ScalarScheduleConfig
@@ -105,6 +107,7 @@ export interface PPOFrozenPolicyState {
 }
 
 export interface NormalizedPPOConfig {
+  updatesEnabled: boolean
   policy: DiscretePolicySpec
   factorSizes: number[]
   policyOutputCount: number

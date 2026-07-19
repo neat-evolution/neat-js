@@ -1,5 +1,6 @@
 import {
   LEARNER_UPDATE_METRIC,
+  PPO_LEARNER_SUMMARY_TELEMETRY,
   PPO_TARGET_KL_EARLY_STOP_METRIC,
 } from '@neat-evolution/evaluation-runtime'
 import type { TrainableExecutor } from '@neat-evolution/executor'
@@ -120,13 +121,16 @@ describe('PPO step-agent plugin', () => {
     )
     expect(telemetry).toHaveBeenCalledWith(
       executor,
-      'learner-updates',
-      expect.any(Array)
-    )
-    expect(telemetry).toHaveBeenCalledWith(
-      executor,
-      'ppo-target-kl-early-stops',
-      []
+      PPO_LEARNER_SUMMARY_TELEMETRY,
+      expect.objectContaining({
+        learner: 'ppo',
+        updatesEnabled: true,
+        updates: 1,
+        samples: 1,
+        firstOptimizerUpdateStep: 1,
+        lastOptimizerUpdateStep: 1,
+        retainedUpdateDetails: 0,
+      })
     )
   })
 
@@ -190,6 +194,61 @@ describe('PPO step-agent plugin', () => {
         targetKL: 0.01,
       })
     )
+  })
+
+  test('schedules Lamarckian writeback only after a finalized update', () => {
+    const executor = createRecordingExecutor()
+    let finalizer: (() => void) | undefined
+    const scheduleWriteback = vi.fn()
+    const agent = createStepAgent(
+      executor,
+      {
+        inheritance: 'lamarckian',
+        config: {
+          optimizer: { kind: 'sgd', learningRate: 0.1 },
+          policy: { kind: 'categorical', categories: 2 },
+          discountFactor: 0,
+          clipRange: 0.2,
+          entropyCoefficient: 0,
+          normalizeAdvantages: false,
+          minibatchSize: 1,
+          epochs: 1,
+          trajectoryConfig: {
+            rolloutLength: 'episode',
+            batchTransitions: 1,
+          },
+        },
+      },
+      {
+        rng: createRNG('ppo-plugin-lamarckian-finalize'),
+        scheduleWriteback,
+        scheduleEvaluationFinalizer: (_executor, callback) => {
+          finalizer = callback
+        },
+      }
+    )
+
+    expect(scheduleWriteback).not.toHaveBeenCalled()
+    agent.startEpisode({ episodeIndex: 0 })
+    agent.act(new Float64Array([1]))
+    agent.completeStep({
+      reward: 1,
+      nextState: new Float64Array([1]),
+      terminated: true,
+      truncated: false,
+    })
+    agent.endEpisode({
+      fitness: 1,
+      episodeReturn: 1,
+      totalSteps: 1,
+      terminated: true,
+    })
+    expect(scheduleWriteback).not.toHaveBeenCalled()
+
+    finalizer?.()
+
+    expect(scheduleWriteback).toHaveBeenCalledOnce()
+    expect(scheduleWriteback).toHaveBeenCalledWith(executor)
   })
 
   test('delivers complete PPO diagnostics through a bounded worker sink exactly once', () => {

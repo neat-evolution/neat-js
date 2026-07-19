@@ -126,6 +126,7 @@ export function createPPOTrainer(
 
   function trainBatch(transitions: readonly ActorCriticTransition[]): void {
     if (transitions.length === 0) return
+    if (!config.updatesEnabled) return
 
     const rawAdvantages = computeGeneralizedAdvantages(transitions, {
       discountFactor: config.discountFactor,

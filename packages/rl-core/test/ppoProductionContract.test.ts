@@ -152,6 +152,27 @@ describe('PPO production contract', () => {
     expect(agent.toJSON().targetKLEarlyStopCount).toBe(1)
   })
 
+  test('collects a rollout without backward work when updates are disabled', () => {
+    const executor = createRecordingExecutor(
+      () => new Float64Array([0.5, 0.5, 0])
+    )
+    const onUpdate = vi.fn()
+    const agent = createPPOStepAgent(
+      executor,
+      config({ updatesEnabled: false, epochs: 4 }),
+      () => 0,
+      { onUpdate }
+    )
+
+    runOneStep(agent)
+    agent.finalize()
+
+    expect(executor.errors).toHaveLength(0)
+    expect(executor.updates).toHaveLength(0)
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(agent.toJSON().optimizer.updateStep).toBe(0)
+  })
+
   test('anneals the clip range by applied optimizer update and reports diagnostics', () => {
     const executor = createRecordingExecutor((call) =>
       call % 2 === 0
