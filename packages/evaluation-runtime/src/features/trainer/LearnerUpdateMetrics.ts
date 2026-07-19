@@ -89,6 +89,8 @@ export interface PPOLearnerSummary {
   zeroGradientUpdates: number
   zeroDisplacementUpdates: number
   rollouts: number
+  maxConcurrentStreams: number
+  trajectoriesCollected: number
   acceptedMinibatches: number
   rejectedMinibatches: number
   transitionsCollected: number
