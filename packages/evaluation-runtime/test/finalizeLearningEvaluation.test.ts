@@ -14,7 +14,11 @@ function createExecutor(events: string[]): TrainableExecutor {
     zeroGradients() {},
     getWeightGradients: () => new Float64Array(0),
     createSnapshot() {
-      return this
+      events.push('snapshot')
+      return {
+        forward: () => new Float64Array([0.5]),
+        forwardBatch: () => [],
+      }
     },
     createRedevelopedCandidate() {
       events.push('redevelop')
@@ -57,6 +61,11 @@ describe('finalizeLearningEvaluation', () => {
       context: { recordLearningPhaseScores } as never,
       onlineAdaptationScore: 0.4,
       finalizeAdaptation: () => events.push('finalize'),
+      scoreFixedCandidate: (candidate) => {
+        events.push('score-fixed')
+        expect(candidate).not.toBe(executor)
+        return { score: 0.6, result: 'fixed' }
+      },
       scoreCandidate: (candidate) => {
         events.push('score')
         expect(candidate).not.toBe(executor)
@@ -64,14 +73,24 @@ describe('finalizeLearningEvaluation', () => {
       },
     })
 
-    expect(events).toEqual(['finalize', 'redevelop', 'score', 'bind'])
+    expect(events).toEqual([
+      'finalize',
+      'snapshot',
+      'redevelop',
+      'score-fixed',
+      'score',
+      'bind',
+    ])
     expect(evaluation).toMatchObject({
       onlineAdaptationScore: 0.4,
+      learnedFixedTopologyScore: 0.6,
+      fixedTopologyResult: 'fixed',
       redevelopedFinalScore: 0.75,
       result: 'scored',
     })
     expect(recordLearningPhaseScores).toHaveBeenCalledWith(executor, {
       onlineAdaptationScore: 0.4,
+      learnedFixedTopologyScore: 0.6,
       redevelopedFinalScore: 0.75,
     })
   })

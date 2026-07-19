@@ -45,5 +45,6 @@ export interface EvaluationContext extends BaseEvaluationContext {
 
 export interface LearningPhaseScores {
   onlineAdaptationScore: number
+  learnedFixedTopologyScore?: number
   redevelopedFinalScore: number
 }
