@@ -93,6 +93,47 @@ describe('owned-parameter optimizer', () => {
     expect(structuredClone(schedule)).toEqual(schedule)
   })
 
+  test('evaluates cosine decay with warmup by optimizer update step', () => {
+    const optimizer = createOptimizer({
+      kind: 'sgd',
+      learningRate: {
+        kind: 'cosine-decay',
+        initialValue: 1,
+        finalValue: 0,
+        totalSteps: 2,
+        warmup: { initialValue: 0.2, steps: 1 },
+      },
+    })
+    const target = new FixtureTarget()
+    const learningRates: number[] = []
+    for (let step = 0; step < 4; step++) {
+      target.gradients = gradients(1, 0)
+      const metrics = optimizer.update(target)
+      learningRates.push(metrics?.learningRate ?? Number.NaN)
+    }
+
+    expect(learningRates).toEqual([
+      expect.closeTo(0.2, 14),
+      1,
+      expect.closeTo(0.5, 14),
+      expect.closeTo(0, 14),
+    ])
+  })
+
+  test('retains learning-rate-specific nonnegative validation', () => {
+    expect(() =>
+      createOptimizer({
+        kind: 'sgd',
+        learningRate: {
+          kind: 'cosine-decay',
+          initialValue: 1,
+          finalValue: -0.1,
+          totalSteps: 10,
+        },
+      })
+    ).toThrow(/non-negative/)
+  })
+
   test('matches pinned multi-step Adam bias-corrected updates', () => {
     const optimizer = createOptimizer({
       kind: 'adam',

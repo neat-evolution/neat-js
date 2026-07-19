@@ -4,29 +4,24 @@ import type {
   ParameterId,
   ParameterOwnerId,
 } from '@neat-evolution/core'
+import type {
+  ConstantScalarSchedule,
+  CosineDecayScalarSchedule,
+  LinearScalarSchedule,
+  ScalarSchedule,
+  ScalarScheduleConfig,
+} from '@neat-evolution/ml-core/schedule'
 
 export const OPTIMIZER_STATE_VERSION = 1 as const
 export const OPTIMIZER_METRICS_VERSION = 1 as const
 
 export type GradientReduction = 'sum' | 'mean'
 
-export interface ConstantLearningRateSchedule {
-  kind: 'constant'
-  value: number
-}
-
-export interface LinearLearningRateSchedule {
-  kind: 'linear'
-  initialValue: number
-  finalValue: number
-  totalSteps: number
-}
-
-export type LearningRateSchedule =
-  | ConstantLearningRateSchedule
-  | LinearLearningRateSchedule
-
-export type LearningRateConfig = number | LearningRateSchedule
+export type ConstantLearningRateSchedule = ConstantScalarSchedule
+export type LinearLearningRateSchedule = LinearScalarSchedule
+export type CosineDecayLearningRateSchedule = CosineDecayScalarSchedule
+export type LearningRateSchedule = ScalarSchedule
+export type LearningRateConfig = ScalarScheduleConfig
 
 export interface OwnerOptimizerPolicy {
   ownerId: ParameterOwnerId
