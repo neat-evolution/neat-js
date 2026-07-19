@@ -2,6 +2,7 @@ import {
   LEARNER_UPDATE_METRIC,
   PPO_LEARNER_SUMMARY_TELEMETRY,
   PPO_TARGET_KL_EARLY_STOP_METRIC,
+  type PPOLearnerSummary,
 } from '@neat-evolution/evaluation-runtime'
 import type { TrainableExecutor } from '@neat-evolution/executor'
 import { createWorkerMetricSink } from '@neat-evolution/stats'
@@ -42,6 +43,113 @@ function createRecordingExecutor(
 }
 
 describe('PPO step-agent plugin', () => {
+  test('keeps one Adam timeline per lifetime and starts each new agent at step one', () => {
+    const summaries: PPOLearnerSummary[] = []
+
+    function runLifetime(episodes: number, seed: string): void {
+      let finalizer: (() => void) | undefined
+      const executor = createRecordingExecutor()
+      const agent = createStepAgent(
+        executor,
+        {
+          inheritance: 'lamarckian',
+          config: {
+            optimizer: { kind: 'adam', learningRate: 0.01 },
+            policy: { kind: 'categorical', categories: 2 },
+            discountFactor: 0,
+            clipRange: 0.2,
+            entropyCoefficient: 0,
+            normalizeAdvantages: false,
+            minibatchSize: 1,
+            epochs: 1,
+            trajectoryConfig: {
+              rolloutLength: 'episode',
+              batchTransitions: 1,
+            },
+          },
+        },
+        {
+          rng: createRNG(seed),
+          scheduleEvaluationFinalizer: (_executor, callback) => {
+            finalizer = callback
+          },
+          recordTelemetry(_executor, key, value) {
+            if (key !== PPO_LEARNER_SUMMARY_TELEMETRY) return
+            summaries.push(value as PPOLearnerSummary)
+          },
+        }
+      )
+
+      for (let episodeIndex = 0; episodeIndex < episodes; episodeIndex++) {
+        agent.startEpisode({ episodeIndex })
+        agent.act(new Float64Array([1]))
+        agent.completeStep({
+          reward: 1,
+          nextState: new Float64Array([1]),
+          terminated: true,
+          truncated: false,
+        })
+        agent.endEpisode({
+          fitness: 1,
+          episodeReturn: 1,
+          totalSteps: 1,
+          terminated: true,
+        })
+      }
+      finalizer?.()
+    }
+
+    runLifetime(2, 'ppo-plugin-adam-lifetime:first')
+    runLifetime(1, 'ppo-plugin-adam-lifetime:second')
+
+    expect(summaries).toEqual([
+      {
+        version: 1,
+        learner: 'ppo',
+        updatesEnabled: true,
+        updates: 2,
+        samples: 2,
+        updatedParameterCount: 0,
+        firstOptimizerUpdateStep: 1,
+        lastOptimizerUpdateStep: 2,
+        meanTotalLoss: expect.any(Number),
+        meanPolicyLoss: expect.any(Number),
+        meanValueLoss: expect.any(Number),
+        meanEntropy: expect.any(Number),
+        meanApproximateKL: expect.any(Number),
+        meanClipFraction: expect.any(Number),
+        meanExplainedVariance: expect.any(Number),
+        targetKLEarlyStopCount: 0,
+        elapsedMs: expect.any(Number),
+        retainedUpdateDetails: 0,
+        zeroGradientUpdates: 2,
+        zeroDisplacementUpdates: 2,
+      },
+      {
+        version: 1,
+        learner: 'ppo',
+        updatesEnabled: true,
+        updates: 1,
+        samples: 1,
+        updatedParameterCount: 0,
+        firstOptimizerUpdateStep: 1,
+        lastOptimizerUpdateStep: 1,
+        meanTotalLoss: expect.any(Number),
+        meanPolicyLoss: expect.any(Number),
+        meanValueLoss: expect.any(Number),
+        meanEntropy: expect.any(Number),
+        meanApproximateKL: expect.any(Number),
+        meanClipFraction: expect.any(Number),
+        meanExplainedVariance: expect.any(Number),
+        targetKLEarlyStopCount: 0,
+        elapsedMs: expect.any(Number),
+        retainedUpdateDetails: 0,
+        zeroGradientUpdates: 1,
+        zeroDisplacementUpdates: 1,
+      },
+    ])
+  })
+
   test('schedules partial-batch finalization for Baldwinian evaluation', () => {
     const executor = createRecordingExecutor()
     let finalizer: (() => void) | undefined
