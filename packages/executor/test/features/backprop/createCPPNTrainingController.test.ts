@@ -78,6 +78,9 @@ describe('createCPPNTrainingController', () => {
       initialMaterializationCount: 1,
       numericRefreshCount: 1,
       numericRefreshCacheHitCount: 0,
+      totalOwnerCount: 1,
+      activeOwnerCount: 1,
+      ownedParameterCount: 4,
     })
   })
 
@@ -130,6 +133,9 @@ describe('createCPPNTrainingController', () => {
       numericRefreshCount: 0,
       numericRefreshCacheHitCount: 1,
       zeroGradientUpdateCount: 1,
+      totalOwnerCount: 1,
+      activeOwnerCount: 0,
+      ownedParameterCount: 4,
     })
   })
 })

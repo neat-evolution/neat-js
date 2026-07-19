@@ -6,6 +6,7 @@ import {
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
+  parameterOwnerKey,
 } from '@neat-evolution/core'
 
 import { createTrainableExecutor } from './createTrainableExecutor.js'
@@ -47,6 +48,11 @@ export const createCPPNTrainingController = (
   let generatorVersion = 0
   let materializedVersion = 0
   let numericRefreshCacheHitCount = 0
+  const activeOwnerKeys = new Set<string>()
+  const ownedParameters = executor.getOwnedParameters()
+  const totalOwnerCount = new Set(
+    ownedParameters.map(({ ownerId }) => parameterOwnerKey(ownerId))
+  ).size
 
   const reduceGradients = (
     substrateGradients: Float64Array
@@ -110,6 +116,9 @@ export const createCPPNTrainingController = (
       executor.applyOwnedGradients(gradients, 0)
       numericRefreshCacheHitCount++
       return currentSubstrateActions
+    }
+    for (const { ownerId, value } of gradients) {
+      if (value !== 0) activeOwnerKeys.add(parameterOwnerKey(ownerId))
     }
 
     const createParameterSnapshot = executor.createParameterSnapshot
@@ -196,6 +205,9 @@ export const createCPPNTrainingController = (
       materializedVersion,
       initialMaterializationCount: 1,
       numericRefreshCacheHitCount,
+      totalOwnerCount,
+      activeOwnerCount: activeOwnerKeys.size,
+      ownedParameterCount: ownedParameters.length,
     }),
   }
 }
