@@ -23,6 +23,7 @@ export interface LearningWorkSummary {
   addedLinks: number
   removedLinks: number
   fixedLinks: number
+  redevelopedLinks: number
   fixedLinkQueries: number
   fixedNodeQueries: number
   fixedOwners: number
@@ -76,6 +77,7 @@ export function summarizeLearningWork(
     addedLinks: 0,
     removedLinks: 0,
     fixedLinks: 0,
+    redevelopedLinks: 0,
     fixedLinkQueries: 0,
     fixedNodeQueries: 0,
     fixedOwners: 0,
@@ -169,6 +171,10 @@ export function summarizeLearningWork(
       summary.addedLinks += finiteField(development, 'addedLinkCount')
       summary.removedLinks += finiteField(development, 'removedLinkCount')
       summary.fixedLinks = finiteField(development, 'fixedLinkCount')
+      summary.redevelopedLinks = finiteField(
+        development,
+        'redevelopedLinkCount'
+      )
       summary.fixedLinkQueries = finiteField(development, 'fixedLinkQueryCount')
       summary.fixedNodeQueries = finiteField(development, 'fixedNodeQueryCount')
       summary.fixedOwners = finiteField(development, 'fixedOwnerCount')

@@ -41,4 +41,29 @@ describe('summarizeLearningWork', () => {
       retainedUpdateDetails: 0,
     })
   })
+
+  test('distinguishes fixed and finally redeveloped link counts', () => {
+    const genome = {} as AnyGenome
+    const evaluator = {
+      getTelemetry: () => [
+        {
+          evaluationIndex: 0,
+          participantIndex: 0,
+          values: {
+            'development-epoch': {
+              fixedLinkCount: 12,
+              redevelopedLinkCount: 0,
+              removedLinkCount: 12,
+            },
+          },
+        },
+      ],
+    }
+
+    expect(summarizeLearningWork(evaluator, genome)).toMatchObject({
+      fixedLinks: 12,
+      redevelopedLinks: 0,
+      removedLinks: 12,
+    })
+  })
 })

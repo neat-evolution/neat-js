@@ -138,6 +138,7 @@ export type IrisOracleResult =
 
 export const IRIS_TARGET_FITNESS = 0.9
 export const IRIS_TARGET_ACCURACY = 0.9
+export const IRIS_ES_SGD_LEARNING_RATE = 0.1
 
 export async function runIrisOracleCase(
   options: IrisOracleRunOptions
@@ -227,7 +228,9 @@ export async function runIrisOracleCase(
               kind: 'sgd',
               learningRate:
                 options.learningRate ??
-                (options.algorithm === 'ES-HyperNEAT' ? 0.2 : 0.1),
+                (options.algorithm === 'ES-HyperNEAT'
+                  ? IRIS_ES_SGD_LEARNING_RATE
+                  : 0.1),
               reduction: 'mean',
               clipGlobalNorm: IRIS_BACKPROP_CLIP_GLOBAL_NORM,
             },
