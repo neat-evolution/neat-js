@@ -1,4 +1,5 @@
 export * from './features/normalization/RunningMeanVariance.js'
+export * from './features/policy/computePolicyKLDivergence.js'
 export * from './features/policy/DiscretePolicy.js'
 export * from './features/policy-gradient/actionLogProbabilities.js'
 export * from './features/policy-gradient/computePPOPolicyGradient.js'
