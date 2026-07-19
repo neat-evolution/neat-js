@@ -126,6 +126,35 @@ describe('experimental PPO state', () => {
     ).toThrow(/pending accumulation/i)
   })
 
+  test('retains the frozen observation transform without restoring reset learning state', () => {
+    const moments = createRunningMeanVariance(2)
+    moments.update(new Float64Array([2, 4]))
+    const finalized = learnerState(
+      createOptimizer({ kind: 'adam', learningRate: 0.01 }).toJSON(),
+      true
+    )
+    finalized.observationMoments = moments.toJSON()
+    const resetPolicy: ExperimentalPPOStatePolicy = {
+      arm: 'reset',
+      taskInterfaceSignature: policy.taskInterfaceSignature,
+    }
+
+    const captured = captureExperimentalPPOState(finalized, resetPolicy)
+    const restored = createInheritedPPOLearnerState(
+      learnerState(
+        createOptimizer({ kind: 'adam', learningRate: 0.01 }).toJSON(),
+        false
+      ),
+      captured,
+      resetPolicy
+    )
+
+    expect(captured?.observationMoments).toEqual(moments.toJSON())
+    expect(captured?.optimizer).toBeUndefined()
+    expect(captured?.rewardReturnMoments).toBeUndefined()
+    expect(restored).toBeUndefined()
+  })
+
   test('reconciles retained, added, and removed slots with local age', () => {
     const source = experimentalState(
       optimizerState([

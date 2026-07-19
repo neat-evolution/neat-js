@@ -38,11 +38,20 @@ export interface ExperimentalReproductionPolicy {
 
 export interface ExperimentalStateSummary {
   arm: ExperimentalPPOInheritanceArm
+  restoresOptimizer: boolean
+  restoresNormalization: boolean
   optimizerSlots: number
   optimizerUpdateStep: number
   observationSamples: number
   rewardSamples: number
   serializedBytes: number
+}
+
+export interface ExperimentalInitialStateSummary {
+  optimizerSlots: number
+  optimizerUpdateStep: number
+  observationSamples: number
+  rewardSamples: number
 }
 
 export interface ExperimentalLearningStateOwner {

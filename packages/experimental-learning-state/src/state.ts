@@ -48,7 +48,6 @@ export function captureExperimentalPPOState(
   policy: ExperimentalPPOStatePolicy
 ): ExperimentalPPOState | undefined {
   assertCleanFinalizedState(learnerState)
-  if (policy.arm === 'reset') return undefined
   const state: ExperimentalPPOState = {
     version: EXPERIMENTAL_PPO_STATE_VERSION,
     ppoConfigSignature: learnerState.configSignature,
@@ -59,7 +58,9 @@ export function captureExperimentalPPOState(
     ...(inheritsAdam(policy)
       ? { optimizer: cleanOptimizerState(learnerState.optimizer) }
       : {}),
-    ...(inheritsNormalization(policy) && learnerState.observationMoments != null
+    // Observation moments are part of the exact frozen actor transform even
+    // when the next learner lifetime intentionally resets them.
+    ...(learnerState.observationMoments != null
       ? {
           observationMoments: validateMoments(learnerState.observationMoments),
         }
@@ -72,6 +73,13 @@ export function captureExperimentalPPOState(
           ),
         }
       : {}),
+  }
+  if (
+    state.optimizer == null &&
+    state.observationMoments == null &&
+    state.rewardReturnMoments == null
+  ) {
+    return undefined
   }
   return validateAndCloneExperimentalPPOState(state)
 }
@@ -149,6 +157,8 @@ export function summarizeExperimentalPPOState(
 ): ExperimentalStateSummary {
   return {
     arm: policy.arm,
+    restoresOptimizer: inheritsAdam(policy),
+    restoresNormalization: inheritsNormalization(policy),
     optimizerSlots: state?.optimizer?.slots.length ?? 0,
     optimizerUpdateStep: state?.optimizer?.updateStep ?? 0,
     observationSamples: state?.observationMoments?.count ?? 0,
