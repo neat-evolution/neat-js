@@ -37,11 +37,6 @@
       "import": "./dist/esm/metric/index.js",
       "require": "./dist/cjs/metric/index.js"
     },
-    "./regularizer": {
-      "types": "./dist/types/regularizer/index.d.ts",
-      "import": "./dist/esm/regularizer/index.js",
-      "require": "./dist/cjs/regularizer/index.js"
-    },
     "./schedule": {
       "types": "./dist/types/schedule/index.d.ts",
       "import": "./dist/esm/schedule/index.js",
