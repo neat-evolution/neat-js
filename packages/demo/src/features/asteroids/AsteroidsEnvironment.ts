@@ -289,6 +289,11 @@ export class AsteroidsEnvironment
     )
     context?.recordTelemetry?.(
       executor,
+      'asteroids.unresolvedPlayerProjectiles',
+      scored.unresolvedPlayerProjectiles
+    )
+    context?.recordTelemetry?.(
+      executor,
       'asteroids.naturalTerminations',
       scored.naturalTerminations
     )
@@ -346,6 +351,7 @@ export class AsteroidsEnvironment
     let attributedTargetHits = 0
     let wastedPlayerProjectiles = 0
     let unattributedPositiveReward = 0
+    let unresolvedPlayerProjectiles = 0
     let naturalTerminations = 0
     let aleTruncations = 0
     let decisionCapTruncations = 0
@@ -499,6 +505,8 @@ export class AsteroidsEnvironment
           attributedTargetHits += attribution.hitProjectileIds.length
           wastedPlayerProjectiles += attribution.wastedProjectileIds.length
           unattributedPositiveReward += attribution.unattributedPositiveReward
+          unresolvedPlayerProjectiles +=
+            attribution.unresolvedProjectileIds.length
           steps = step + 1
           observation = nextObservation
           if (terminated || truncated) {
@@ -551,6 +559,7 @@ export class AsteroidsEnvironment
       attributedTargetHits,
       wastedPlayerProjectiles,
       unattributedPositiveReward,
+      unresolvedPlayerProjectiles,
       naturalTerminations,
       aleTruncations,
       decisionCapTruncations,
@@ -595,6 +604,7 @@ export interface AsteroidsStepAttribution {
   firedProjectileIds: number[]
   hitProjectileIds: number[]
   wastedProjectileIds: number[]
+  unresolvedProjectileIds: number[]
   originatingDecisionIndices: number[]
   unattributedPositiveReward: number
 }
@@ -616,6 +626,7 @@ interface AsteroidsEpisodeBatch {
   attributedTargetHits: number
   wastedPlayerProjectiles: number
   unattributedPositiveReward: number
+  unresolvedPlayerProjectiles: number
   naturalTerminations: number
   aleTruncations: number
   decisionCapTruncations: number
@@ -640,6 +651,7 @@ function summarizeAsteroidsEvents(
   const firedProjectileIds: number[] = []
   const hitProjectileIds: number[] = []
   const wastedProjectileIds: number[] = []
+  const unresolvedProjectileIds: number[] = []
   const originatingDecisionIndices = new Set<number>()
   let unattributedPositiveReward = 0
   for (const event of events) {
@@ -655,14 +667,24 @@ function summarizeAsteroidsEvents(
     ) {
       wastedProjectileIds.push(event.projectileId)
       originatingDecisionIndices.add(event.firedDecisionIndex)
+    } else if (
+      event.type === 'player_projectile_expired' &&
+      event.outcome === 'unknown'
+    ) {
+      unresolvedProjectileIds.push(event.projectileId)
+      originatingDecisionIndices.add(event.firedDecisionIndex)
     } else if (event.type === 'reward_unattributed') {
       unattributedPositiveReward += event.unattributedReward
+    } else if (event.type === 'player_projectile_unresolved') {
+      unresolvedProjectileIds.push(event.projectileId)
+      originatingDecisionIndices.add(event.firedDecisionIndex)
     }
   }
   return {
     firedProjectileIds,
     hitProjectileIds,
     wastedProjectileIds,
+    unresolvedProjectileIds,
     originatingDecisionIndices: Array.from(originatingDecisionIndices).sort(
       (left, right) => left - right
     ),

@@ -70,6 +70,14 @@ describe('AsteroidsWorldModel', () => {
         firedDecisionIndex: 9,
       })
     )
+    expect(model.finish(4)).toContainEqual(
+      expect.objectContaining({
+        type: 'player_projectile_unresolved',
+        projectileId: reusedId,
+        firedDecisionIndex: 9,
+        reason: 'episode-ended',
+      })
+    )
   })
 
   test('attributes a rewarded asteroid split to the projectile firing decision', () => {
@@ -153,6 +161,51 @@ describe('AsteroidsWorldModel', () => {
       saucers: 'not-yet-decoded',
       hostileProjectiles: 'not-yet-decoded',
     })
+  })
+
+  test('keeps unreconciled positive reward explicitly unattributed', () => {
+    const model = new AsteroidsWorldModel()
+    model.observe(frame(0))
+    const rewarded = model.observe(frame(1, { rawReward: 200 }))
+
+    expect(rewarded.events).toContainEqual({
+      type: 'reward_unattributed',
+      emulatorFrame: 1,
+      rawReward: 200,
+      unattributedReward: 200,
+      reason: 'no-verified-target-transition',
+      evidence: 'inferred',
+      confidence: 1,
+    })
+  })
+
+  test('does not call a projectile wasted beside unexplained reward', () => {
+    const model = new AsteroidsWorldModel()
+    model.observe(frame(0))
+    const fired = model.observe(
+      frame(1, {
+        decisionIndex: 6,
+        playerMissiles: [entity(0, 30, 40, 1, 2)],
+      })
+    )
+    const rewarded = model.observe(frame(2, { rawReward: 200 }))
+    const projectileId = fired.state.playerProjectiles[0]?.id
+
+    expect(rewarded.events).toContainEqual(
+      expect.objectContaining({
+        type: 'player_projectile_expired',
+        projectileId,
+        firedDecisionIndex: 6,
+        outcome: 'unknown',
+      })
+    )
+    expect(rewarded.events).not.toContainEqual(
+      expect.objectContaining({
+        type: 'player_projectile_expired',
+        projectileId,
+        outcome: 'wasted',
+      })
+    )
   })
 })
 

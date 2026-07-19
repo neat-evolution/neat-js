@@ -15,6 +15,7 @@ import {
   asteroidsRawRewardToLearningReward,
   asteroidsReturnToFitness,
 } from '../src/features/asteroids/AsteroidsEnvironment.js'
+import { AsteroidsPolicyObservationEncoder } from '../src/features/asteroids/AsteroidsPolicyObservation.js'
 import {
   ASTEROIDS_FEATURES_PER_ASTEROID,
   ASTEROIDS_FEATURES_PER_PLAYER_MISSILE,
@@ -30,6 +31,7 @@ import {
   ASTEROIDS_STANDARD_SCORE_PROFILE,
   parseAsteroidsScoreProfile,
 } from '../src/features/asteroids/AsteroidsScoreProfile.js'
+import { AsteroidsWorldModel } from '../src/features/asteroids/AsteroidsWorldModel.js'
 import { runAsteroidsBaselines } from '../src/features/asteroids/asteroidsBaselines.js'
 import { runAsteroidsOracleCase } from '../src/features/asteroids/asteroidsOracle.js'
 import { disposeALE, loadALEModule } from '../src/features/asteroids/loadALE.js'
@@ -328,10 +330,19 @@ describe('Asteroids ALE environment', () => {
       expect(Array.from(frame61RAM)).toEqual(frame61.ram)
       expect(screenSHA256(frame61RGB)).toBe(frame61.screenSHA256)
       const fixtureEncoder = new AsteroidsRamSceneEncoder()
+      const worldModel = new AsteroidsWorldModel()
+      const policyEncoder = new AsteroidsPolicyObservationEncoder()
       expect(roundObservation(fixtureEncoder.encode(frame61RAM))).toEqual(
         frame61.observation
       )
       const asteroidScene = decodeAsteroidsRamScene(frame61RAM)
+      const tracked61 = worldModel.observe({
+        scene: asteroidScene,
+        emulatorFrame: 61,
+        decisionIndex: 0,
+        rawReward: 0,
+        lives: ale.lives(),
+      }).state
       const asteroidSprites = findColorComponents(
         frame61RGB,
         ASTEROID_SPRITE_COLORS
@@ -354,6 +365,13 @@ describe('Asteroids ALE environment', () => {
         frame62.observation
       )
       const playerScene = decodeAsteroidsRamScene(frame62RAM)
+      const tracked62 = worldModel.observe({
+        scene: playerScene,
+        emulatorFrame: 62,
+        decisionIndex: 0,
+        rawReward: 0,
+        lives: ale.lives(),
+      }).state
       const player = playerScene.player
       if (player == null)
         throw new Error('Expected a rendered Asteroids player')
@@ -377,6 +395,13 @@ describe('Asteroids ALE environment', () => {
         frame63.observation
       )
       const movedAsteroidScene = decodeAsteroidsRamScene(frame63RAM)
+      const tracked63 = worldModel.observe({
+        scene: movedAsteroidScene,
+        emulatorFrame: 63,
+        decisionIndex: 0,
+        rawReward: 0,
+        lives: ale.lives(),
+      }).state
       const movedAsteroidSprites = findColorComponents(
         frame63RGB,
         ASTEROID_SPRITE_COLORS
@@ -385,6 +410,18 @@ describe('Asteroids ALE environment', () => {
         movedAsteroidScene.asteroids,
         movedAsteroidSprites
       )
+      expect(tracked63.asteroids.map(({ id }) => id)).toEqual(
+        tracked62.asteroids.map(({ id }) => id)
+      )
+      expect(tracked62.asteroids.map(({ id }) => id)).toEqual(
+        tracked61.asteroids.map(({ id }) => id)
+      )
+      const trackedObservation = policyEncoder.encode(tracked63)
+      expect(trackedObservation).toHaveLength(ASTEROIDS_SCENE_INPUT_COUNT)
+      expect(Array.from(trackedObservation).every(Number.isFinite)).toBe(true)
+      expect(
+        tracked63.asteroids.some(({ vx, vy }) => vx !== 0 || vy !== 0)
+      ).toBe(true)
       expect(
         populatedAsteroidFeatures(Float64Array.from(frame63.observation)).some(
           (features) => features[3] !== 0
@@ -690,7 +727,8 @@ describe('Asteroids ALE environment', () => {
     for (const event of events) {
       if (
         event.type !== 'target_hit' &&
-        event.type !== 'player_projectile_expired'
+        event.type !== 'player_projectile_expired' &&
+        event.type !== 'player_projectile_unresolved'
       ) {
         continue
       }
@@ -700,7 +738,8 @@ describe('Asteroids ALE environment', () => {
       stepInfo.every(({ events, attribution }) =>
         events.every((event) =>
           event.type === 'target_hit' ||
-          event.type === 'player_projectile_expired'
+          event.type === 'player_projectile_expired' ||
+          event.type === 'player_projectile_unresolved'
             ? attribution.originatingDecisionIndices.includes(
                 event.firedDecisionIndex
               )
@@ -781,6 +820,7 @@ describe('Asteroids ALE environment', () => {
       attributedTargetHits: expect.any(Number),
       wastedPlayerProjectiles: expect.any(Number),
       unattributedPositiveReward: expect.any(Number),
+      unresolvedPlayerProjectiles: expect.any(Number),
     })
     expect(Number.isFinite(result.selectionFitness)).toBe(true)
     expect(Number.isFinite(result.inheritedTestFitness)).toBe(true)

@@ -72,7 +72,7 @@ export interface AsteroidsDecodedRamScene {
 }
 
 /**
- * Stateful ALE RAM adapter for Asteroids.
+ * Decision-sampled compatibility adapter for decoder fixtures.
  *
  * AtariARI identifies the player and asteroid coordinate bytes. OCAtari and
  * deterministic ALE screen traces establish how the packed TIA X coordinate,
@@ -85,6 +85,11 @@ export interface AsteroidsDecodedRamScene {
  *
  * The committed ALE validation exercises the actual ROM and rendered pixels,
  * rather than constructing synthetic RAM from these same assumptions.
+ *
+ * @deprecated Production evaluation uses `AsteroidsWorldModel` on every
+ * emulator frame and `AsteroidsPolicyObservationEncoder`. This adapter remains
+ * only to preserve the reviewed v3 decoder fixture while Vision 07 builds its
+ * independent validation corpus.
  */
 export class AsteroidsRamSceneEncoder {
   private previousScene: AsteroidsDecodedRamScene | undefined

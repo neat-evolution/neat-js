@@ -79,7 +79,13 @@ export type AsteroidsEvent =
       type: 'player_projectile_expired'
       projectileId: number
       firedDecisionIndex: number
-      outcome: 'hit' | 'wasted'
+      outcome: 'hit' | 'wasted' | 'unknown'
+    })
+  | (EventBase & {
+      type: 'player_projectile_unresolved'
+      projectileId: number
+      firedDecisionIndex: number
+      reason: 'episode-ended'
     })
   | (EventBase & {
       type: 'target_hit'
@@ -228,9 +234,20 @@ export class AsteroidsWorldModel {
   }
 
   finish(emulatorFrame: number): readonly AsteroidsEvent[] {
-    const events = this.pendingExpirations.map(({ projectile }) =>
-      expiredEvent(projectile, emulatorFrame, 'wasted')
+    const events: AsteroidsEvent[] = this.pendingExpirations.map(
+      ({ projectile }) => expiredEvent(projectile, emulatorFrame, 'wasted')
     )
+    for (const projectile of this.previous?.playerProjectiles ?? []) {
+      events.push({
+        type: 'player_projectile_unresolved',
+        emulatorFrame,
+        projectileId: projectile.id,
+        firedDecisionIndex: projectile.firedDecisionIndex,
+        reason: 'episode-ended',
+        evidence: 'ram',
+        confidence: 1,
+      })
+    }
     this.pendingExpirations = []
     return events
   }
@@ -398,6 +415,13 @@ export class AsteroidsWorldModel {
       }
     }
     if (unattributedReward > 0) {
+      for (const projectile of candidates) {
+        if (matchedProjectileIds.has(projectile.id)) continue
+        matchedProjectileIds.add(projectile.id)
+        events.push(
+          expiredEvent(projectile, observation.emulatorFrame, 'unknown')
+        )
+      }
       events.push({
         type: 'reward_unattributed',
         emulatorFrame: observation.emulatorFrame,
@@ -578,7 +602,7 @@ function wrappedDelta(from: number, to: number, span: number): number {
 function expiredEvent(
   projectile: AsteroidsPlayerProjectile,
   emulatorFrame: number,
-  outcome: 'hit' | 'wasted'
+  outcome: 'hit' | 'wasted' | 'unknown'
 ): AsteroidsEvent {
   return {
     type: 'player_projectile_expired',
@@ -586,7 +610,7 @@ function expiredEvent(
     projectileId: projectile.id,
     firedDecisionIndex: projectile.firedDecisionIndex,
     outcome,
-    evidence: outcome === 'hit' ? 'inferred' : 'ram',
+    evidence: outcome === 'wasted' ? 'ram' : 'inferred',
     confidence: outcome === 'hit' ? 0.8 : 1,
   }
 }

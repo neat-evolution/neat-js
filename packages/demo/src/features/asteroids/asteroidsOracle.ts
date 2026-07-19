@@ -164,6 +164,7 @@ export interface AsteroidsAttributionSummary {
   attributedTargetHits: number
   wastedPlayerProjectiles: number
   unattributedPositiveReward: number
+  unresolvedPlayerProjectiles: number
 }
 
 export interface AsteroidsRedevelopmentSummary {
@@ -728,6 +729,12 @@ function readAsteroidsAttribution(
         evaluator,
         genome,
         'asteroids.unattributedPositiveReward'
+      ) ?? 0,
+    unresolvedPlayerProjectiles:
+      readTelemetryNumber(
+        evaluator,
+        genome,
+        'asteroids.unresolvedPlayerProjectiles'
       ) ?? 0,
   }
 }
