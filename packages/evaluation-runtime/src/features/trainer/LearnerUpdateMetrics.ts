@@ -64,7 +64,7 @@ export interface BackpropLearnerSummary {
   zeroDisplacementUpdates: number
 }
 
-/** Bounded lifetime summary; per-minibatch details remain opt-in stats. */
+/** Bounded lifetime summary; per-minibatch details remain opt-in telemetry. */
 export interface PPOLearnerSummary {
   version: typeof PPO_LEARNER_SUMMARY_VERSION
   learner: 'ppo'

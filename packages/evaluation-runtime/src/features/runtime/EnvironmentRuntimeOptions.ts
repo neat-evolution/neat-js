@@ -1,4 +1,4 @@
-import type { MetricSink } from '@neat-evolution/stats'
+import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
 import type {
   EvaluationAgentFactory,
@@ -15,10 +15,10 @@ export interface EnvironmentRuntimeOptions<
   [key: string]: unknown
 }
 
-/** Minimal evaluation context: just RNG + optional stats. Available everywhere. */
+/** Minimal evaluation context: just RNG + optional telemetry. Available everywhere. */
 export interface BaseEvaluationContext {
   rng: RNG
-  stats?: MetricSink
+  telemetry?: MetricSink
 }
 
 /**

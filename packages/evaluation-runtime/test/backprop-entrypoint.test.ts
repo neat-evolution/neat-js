@@ -80,7 +80,7 @@ describe('backprop learner entrypoint', () => {
       },
       {
         rng: createRNG('backprop-optimizer'),
-        stats: {
+        telemetry: {
           wants: () => true,
           record,
           toJSON: () => ({ wantedMetrics: ['learner-update'] }),

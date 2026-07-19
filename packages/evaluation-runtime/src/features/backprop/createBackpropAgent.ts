@@ -114,8 +114,8 @@ export const createAgent: TrainerFactory = (
     sampleCount += pendingSamples
     totalLoss += pendingLoss
     updatedParameterCount += optimizerMetrics.updatedParameterCount
-    if (context?.stats?.wants(LEARNER_UPDATE_METRIC) === true) {
-      context.stats.record(LEARNER_UPDATE_METRIC, update)
+    if (context?.telemetry?.wants(LEARNER_UPDATE_METRIC) === true) {
+      context.telemetry.record(LEARNER_UPDATE_METRIC, update)
     }
     pendingSamples = 0
     pendingLoss = 0
