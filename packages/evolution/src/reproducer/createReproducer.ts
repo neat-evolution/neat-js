@@ -76,7 +76,9 @@ export const createReproducer = <P extends Population>(
             child = mother.crossover(father, rng)
           }
 
-          await child.mutate(rng.derive(`offspring:${offspringIndex}`))
+          if (population.populationOptions.mutateOffspring) {
+            await child.mutate(rng.derive(`offspring:${offspringIndex}`))
+          }
           offspringIndex++
           organisms.push(child)
         }
