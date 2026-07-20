@@ -68,6 +68,58 @@ export function normalizePPOConfig(
     minibatchSize: config.minibatchSize,
     epochs: config.epochs,
     trajectoryConfig: structuredClone(config.trajectoryConfig),
+    ...(config.importanceSampling == null
+      ? {}
+      : {
+          importanceSampling: normalizeImportanceSampling(
+            config.importanceSampling
+          ),
+        }),
+  }
+}
+
+function normalizeImportanceSampling(
+  config: NonNullable<PPOStepAgentConfig['importanceSampling']>
+): NonNullable<NormalizedPPOConfig['importanceSampling']> {
+  if (config.kind !== 'stratified-with-replacement') {
+    throw new Error('Unsupported PPO importance-sampling kind')
+  }
+  if (config.strata.length === 0) {
+    throw new Error('PPO importance sampling requires at least one stratum')
+  }
+  const keys = new Set<string>()
+  let mass = 0
+  for (const stratum of config.strata) {
+    if (stratum.key.length === 0 || keys.has(stratum.key)) {
+      throw new Error('PPO importance-sampling stratum keys must be unique')
+    }
+    assertPositiveFinite(
+      stratum.targetMass,
+      `PPO importance-sampling mass for ${stratum.key}`
+    )
+    keys.add(stratum.key)
+    mass += stratum.targetMass
+  }
+  if (!keys.has(config.fallbackStratum)) {
+    throw new Error('PPO importance-sampling fallback must name a stratum')
+  }
+  if (
+    config.stratumPath != null &&
+    (config.stratumPath.length === 0 ||
+      config.stratumPath.some((segment) => segment.length === 0))
+  ) {
+    throw new Error('PPO importance-sampling metadata path must be non-empty')
+  }
+  return {
+    kind: config.kind,
+    strata: config.strata.map(({ key, targetMass }) => ({
+      key,
+      targetMass: targetMass / mass,
+    })),
+    fallbackStratum: config.fallbackStratum,
+    ...(config.stratumPath == null
+      ? {}
+      : { stratumPath: [...config.stratumPath] }),
   }
 }
 

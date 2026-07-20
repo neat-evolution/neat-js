@@ -9,6 +9,7 @@ export * from './features/step-agent/behavior-cloning/createBehaviorCloningStepA
 export * from './features/step-agent/core/index.js'
 export * from './features/step-agent/ppo/createPPOStepAgent.js'
 export * from './features/step-agent/ppo/createPPOVectorStepAgent.js'
+export * from './features/step-agent/ppo/StratifiedImportanceSampler.js'
 export * from './features/trajectory/computeAdvantages.js'
 export * from './features/trajectory/SynchronousStreamCollector.js'
 export * from './features/trajectory/TrajectoryBatchCollector.js'

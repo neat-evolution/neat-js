@@ -86,6 +86,16 @@ export const createStepAgent: StepAgentFactory = (
   let nextValueSum = 0
   let returnTargetSum = 0
   let currentValueSum = 0
+  let importanceEpochs = 0
+  let effectiveSampleSizeSum = 0
+  let minimumEffectiveSampleSize = Number.POSITIVE_INFINITY
+  let uniqueSelectedSum = 0
+  let maximumImportanceWeight = 0
+  let importanceWeightSum = 0
+  const importanceStrata = new Map<
+    string,
+    { population: number; selectedDraws: number; uniqueSelected: number }
+  >()
   const agent = createPPOStepAgent(executor, config, agentRng.gen, {
     onUpdate(update) {
       updateCount++
@@ -145,6 +155,31 @@ export const createStepAgent: StepAgentFactory = (
       oldValueSum += metrics.oldValues.mean * metrics.transitions
       nextValueSum += metrics.nextValues.mean * metrics.transitions
       returnTargetSum += metrics.returnTargets.mean * metrics.transitions
+    },
+    onImportanceSampling(metrics) {
+      importanceEpochs++
+      effectiveSampleSizeSum += metrics.effectiveSampleSize
+      minimumEffectiveSampleSize = Math.min(
+        minimumEffectiveSampleSize,
+        metrics.effectiveSampleSize
+      )
+      uniqueSelectedSum += metrics.uniqueSelected
+      maximumImportanceWeight = Math.max(
+        maximumImportanceWeight,
+        metrics.maximumImportanceWeight
+      )
+      importanceWeightSum += metrics.meanImportanceWeight
+      for (const stratum of metrics.strata) {
+        const aggregate = importanceStrata.get(stratum.key) ?? {
+          population: 0,
+          selectedDraws: 0,
+          uniqueSelected: 0,
+        }
+        aggregate.population += stratum.population
+        aggregate.selectedDraws += stratum.selectedDraws
+        aggregate.uniqueSelected += stratum.uniqueSelected
+        importanceStrata.set(stratum.key, aggregate)
+      }
     },
   })
   context.scheduleEvaluationFinalizer?.(executor, () => {
@@ -209,6 +244,23 @@ export const createStepAgent: StepAgentFactory = (
       meanNextValue: nextValueSum * inverseTransitions,
       meanReturnTarget: returnTargetSum * inverseTransitions,
       meanCurrentValue: currentValueSum * inverseSamples,
+      ...(importanceEpochs === 0
+        ? {}
+        : {
+            importanceSampling: {
+              epochs: importanceEpochs,
+              meanEffectiveSampleSize:
+                effectiveSampleSizeSum / importanceEpochs,
+              minimumEffectiveSampleSize,
+              meanUniqueSelected: uniqueSelectedSum / importanceEpochs,
+              maximumImportanceWeight,
+              meanImportanceWeight: importanceWeightSum / importanceEpochs,
+              strata: Array.from(importanceStrata, ([key, aggregate]) => ({
+                key,
+                ...aggregate,
+              })),
+            },
+          }),
     }
     context.recordTelemetry?.(executor, PPO_LEARNER_SUMMARY_TELEMETRY, summary)
   })

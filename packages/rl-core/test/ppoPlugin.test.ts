@@ -43,6 +43,83 @@ function createRecordingExecutor(
 }
 
 describe('PPO step-agent plugin', () => {
+  test('resolves worker-safe metadata strata and retains sampling telemetry', () => {
+    const summaries: PPOLearnerSummary[] = []
+    let finalizer: (() => void) | undefined
+    const agent = createStepAgent(
+      createRecordingExecutor(),
+      {
+        config: {
+          optimizer: { kind: 'sgd', learningRate: 0.1 },
+          policy: { kind: 'categorical', categories: 2 },
+          discountFactor: 0,
+          clipRange: 0.2,
+          entropyCoefficient: 0,
+          normalizeAdvantages: false,
+          minibatchSize: 2,
+          epochs: 1,
+          trajectoryConfig: { rolloutLength: 'episode', batchTransitions: 2 },
+          importanceSampling: {
+            kind: 'stratified-with-replacement',
+            strata: [
+              { key: 'quiet', targetMass: 0.5 },
+              { key: 'engagement', targetMass: 0.5 },
+            ],
+            fallbackStratum: 'quiet',
+            stratumPath: ['decisionContext', 'category'],
+          },
+        },
+      },
+      {
+        rng: createRNG('ppo-plugin-context-sampling'),
+        scheduleEvaluationFinalizer: (_executor, callback) => {
+          finalizer = callback
+        },
+        recordTelemetry(_executor, key, value) {
+          if (key === PPO_LEARNER_SUMMARY_TELEMETRY) {
+            summaries.push(value as PPOLearnerSummary)
+          }
+        },
+      }
+    )
+    for (const [episodeIndex, category] of ['quiet', 'engagement'].entries()) {
+      agent.startEpisode({ episodeIndex })
+      agent.act(new Float64Array([1]))
+      agent.completeStep({
+        reward: 1,
+        nextState: new Float64Array([1]),
+        terminated: true,
+        truncated: false,
+        info: { decisionContext: { category } },
+      })
+      agent.endEpisode({
+        fitness: 1,
+        episodeReturn: 1,
+        totalSteps: 1,
+        terminated: true,
+      })
+    }
+    finalizer?.()
+
+    expect(summaries[0]?.importanceSampling).toMatchObject({
+      epochs: 1,
+      meanEffectiveSampleSize: 2,
+      minimumEffectiveSampleSize: 2,
+      meanUniqueSelected: 2,
+      maximumImportanceWeight: 1,
+      meanImportanceWeight: 1,
+      strata: [
+        { key: 'quiet', population: 1, selectedDraws: 1, uniqueSelected: 1 },
+        {
+          key: 'engagement',
+          population: 1,
+          selectedDraws: 1,
+          uniqueSelected: 1,
+        },
+      ],
+    })
+  })
+
   test('keeps one Adam timeline per lifetime and starts each new agent at step one', () => {
     const summaries: PPOLearnerSummary[] = []
 

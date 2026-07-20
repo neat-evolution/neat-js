@@ -18,6 +18,7 @@ import {
   computeStreamGeneralizedAdvantages,
   normalizeValues,
 } from '../../trajectory/computeAdvantages.js'
+import { createStratifiedImportanceSchedule } from './StratifiedImportanceSampler.js'
 import type {
   NormalizedPPOConfig,
   PPODiagnosticAccumulatorState,
@@ -182,13 +183,49 @@ export function createPPOTrainer(
       ),
       returnTargets: summarizeValues(returnTargets),
     })
+    callbacks.onRolloutAnalysis?.({
+      version: 1,
+      samples: createRolloutAnalysis(
+        trajectories,
+        rawAdvantages,
+        advantages,
+        returnTargets
+      ),
+    })
     if (!config.updatesEnabled) return
-    const indices = new Uint32Array(transitions.length)
-    for (let index = 0; index < indices.length; index++) indices[index] = index
+    const uniformIndices = new Uint32Array(transitions.length)
+    for (let index = 0; index < uniformIndices.length; index++) {
+      uniformIndices[index] = index
+    }
+    const importanceLabels =
+      config.importanceSampling == null
+        ? undefined
+        : transitions.map((transition) => {
+            if (callbacks.sampleStratum != null) {
+              return callbacks.sampleStratum(transition.info)
+            }
+            return readStratumFromPath(
+              transition.info,
+              config.importanceSampling?.stratumPath,
+              config.importanceSampling?.fallbackStratum
+            )
+          })
 
     let stopRemainingEpochs = false
     for (let epoch = 0; epoch < config.epochs; epoch++) {
-      shuffleIndices(indices, random)
+      const importanceSchedule =
+        config.importanceSampling == null || importanceLabels == null
+          ? undefined
+          : createStratifiedImportanceSchedule(
+              importanceLabels,
+              config.importanceSampling,
+              epoch,
+              random
+            )
+      if (importanceSchedule == null) shuffleIndices(uniformIndices, random)
+      else callbacks.onImportanceSampling?.(importanceSchedule.metrics)
+      const indices = importanceSchedule?.indices ?? uniformIndices
+      const importanceWeights = importanceSchedule?.weights
       let minibatch = 0
       for (
         let start = 0;
@@ -219,6 +256,7 @@ export function createPPOTrainer(
 
         for (let position = start; position < end; position++) {
           const index = indices[position] as number
+          const importanceWeight = importanceWeights?.[position] ?? 1
           const transition = requiredTransition(transitions, index)
           const softmaxContext =
             trainable.forwardWithSoftmaxContext == null ||
@@ -274,20 +312,23 @@ export function createPPOTrainer(
             outputIndex++
           ) {
             trainErrors[outputIndex] =
-              (sample.errors[outputIndex] as number) * inverseBatchSize
+              (sample.errors[outputIndex] as number) *
+              importanceWeight *
+              inverseBatchSize
           }
           trainErrors[config.policyOutputCount] =
-            sample.valueError * inverseBatchSize
+            sample.valueError * importanceWeight * inverseBatchSize
           if (softmaxContext == null) {
             trainable.accumulateBackward(trainErrors)
           } else {
             trainable.accumulateBackwardFromSoftmaxLogits?.(trainErrors)
           }
-          addLoss(batchLoss, sample.loss)
-          batchApproximateKL += sample.approximateKL
-          batchClipFraction += sample.clipFraction
-          batchCurrentValueSum += currentValueEstimate
-          batchReturnTargetSum += returnTargets[index] as number
+          addScaledLoss(batchLoss, sample.loss, importanceWeight)
+          batchApproximateKL += sample.approximateKL * importanceWeight
+          batchClipFraction += sample.clipFraction * importanceWeight
+          batchCurrentValueSum += currentValueEstimate * importanceWeight
+          batchReturnTargetSum +=
+            (returnTargets[index] as number) * importanceWeight
         }
 
         const meanApproximateKL = batchApproximateKL / sampleCount
@@ -352,6 +393,78 @@ export function createPPOTrainer(
       }
     },
   }
+}
+
+function readStratumFromPath(
+  info: unknown,
+  path: readonly string[] | undefined,
+  fallback: string | undefined
+): string {
+  if (fallback == null) {
+    throw new Error('PPO importance sampling is missing its fallback stratum')
+  }
+  if (path == null) {
+    throw new Error(
+      'PPO importance sampling requires sampleStratum or stratumPath'
+    )
+  }
+  let value: unknown = info
+  for (const segment of path) {
+    if (value == null || typeof value !== 'object') return fallback
+    value = (value as Record<string, unknown>)[segment]
+  }
+  return typeof value === 'string' ? value : fallback
+}
+
+function createRolloutAnalysis(
+  trajectories: readonly (readonly ActorCriticTransition[])[],
+  rawAdvantages: Float64Array,
+  normalizedAdvantages: Float64Array,
+  returnTargets: Float64Array
+): import('./types.js').PPORolloutAnalysisSample[] {
+  const samples: import('./types.js').PPORolloutAnalysisSample[] = []
+  let flatIndex = 0
+  for (
+    let trajectoryIndex = 0;
+    trajectoryIndex < trajectories.length;
+    trajectoryIndex++
+  ) {
+    const trajectory = trajectories[trajectoryIndex]
+    if (trajectory == null) continue
+    for (
+      let trajectoryStep = 0;
+      trajectoryStep < trajectory.length;
+      trajectoryStep++
+    ) {
+      const transition = requiredTransition(trajectory, trajectoryStep)
+      samples.push({
+        trajectoryIndex,
+        trajectoryStep,
+        info: transition.info,
+        action: Float64Array.from(transition.action),
+        actionProbabilities: Float64Array.from(transition.actionProbabilities),
+        reward: transition.reward,
+        terminated: transition.terminated,
+        truncated: transition.truncated,
+        rawAdvantage: rawAdvantages[flatIndex] as number,
+        normalizedAdvantage: normalizedAdvantages[flatIndex] as number,
+        returnTarget: returnTargets[flatIndex] as number,
+        oldValue: transition.valueEstimate,
+        nextValue: transition.nextValueEstimate,
+        policyEntropy: categoricalEntropy(transition.actionProbabilities),
+      })
+      flatIndex++
+    }
+  }
+  return samples
+}
+
+function categoricalEntropy(probabilities: Float64Array): number {
+  let entropy = 0
+  for (const probability of probabilities) {
+    if (probability > 0) entropy -= probability * Math.log(probability)
+  }
+  return entropy
 }
 
 function serializeDiagnostics(
@@ -427,4 +540,15 @@ function addLoss(target: PPOLossTerms, source: PPOLossTerms): void {
   target.policy += source.policy
   target.value += source.value
   target.entropy += source.entropy
+}
+
+function addScaledLoss(
+  target: PPOLossTerms,
+  source: PPOLossTerms,
+  scale: number
+): void {
+  target.total += source.total * scale
+  target.policy += source.policy * scale
+  target.value += source.value * scale
+  target.entropy += source.entropy * scale
 }

@@ -32,6 +32,93 @@ const vectorConfig: PPOVectorStepAgentConfig = {
 }
 
 describe('PPO vector step agent', () => {
+  test('restores stratified schedules, weights, and optimizer state exactly', () => {
+    const stratifiedConfig: PPOVectorStepAgentConfig = {
+      ...vectorConfig,
+      ppo: {
+        ...vectorConfig.ppo,
+        importanceSampling: {
+          kind: 'stratified-with-replacement',
+          strata: [
+            { key: 'quiet', targetMass: 0.25 },
+            { key: 'salient', targetMass: 0.75 },
+          ],
+          fallbackStratum: 'salient',
+        },
+      },
+    }
+    const callbacks = {
+      sampleStratum(info: unknown) {
+        return info === 'quiet' ? 'quiet' : 'salient'
+      },
+    }
+    const firstExecutor = createTrainableExecutor(createPhenotype())
+    const first = createPPOVectorStepAgent(
+      firstExecutor,
+      stratifiedConfig,
+      createRNG('ppo-vector-stratified-restore').gen,
+      callbacks
+    )
+    runTwoStepEpisode(requireAgent(first.streamAgents, 0), 0, 'quiet')
+    runTwoStepEpisode(requireAgent(first.streamAgents, 1), 1, 'salient')
+    const learnerState = first.toJSON()
+    const parameterSnapshot = firstExecutor.createParameterSnapshot?.()
+    if (parameterSnapshot == null) {
+      throw new Error('Test executor cannot snapshot parameters')
+    }
+    const resumedExecutor = createTrainableExecutor(createPhenotype())
+    resumedExecutor.restoreParameterSnapshot?.(parameterSnapshot)
+    const resumed = createPPOVectorStepAgent(
+      resumedExecutor,
+      stratifiedConfig,
+      createRNG('ppo-vector-stratified-restore').gen,
+      callbacks,
+      structuredClone(learnerState)
+    )
+
+    runTwoStepEpisode(requireAgent(first.streamAgents, 0), 2, 'quiet')
+    runTwoStepEpisode(requireAgent(first.streamAgents, 1), 3, 'salient')
+    runTwoStepEpisode(requireAgent(resumed.streamAgents, 0), 2, 'quiet')
+    runTwoStepEpisode(requireAgent(resumed.streamAgents, 1), 3, 'salient')
+
+    expect(resumedExecutor.getParameterActions()).toEqual(
+      firstExecutor.getParameterActions()
+    )
+    expect(resumed.toJSON()).toEqual(first.toJSON())
+  })
+
+  test('reports every immutable transition after GAE without requiring updates', () => {
+    const executor = createTrainableExecutor(createPhenotype())
+    const before = executor.getParameterActions()
+    const analyses: Array<{
+      samples: readonly { trajectoryIndex: number; rawAdvantage: number }[]
+    }> = []
+    const vector = createPPOVectorStepAgent(
+      executor,
+      {
+        ...vectorConfig,
+        ppo: { ...vectorConfig.ppo, updatesEnabled: false },
+      },
+      createRNG('ppo-vector-analysis').gen,
+      { onRolloutAnalysis: (analysis) => analyses.push(analysis) }
+    )
+
+    runTwoStepEpisode(requireAgent(vector.streamAgents, 0), 0)
+    runTwoStepEpisode(requireAgent(vector.streamAgents, 1), 1)
+
+    expect(analyses).toHaveLength(1)
+    expect(analyses[0]?.samples).toHaveLength(4)
+    expect(
+      analyses[0]?.samples.map(({ trajectoryIndex }) => trajectoryIndex)
+    ).toEqual([0, 0, 1, 1])
+    expect(
+      analyses[0]?.samples.every(({ rawAdvantage }) =>
+        Number.isFinite(rawAdvantage)
+      )
+    ).toBe(true)
+    expect(executor.getParameterActions()).toEqual(before)
+  })
+
   test('matches single-stream PPO on equivalent deterministic trajectories', () => {
     const singleExecutor = createTrainableExecutor(createPhenotype())
     const vectorExecutor = createTrainableExecutor(createPhenotype())
@@ -98,7 +185,11 @@ describe('PPO vector step agent', () => {
   })
 })
 
-function runTwoStepEpisode(agent: StepAgent, episodeIndex: number): void {
+function runTwoStepEpisode(
+  agent: StepAgent,
+  episodeIndex: number,
+  info?: unknown
+): void {
   agent.startEpisode({ episodeIndex })
   for (let step = 0; step < 2; step++) {
     const observation = new Float64Array([episodeIndex + step + 1])
@@ -108,6 +199,7 @@ function runTwoStepEpisode(agent: StepAgent, episodeIndex: number): void {
       nextState: new Float64Array([episodeIndex + step + 2]),
       terminated: step === 1,
       truncated: false,
+      info,
     })
   }
   agent.endEpisode({

@@ -47,6 +47,21 @@ export interface PPOStepAgentConfig {
   minibatchSize: number
   epochs: number
   trajectoryConfig: TrajectoryBatchCollectorConfig
+  /** Optional post-GAE proposal. Full rollout GAE and normalization stay uniform. */
+  importanceSampling?: PPOImportanceSamplingConfig
+}
+
+export interface PPOImportanceSamplingStratumConfig {
+  key: string
+  targetMass: number
+}
+
+export interface PPOImportanceSamplingConfig {
+  kind: 'stratified-with-replacement'
+  strata: readonly PPOImportanceSamplingStratumConfig[]
+  fallbackStratum: string
+  /** Optional structured metadata path for worker-loaded learners. */
+  stratumPath?: readonly string[]
 }
 
 export type PPOTargetKLEarlyStopCallback = (
@@ -57,7 +72,58 @@ export interface PPOStepAgentCallbacks {
   onUpdate?(metrics: LearnerUpdateMetrics): void
   onTargetKLEarlyStop?: PPOTargetKLEarlyStopCallback
   onRollout?(metrics: PPORolloutMetrics): void
+  /** Read-only, post-GAE view of every transition before optimization. */
+  onRolloutAnalysis?(analysis: PPORolloutAnalysis): void
+  sampleStratum?(info: unknown): string
+  onImportanceSampling?(metrics: PPOImportanceSamplingMetrics): void
   onMinibatchAccepted?(samples: number): void
+}
+
+export interface PPOImportanceSamplingStratumMetrics {
+  key: string
+  population: number
+  targetMass: number
+  proposalMass: number
+  drawProbabilityPerMember: number
+  inclusionProbabilityPerMember: number
+  selectedDraws: number
+  uniqueSelected: number
+}
+
+export interface PPOImportanceSamplingMetrics {
+  version: 1
+  kind: 'stratified-with-replacement'
+  epoch: number
+  population: number
+  draws: number
+  uniqueSelected: number
+  effectiveSampleSize: number
+  meanImportanceWeight: number
+  maximumImportanceWeight: number
+  strata: PPOImportanceSamplingStratumMetrics[]
+}
+
+export interface PPORolloutAnalysisSample {
+  trajectoryIndex: number
+  trajectoryStep: number
+  info: unknown
+  action: Float64Array
+  actionProbabilities: Float64Array
+  reward: number
+  terminated: boolean
+  truncated: boolean
+  rawAdvantage: number
+  normalizedAdvantage: number
+  returnTarget: number
+  oldValue: number
+  nextValue: number
+  policyEntropy: number
+}
+
+/** Diagnostic-only transition view. It cannot modify collection or training. */
+export interface PPORolloutAnalysis {
+  version: 1
+  samples: readonly PPORolloutAnalysisSample[]
 }
 
 export interface PPONumericSummary {
@@ -150,4 +216,5 @@ export interface NormalizedPPOConfig {
   minibatchSize: number
   epochs: number
   trajectoryConfig: TrajectoryBatchCollectorConfig
+  importanceSampling?: PPOImportanceSamplingConfig
 }
