@@ -16,7 +16,9 @@ export const reproduceBatch = async (
   for (const mutation of payload.organisms) {
     const child = hydrateOrganismPayload(mutation, context)
     try {
-      await child.mutate(createRNG(mutation.mutationSeed))
+      if (context.threadInfo.populationOptions.mutateOffspring) {
+        await child.mutate(createRNG(mutation.mutationSeed))
+      }
     } finally {
       await Promise.all(context.pendingStateOperations.splice(0))
     }
