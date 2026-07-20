@@ -5,6 +5,7 @@ import {
   createReproducer,
   defaultPopulationOptions,
   type Population,
+  type PopulationOptions,
   type ReproducerFactory,
 } from '@neat-evolution/evolution'
 import { createRNG } from '@neat-evolution/utils'
@@ -39,14 +40,15 @@ const populationOptions = {
 function createPopulation(
   name: (typeof SUPPORTED_EVOLUTION_ALGORITHMS)[number],
   createReproducerForPopulation: ReproducerFactory<Population>,
-  factoryOptions?: ReturnType<Population['toFactoryOptions']>
+  factoryOptions?: ReturnType<Population['toFactoryOptions']>,
+  options: PopulationOptions = populationOptions
 ): Population {
   const definition = getBuiltInEvolutionAlgorithmDefinition(name)
   return definition.algorithm.createPopulation(
     createReproducerForPopulation as never,
     evaluator,
     definition.createDefaultConfigData() as ConfigData,
-    populationOptions,
+    options,
     definition.createDefaultGenomeOptions() as GenomeOptions,
     factoryOptions as never
   ) as Population
@@ -127,6 +129,69 @@ describe('worker reproduction determinism', () => {
         singleWorkerRef.current?.terminate(),
         parallelRef.current?.terminate(),
       ])
+    }
+  }, 30_000)
+
+  test('mutateOffspring=false preserves initialized genomes locally and in workers', async () => {
+    const options: PopulationOptions = {
+      ...populationOptions,
+      populationSize: 8,
+      asexualReproductionProbability: 1,
+      interspeciesReproductionProbability: 0,
+      mutateOffspring: false,
+    }
+    const seedPopulation = createPopulation(
+      'NEAT',
+      createReproducer,
+      undefined,
+      options
+    )
+    await seedPopulation.mutate(createRNG('no-offspring-mutation:initial'))
+    const initialized = new Set(
+      Array.from(seedPopulation.organismValues(), ({ genome }) =>
+        JSON.stringify(genome.toFactoryOptions())
+      )
+    )
+    let fitness = 1
+    for (const organism of seedPopulation.organismValues()) {
+      organism.fitness = fitness++
+    }
+    const snapshot = structuredClone(seedPopulation.toFactoryOptions())
+    const workerRef: { current?: WorkerReproducer } = {}
+    const baseOptions = {
+      algorithmModuleSpecifier: seedPopulation.algorithm.moduleSpecifier,
+      enableCustomState: seedPopulation.algorithm.enableCustomState,
+      callTimeoutMs: 10_000,
+      startupTimeoutMs: 10_000,
+      threadCount: 1,
+    }
+    const local = createPopulation(
+      'NEAT',
+      createReproducer,
+      structuredClone(snapshot),
+      options
+    )
+    const worker = createPopulation(
+      'NEAT',
+      workerFactory(baseOptions, workerRef),
+      structuredClone(snapshot),
+      options
+    )
+
+    try {
+      await Promise.all([local.evaluatorReady, worker.evaluatorReady])
+      await Promise.all([
+        local.evolve(createRNG('no-offspring-mutation:evolve')),
+        worker.evolve(createRNG('no-offspring-mutation:evolve')),
+      ])
+      expect(serialize(worker)).toBe(serialize(local))
+      for (const organism of local.organismValues()) {
+        expect(
+          initialized.has(JSON.stringify(organism.genome.toFactoryOptions()))
+        ).toBe(true)
+      }
+    } finally {
+      await workerRef.current?.terminate()
     }
   }, 30_000)
 })
