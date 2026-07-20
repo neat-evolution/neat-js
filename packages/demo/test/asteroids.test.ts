@@ -994,6 +994,7 @@ describe('Asteroids ALE environment', () => {
       maxNoops: 0,
       threadCount: 1,
       taskCount: 1,
+      contextSampling: algorithm === 'ES-HyperNEAT',
     })
 
     expect(result.status).toBe('completed')
@@ -1016,6 +1017,12 @@ describe('Asteroids ALE environment', () => {
     expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
     expect(result.learningWork.fullRedevelopments).toBe(1)
+    if (algorithm === 'ES-HyperNEAT') {
+      expect(result.ppoLearningBudget?.contextSampling).toBe(true)
+      expect(result.learningWork.ppoImportanceSamplingEpochs).toBeGreaterThan(0)
+      expect(result.learningWork.ppoImportanceMeanESS).toBeGreaterThan(0)
+      expect(result.learningWork.ppoImportanceMeanWeight).toBeCloseTo(1)
+    }
     expect(result.learningWork.learnedFixedTopologyScore).toBeTypeOf('number')
     expect(result.selectionFixedTopologyRawReturn).toBeTypeOf('number')
     expect(result.redevelopment).toMatchObject({

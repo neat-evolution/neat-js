@@ -307,18 +307,23 @@ function printMaximumWork(): void {
   const generationCount = resolved.iterations + 1
   const populationEvaluations =
     caseCount * generationCount * resolved.populationSize
-  const phaseCount = args.modes.reduce(
-    (sum, mode) => sum + (mode === 'vanilla' ? 1 : 3),
-    0
-  )
   const populationGames =
-    args.algorithms.length *
+    args.algorithms.reduce(
+      (algorithmTotal, algorithm) =>
+        algorithmTotal +
+        args.modes.reduce(
+          (modeTotal, mode) =>
+            modeTotal +
+            (mode === 'vanilla' ? 1 : isIndirectAlgorithm(algorithm) ? 4 : 3),
+          0
+        ),
+      0
+    ) *
     args.runCount *
     observationEncodings.length *
     generationCount *
     resolved.populationSize *
-    resolved.episodes *
-    phaseCount
+    resolved.episodes
   const validationGames =
     caseCount * generationCount * resolved.validationEpisodes
   const testGames = caseCount * resolved.testEpisodes
@@ -326,6 +331,14 @@ function printMaximumWork(): void {
     (populationGames + validationGames + testGames) * resolved.maxEpisodeSteps
   console.log(
     `  worst-case<=${populationEvaluations} population-evaluations ${populationGames + validationGames + testGames} games ${maximumDecisions} agent-decisions (natural game-over usually reduces this)`
+  )
+}
+
+function isIndirectAlgorithm(algorithm: string): boolean {
+  return (
+    algorithm === 'HyperNEAT' ||
+    algorithm === 'ES-HyperNEAT' ||
+    algorithm === 'DES-HyperNEAT'
   )
 }
 

@@ -18,6 +18,18 @@ export interface LearningWorkSummary {
   ppoMeanClipFraction: number
   ppoMeanExplainedVariance: number
   ppoTargetKLEarlyStops: number
+  ppoImportanceSamplingEpochs?: number
+  ppoImportanceMeanESS?: number
+  ppoImportanceMinimumESS?: number
+  ppoImportanceMeanUniqueSelected?: number
+  ppoImportanceMaximumWeight?: number
+  ppoImportanceMeanWeight?: number
+  ppoImportanceStrata?: Array<{
+    key: string
+    population: number
+    selectedDraws: number
+    uniqueSelected: number
+  }>
   numericRefreshes: number
   initialMaterializations: number
   fullRedevelopments: number
@@ -86,6 +98,12 @@ export function summarizeLearningWork(
     ppoMeanClipFraction: 0,
     ppoMeanExplainedVariance: 0,
     ppoTargetKLEarlyStops: 0,
+    ppoImportanceSamplingEpochs: 0,
+    ppoImportanceMeanESS: 0,
+    ppoImportanceMinimumESS: 0,
+    ppoImportanceMeanUniqueSelected: 0,
+    ppoImportanceMaximumWeight: 0,
+    ppoImportanceMeanWeight: 0,
     numericRefreshes: 0,
     initialMaterializations: 0,
     fullRedevelopments: 0,
@@ -161,6 +179,45 @@ export function summarizeLearningWork(
         ppoSummary,
         'targetKLEarlyStopCount'
       )
+      const importance = ppoSummary.importanceSampling
+      if (isRecord(importance)) {
+        summary.ppoImportanceSamplingEpochs =
+          (summary.ppoImportanceSamplingEpochs ?? 0) +
+          finiteField(importance, 'epochs')
+        summary.ppoImportanceMeanESS = finiteField(
+          importance,
+          'meanEffectiveSampleSize'
+        )
+        summary.ppoImportanceMinimumESS = finiteField(
+          importance,
+          'minimumEffectiveSampleSize'
+        )
+        summary.ppoImportanceMeanUniqueSelected = finiteField(
+          importance,
+          'meanUniqueSelected'
+        )
+        summary.ppoImportanceMaximumWeight = finiteField(
+          importance,
+          'maximumImportanceWeight'
+        )
+        summary.ppoImportanceMeanWeight = finiteField(
+          importance,
+          'meanImportanceWeight'
+        )
+        if (Array.isArray(importance.strata)) {
+          summary.ppoImportanceStrata = importance.strata.flatMap((value) => {
+            if (!isRecord(value) || typeof value.key !== 'string') return []
+            return [
+              {
+                key: value.key,
+                population: finiteField(value, 'population'),
+                selectedDraws: finiteField(value, 'selectedDraws'),
+                uniqueSelected: finiteField(value, 'uniqueSelected'),
+              },
+            ]
+          })
+        }
+      }
     }
 
     const learnerSummary = record.values['backprop-learner-summary']

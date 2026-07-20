@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { AsteroidsDecisionContextClassifier } from '../src/features/asteroids/AsteroidsDecisionContext.js'
 import {
   ASTEROIDS_COMPLETE_POLICY_INPUT_COUNT,
   ASTEROIDS_LEGACY_POLICY_ENCODING,
@@ -17,6 +18,58 @@ import {
 } from '../src/features/asteroids/AsteroidsWorldModel.js'
 
 describe('AsteroidsWorldModel', () => {
+  test('classifies only pre-action state and produces deterministic quiet runs', () => {
+    const model = new AsteroidsWorldModel()
+    const encoder = new AsteroidsPolicyObservationEncoder()
+    const classifier = new AsteroidsDecisionContextClassifier()
+    const first = model.observe(frame(0)).state
+    const second = model.observe(frame(1)).state
+    const third = model.observe(frame(2)).state
+
+    expect(
+      classifier.classify({
+        state: first,
+        observation: encoder.encode(first),
+        decisionIndex: 0,
+      })
+    ).toMatchObject({ category: 'transition', quietRunLength: 0 })
+    expect(
+      classifier.classify({
+        state: second,
+        observation: encoder.encode(second),
+        decisionIndex: 1,
+      })
+    ).toMatchObject({ category: 'quiet', quietRunLength: 1 })
+    expect(
+      classifier.classify({
+        state: third,
+        observation: encoder.encode(third),
+        decisionIndex: 2,
+      })
+    ).toMatchObject({
+      category: 'quiet',
+      quietRunLength: 2,
+      reasonCodes: expect.arrayContaining(['sustained-quiet']),
+    })
+  })
+
+  test('gives collision avoidance precedence over transition novelty', () => {
+    const model = new AsteroidsWorldModel()
+    const state = model.observe(
+      frame(0, { asteroids: [asteroid(0, 75, 100, 'large')] })
+    ).state
+    const encoder = new AsteroidsPolicyObservationEncoder()
+    const context = new AsteroidsDecisionContextClassifier().classify({
+      state,
+      observation: encoder.encode(state),
+      decisionIndex: 0,
+    })
+
+    expect(context.category).toBe('avoidance')
+    expect(context.reasonCodes).toContain('high-collision-risk')
+    expect(context.signals.newObjectOrPhase).toBe(true)
+  })
+
   test('keeps stable asteroid identity and velocity across screen wrap', () => {
     const model = new AsteroidsWorldModel()
     const first = model.observe(

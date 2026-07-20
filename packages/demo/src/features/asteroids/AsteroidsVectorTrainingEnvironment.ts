@@ -1,6 +1,7 @@
 import type { ALEInterface, ALEModule } from '@farama/ale-wasm'
 import type { StepAgent } from '@neat-evolution/rl-core'
 import { createRNG, type RNG } from '@neat-evolution/utils'
+import { AsteroidsDecisionContextClassifier } from './AsteroidsDecisionContext.js'
 import {
   ASTEROIDS_ACTION_COUNT,
   ASTEROIDS_ALE_DIFFICULTY,
@@ -13,7 +14,10 @@ import {
 import { AsteroidsPolicyObservationEncoder } from './AsteroidsPolicyObservation.js'
 import type { AsteroidsPPOResearchProfile } from './AsteroidsPPOResearchProfile.js'
 import { decodeAsteroidsRamScene } from './AsteroidsRamScene.js'
-import { AsteroidsWorldModel } from './AsteroidsWorldModel.js'
+import {
+  AsteroidsWorldModel,
+  type AsteroidsWorldState,
+} from './AsteroidsWorldModel.js'
 import { disposeALE, loadALEModule } from './loadALE.js'
 
 export interface AsteroidsVectorTrainingSummary {
@@ -209,6 +213,8 @@ class AsteroidsTrainingSlot {
   private ale: ALEInterface | undefined
   private actions: number[] = []
   private worldModel = new AsteroidsWorldModel()
+  private contextClassifier = new AsteroidsDecisionContextClassifier()
+  private worldState: AsteroidsWorldState | undefined
   private encoder: AsteroidsPolicyObservationEncoder
   private observation = new Float64Array(0)
   private episodeRng: RNG | undefined
@@ -238,6 +244,12 @@ class AsteroidsTrainingSlot {
     if (!this.active) this.startEpisode(agent)
     const ale = this.requireALE()
     const episodeRng = this.requireEpisodeRng()
+    const worldState = this.requireWorldState()
+    const decisionContext = this.contextClassifier.classify({
+      state: worldState,
+      observation: this.observation,
+      decisionIndex: this.episodeSteps,
+    })
     const actionValues = agent.act(this.observation)
     const selectedActionIndex = argmax(actionValues, ASTEROIDS_ACTION_COUNT)
     const selectedAction = this.actions[selectedActionIndex]
@@ -301,6 +313,15 @@ class AsteroidsTrainingSlot {
         lives: ale.lives(),
         events,
         attribution,
+        decisionContext,
+        decisionTrace: {
+          streamIndex: this.streamIndex,
+          episodeIndex: this.episodeIndex,
+          decisionIndex: this.episodeSteps,
+          selectedActionIndex,
+          selectedAction,
+          appliedAction: action,
+        },
         ...(truncated
           ? {
               truncationReason: aleTruncated
@@ -313,6 +334,7 @@ class AsteroidsTrainingSlot {
     this.episodeReturn += rawReward
     this.episodeSteps++
     this.observation = Float64Array.from(nextObservation)
+    this.worldState = worldStep.state
     this.summary.playerProjectilesFired += attribution.firedProjectileIds.length
     this.summary.attributedTargetHits += attribution.hitProjectileIds.length
     this.summary.wastedPlayerProjectiles +=
@@ -389,6 +411,7 @@ class AsteroidsTrainingSlot {
       )
     }
     this.worldModel = new AsteroidsWorldModel()
+    this.contextClassifier = new AsteroidsDecisionContextClassifier()
     this.encoder = new AsteroidsPolicyObservationEncoder(
       this.profile.observationEncoding
     )
@@ -431,6 +454,7 @@ class AsteroidsTrainingSlot {
       })
     }
     this.observation = Float64Array.from(this.encoder.encode(worldStep.state))
+    this.worldState = worldStep.state
     this.episodeRng = episodeRng
     this.episodeReturn = 0
     this.episodeSteps = 0
@@ -480,6 +504,7 @@ class AsteroidsTrainingSlot {
     disposeALE(ale)
     this.ale = undefined
     this.episodeRng = undefined
+    this.worldState = undefined
     this.active = false
     this.episodeIndex++
   }
@@ -494,6 +519,13 @@ class AsteroidsTrainingSlot {
       throw new Error('Asteroids vector episode RNG is missing')
     }
     return this.episodeRng
+  }
+
+  private requireWorldState(): AsteroidsWorldState {
+    if (this.worldState == null) {
+      throw new Error('Asteroids vector world state is missing')
+    }
+    return this.worldState
   }
 }
 

@@ -257,9 +257,10 @@ describe('Asteroids standalone PPO reference', () => {
     )
   }, 20_000)
 
-  test('runs one persistent eight-stream ALE rollout with complete work accounting', async () => {
+  test('runs importance-corrected context sampling over one complete vector rollout', async () => {
     const report = await runAsteroidsVectorPPO({
       totalDecisions: 1_024,
+      contextSampling: true,
       validationEpisodes: 1,
       heldOutEpisodes: 1,
       evaluationMaxEpisodeSteps: 32,
@@ -284,6 +285,26 @@ describe('Asteroids standalone PPO reference', () => {
     expect(report.diagnostics.lastRollout?.trajectoryLengths).toEqual(
       new Array<number>(8).fill(128)
     )
+    expect(report.profile.ppo.importanceSampling?.kind).toBe(
+      'stratified-with-replacement'
+    )
+    expect(report.diagnostics.lastImportanceSampling).toMatchObject({
+      population: 1_024,
+      draws: 1_024,
+    })
+    expect(
+      report.diagnostics.lastImportanceSampling?.meanImportanceWeight
+    ).toBeCloseTo(1, 12)
+    expect(
+      report.diagnostics.lastImportanceSampling?.strata.find(
+        ({ key }) => key === 'quiet'
+      )?.selectedDraws
+    ).toBeGreaterThan(0)
+    expect(
+      report.diagnostics.lastImportanceSampling?.strata
+        .filter(({ population }) => population > 0)
+        .every(({ selectedDraws }) => selectedDraws > 0)
+    ).toBe(true)
     expect(report.diagnostics.actionCounts).toHaveLength(14)
     expect(
       report.diagnostics.actionCounts.reduce((sum, count) => sum + count, 0)

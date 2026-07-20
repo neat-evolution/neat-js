@@ -1,4 +1,7 @@
-import type { PPOStepAgentConfig } from '@neat-evolution/rl-core'
+import type {
+  PPOImportanceSamplingConfig,
+  PPOStepAgentConfig,
+} from '@neat-evolution/rl-core'
 import {
   ASTEROIDS_ACTION_COUNT,
   ASTEROIDS_LEARNING_REWARD_SCALE,
@@ -23,6 +26,40 @@ export const ASTEROIDS_PPO_FULL_DECISION_BUDGET = 10_000_000
 export const ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET = 9_999_360
 export const ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT = 128
 export const ASTEROIDS_PPO_EPOCHS = 4
+export const ASTEROIDS_CONTEXT_CALIBRATION_DECISIONS = 10_240
+export const ASTEROIDS_CONTEXT_CALIBRATION_CORPUS_SHA256 =
+  'd02e85f9158747357ac5c24132c4bc849770d68011efe0e76779a35a06d9103c' as const
+
+/** Experimental candidate; uniform PPO remains the production control. */
+export const ASTEROIDS_CONTEXT_IMPORTANCE_SAMPLING: Readonly<PPOImportanceSamplingConfig> =
+  {
+    kind: 'stratified-with-replacement',
+    strata: [
+      { key: 'engagement', targetMass: 0.095 },
+      { key: 'projectile-resolution', targetMass: 0.165 },
+      { key: 'avoidance', targetMass: 0.14 },
+      { key: 'transition', targetMass: 0.15 },
+      { key: 'navigation', targetMass: 0.1 },
+      { key: 'quiet', targetMass: 0.34 },
+      { key: 'unknown', targetMass: 0.01 },
+    ],
+    fallbackStratum: 'unknown',
+    stratumPath: ['decisionContext', 'category'],
+  }
+
+export function enableAsteroidsContextImportanceSampling(
+  profile: AsteroidsPPOResearchProfile
+): AsteroidsPPOResearchProfile {
+  return {
+    ...profile,
+    ppo: {
+      ...profile.ppo,
+      importanceSampling: structuredClone(
+        ASTEROIDS_CONTEXT_IMPORTANCE_SAMPLING
+      ),
+    },
+  }
+}
 
 export interface AsteroidsPPOResearchProfileOptions {
   totalDecisions?: number

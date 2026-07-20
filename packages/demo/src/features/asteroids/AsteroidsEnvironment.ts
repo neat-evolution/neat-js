@@ -22,6 +22,10 @@ import {
 } from '@neat-evolution/rl-core'
 import { createRNG, type RNG } from '@neat-evolution/utils'
 import {
+  type AsteroidsDecisionContext,
+  AsteroidsDecisionContextClassifier,
+} from './AsteroidsDecisionContext.js'
+import {
   ASTEROIDS_DEFAULT_POLICY_ENCODING,
   ASTEROIDS_POLICY_ENCODINGS,
   ASTEROIDS_POLICY_INPUT_COUNT,
@@ -443,6 +447,7 @@ export class AsteroidsEnvironment
         const policyEncoder = new AsteroidsPolicyObservationEncoder(
           this.options.observationEncoding
         )
+        const contextClassifier = new AsteroidsDecisionContextClassifier()
         let worldStep = worldModel.observe({
           scene: decodeAsteroidsRamScene(Uint8Array.from(ale.getRAM())),
           emulatorFrame: ale.getFrameNumber(),
@@ -507,6 +512,11 @@ export class AsteroidsEnvironment
           ) {
             policyProbes.push(Float64Array.from(observation))
           }
+          const decisionContext = contextClassifier.classify({
+            state: worldStep.state,
+            observation,
+            decisionIndex: step,
+          })
           const actionValues = agent.act(observation)
           let actionIndex: number
           try {
@@ -567,6 +577,14 @@ export class AsteroidsEnvironment
               lives: ale.lives(),
               events,
               attribution,
+              decisionContext,
+              decisionTrace: {
+                episodeIndex,
+                decisionIndex: step,
+                selectedActionIndex: actionIndex,
+                selectedAction,
+                appliedAction: action,
+              },
               ...(truncated
                 ? {
                     truncationReason: aleTruncated
@@ -701,6 +719,15 @@ export interface AsteroidsStepInfo {
   lives: number
   events: AsteroidsEvent[]
   attribution: AsteroidsStepAttribution
+  decisionContext: AsteroidsDecisionContext
+  decisionTrace: {
+    streamIndex?: number
+    episodeIndex: number
+    decisionIndex: number
+    selectedActionIndex: number
+    selectedAction: number
+    appliedAction: number
+  }
   truncationReason?: 'ale' | 'decision-cap'
 }
 

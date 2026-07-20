@@ -6,10 +6,13 @@ import type { TrainableParameterSnapshot } from '@neat-evolution/executor'
 import {
   createPPOEvaluationAgent,
   createPPOVectorStepAgent,
+  type PPOImportanceSamplingMetrics,
+  type PPORolloutAnalysis,
   type PPORolloutMetrics,
   type PPOVectorLearnerState,
 } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
+import { asteroidsDecisionContextStratum } from './AsteroidsDecisionContext.js'
 import {
   ASTEROIDS_ACTION_COUNT,
   AsteroidsEnvironment,
@@ -18,6 +21,7 @@ import {
 import {
   type AsteroidsPPOResearchProfile,
   createAsteroidsPPOVectorResearchProfile,
+  enableAsteroidsContextImportanceSampling,
 } from './AsteroidsPPOResearchProfile.js'
 import {
   ASTEROIDS_REFERENCE_ARCHITECTURE_HASH,
@@ -43,6 +47,7 @@ export interface AsteroidsVectorPPODiagnostics {
   lastUpdate: LearnerUpdateMetrics | undefined
   lastRollout: PPORolloutMetrics | undefined
   lastKLRejection: PPOTargetKLEarlyStopMetrics | undefined
+  lastImportanceSampling?: PPOImportanceSamplingMetrics
 }
 
 export interface AsteroidsVectorPPOSession {
@@ -78,6 +83,8 @@ export interface AsteroidsVectorPPOSessionOptions {
   modelSeed: string
   trainingSeed: string
   checkpoint?: AsteroidsVectorPPOCheckpoint
+  /** Diagnostic-only post-GAE observer; excluded from checkpoints. */
+  onRolloutAnalysis?(analysis: PPORolloutAnalysis): void
 }
 
 export interface AsteroidsVectorPPORunOptions {
@@ -89,6 +96,7 @@ export interface AsteroidsVectorPPORunOptions {
   validationEpisodes?: number
   heldOutEpisodes?: number
   evaluationMaxEpisodeSteps?: number
+  contextSampling?: boolean
 }
 
 export interface AsteroidsVectorPPOReport {
@@ -153,6 +161,13 @@ export function createAsteroidsVectorPPOSession(
             (metrics.actionCounts[index] ?? 0)
         }
         diagnostics.lastRollout = structuredClone(metrics)
+      },
+      ...(options.onRolloutAnalysis == null
+        ? {}
+        : { onRolloutAnalysis: options.onRolloutAnalysis }),
+      sampleStratum: asteroidsDecisionContextStratum,
+      onImportanceSampling(metrics) {
+        diagnostics.lastImportanceSampling = structuredClone(metrics)
       },
     },
     options.checkpoint?.learner
@@ -292,9 +307,12 @@ export async function runAsteroidsVectorPPO(
   const trainingSeed = options.trainingSeed ?? 'asteroids:vector:training'
   const validationSeed = options.validationSeed ?? 'asteroids:vector:validation'
   const heldOutSeed = options.heldOutSeed ?? 'asteroids:vector:held-out'
-  const profile = createAsteroidsPPOVectorResearchProfile({
+  const baseProfile = createAsteroidsPPOVectorResearchProfile({
     totalDecisions: options.totalDecisions,
   })
+  const profile = options.contextSampling
+    ? enableAsteroidsContextImportanceSampling(baseProfile)
+    : baseProfile
   const model = createAsteroidsReferenceActorCritic(modelSeed)
   const session = createAsteroidsVectorPPOSession({
     profile,

@@ -49,6 +49,7 @@ import {
   type AsteroidsPolicyEncoding,
   createAsteroidsPolicyInputPoints,
 } from './AsteroidsPolicyObservation.js'
+import { ASTEROIDS_CONTEXT_IMPORTANCE_SAMPLING } from './AsteroidsPPOResearchProfile.js'
 import {
   ASTEROIDS_DEVELOPMENT_SCORE_PROFILE,
   type AsteroidsScoreProfileName,
@@ -88,6 +89,7 @@ export interface AsteroidsOracleRunOptions {
   batchTransitions?: number
   minibatchSize?: number
   rolloutLength?: number
+  contextSampling?: boolean
   stopOnTarget?: boolean
   scoreProfile?: AsteroidsScoreProfileName
   observationEncoding?: AsteroidsPolicyEncoding
@@ -219,6 +221,9 @@ export interface AsteroidsPPOLearningBudget {
   rolloutLength: number
   maximumTransitionsPerLifetime: number
   maximumBatchesPerLifetime: number
+  maximumOptimizerUpdatesPerLifetime: number
+  scheduleClock: 'accepted-optimizer-update'
+  contextSampling: boolean
 }
 
 export async function runAsteroidsOracleCase(
@@ -298,7 +303,11 @@ export async function runAsteroidsOracleCase(
     ...(ppo
       ? {
           learner: createPPOLearner(
-            resolvePPOLearningBudget(options, episodes, maxEpisodeSteps),
+            createAsteroidsPPOLearningBudget(
+              options,
+              episodes,
+              maxEpisodeSteps
+            ),
             options
           ),
         }
@@ -585,7 +594,7 @@ export async function runAsteroidsOracleCase(
       experiment.heldOut.rawReturn >= scoreProfile.achievementScore,
     ...(ppo
       ? {
-          ppoLearningBudget: resolvePPOLearningBudget(
+          ppoLearningBudget: createAsteroidsPPOLearningBudget(
             options,
             episodes,
             maxEpisodeSteps
@@ -895,26 +904,34 @@ export async function runAsteroidsOracleMatrix(
   })
 }
 
-function resolvePPOLearningBudget(
+export function createAsteroidsPPOLearningBudget(
   options: AsteroidsOracleRunOptions,
   episodes: number,
   maxEpisodeSteps: number
 ): AsteroidsPPOLearningBudget {
   const maximumTransitionsPerLifetime = episodes * maxEpisodeSteps
   const batchTransitions =
-    options.batchTransitions ?? Math.min(2_048, maximumTransitionsPerLifetime)
+    options.batchTransitions ?? Math.min(1_024, maximumTransitionsPerLifetime)
   const minibatchSize = options.minibatchSize ?? Math.min(256, batchTransitions)
-  const rolloutLength = options.rolloutLength ?? Math.min(256, maxEpisodeSteps)
+  const rolloutLength = options.rolloutLength ?? Math.min(128, maxEpisodeSteps)
+  const epochsPerBatch = options.ppoEpochs ?? 4
+  const maximumBatchesPerLifetime = Math.ceil(
+    maximumTransitionsPerLifetime / batchTransitions
+  )
   return {
     updatesEnabled: options.mode !== 'ppo-no-update',
-    epochsPerBatch: options.ppoEpochs ?? 4,
+    epochsPerBatch,
     batchTransitions,
     minibatchSize,
     rolloutLength,
     maximumTransitionsPerLifetime,
-    maximumBatchesPerLifetime: Math.ceil(
-      maximumTransitionsPerLifetime / batchTransitions
-    ),
+    maximumBatchesPerLifetime,
+    maximumOptimizerUpdatesPerLifetime:
+      maximumBatchesPerLifetime *
+      epochsPerBatch *
+      Math.ceil(batchTransitions / minibatchSize),
+    scheduleClock: 'accepted-optimizer-update',
+    contextSampling: options.contextSampling === true,
   }
 }
 
@@ -922,10 +939,32 @@ function createPPOLearner(
   budget: AsteroidsPPOLearningBudget,
   options: AsteroidsOracleRunOptions
 ) {
-  const config: PPOStepAgentConfig = {
+  const config = createAsteroidsPPOStepAgentConfig(budget, options)
+  return createModuleLearnerConfig({
+    moduleSpecifier: '@neat-evolution/rl-core/ppo',
+    inheritance:
+      options.mode === 'ppo-lamarckian' ? 'lamarckian' : 'baldwinian',
+    options: { config },
+  })
+}
+
+export function createAsteroidsPPOStepAgentConfig(
+  budget: AsteroidsPPOLearningBudget,
+  options: Pick<AsteroidsOracleRunOptions, 'learningRate'>
+): PPOStepAgentConfig {
+  return {
     optimizer: {
       kind: 'adam',
-      learningRate: options.learningRate ?? 0.00025,
+      learningRate:
+        options.learningRate ??
+        ({
+          kind: 'linear',
+          initialValue: 0.00025,
+          finalValue: 0,
+          totalSteps: budget.maximumOptimizerUpdatesPerLifetime,
+        } as const),
+      epsilon: 1e-5,
+      clipGlobalNorm: 0.5,
     },
     updatesEnabled: budget.updatesEnabled,
     policy: { kind: 'categorical', categories: ASTEROIDS_ACTION_COUNT },
@@ -935,7 +974,7 @@ function createPPOLearner(
     entropyCoefficient: 0.01,
     valueLossCoefficient: 0.5,
     valueClipRange: 0.1,
-    targetKL: 0.02,
+    targetKL: 0.015,
     normalizeAdvantages: true,
     minibatchSize: budget.minibatchSize,
     epochs: budget.epochsPerBatch,
@@ -943,11 +982,12 @@ function createPPOLearner(
       rolloutLength: budget.rolloutLength,
       batchTransitions: budget.batchTransitions,
     },
+    ...(budget.contextSampling
+      ? {
+          importanceSampling: structuredClone(
+            ASTEROIDS_CONTEXT_IMPORTANCE_SAMPLING
+          ),
+        }
+      : {}),
   }
-  return createModuleLearnerConfig({
-    moduleSpecifier: '@neat-evolution/rl-core/ppo',
-    inheritance:
-      options.mode === 'ppo-lamarckian' ? 'lamarckian' : 'baldwinian',
-    options: { config },
-  })
 }

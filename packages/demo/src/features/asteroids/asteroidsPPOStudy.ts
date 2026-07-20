@@ -163,6 +163,7 @@ function validateGenerationWork(
     work.totalDecisions !==
     work.preLearningDecisions +
       work.adaptationDecisions +
+      work.fixedTopologyScoringDecisions +
       work.frozenScoringDecisions
   ) {
     throw new Error(
