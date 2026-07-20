@@ -105,6 +105,22 @@ export interface PPOLearnerSummary {
   meanNextValue: number
   meanReturnTarget: number
   meanCurrentValue: number
+  importanceSampling?: PPOImportanceSamplingSummary
+}
+
+export interface PPOImportanceSamplingSummary {
+  epochs: number
+  meanEffectiveSampleSize: number
+  minimumEffectiveSampleSize: number
+  meanUniqueSelected: number
+  maximumImportanceWeight: number
+  meanImportanceWeight: number
+  strata: Array<{
+    key: string
+    population: number
+    selectedDraws: number
+    uniqueSelected: number
+  }>
 }
 
 export interface LearnerMetricMap {
