@@ -40,7 +40,10 @@ import { AsteroidsWorldModel } from '../src/features/asteroids/AsteroidsWorldMod
 import { runAsteroidsBaselines } from '../src/features/asteroids/asteroidsBaselines.js'
 import { runAsteroidsOracleCase } from '../src/features/asteroids/asteroidsOracle.js'
 import { disposeALE, loadALEModule } from '../src/features/asteroids/loadALE.js'
-import { createPolicyAlgorithmOptions } from '../src/features/harness/createPolicyAlgorithmOptions.js'
+import {
+  createPolicyAlgorithmOptions,
+  createPolicyPopulationOptions,
+} from '../src/features/harness/createPolicyAlgorithmOptions.js'
 import validationTrace from './fixtures/asteroids-ram-scene/trace.json' with {
   type: 'json',
 }
@@ -222,6 +225,68 @@ describe('Asteroids ALE environment', () => {
     expect(hiddenActivations).not.toContain(Activation.Step)
     expect(hiddenActivations).not.toContain(Activation.Square)
     expect(hiddenActivations).not.toContain(Activation.Exp)
+  })
+
+  test('standalone CPPN PPO also excludes gradient-hostile activations', () => {
+    const options = createPolicyAlgorithmOptions({
+      algorithm: 'CPPN',
+      actionCount: ASTEROIDS_ACTION_COUNT,
+      valueHead: true,
+      trainable: true,
+    })
+    const genomeOptions = options.genomeOptions as Record<string, unknown>
+    const hiddenActivations = genomeOptions.hiddenActivations as Activation[]
+
+    expect(genomeOptions.standaloneOutputActivation).toEqual([
+      [ASTEROIDS_ACTION_COUNT, Activation.Softmax],
+      [1, Activation.Linear],
+    ])
+    expect(hiddenActivations).toContain(Activation.Abs)
+    expect(hiddenActivations).not.toContain(Activation.Step)
+    expect(hiddenActivations).not.toContain(Activation.Square)
+    expect(hiddenActivations).not.toContain(Activation.Exp)
+  })
+
+  test('policy variation controls isolate crossover and mutation boundaries', () => {
+    expect(createPolicyPopulationOptions('standard', 8).options).toEqual({
+      populationSize: 8,
+    })
+    expect(createPolicyPopulationOptions('asexual', 8).options).toEqual({
+      populationSize: 8,
+      asexualReproductionProbability: 1,
+      interspeciesReproductionProbability: 0,
+    })
+
+    const stable = createPolicyAlgorithmOptions({
+      algorithm: 'NEAT',
+      actionCount: ASTEROIDS_ACTION_COUNT,
+      valueHead: true,
+      trainable: true,
+      variation: 'learning-stable',
+    })
+    expect(stable.configData).toMatchObject({
+      neat: {
+        addNodeProbability: 0.03,
+        addLinkProbability: 0.2,
+        mutateLinkWeightProbability: 0.1,
+        mutateLinkWeightSize: 0.03,
+      },
+    })
+    expect(stable.genomeOptions).toMatchObject({
+      mutateHiddenBiasProbability: 0.1,
+      mutateHiddenBiasSize: 0.01,
+      mutateOutputBiasProbability: 0.1,
+      mutateOutputBiasSize: 0.01,
+    })
+
+    expect(
+      createPolicyPopulationOptions('inheritance-only', 8).options
+    ).toEqual({
+      populationSize: 8,
+      asexualReproductionProbability: 1,
+      interspeciesReproductionProbability: 0,
+      mutateOffspring: false,
+    })
   })
 
   test('decodes packed TIA geometry before encoding relative velocity', () => {
@@ -1066,6 +1131,35 @@ describe('Asteroids ALE environment', () => {
       expect(result.learningWork.redevelopedFinalScore).toBeTypeOf('number')
     }
     expect(result.firstTargetGeneration).toBeNull()
+  }, 30_000)
+
+  test('runs Project 41 PPO with an actor-only ES genome and separate critic', async () => {
+    const result = await runAsteroidsOracleCase({
+      algorithm: 'ES-HyperNEAT',
+      mode: 'ppo-lamarckian',
+      criticArchitecture: 'separate-fixed-topology',
+      seed: 'asteroids-test:project-41-separated-critic',
+      iterations: 0,
+      populationSize: 1,
+      initialMutations: 0,
+      episodes: 1,
+      validationEpisodes: 1,
+      testEpisodes: 1,
+      maxEpisodeSteps: 8,
+      maxNoops: 0,
+      threadCount: 1,
+      taskCount: 1,
+    })
+
+    expect(result.criticArchitecture).toBe('separate-fixed-topology')
+    expect(result.status).toBe('completed')
+    expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
+    expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
+    expect(result.learningWork.fullRedevelopments).toBe(1)
+    expect(result.learningWork.fixedTopologyHash).toBeTypeOf('string')
+    expect(result.selectionPreLearningRawReturn).toBeTypeOf('number')
+    expect(result.selectionFixedTopologyRawReturn).toBeTypeOf('number')
+    expect(result.inheritedTestRawReturn).toBeTypeOf('number')
   }, 30_000)
 
   test.each([

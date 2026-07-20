@@ -7,6 +7,7 @@ import {
   runAsteroidsPPOCampaignRun,
 } from '../src/features/asteroids/AsteroidsPPOCampaign.js'
 import {
+  ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET,
   ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT,
   createAsteroidsPPOResearchProfile,
   createAsteroidsPPOVectorResearchProfile,
@@ -21,6 +22,9 @@ import { runAsteroidsVectorPPO } from '../src/features/asteroids/AsteroidsVector
 
 describe('Asteroids standalone PPO reference', () => {
   test('resolves every conventional single-stream setting explicitly', () => {
+    expect(createAsteroidsPPOResearchProfile().totalDecisions).toBe(
+      ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET
+    )
     const profile = createAsteroidsPPOResearchProfile({ totalDecisions: 256 })
 
     expect(profile).toMatchObject({
@@ -65,6 +69,9 @@ describe('Asteroids standalone PPO reference', () => {
   })
 
   test('resolves the canonical eight-stream batch and update schedule', () => {
+    expect(createAsteroidsPPOVectorResearchProfile().totalDecisions).toBe(
+      ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET
+    )
     const profile = createAsteroidsPPOVectorResearchProfile({
       totalDecisions: 2_048,
     })
@@ -351,6 +358,34 @@ describe('Asteroids standalone PPO reference', () => {
     expect(report.training?.activeEpisodes).toEqual([])
     expect(report.hardware.logicalCpuCount).toBeGreaterThan(0)
     expect(report.configurationHash).toMatch(/^sha256:/)
+    const bestValidation = Math.max(
+      ...report.validations.map(({ result }) => result.meanReturn)
+    )
+    expect(report.selection.validationMeanReturn).toBe(bestValidation)
+    expect(
+      report.frozenInitialHeldOut.seedPack.episodes.map(
+        ({ episodeSeed, aleSeed, noopCount }) => ({
+          episodeSeed,
+          aleSeed,
+          noopCount,
+        })
+      )
+    ).toEqual(
+      report.heldOut.seedPack.episodes.map(
+        ({ episodeSeed, aleSeed, noopCount }) => ({
+          episodeSeed,
+          aleSeed,
+          noopCount,
+        })
+      )
+    )
+    expect(
+      report.validations.some(
+        ({ decisions, result }) =>
+          decisions === report.selection.decisions &&
+          result.meanReturn === report.selection.validationMeanReturn
+      )
+    ).toBe(true)
 
     const resumed = await runAsteroidsPPOCampaignRun({
       ...options,
@@ -358,6 +393,8 @@ describe('Asteroids standalone PPO reference', () => {
     })
     expect(resumed.validations).toEqual(report.validations)
     expect(resumed.heldOut).toEqual(report.heldOut)
+    expect(resumed.frozenInitialHeldOut).toEqual(report.frozenInitialHeldOut)
+    expect(resumed.selection).toEqual(report.selection)
     expect(resumed.finalCheckpoint.session.parameterSnapshot).toEqual(
       report.finalCheckpoint.session.parameterSnapshot
     )

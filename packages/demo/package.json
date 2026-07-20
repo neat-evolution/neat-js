@@ -37,6 +37,16 @@
       "types": "./dist/types/features/asteroids/createAsteroidsEnvironment.d.ts",
       "import": "./dist/esm/features/asteroids/createAsteroidsEnvironment.js",
       "require": "./dist/cjs/features/asteroids/createAsteroidsEnvironment.js"
+    },
+    "./asteroids-separated-actor-es-hyperneat": {
+      "types": "./dist/types/features/asteroids/SeparatedActorESHyperNEATAlgorithm.d.ts",
+      "import": "./dist/esm/features/asteroids/SeparatedActorESHyperNEATAlgorithm.js",
+      "require": "./dist/cjs/features/asteroids/SeparatedActorESHyperNEATAlgorithm.js"
+    },
+    "./asteroids-separated-actor-critic-executor": {
+      "types": "./dist/types/features/asteroids/SeparatedActorCriticExecutor.d.ts",
+      "import": "./dist/esm/features/asteroids/SeparatedActorCriticExecutor.js",
+      "require": "./dist/cjs/features/asteroids/SeparatedActorCriticExecutor.js"
     }
   },
   "files": [

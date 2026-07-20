@@ -1,20 +1,23 @@
 import { createHash } from 'node:crypto'
 import { arch, cpus, platform, release, totalmem } from 'node:os'
+import type { TrainableParameterSnapshot } from '@neat-evolution/executor'
 import type { AsteroidsEpisodeBatch } from './AsteroidsEnvironment.js'
 import {
-  ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET,
+  ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET,
   createAsteroidsPPOVectorResearchProfile,
 } from './AsteroidsPPOResearchProfile.js'
+import { createAsteroidsReferenceActorCritic } from './AsteroidsReferenceActorCritic.js'
 import {
   type AsteroidsVectorPPOCheckpoint,
   type AsteroidsVectorPPODiagnostics,
   createAsteroidsVectorPPOSession,
+  evaluateAsteroidsVectorPPOSnapshot,
 } from './AsteroidsVectorPPO.js'
 import type { AsteroidsVectorTrainingSummary } from './AsteroidsVectorTrainingEnvironment.js'
 
-export const ASTEROIDS_PPO_CAMPAIGN_VERSION = 1 as const
-export const ASTEROIDS_PPO_CAMPAIGN_CHECKPOINT_VERSION = 1 as const
-export const ASTEROIDS_PPO_VALIDATION_INTERVAL = 102_400
+export const ASTEROIDS_PPO_CAMPAIGN_VERSION = 2 as const
+export const ASTEROIDS_PPO_CAMPAIGN_CHECKPOINT_VERSION = 2 as const
+export const ASTEROIDS_PPO_VALIDATION_INTERVAL = 2_048
 
 export type AsteroidsPPOCampaignPhase = 'smoke' | 'development' | 'confirmation'
 
@@ -55,7 +58,14 @@ export interface AsteroidsPPOCampaignCheckpoint {
   evaluationElapsedMs: number
   checkpointElapsedMs: number
   validations: AsteroidsPPOCampaignValidation[]
+  selection: AsteroidsPPOCampaignSelection
   session: AsteroidsVectorPPOCheckpoint
+}
+
+export interface AsteroidsPPOCampaignSelection {
+  decisions: number
+  validationMeanReturn: number
+  parameterSnapshot: TrainableParameterSnapshot
 }
 
 export interface AsteroidsPPOCampaignRunOptions {
@@ -92,8 +102,10 @@ export interface AsteroidsPPOCampaignRunReport {
   hardware: AsteroidsPPOHardwareMetadata
   validations: AsteroidsPPOCampaignValidation[]
   heldOut: AsteroidsEpisodeBatch
+  frozenInitialHeldOut: AsteroidsEpisodeBatch
   training: AsteroidsVectorTrainingSummary | undefined
   diagnostics: AsteroidsVectorPPODiagnostics
+  selection: Omit<AsteroidsPPOCampaignSelection, 'parameterSnapshot'>
   finalCheckpoint: AsteroidsPPOCampaignCheckpoint
   elapsedMs: number
   trainingElapsedMs: number
@@ -130,6 +142,8 @@ export async function runAsteroidsPPOCampaignRun(
   })
   const configurationHash = campaignConfigurationHash({
     profile,
+    policySelection: 'best-fixed-validation-mean-return',
+    heldOutControls: ['frozen-initial'],
     validationIntervalDecisions: resolved.validationIntervalDecisions,
     validationEpisodes: resolved.validationEpisodes,
     heldOutEpisodes: resolved.heldOutEpisodes,
@@ -162,33 +176,40 @@ export async function runAsteroidsPPOCampaignRun(
   let evaluationElapsedMs = options.resume?.evaluationElapsedMs ?? 0
   let checkpointElapsedMs = options.resume?.checkpointElapsedMs ?? 0
   const validations = structuredClone(options.resume?.validations ?? [])
+  let selection = structuredClone(options.resume?.selection)
   let latestCheckpoint = options.resume
   let latestTraining = options.resume?.session.environment?.summary
 
   const elapsed = () => priorElapsedMs + performance.now() - startedAt
-  const evaluateValidation = async (): Promise<void> => {
-    const evaluationStartedAt = performance.now()
-    const result = await session.evaluate({
-      seed: seeds.validation,
-      episodes: resolved.validationEpisodes,
-      maxEpisodeSteps: resolved.evaluationMaxEpisodeSteps,
-    })
-    const duration = performance.now() - evaluationStartedAt
-    evaluationElapsedMs += duration
-    validations.push({
-      decisions: session.decisions,
-      emulatorFrames:
-        latestTraining?.emulatorFrames ??
-        options.resume?.session.environment?.summary.emulatorFrames ??
-        0,
-      elapsedMs: elapsed(),
-      evaluationElapsedMs: duration,
-      result,
-    })
-  }
+  const evaluateValidation =
+    async (): Promise<AsteroidsPPOCampaignValidation> => {
+      const evaluationStartedAt = performance.now()
+      const result = await session.evaluate({
+        seed: seeds.validation,
+        episodes: resolved.validationEpisodes,
+        maxEpisodeSteps: resolved.evaluationMaxEpisodeSteps,
+      })
+      const duration = performance.now() - evaluationStartedAt
+      evaluationElapsedMs += duration
+      const validation = {
+        decisions: session.decisions,
+        emulatorFrames:
+          latestTraining?.emulatorFrames ??
+          options.resume?.session.environment?.summary.emulatorFrames ??
+          0,
+        elapsedMs: elapsed(),
+        evaluationElapsedMs: duration,
+        result,
+      }
+      validations.push(validation)
+      return validation
+    }
 
   try {
-    if (validations.length === 0) await evaluateValidation()
+    if (validations.length === 0) {
+      const validation = await evaluateValidation()
+      selection = createSelection(validation, await session.checkpoint())
+    }
     while (session.decisions < resolved.totalDecisions) {
       const remaining = resolved.totalDecisions - session.decisions
       const intervalRemainder =
@@ -198,11 +219,17 @@ export async function runAsteroidsPPOCampaignRun(
       const trainingStartedAt = performance.now()
       latestTraining = await session.train(chunk)
       trainingElapsedMs += performance.now() - trainingStartedAt
-      await evaluateValidation()
+      const validation = await evaluateValidation()
 
       const checkpointStartedAt = performance.now()
       const sessionCheckpoint = await session.checkpoint()
       checkpointElapsedMs += performance.now() - checkpointStartedAt
+      if (
+        selection == null ||
+        validation.result.meanReturn > selection.validationMeanReturn
+      ) {
+        selection = createSelection(validation, sessionCheckpoint)
+      }
       latestTraining = sessionCheckpoint.environment?.summary ?? latestTraining
       latestCheckpoint = {
         version: ASTEROIDS_PPO_CAMPAIGN_CHECKPOINT_VERSION,
@@ -220,6 +247,7 @@ export async function runAsteroidsPPOCampaignRun(
         evaluationElapsedMs,
         checkpointElapsedMs,
         validations: structuredClone(validations),
+        selection: requireSelection(selection),
         session: sessionCheckpoint,
       }
       const persistenceStartedAt = performance.now()
@@ -254,11 +282,30 @@ export async function runAsteroidsPPOCampaignRun(
         evaluationElapsedMs,
         checkpointElapsedMs,
         validations: structuredClone(validations),
+        selection: requireSelection(selection),
         session: sessionCheckpoint,
       }
     }
     const heldOutStartedAt = performance.now()
-    const heldOut = await session.evaluate({
+    const selected = requireSelection(selection)
+    const initialModel = createAsteroidsReferenceActorCritic(seeds.model)
+    const initialParameterSnapshot =
+      initialModel.executor.createParameterSnapshot?.()
+    if (initialParameterSnapshot == null) {
+      throw new Error('Asteroids campaign cannot snapshot its initial policy')
+    }
+    const frozenInitialHeldOut = await evaluateAsteroidsVectorPPOSnapshot({
+      profile,
+      modelSeed: seeds.model,
+      parameterSnapshot: initialParameterSnapshot,
+      seed: seeds.heldOut,
+      episodes: resolved.heldOutEpisodes,
+      maxEpisodeSteps: resolved.evaluationMaxEpisodeSteps,
+    })
+    const heldOut = await evaluateAsteroidsVectorPPOSnapshot({
+      profile,
+      modelSeed: seeds.model,
+      parameterSnapshot: selected.parameterSnapshot,
       seed: seeds.heldOut,
       episodes: resolved.heldOutEpisodes,
       maxEpisodeSteps: resolved.evaluationMaxEpisodeSteps,
@@ -276,8 +323,13 @@ export async function runAsteroidsPPOCampaignRun(
       hardware: hardwareMetadata(),
       validations,
       heldOut,
+      frozenInitialHeldOut,
       training: latestTraining,
       diagnostics: structuredClone(session.diagnostics),
+      selection: {
+        decisions: selected.decisions,
+        validationMeanReturn: selected.validationMeanReturn,
+      },
       finalCheckpoint: latestCheckpoint,
       elapsedMs: elapsed(),
       trainingElapsedMs,
@@ -297,17 +349,17 @@ function resolveCampaignOptions(options: AsteroidsPPOCampaignRunOptions) {
     options.totalDecisions ??
     (options.phase === 'smoke'
       ? 2_048
-      : ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET)
+      : ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET)
   const validationIntervalDecisions =
     options.validationIntervalDecisions ??
     (options.phase === 'smoke' ? 1_024 : ASTEROIDS_PPO_VALIDATION_INTERVAL)
   const validationEpisodes =
-    options.validationEpisodes ?? (options.phase === 'smoke' ? 1 : 10)
+    options.validationEpisodes ?? (options.phase === 'smoke' ? 1 : 5)
   const heldOutEpisodes =
-    options.heldOutEpisodes ?? (options.phase === 'smoke' ? 1 : 30)
+    options.heldOutEpisodes ?? (options.phase === 'smoke' ? 1 : 10)
   const evaluationMaxEpisodeSteps =
     options.evaluationMaxEpisodeSteps ??
-    (options.phase === 'smoke' ? 64 : 27_000)
+    (options.phase === 'smoke' ? 64 : 2_048)
   if (
     validationIntervalDecisions <= 0 ||
     validationIntervalDecisions % 1_024 !== 0
@@ -348,6 +400,26 @@ function campaignConfigurationHash(value: unknown): string {
   return `sha256:${createHash('sha256')
     .update(JSON.stringify(value))
     .digest('hex')}`
+}
+
+function createSelection(
+  validation: AsteroidsPPOCampaignValidation,
+  checkpoint: AsteroidsVectorPPOCheckpoint
+): AsteroidsPPOCampaignSelection {
+  return {
+    decisions: validation.decisions,
+    validationMeanReturn: validation.result.meanReturn,
+    parameterSnapshot: structuredClone(checkpoint.parameterSnapshot),
+  }
+}
+
+function requireSelection(
+  selection: AsteroidsPPOCampaignSelection | undefined
+): AsteroidsPPOCampaignSelection {
+  if (selection == null) {
+    throw new Error('Asteroids campaign has no validation-selected policy')
+  }
+  return structuredClone(selection)
 }
 
 function validateCampaignCheckpoint(

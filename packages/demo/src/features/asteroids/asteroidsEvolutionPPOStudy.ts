@@ -348,6 +348,8 @@ function configuredWorkMatches(
     left.validationEpisodes === right.validationEpisodes &&
     left.testEpisodes === right.testEpisodes &&
     left.maxEpisodeSteps === right.maxEpisodeSteps &&
+    left.variation === right.variation &&
+    left.ppoValueLossCoefficient === right.ppoValueLossCoefficient &&
     leftBudget.epochsPerBatch === rightBudget.epochsPerBatch &&
     leftBudget.batchTransitions === rightBudget.batchTransitions &&
     leftBudget.minibatchSize === rightBudget.minibatchSize &&

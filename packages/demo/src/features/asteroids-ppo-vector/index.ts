@@ -1,6 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import { ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET } from '../asteroids/AsteroidsPPOResearchProfile.js'
 import { runAsteroidsVectorPPO } from '../asteroids/AsteroidsVectorPPO.js'
 
 interface Args {
@@ -39,21 +38,19 @@ if (args.reportPath != null) {
 }
 
 function parseArgs(argv: readonly string[]): Args {
-  const full = argv.includes('--full')
   const args: Args = {
-    totalDecisions: full ? ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET : 1_024,
+    totalDecisions: 1_024,
     modelSeed: 'asteroids:vector:model',
     trainingSeed: 'asteroids:vector:training',
     validationSeed: 'asteroids:vector:validation',
     heldOutSeed: 'asteroids:vector:held-out',
-    validationEpisodes: full ? 10 : 1,
-    heldOutEpisodes: full ? 30 : 1,
-    evaluationMaxEpisodeSteps: full ? 27_000 : 128,
+    validationEpisodes: 1,
+    heldOutEpisodes: 1,
+    evaluationMaxEpisodeSteps: 128,
   }
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index]
     const next = argv[index + 1]
-    if (arg === '--full') continue
     if (arg === '--decisions' && next != null) {
       args.totalDecisions = positiveInteger(next, 'decisions')
       index++

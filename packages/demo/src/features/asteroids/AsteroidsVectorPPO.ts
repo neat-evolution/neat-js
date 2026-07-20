@@ -99,6 +99,15 @@ export interface AsteroidsVectorPPORunOptions {
   contextSampling?: boolean
 }
 
+export interface AsteroidsVectorPPOSnapshotEvaluationOptions {
+  profile: AsteroidsPPOResearchProfile
+  modelSeed: string
+  parameterSnapshot: TrainableParameterSnapshot
+  seed: string
+  episodes: number
+  maxEpisodeSteps: number
+}
+
 export interface AsteroidsVectorPPOReport {
   version: typeof ASTEROIDS_VECTOR_PPO_REPORT_VERSION
   profile: AsteroidsPPOResearchProfile
@@ -274,6 +283,29 @@ export function createAsteroidsVectorPPOSession(
       learner.finalize()
       finalized = true
     },
+  }
+}
+
+export async function evaluateAsteroidsVectorPPOSnapshot(
+  options: AsteroidsVectorPPOSnapshotEvaluationOptions
+): Promise<AsteroidsEpisodeBatch> {
+  const model = createAsteroidsReferenceActorCritic(options.modelSeed)
+  if (model.executor.restoreParameterSnapshot == null) {
+    throw new Error('Asteroids vector PPO cannot restore selected parameters')
+  }
+  model.executor.restoreParameterSnapshot(options.parameterSnapshot)
+  const environment = createEvaluationEnvironment(options.profile, {
+    episodes: options.episodes,
+    maxEpisodeSteps: options.maxEpisodeSteps,
+  })
+  const evaluationAgent = createPPOEvaluationAgent(
+    model.executor.createSnapshot(),
+    options.profile.ppo.policy
+  )
+  try {
+    return await environment.runAgent(evaluationAgent, { seed: options.seed })
+  } finally {
+    evaluationAgent.finalize()
   }
 }
 

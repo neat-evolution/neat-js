@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { ASTEROIDS_DEFAULT_POLICY_ENCODING } from '../asteroids/AsteroidsPolicyObservation.js'
 import {
-  ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET,
+  ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET,
   createAsteroidsPPOVectorResearchProfile,
   enableAsteroidsContextImportanceSampling,
 } from '../asteroids/AsteroidsPPOResearchProfile.js'
@@ -79,7 +79,7 @@ const evolutionProfile = args.full
       scoreProfile: 'smoke' as const,
     }
 const standaloneDecisions = args.full
-  ? ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET
+  ? ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET
   : 1_024
 const evolutionaryBudget = createAsteroidsPPOLearningBudget(
   {

@@ -95,7 +95,7 @@ for (const runSeed of runSeeds) {
   reports.push(report)
   await writeReport(reportPath, report)
   console.log(
-    `  held-out=${report.heldOut.meanReturn.toFixed(1)} config=${report.configurationHash} elapsed=${(report.elapsedMs / 60_000).toFixed(1)}m`
+    `  selected=${report.selection.decisions}:${report.selection.validationMeanReturn.toFixed(1)} held-out=${report.heldOut.meanReturn.toFixed(1)} frozen=${report.frozenInitialHeldOut.meanReturn.toFixed(1)} delta=${(report.heldOut.meanReturn - report.frozenInitialHeldOut.meanReturn).toFixed(1)} config=${report.configurationHash} elapsed=${(report.elapsedMs / 60_000).toFixed(1)}m`
   )
 }
 
@@ -112,12 +112,28 @@ await writeFile(
       heldOutSummary: summarize(
         reports.map(({ heldOut }) => heldOut.meanReturn)
       ),
+      frozenInitialHeldOutSummary: summarize(
+        reports.map(
+          ({ frozenInitialHeldOut }) => frozenInitialHeldOut.meanReturn
+        )
+      ),
+      pairedHeldOutImprovementSummary: summarize(
+        reports.map(
+          ({ frozenInitialHeldOut, heldOut }) =>
+            heldOut.meanReturn - frozenInitialHeldOut.meanReturn
+        )
+      ),
       validationCurve: aggregateValidationCurve(reports),
       runs: reports.map((report) => ({
         runSeed: report.runSeed,
         report: `${report.runSeed}.report.json`,
         checkpoint: `${report.runSeed}.checkpoint.bin.gz`,
         heldOutMeanReturn: report.heldOut.meanReturn,
+        frozenInitialHeldOutMeanReturn: report.frozenInitialHeldOut.meanReturn,
+        heldOutImprovement:
+          report.heldOut.meanReturn - report.frozenInitialHeldOut.meanReturn,
+        selectedDecisions: report.selection.decisions,
+        selectedValidationMeanReturn: report.selection.validationMeanReturn,
         elapsedMs: report.elapsedMs,
       })),
     },
@@ -158,6 +174,11 @@ async function writeReport(
           learnerVersion: finalCheckpoint.session.learner.version,
           optimizerUpdateStep:
             finalCheckpoint.session.learner.trainer.optimizer.updateStep,
+          selection: {
+            decisions: finalCheckpoint.selection.decisions,
+            validationMeanReturn:
+              finalCheckpoint.selection.validationMeanReturn,
+          },
         },
       },
       null,

@@ -50,6 +50,13 @@ export interface DemoMatrixArgs {
   pageSize?: number
   epochs?: number
   learningRate?: number
+  valueLossCoefficient?: number
+  criticArchitecture?: 'shared-phenotype' | 'separate-fixed-topology'
+  variationProfile?:
+    | 'standard'
+    | 'asexual'
+    | 'learning-stable'
+    | 'inheritance-only'
   algorithmProfile?: string
   reportPath?: string
   batchTransitions?: number
@@ -205,6 +212,33 @@ export function parseDemoMatrixArgs(
       index++
     } else if ((arg === '--learning-rate' || arg === '--lr') && next) {
       args.learningRate = parsePositiveNumber(next, 'learning rate')
+      index++
+    } else if (arg === '--value-loss-coefficient' && next) {
+      args.valueLossCoefficient = parseNonNegativeNumber(
+        next,
+        'value loss coefficient'
+      )
+      index++
+    } else if (arg === '--critic' && next) {
+      if (task !== 'asteroids') {
+        throw new Error('--critic is supported only by the Asteroids demo')
+      }
+      if (next !== 'shared' && next !== 'separate') {
+        throw new Error('Asteroids critic must be shared or separate')
+      }
+      args.criticArchitecture =
+        next === 'shared' ? 'shared-phenotype' : 'separate-fixed-topology'
+      index++
+    } else if (arg === '--variation' && next) {
+      if (
+        next !== 'standard' &&
+        next !== 'asexual' &&
+        next !== 'learning-stable' &&
+        next !== 'inheritance-only'
+      ) {
+        throw new Error(`Unknown policy variation profile: ${next}`)
+      }
+      args.variationProfile = next
       index++
     } else if (arg === '--profile' && next) {
       args.algorithmProfile = next
@@ -387,6 +421,14 @@ function parsePositiveNumber(value: string, label: string): number {
   return parsed
 }
 
+function parseNonNegativeNumber(value: string, label: string): number {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`Demo ${label} must be a non-negative number`)
+  }
+  return parsed
+}
+
 export function printDemoHelp(task: DemoTask): void {
   console.log(`${task} demo matrix`)
   console.log('  --full                         use the evidence preset')
@@ -407,6 +449,13 @@ export function printDemoHelp(task: DemoTask): void {
     console.log(
       '  --epochs N --batch-transitions N --minibatch-size N --rollout-length N'
     )
+    console.log(
+      '  --variation standard|asexual|learning-stable|inheritance-only'
+    )
+    console.log(
+      '  --critic shared|separate       Asteroids PPO actor/critic topology'
+    )
+    console.log('  --value-loss-coefficient N')
     console.log('  --study development|confirmation --bootstrap-samples N')
   }
   console.log(

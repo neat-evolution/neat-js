@@ -26,6 +26,7 @@ import {
   type AsteroidsPPOStudySummary,
   createAsteroidsPPOStudySummary,
 } from './asteroidsPPOStudy.js'
+import { ASTEROIDS_SEPARATED_ACTOR_INITIAL_MUTATIONS } from './SeparatedActorESHyperNEATAlgorithm.js'
 
 const args = parseDemoMatrixArgs('asteroids', process.argv.slice(2))
 if (args.algorithms.length === 0) process.exit(0)
@@ -80,7 +81,11 @@ const preset = args.calibrate
 const resolved = {
   iterations: args.generations ?? preset.iterations,
   populationSize: args.populationSize ?? preset.populationSize,
-  initialMutations: args.initialMutations ?? preset.initialMutations,
+  initialMutations:
+    args.initialMutations ??
+    (args.criticArchitecture === 'separate-fixed-topology'
+      ? ASTEROIDS_SEPARATED_ACTOR_INITIAL_MUTATIONS
+      : preset.initialMutations),
   episodes: args.episodes ?? preset.episodes,
   validationEpisodes: args.validationEpisodes ?? preset.validationEpisodes,
   testEpisodes: args.testEpisodes ?? preset.testEpisodes,
@@ -100,6 +105,8 @@ console.log(
 console.log(
   `  paired-runs=${args.runCount} base-seed=${args.seed} score-profile=${scoreProfile.name}`
 )
+console.log(`  variation=${args.variationProfile ?? 'standard'}`)
+console.log(`  critic=${args.criticArchitecture ?? 'shared-phenotype'}`)
 console.log(
   `  observations=${observationEncodings.map((encoding) => `${encoding} (${asteroidsPolicyInputCount(encoding)} features)`).join(',')}; 14-way categorical action`
 )
@@ -160,6 +167,13 @@ for (let run = 0; run < args.runCount; run++) {
         : { threadCount: resolved.threadCount }),
       ...(resolved.taskCount == null ? {} : { taskCount: resolved.taskCount }),
       ...(args.learningRate == null ? {} : { learningRate: args.learningRate }),
+      ...(args.valueLossCoefficient == null
+        ? {}
+        : { valueLossCoefficient: args.valueLossCoefficient }),
+      ...(args.criticArchitecture == null
+        ? {}
+        : { criticArchitecture: args.criticArchitecture }),
+      variation: args.variationProfile ?? 'standard',
       ...(args.epochs == null ? {} : { ppoEpochs: args.epochs }),
       ...(args.batchTransitions == null
         ? {}
@@ -238,6 +252,8 @@ if (args.reportPath != null) {
           ...resolved,
           fixedWork: args.fixedWork,
           learningRate: args.learningRate ?? null,
+          valueLossCoefficient: args.valueLossCoefficient ?? null,
+          variation: args.variationProfile ?? 'standard',
           ppoEpochs: args.epochs ?? null,
           batchTransitions: args.batchTransitions ?? null,
           minibatchSize: args.minibatchSize ?? null,
@@ -257,6 +273,14 @@ if (args.reportPath != null) {
 }
 
 function validatePPOStudyArgs(): void {
+  if (args.criticArchitecture === 'separate-fixed-topology') {
+    if (args.algorithms.length !== 1 || args.algorithms[0] !== 'ES-HyperNEAT') {
+      throw new Error('The separate critic requires --method ES-HyperNEAT')
+    }
+    if (args.modes.includes('vanilla')) {
+      throw new Error('The separate critic requires PPO-only modes')
+    }
+  }
   if (args.studyPhase == null) return
   if (observationEncodings.length !== 1) {
     throw new Error(

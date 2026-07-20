@@ -21,9 +21,8 @@ export const ASTEROIDS_PPO_RESEARCH_PROFILE_NAME =
   'verified-semantic-ppo-v1' as const
 export const ASTEROIDS_PPO_VECTOR_RESEARCH_PROFILE_NAME =
   'verified-semantic-vector-ppo-v1' as const
-export const ASTEROIDS_PPO_FULL_DECISION_BUDGET = 10_000_000
-/** Largest complete 1,024-transition rollout budget not exceeding 10 million. */
-export const ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET = 9_999_360
+/** Frozen bounded budget that produced the Vision 08 confirmation result. */
+export const ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET = 10_240
 export const ASTEROIDS_PPO_DECISIONS_PER_ROLLOUT = 128
 export const ASTEROIDS_PPO_EPOCHS = 4
 export const ASTEROIDS_CONTEXT_CALIBRATION_DECISIONS = 10_240
@@ -118,7 +117,7 @@ export function createAsteroidsPPOVectorResearchProfile(
     {
       ...options,
       totalDecisions:
-        options.totalDecisions ?? ASTEROIDS_PPO_VECTOR_FULL_DECISION_BUDGET,
+        options.totalDecisions ?? ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET,
     },
     {
       name: ASTEROIDS_PPO_VECTOR_RESEARCH_PROFILE_NAME,
@@ -137,7 +136,7 @@ function createProfile(
   }
 ): AsteroidsPPOResearchProfile {
   const totalDecisions =
-    options.totalDecisions ?? ASTEROIDS_PPO_FULL_DECISION_BUDGET
+    options.totalDecisions ?? ASTEROIDS_PPO_CONFIRMED_DECISION_BUDGET
   if (!Number.isSafeInteger(totalDecisions) || totalDecisions <= 0) {
     throw new Error('Asteroids PPO total decisions must be a positive integer')
   }

@@ -12,6 +12,7 @@ import {
   createModuleEvaluationTaskConfig,
   createModuleLearnerConfig,
   EvolutionSession,
+  type EvolutionSessionOptions,
   type IndependentExperimentGeneration,
   type IndependentExperimentSummary,
   runIndependentEvolutionExperiment,
@@ -24,7 +25,11 @@ import {
   type WorkerEvaluationPerformanceAggregate,
   type WorkerEvaluationPerformanceSummary,
 } from '@neat-evolution/worker-evaluator'
-import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOptions.js'
+import {
+  createPolicyAlgorithmOptions,
+  createPolicyPopulationOptions,
+  type PolicyVariationProfile,
+} from '../harness/createPolicyAlgorithmOptions.js'
 import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
@@ -63,11 +68,19 @@ import {
   type AsteroidsBaselineResult,
   runAsteroidsBaselines,
 } from './asteroidsBaselines.js'
+import {
+  ASTEROIDS_SEPARATED_ACTOR_INITIAL_MUTATIONS,
+  SeparatedActorESHyperNEATAlgorithm,
+} from './SeparatedActorESHyperNEATAlgorithm.js'
 
 export type AsteroidsMode = Extract<
   DemoMode,
   'vanilla' | 'ppo-no-update' | 'ppo-baldwinian' | 'ppo-lamarckian'
 >
+
+export type AsteroidsCriticArchitecture =
+  | 'shared-phenotype'
+  | 'separate-fixed-topology'
 
 export interface AsteroidsOracleRunOptions {
   algorithm: DemoAlgorithm
@@ -85,6 +98,9 @@ export interface AsteroidsOracleRunOptions {
   threadCount?: number
   taskCount?: number
   learningRate?: number
+  valueLossCoefficient?: number
+  criticArchitecture?: AsteroidsCriticArchitecture
+  variation?: PolicyVariationProfile
   ppoEpochs?: number
   batchTransitions?: number
   minibatchSize?: number
@@ -114,6 +130,8 @@ export interface AsteroidsOracleCompletedResult
   selectionAttribution: AsteroidsAttributionSummary
   inheritedTestRawReturn: number
   populationSize: number
+  variation: PolicyVariationProfile
+  criticArchitecture: AsteroidsCriticArchitecture
   initialMutations: number
   inputEncoding: AsteroidsPolicyEncoding
   scoreProfile: AsteroidsScoreProfileName
@@ -124,6 +142,7 @@ export interface AsteroidsOracleCompletedResult
   testEpisodes: number
   maxEpisodeSteps: number
   ppoLearningBudget?: AsteroidsPPOLearningBudget
+  ppoValueLossCoefficient?: number
   learningWork: LearningWorkSummary
   redevelopment?: AsteroidsRedevelopmentSummary
   generations: AsteroidsOracleGenerationResult[]
@@ -230,7 +249,12 @@ export async function runAsteroidsOracleCase(
   options: AsteroidsOracleRunOptions
 ): Promise<AsteroidsOracleCompletedResult> {
   const populationSize = options.populationSize ?? 32
-  const initialMutations = options.initialMutations ?? 100
+  const variation = options.variation ?? 'standard'
+  const criticArchitecture = options.criticArchitecture ?? 'shared-phenotype'
+  const separateCritic = criticArchitecture === 'separate-fixed-topology'
+  const initialMutations =
+    options.initialMutations ??
+    (separateCritic ? ASTEROIDS_SEPARATED_ACTOR_INITIAL_MUTATIONS : 100)
   const maxGenerations = options.iterations ?? 500
   const scoreProfile = parseAsteroidsScoreProfile(
     options.scoreProfile,
@@ -251,6 +275,16 @@ export async function runAsteroidsOracleCase(
         )
   const seed = options.seed ?? 'demo:asteroids'
   const ppo = options.mode !== 'vanilla'
+  if (criticArchitecture === 'separate-fixed-topology') {
+    if (!ppo) {
+      throw new Error('A separate critic requires a PPO mode')
+    }
+    if (options.algorithm !== 'ES-HyperNEAT') {
+      throw new Error(
+        'The Project 41 separate critic currently supports ES-HyperNEAT only'
+      )
+    }
+  }
   const observationEncoding =
     options.observationEncoding ?? ASTEROIDS_DEFAULT_POLICY_ENCODING
   const outputCount = ASTEROIDS_ACTION_COUNT + (ppo ? 1 : 0)
@@ -271,21 +305,40 @@ export async function runAsteroidsOracleCase(
   const learningWorkByGeneration = new Map<number, LearningWorkSummary>()
   let validationSelection: AsteroidsValidationSelection | undefined
   let workloadCalibration: AsteroidsWorkloadCalibration | undefined
-  const session = new EvolutionSession({
-    algorithm: createPolicyAlgorithmOptions({
-      algorithm: options.algorithm,
-      actionCount: ASTEROIDS_ACTION_COUNT,
-      valueHead: ppo,
-      trainable: ppo,
-      hiddenLayerSizes: [16, 16],
-      inputPoints: createAsteroidsPolicyInputPoints(observationEncoding),
-    }),
+  const policyAlgorithmOptions = createPolicyAlgorithmOptions({
+    algorithm: options.algorithm,
+    actionCount: ASTEROIDS_ACTION_COUNT,
+    valueHead: ppo && !separateCritic,
+    trainable: ppo,
+    hiddenLayerSizes: [16, 16],
+    inputPoints: createAsteroidsPolicyInputPoints(observationEncoding),
+    variation,
+  })
+  const separatedAlgorithmOptions = {
+    algorithm: SeparatedActorESHyperNEATAlgorithm,
+    ...(policyAlgorithmOptions.configData == null
+      ? {}
+      : { configData: policyAlgorithmOptions.configData }),
+    ...(policyAlgorithmOptions.genomeOptions == null
+      ? {}
+      : { genomeOptions: policyAlgorithmOptions.genomeOptions }),
+  } as unknown as NonNullable<
+    EvolutionSessionOptions<AlgorithmContext>['algorithm']
+  >
+  const session = new EvolutionSession<AlgorithmContext>({
+    algorithm: separateCritic
+      ? separatedAlgorithmOptions
+      : policyAlgorithmOptions,
     task: createModuleEvaluationTaskConfig({
       descriptor: environment,
       moduleSpecifier: '@neat-evolution/demo/asteroids-environment',
     }),
     population: {
-      options: { ...defaultPopulationOptions, populationSize },
+      ...createPolicyPopulationOptions(variation, populationSize),
+      options: {
+        ...defaultPopulationOptions,
+        ...createPolicyPopulationOptions(variation, populationSize).options,
+      },
     },
     evolution: {
       ...defaultEvolutionOptions,
@@ -295,6 +348,14 @@ export async function runAsteroidsOracleCase(
     },
     evaluation: createIndependentWorkerEvaluationConfig({
       seedMode: 'shared',
+      ...(separateCritic
+        ? {
+            algorithmModuleSpecifier:
+              '@neat-evolution/demo/asteroids-separated-actor-es-hyperneat',
+            executorModuleSpecifier:
+              '@neat-evolution/demo/asteroids-separated-actor-critic-executor',
+          }
+        : {}),
       ...(options.threadCount == null
         ? {}
         : { threadCount: options.threadCount }),
@@ -570,6 +631,8 @@ export async function runAsteroidsOracleCase(
         }),
     inheritedTestRawReturn: experiment.heldOut.rawReturn,
     populationSize,
+    variation,
+    criticArchitecture,
     initialMutations,
     inputEncoding: observationEncoding,
     scoreProfile: scoreProfile.name,
@@ -599,6 +662,7 @@ export async function runAsteroidsOracleCase(
             episodes,
             maxEpisodeSteps
           ),
+          ppoValueLossCoefficient: options.valueLossCoefficient ?? 0.5,
         }
       : {}),
   }
@@ -950,7 +1014,10 @@ function createPPOLearner(
 
 export function createAsteroidsPPOStepAgentConfig(
   budget: AsteroidsPPOLearningBudget,
-  options: Pick<AsteroidsOracleRunOptions, 'learningRate'>
+  options: Pick<
+    AsteroidsOracleRunOptions,
+    'learningRate' | 'valueLossCoefficient'
+  >
 ): PPOStepAgentConfig {
   return {
     optimizer: {
@@ -972,7 +1039,7 @@ export function createAsteroidsPPOStepAgentConfig(
     gaeLambda: 0.95,
     clipRange: 0.1,
     entropyCoefficient: 0.01,
-    valueLossCoefficient: 0.5,
+    valueLossCoefficient: options.valueLossCoefficient ?? 0.5,
     valueClipRange: 0.1,
     targetKL: 0.015,
     normalizeAdvantages: true,

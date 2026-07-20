@@ -110,6 +110,29 @@ describe('demo matrix CLI', () => {
     ).toThrow('supported only by the Asteroids demo')
   })
 
+  test('parses Asteroids reproduction and critic ablations', () => {
+    const args = parseDemoMatrixArgs('asteroids', [
+      '--variation',
+      'inheritance-only',
+      '--value-loss-coefficient',
+      '0.1',
+      '--critic',
+      'separate',
+    ])
+    expect(args.variationProfile).toBe('inheritance-only')
+    expect(args.valueLossCoefficient).toBe(0.1)
+    expect(args.criticArchitecture).toBe('separate-fixed-topology')
+    expect(() =>
+      parseDemoMatrixArgs('asteroids', ['--variation', 'averaged'])
+    ).toThrow('Unknown policy variation profile')
+    expect(() =>
+      parseDemoMatrixArgs('asteroids', ['--critic', 'paired-population'])
+    ).toThrow('Asteroids critic must be shared or separate')
+    expect(() =>
+      parseDemoMatrixArgs('cartpole', ['--critic', 'separate'])
+    ).toThrow('supported only by the Asteroids demo')
+  })
+
   test('parses the Asteroids policy representation control', () => {
     expect(
       parseDemoMatrixArgs('asteroids', ['--observation', 'compare'])
