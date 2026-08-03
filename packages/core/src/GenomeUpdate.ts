@@ -19,6 +19,19 @@ export interface GenomeUpdate {
   parameters: OwnedParameterValue[]
 }
 
+export interface CompositeGenomeUpdateComponent {
+  key: string
+  update: GenomeUpdate
+}
+
+/** One atomic inheritable update for every component of a composite organism. */
+export interface CompositeGenomeUpdate extends GenomeUpdate {
+  kind: 'composite-genome-update'
+  compositeVersion: 1
+  schemaSignature: string
+  components: CompositeGenomeUpdateComponent[]
+}
+
 export interface CreateGenomeUpdateOptions {
   algorithm: string
   sourceRevision: number
@@ -37,6 +50,20 @@ export interface GenomeUpdateTarget {
 
 /** Deterministic identity for the exact revisioned values in an update. */
 export function genomeUpdateIdentity(update: GenomeUpdate): string {
+  if (isCompositeGenomeUpdate(update)) {
+    const componentIdentities = update.components.map(
+      ({ key, update: component }) =>
+        `${key}:${genomeUpdateIdentity(component)}`
+    )
+    return [
+      'composite-genome-update/v1',
+      `algorithm:${update.algorithm}`,
+      `source:${update.sourceRevision}`,
+      `successor:${update.successorRevision}`,
+      `schema:${update.schemaSignature}`,
+      ...componentIdentities,
+    ].join('\n')
+  }
   const parameters = normalizeOwnedParameterValues(update.parameters)
   const parts = [
     `version:${update.version}`,
@@ -53,6 +80,57 @@ export function genomeUpdateIdentity(update: GenomeUpdate): string {
     )
   }
   return `genome-update/v2:${hashIdentityParts(parts)}`
+}
+
+export function createCompositeGenomeUpdate(options: {
+  algorithm: string
+  sourceRevision: number
+  schemaSignature: string
+  components: readonly CompositeGenomeUpdateComponent[]
+}): CompositeGenomeUpdate {
+  assertNonempty(options.schemaSignature, 'composite schema signature')
+  if (options.components.length === 0) {
+    throw new Error('Composite genome update requires at least one component')
+  }
+  const keys = new Set<string>()
+  for (const component of options.components) {
+    assertNonempty(component.key, 'component key')
+    if (keys.has(component.key)) {
+      throw new Error(`Duplicate composite genome update key: ${component.key}`)
+    }
+    keys.add(component.key)
+  }
+  const base = createGenomeUpdate({
+    algorithm: options.algorithm,
+    sourceRevision: options.sourceRevision,
+    structuralSignature: options.schemaSignature,
+    parameters: [],
+  })
+  return {
+    ...base,
+    kind: 'composite-genome-update',
+    compositeVersion: 1,
+    schemaSignature: options.schemaSignature,
+    components: options.components.map(({ key, update }) => ({
+      key,
+      update: structuredClone(update),
+    })),
+  }
+}
+
+export function isCompositeGenomeUpdate(
+  update: GenomeUpdate
+): update is CompositeGenomeUpdate {
+  return (
+    'kind' in update &&
+    update.kind === 'composite-genome-update' &&
+    'compositeVersion' in update &&
+    update.compositeVersion === 1 &&
+    'schemaSignature' in update &&
+    typeof update.schemaSignature === 'string' &&
+    'components' in update &&
+    Array.isArray(update.components)
+  )
 }
 
 export function createGenomeUpdate(

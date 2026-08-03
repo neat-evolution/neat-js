@@ -1,6 +1,6 @@
 import type { NodeKey } from './node/nodeRefToKey.js'
 
-export type ParameterOwnerId =
+export type ComponentParameterOwnerId =
   | { kind: 'ephemeral-model'; id: string }
   | { kind: 'direct-genome' }
   | { kind: 'root-cppn' }
@@ -16,6 +16,14 @@ export type ParameterOwnerId =
       toNodeKey: NodeKey
     }
   | { kind: 'des-topology-node'; nodeKey: NodeKey }
+
+export type ParameterOwnerId =
+  | ComponentParameterOwnerId
+  | {
+      kind: 'composite-component'
+      componentKey: string
+      ownerId: ComponentParameterOwnerId
+    }
 
 export type ParameterId =
   | {
@@ -68,7 +76,19 @@ export function parameterOwnerKey(ownerId: ParameterOwnerId): string {
       return `des-topology-link:${ownerId.fromNodeKey}:${ownerId.toNodeKey}`
     case 'des-topology-node':
       return `des-topology-node:${ownerId.nodeKey}`
+    case 'composite-component':
+      return `composite-component:${ownerId.componentKey}/${parameterOwnerKey(ownerId.ownerId)}`
   }
+}
+
+export function compositeParameterOwner(
+  componentKey: string,
+  ownerId: ComponentParameterOwnerId
+): ParameterOwnerId {
+  if (componentKey.length === 0) {
+    throw new Error('Composite parameter owner requires a component key')
+  }
+  return { kind: 'composite-component', componentKey, ownerId }
 }
 
 export function parameterKey(parameterId: ParameterId): string {

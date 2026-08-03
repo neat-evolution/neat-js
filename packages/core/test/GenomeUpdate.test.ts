@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
+  createCompositeGenomeUpdate,
   createGenomeUpdate,
   type GenomeUpdate,
   genomeUpdateIdentity,
@@ -134,5 +135,41 @@ describe('GenomeUpdate', () => {
 
     expect(genomeUpdateIdentity(reordered)).toBe(genomeUpdateIdentity(update))
     expect(genomeUpdateIdentity(changed)).not.toBe(genomeUpdateIdentity(update))
+  })
+
+  test('identifies every keyed component in an atomic composite update', () => {
+    const actor = createGenomeUpdate({
+      algorithm: 'actor',
+      sourceRevision: 2,
+      structuralSignature: 'actor-structure',
+      parameters,
+    })
+    const critic = createGenomeUpdate({
+      algorithm: 'critic',
+      sourceRevision: 3,
+      structuralSignature: 'critic-structure',
+      parameters,
+    })
+    const update = createCompositeGenomeUpdate({
+      algorithm: 'composite',
+      sourceRevision: 4,
+      schemaSignature: 'actor:es|critic:neat',
+      components: [
+        { key: 'actor', update: actor },
+        { key: 'critic', update: critic },
+      ],
+    })
+    const changed = structuredClone(update)
+    const component = changed.components[1]
+    if (component == null) throw new Error('Expected critic update')
+    const parameter = component.update.parameters[0]
+    if (parameter == null) throw new Error('Expected a parameter')
+    component.update.parameters[0] = {
+      ...parameter,
+      value: 99,
+    }
+
+    expect(genomeUpdateIdentity(changed)).not.toBe(genomeUpdateIdentity(update))
+    expect(structuredClone(update)).toEqual(update)
   })
 })
