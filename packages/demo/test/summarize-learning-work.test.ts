@@ -144,4 +144,59 @@ describe('summarizeLearningWork', () => {
       redevelopmentPolicyKLMaximum: 0.05,
     })
   })
+
+  test('reads separated actor and critic optimization movement', () => {
+    const genome = {} as AnyGenome
+    const evaluator = {
+      getTelemetry: () => [
+        {
+          evaluationIndex: 0,
+          participantIndex: 0,
+          values: {
+            'asteroids.actorCriticOptimization': {
+              version: 1,
+              actor: {
+                parameterCount: 10,
+                changedParameterCount: 3,
+                parameterDisplacementL2: 0.25,
+                maximumParameterDisplacement: 0.2,
+                appliedUpdates: 4,
+                zeroAppliedUpdates: 1,
+                appliedParameterUpdates: 9,
+                meanAppliedUpdateL2: 0.05,
+                maximumAppliedUpdateL2: 0.1,
+              },
+              critic: {
+                parameterCount: 20,
+                changedParameterCount: 8,
+                parameterDisplacementL2: 0.5,
+                maximumParameterDisplacement: 0.3,
+                appliedUpdates: 4,
+                zeroAppliedUpdates: 0,
+                appliedParameterUpdates: 16,
+                meanAppliedUpdateL2: 0.1,
+                maximumAppliedUpdateL2: 0.2,
+              },
+            },
+          },
+        },
+      ],
+    }
+
+    expect(summarizeLearningWork(evaluator, genome)).toMatchObject({
+      actorCriticOptimization: {
+        version: 1,
+        actor: {
+          parameterCount: 10,
+          changedParameterCount: 3,
+          parameterDisplacementL2: 0.25,
+        },
+        critic: {
+          parameterCount: 20,
+          changedParameterCount: 8,
+          parameterDisplacementL2: 0.5,
+        },
+      },
+    })
+  })
 })

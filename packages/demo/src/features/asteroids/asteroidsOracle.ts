@@ -50,6 +50,10 @@ import {
   type LearningWorkSummary,
   summarizeLearningWork,
 } from '../harness/summarizeLearningWork.js'
+import type {
+  AsteroidsActorHealthReason,
+  AsteroidsActorRepresentationHealth,
+} from './AsteroidsActorDiagnostics.js'
 import {
   ASTEROIDS_COMPOSITE_ACTOR_KEY,
   ASTEROIDS_COMPOSITE_CRITIC_KEY,
@@ -158,6 +162,7 @@ export interface AsteroidsOracleCompletedResult
   ppoLearningBudget?: AsteroidsPPOLearningBudget
   ppoValueLossCoefficient?: number
   learningWork: LearningWorkSummary
+  actorRepresentationHealth?: AsteroidsActorRepresentationHealth
   redevelopment?: AsteroidsRedevelopmentSummary
   generations: AsteroidsOracleGenerationResult[]
   validationSelection: AsteroidsValidationSelection
@@ -186,6 +191,7 @@ export interface AsteroidsOracleGenerationResult
   populationMedianFitness: number
   environmentWork: AsteroidsGenerationEnvironmentWork
   evaluationPerformance: WorkerEvaluationPerformanceAggregate
+  actorRepresentationHealth?: AsteroidsActorRepresentationHealth
 }
 
 export interface AsteroidsGenerationEnvironmentWork {
@@ -507,6 +513,10 @@ export async function runAsteroidsOracleCase(
         best.genome,
         'asteroids.fixedTopologyMeanRawReturn'
       )
+      const actorRepresentationHealth = readAsteroidsActorRepresentationHealth(
+        population.evaluator,
+        best.genome
+      )
       const result = {
         ...generation,
         ...species,
@@ -565,6 +575,9 @@ export async function runAsteroidsOracleCase(
           organisms.map(({ genome }) => genome)
         ),
         evaluationPerformance: readEvaluationPerformance(population.evaluator),
+        ...(actorRepresentationHealth == null
+          ? {}
+          : { actorRepresentationHealth }),
       }
       learningWorkByGeneration.set(
         generation.generation,
@@ -735,6 +748,12 @@ export async function runAsteroidsOracleCase(
     testEpisodes,
     maxEpisodeSteps,
     learningWork,
+    ...(experiment.championGeneration.actorRepresentationHealth == null
+      ? {}
+      : {
+          actorRepresentationHealth:
+            experiment.championGeneration.actorRepresentationHealth,
+        }),
     generations: experiment.generations,
     validationSelection,
     validationControls,
@@ -844,6 +863,68 @@ function readTelemetryNumber(
     if (typeof value === 'number' && Number.isFinite(value)) return value
   }
   return undefined
+}
+
+function readAsteroidsActorRepresentationHealth(
+  evaluator: unknown,
+  genome: AnyGenome
+): AsteroidsActorRepresentationHealth | undefined {
+  if (!isEvaluationTelemetryReader(evaluator)) return undefined
+  for (const record of evaluator.getTelemetry(genome) ?? []) {
+    const value = record.values['asteroids.actorRepresentationHealth']
+    if (!isRecord(value) || value.version !== 1) continue
+    const reasonCodes = Array.isArray(value.reasonCodes)
+      ? value.reasonCodes.filter(isAsteroidsActorHealthReason)
+      : []
+    return {
+      version: 1,
+      probeCount: finiteRecordNumber(value, 'probeCount'),
+      actorOutputCount: finiteRecordNumber(value, 'actorOutputCount'),
+      trainableParameterCount: finiteRecordNumber(
+        value,
+        'trainableParameterCount'
+      ),
+      expressedLinkCount: finiteRecordNumber(value, 'expressedLinkCount'),
+      finite: value.finite === true,
+      normalized: value.normalized === true,
+      connected: value.connected === true,
+      responsive: value.responsive === true,
+      viable: value.viable === true,
+      reasonCodes,
+      meanEntropy: finiteRecordNumber(value, 'meanEntropy'),
+      distinctGreedyActions: finiteRecordNumber(value, 'distinctGreedyActions'),
+      maximumProbabilitySpan: finiteRecordNumber(
+        value,
+        'maximumProbabilitySpan'
+      ),
+    }
+  }
+  return undefined
+}
+
+function isAsteroidsActorHealthReason(
+  value: unknown
+): value is AsteroidsActorHealthReason {
+  return (
+    value === 'no-probes' ||
+    value === 'missing-actor-outputs' ||
+    value === 'non-finite-policy' ||
+    value === 'invalid-probability-mass' ||
+    value === 'disconnected-actor' ||
+    value === 'constant-probe-policy'
+  )
+}
+
+function finiteRecordNumber(
+  record: Record<string, unknown>,
+  key: string
+): number {
+  const value = record[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
 
 function readEpisodeReturns(

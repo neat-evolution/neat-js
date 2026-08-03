@@ -1157,6 +1157,15 @@ describe('Asteroids ALE environment', () => {
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
     expect(result.learningWork.fullRedevelopments).toBe(1)
     expect(result.learningWork.fixedTopologyHash).toBeTypeOf('string')
+    expect(result.actorRepresentationHealth).toBeDefined()
+    expect(result.actorRepresentationHealth?.probeCount).toBeGreaterThan(0)
+    expect(result.learningWork.actorCriticOptimization).toBeDefined()
+    expect(
+      result.learningWork.actorCriticOptimization?.actor.appliedUpdates
+    ).toBe(result.learningWork.learnerUpdates)
+    expect(
+      result.learningWork.actorCriticOptimization?.critic.appliedUpdates
+    ).toBe(result.learningWork.learnerUpdates)
     expect(result.selectionPreLearningRawReturn).toBeTypeOf('number')
     expect(result.selectionFixedTopologyRawReturn).toBeTypeOf('number')
     expect(result.inheritedTestRawReturn).toBeTypeOf('number')
@@ -1185,6 +1194,8 @@ describe('Asteroids ALE environment', () => {
     expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
     expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
     expect(result.learningWork.fullRedevelopments).toBe(1)
+    expect(result.actorRepresentationHealth).toBeDefined()
+    expect(result.learningWork.actorCriticOptimization).toBeDefined()
     expect(result.selectionPreLearningRawReturn).toBeTypeOf('number')
     expect(result.selectionFixedTopologyRawReturn).toBeTypeOf('number')
     expect(result.inheritedTestRawReturn).toBeTypeOf('number')

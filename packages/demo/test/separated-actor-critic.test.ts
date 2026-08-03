@@ -9,7 +9,7 @@ import {
 } from '@neat-evolution/core'
 import { createTrainableExecutor } from '@neat-evolution/executor'
 import { describe, expect, test } from 'vitest'
-
+import { assessAsteroidsActorRepresentation } from '../src/features/asteroids/AsteroidsActorDiagnostics.js'
 import { ASTEROIDS_ACTION_COUNT } from '../src/features/asteroids/AsteroidsEnvironment.js'
 import {
   ASTEROIDS_SEPARATED_CRITIC_ARCHITECTURE,
@@ -74,6 +74,71 @@ describe('Project 41 separated actor-critic executor', () => {
     expect(critic.getOwnedGradients().every(({ value }) => value === 0)).toBe(
       true
     )
+  })
+
+  test('reports actor viability from unadapted policy probes', () => {
+    const actor = createTrainableExecutor(createTestActorPhenotype())
+
+    const health = assessAsteroidsActorRepresentation(
+      actor,
+      [new Float64Array([0.25, -0.5]), new Float64Array([-0.75, 0.5])],
+      ASTEROIDS_ACTION_COUNT
+    )
+
+    expect(health).toMatchObject({
+      version: 1,
+      probeCount: 2,
+      actorOutputCount: ASTEROIDS_ACTION_COUNT,
+      finite: true,
+      normalized: true,
+      connected: true,
+      responsive: true,
+      viable: true,
+      reasonCodes: [],
+    })
+    expect(health.maximumProbabilitySpan).toBeGreaterThan(0)
+  })
+
+  test('reports a disconnected constant actor without dropping it', () => {
+    const actor = createTrainableExecutor(createDisconnectedActorPhenotype())
+
+    const health = assessAsteroidsActorRepresentation(
+      actor,
+      [new Float64Array([0.25, -0.5])],
+      ASTEROIDS_ACTION_COUNT
+    )
+
+    expect(health).toMatchObject({
+      finite: true,
+      normalized: true,
+      connected: false,
+      responsive: false,
+      viable: false,
+      reasonCodes: ['disconnected-actor', 'constant-probe-policy'],
+    })
+  })
+
+  test('reports actor and critic movement independently', () => {
+    const actor = createTrainableExecutor(createTestActorPhenotype())
+    const critic = createTrainableExecutor(createSeparatedCriticPhenotype(2))
+    const executor = createSeparatedActorCriticExecutor({ actor, critic })
+    const inputs = new Float64Array([0.25, -0.5])
+    const errors = new Float64Array(ASTEROIDS_ACTION_COUNT + 1)
+    errors[0] = 1
+    errors[1] = -1
+    errors[ASTEROIDS_ACTION_COUNT] = 1
+
+    executor.forwardWithSoftmaxContext?.(inputs)
+    executor.accumulateBackwardFromSoftmaxLogits?.(errors)
+    executor.applyOwnedGradients(executor.getOwnedGradients(), 0.01)
+
+    const metrics = executor.getActorCriticOptimizationMetrics()
+    expect(metrics.actor.appliedUpdates).toBe(1)
+    expect(metrics.critic.appliedUpdates).toBe(1)
+    expect(metrics.actor.changedParameterCount).toBeGreaterThan(0)
+    expect(metrics.critic.changedParameterCount).toBeGreaterThan(0)
+    expect(metrics.actor.parameterDisplacementL2).toBeGreaterThan(0)
+    expect(metrics.critic.parameterDisplacementL2).toBeGreaterThan(0)
   })
 
   test('keeps critic learning out of Lamarckian actor writeback', () => {
@@ -171,6 +236,33 @@ function createTestCriticPhenotype(): Phenotype {
       updateSource: { algorithm: 'project-42-test-critic', revision: 0 },
     },
     outputActivationGroups: [[1, Activation.Linear]],
+    trainableBiases: true,
+  }
+}
+
+function createDisconnectedActorPhenotype(): Phenotype {
+  const inputCount = 2
+  const outputs = Array.from(
+    { length: ASTEROIDS_ACTION_COUNT },
+    (_, index) => inputCount + index
+  )
+  return {
+    length: inputCount + ASTEROIDS_ACTION_COUNT,
+    inputs: [0, 1],
+    outputs,
+    actions: outputs.map(
+      (output): PhenotypeAction => [
+        PhenotypeActionType.Activation,
+        output,
+        0,
+        Activation.Softmax,
+      ]
+    ),
+    parameterOwnership: {
+      kind: 'direct',
+      ownerId: { kind: 'ephemeral-model', id: 'disconnected-test-actor' },
+    },
+    outputActivationGroups: [[ASTEROIDS_ACTION_COUNT, Activation.Softmax]],
     trainableBiases: true,
   }
 }

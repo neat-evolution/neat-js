@@ -1,5 +1,23 @@
 import type { AnyGenome, EvaluationTelemetryRecord } from '@neat-evolution/core'
 
+export interface LearningComponentOptimizationSummary {
+  parameterCount: number
+  changedParameterCount: number
+  parameterDisplacementL2: number
+  maximumParameterDisplacement: number
+  appliedUpdates: number
+  zeroAppliedUpdates: number
+  appliedParameterUpdates: number
+  meanAppliedUpdateL2: number
+  maximumAppliedUpdateL2: number
+}
+
+export interface ActorCriticOptimizationSummary {
+  version: 1
+  actor: LearningComponentOptimizationSummary
+  critic: LearningComponentOptimizationSummary
+}
+
 export interface LearningWorkSummary {
   learnerUpdates: number
   learnerSamples: number
@@ -68,6 +86,7 @@ export interface LearningWorkSummary {
   redevelopedTopologyHash?: string
   fixedQueryMapHash?: string
   redevelopedQueryMapHash?: string
+  actorCriticOptimization?: ActorCriticOptimizationSummary
 }
 
 interface EvaluationTelemetryReader {
@@ -356,8 +375,42 @@ export function summarizeLearningWork(
       summary.redevelopmentPolicyKLMean = finiteField(policyKL, 'mean')
       summary.redevelopmentPolicyKLMaximum = finiteField(policyKL, 'maximum')
     }
+
+    const componentOptimization =
+      record.values['asteroids.actorCriticOptimization']
+    if (isRecord(componentOptimization)) {
+      const actor = readComponentOptimization(componentOptimization.actor)
+      const critic = readComponentOptimization(componentOptimization.critic)
+      if (actor != null && critic != null) {
+        summary.actorCriticOptimization = {
+          version: 1,
+          actor,
+          critic,
+        }
+      }
+    }
   }
   return summary
+}
+
+function readComponentOptimization(
+  value: unknown
+): LearningComponentOptimizationSummary | undefined {
+  if (!isRecord(value)) return undefined
+  return {
+    parameterCount: finiteField(value, 'parameterCount'),
+    changedParameterCount: finiteField(value, 'changedParameterCount'),
+    parameterDisplacementL2: finiteField(value, 'parameterDisplacementL2'),
+    maximumParameterDisplacement: finiteField(
+      value,
+      'maximumParameterDisplacement'
+    ),
+    appliedUpdates: finiteField(value, 'appliedUpdates'),
+    zeroAppliedUpdates: finiteField(value, 'zeroAppliedUpdates'),
+    appliedParameterUpdates: finiteField(value, 'appliedParameterUpdates'),
+    meanAppliedUpdateL2: finiteField(value, 'meanAppliedUpdateL2'),
+    maximumAppliedUpdateL2: finiteField(value, 'maximumAppliedUpdateL2'),
+  }
 }
 
 function copyStringField(

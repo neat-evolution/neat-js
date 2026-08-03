@@ -20,6 +20,11 @@ import {
 } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 
+import {
+  ASTEROIDS_COMPONENT_OPTIMIZATION_VERSION,
+  type AsteroidsActorCriticExecutor,
+  type AsteroidsComponentOptimizationMetrics,
+} from './AsteroidsActorDiagnostics.js'
 import { ASTEROIDS_ACTION_COUNT } from './AsteroidsEnvironment.js'
 
 export const ASTEROIDS_SEPARATED_CRITIC_HIDDEN_SIZE = 64
@@ -39,8 +44,19 @@ export interface CompositeActorCriticOptions {
   criticKey: string
 }
 
+interface MutableComponentOptimizationMetrics {
+  initialParameters: Map<string, number>
+  appliedUpdates: number
+  zeroAppliedUpdates: number
+  appliedParameterUpdates: number
+  appliedUpdateL2Sum: number
+  maximumAppliedUpdateL2: number
+}
+
 /** Worker executor entrypoint paired with SeparatedActorESHyperNEATAlgorithm. */
-export function createExecutor(actorPhenotype: Phenotype): TrainableExecutor {
+export function createExecutor(
+  actorPhenotype: Phenotype
+): AsteroidsActorCriticExecutor {
   if (actorPhenotype.outputs.length !== ASTEROIDS_ACTION_COUNT) {
     throw new Error(
       `Separated Asteroids actor must expose ${ASTEROIDS_ACTION_COUNT} outputs, received ${actorPhenotype.outputs.length}`
@@ -114,8 +130,10 @@ export function createSeparatedCriticPhenotype(inputCount: number): Phenotype {
 export function createSeparatedActorCriticExecutor(
   pair: ExecutorPair,
   composite?: CompositeActorCriticOptions
-): TrainableExecutor {
+): AsteroidsActorCriticExecutor {
   const actorOutputCount = ASTEROIDS_ACTION_COUNT
+  const actorOptimization = createComponentOptimizationMetrics(pair.actor)
+  const criticOptimization = createComponentOptimizationMetrics(pair.critic)
   const actorKeys = ownedKeys(pair.actor, composite?.actorKey)
   const criticKeys = ownedKeys(pair.critic, composite?.criticKey)
   for (const key of actorKeys) {
@@ -174,7 +192,9 @@ export function createSeparatedActorCriticExecutor(
       else throw new Error(`Unknown actor-critic owned gradient ${key}`)
     }
     pair.actor.applyOwnedGradients(actor, learningRate)
+    recordAppliedUpdate(actorOptimization, actor, learningRate)
     pair.critic.applyOwnedGradients(critic, learningRate)
+    recordAppliedUpdate(criticOptimization, critic, learningRate)
   }
 
   const backward = (errors: Float64Array, learningRate: number): void => {
@@ -201,7 +221,7 @@ export function createSeparatedActorCriticExecutor(
     }
     return createCompositeUpdate(pair, composite)
   }
-  const executor: TrainableExecutor = {
+  const executor: AsteroidsActorCriticExecutor = {
     forward,
     forwardWithSoftmaxContext,
     forwardBatch: (batch) => batch.map((inputs) => forward(inputs)),
@@ -287,8 +307,99 @@ export function createSeparatedActorCriticExecutor(
     // Development telemetry intentionally describes the evolvable actor.
     getDevelopmentMetrics: (): DevelopmentEpochMetrics =>
       pair.actor.getDevelopmentMetrics(),
+    getActorCriticOptimizationMetrics: () => ({
+      version: ASTEROIDS_COMPONENT_OPTIMIZATION_VERSION,
+      actor: snapshotComponentOptimizationMetrics(
+        actorOptimization,
+        pair.actor
+      ),
+      critic: snapshotComponentOptimizationMetrics(
+        criticOptimization,
+        pair.critic
+      ),
+    }),
   }
   return executor
+}
+
+function createComponentOptimizationMetrics(
+  executor: TrainableExecutor
+): MutableComponentOptimizationMetrics {
+  return {
+    initialParameters: new Map(
+      executor
+        .getOwnedParameters()
+        .map(({ ownerId, parameterId, value }) => [
+          ownedParameterKey(ownerId, parameterId),
+          value,
+        ])
+    ),
+    appliedUpdates: 0,
+    zeroAppliedUpdates: 0,
+    appliedParameterUpdates: 0,
+    appliedUpdateL2Sum: 0,
+    maximumAppliedUpdateL2: 0,
+  }
+}
+
+function recordAppliedUpdate(
+  metrics: MutableComponentOptimizationMetrics,
+  gradients: readonly OwnedGradient[],
+  scale: number
+): void {
+  metrics.appliedUpdates++
+  let squaredNorm = 0
+  let updatedParameters = 0
+  for (const gradient of gradients) {
+    const applied = gradient.value * scale
+    if (applied === 0) continue
+    updatedParameters++
+    squaredNorm += applied * applied
+  }
+  if (updatedParameters === 0) metrics.zeroAppliedUpdates++
+  metrics.appliedParameterUpdates += updatedParameters
+  const norm = Math.sqrt(squaredNorm)
+  metrics.appliedUpdateL2Sum += norm
+  metrics.maximumAppliedUpdateL2 = Math.max(
+    metrics.maximumAppliedUpdateL2,
+    norm
+  )
+}
+
+function snapshotComponentOptimizationMetrics(
+  metrics: MutableComponentOptimizationMetrics,
+  executor: TrainableExecutor
+): AsteroidsComponentOptimizationMetrics {
+  let changedParameterCount = 0
+  let squaredDisplacement = 0
+  let maximumParameterDisplacement = 0
+  const parameters = executor.getOwnedParameters()
+  for (const parameter of parameters) {
+    const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
+    const initial = metrics.initialParameters.get(key)
+    if (initial == null) continue
+    const displacement = parameter.value - initial
+    if (displacement !== 0) changedParameterCount++
+    squaredDisplacement += displacement * displacement
+    maximumParameterDisplacement = Math.max(
+      maximumParameterDisplacement,
+      Math.abs(displacement)
+    )
+  }
+  return {
+    parameterCount: parameters.length,
+    changedParameterCount,
+    parameterDisplacementL2: Math.sqrt(squaredDisplacement),
+    maximumParameterDisplacement,
+    appliedUpdates: metrics.appliedUpdates,
+    zeroAppliedUpdates: metrics.zeroAppliedUpdates,
+    appliedParameterUpdates: metrics.appliedParameterUpdates,
+    meanAppliedUpdateL2:
+      metrics.appliedUpdates === 0
+        ? 0
+        : metrics.appliedUpdateL2Sum / metrics.appliedUpdates,
+    maximumAppliedUpdateL2: metrics.maximumAppliedUpdateL2,
+  }
 }
 
 function appendDenseLayer(

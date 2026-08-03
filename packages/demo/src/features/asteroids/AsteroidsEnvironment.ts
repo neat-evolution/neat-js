@@ -22,6 +22,10 @@ import {
 } from '@neat-evolution/rl-core'
 import { createRNG, type RNG } from '@neat-evolution/utils'
 import {
+  assessAsteroidsActorRepresentation,
+  hasAsteroidsActorCriticOptimizationMetrics,
+} from './AsteroidsActorDiagnostics.js'
+import {
   type AsteroidsDecisionContext,
   AsteroidsDecisionContextClassifier,
 } from './AsteroidsDecisionContext.js'
@@ -239,6 +243,17 @@ export class AsteroidsEnvironment
           policyProbes
         )
       : undefined
+    if (preLearning != null) {
+      context?.recordTelemetry?.(
+        executor,
+        'asteroids.actorRepresentationHealth',
+        assessAsteroidsActorRepresentation(
+          executor,
+          policyProbes,
+          ASTEROIDS_ACTION_COUNT
+        )
+      )
+    }
     // Vanilla is already a frozen scoring policy. Give it the same score-phase
     // game pack used to score a finalized learned candidate; only PPO receives
     // the separate adaptation pack.
@@ -393,6 +408,13 @@ export class AsteroidsEnvironment
         'asteroids.adaptationSeedPack',
         adaptation.seedPack
       )
+      if (hasAsteroidsActorCriticOptimizationMetrics(executor)) {
+        context?.recordTelemetry?.(
+          executor,
+          'asteroids.actorCriticOptimization',
+          executor.getActorCriticOptimizationMetrics()
+        )
+      }
     }
     context?.recordTelemetry?.(executor, 'asteroids.seedPack', scored.seedPack)
     return this.toFitness(scored.meanReturn)

@@ -406,11 +406,21 @@ function printResult(result: AsteroidsOracleResult): void {
     result.ppoLearningBudget == null
       ? ''
       : ` loss=${work.ppoMeanTotalLoss.toFixed(4)} policy=${work.ppoMeanPolicyLoss.toFixed(4)} value=${work.ppoMeanValueLoss.toFixed(4)} kl=${work.ppoMeanApproximateKL.toFixed(5)} clip=${work.ppoMeanClipFraction.toFixed(3)} adam-step=${work.ppoFirstOptimizerUpdateStep}->${work.ppoLastOptimizerUpdateStep} kl-stops=${work.ppoTargetKLEarlyStops}`
+  const actorHealth = result.actorRepresentationHealth
+  const actorHealthSummary =
+    actorHealth == null
+      ? ''
+      : ` actor-health=${actorHealth.viable ? 'viable' : actorHealth.reasonCodes.join('+')} links=${actorHealth.expressedLinkCount} parameters=${actorHealth.trainableParameterCount} probes=${actorHealth.probeCount} actions=${actorHealth.distinctGreedyActions} response=${actorHealth.maximumProbabilitySpan.toExponential(2)}`
+  const componentOptimization = work.actorCriticOptimization
+  const componentOptimizationSummary =
+    componentOptimization == null
+      ? ''
+      : ` component-movement=actor:${componentOptimization.actor.changedParameterCount}/${componentOptimization.actor.parameterCount}@${componentOptimization.actor.parameterDisplacementL2.toExponential(2)} critic:${componentOptimization.critic.changedParameterCount}/${componentOptimization.critic.parameterCount}@${componentOptimization.critic.parameterDisplacementL2.toExponential(2)}`
   const species = result.speciesStability
   const attribution = result.selectionAttribution
   const attributionSummary = ` shots=${attribution.playerProjectilesFired} hits=${attribution.attributedTargetHits} wasted=${attribution.wastedPlayerProjectiles} unresolved=${attribution.unresolvedPlayerProjectiles} unattributed-reward=${attribution.unattributedPositiveReward.toFixed(1)}`
   console.log(
-    `  ${label} training=${result.selectionRawReturn.toFixed(1)} validation=${result.validationSelection.rawReturn.toFixed(1)}(gen=${result.validationSelection.generation}) held-out=${result.inheritedTestRawReturn.toFixed(1)} controls=${result.testControls.noopRawReturn.toFixed(1)}/${result.testControls.randomRawReturn.toFixed(1)} ${solved}${learning}${learningScores}${redevelopment}${measuredWork}${ppoDiagnostics}${attributionSummary} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} effective>=${species.minimumEffectiveSpecies.toFixed(2)} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} training=${result.selectionRawReturn.toFixed(1)} validation=${result.validationSelection.rawReturn.toFixed(1)}(gen=${result.validationSelection.generation}) held-out=${result.inheritedTestRawReturn.toFixed(1)} controls=${result.testControls.noopRawReturn.toFixed(1)}/${result.testControls.randomRawReturn.toFixed(1)} ${solved}${learning}${learningScores}${redevelopment}${measuredWork}${ppoDiagnostics}${actorHealthSummary}${componentOptimizationSummary}${attributionSummary} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} effective>=${species.minimumEffectiveSpecies.toFixed(2)} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
   if (result.achievementConfirmed) {
     console.log('    ACHIEVEMENT CONFIRMED on validation and held-out games')
