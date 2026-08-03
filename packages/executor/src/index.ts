@@ -1,3 +1,4 @@
+export * from './CompositeExecutor.js'
 export * from './createExecutor.js'
 export * from './Executor.js'
 export * from './ExecutorFactory.js'
