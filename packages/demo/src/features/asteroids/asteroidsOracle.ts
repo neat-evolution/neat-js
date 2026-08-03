@@ -1,8 +1,15 @@
 import type {
   AlgorithmContext,
   AnyGenome,
+  ConfigData,
   EvaluationTelemetryRecord,
+  GenomeOptions,
 } from '@neat-evolution/core'
+import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
+import type {
+  CompositeConfigData,
+  CompositeGenomeOptions,
+} from '@neat-evolution/evolution'
 import {
   defaultEvolutionOptions,
   defaultPopulationOptions,
@@ -17,6 +24,7 @@ import {
   type IndependentExperimentSummary,
   runIndependentEvolutionExperiment,
 } from '@neat-evolution/evolution-session'
+import { defaultBackpropNEATGenomeOptions } from '@neat-evolution/neat'
 import type { PPOStepAgentConfig } from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
 import {
@@ -42,6 +50,11 @@ import {
   type LearningWorkSummary,
   summarizeLearningWork,
 } from '../harness/summarizeLearningWork.js'
+import {
+  ASTEROIDS_COMPOSITE_ACTOR_KEY,
+  ASTEROIDS_COMPOSITE_CRITIC_KEY,
+  AsteroidsCompositeActorCriticAlgorithm,
+} from './AsteroidsCompositeActorCriticAlgorithm.js'
 import {
   ASTEROIDS_ACTION_COUNT,
   AsteroidsEnvironment,
@@ -81,6 +94,7 @@ export type AsteroidsMode = Extract<
 export type AsteroidsCriticArchitecture =
   | 'shared-phenotype'
   | 'separate-fixed-topology'
+  | 'coevolved-composite'
 
 export interface AsteroidsOracleRunOptions {
   algorithm: DemoAlgorithm
@@ -252,9 +266,12 @@ export async function runAsteroidsOracleCase(
   const variation = options.variation ?? 'standard'
   const criticArchitecture = options.criticArchitecture ?? 'shared-phenotype'
   const separateCritic = criticArchitecture === 'separate-fixed-topology'
+  const compositeCritic = criticArchitecture === 'coevolved-composite'
   const initialMutations =
     options.initialMutations ??
-    (separateCritic ? ASTEROIDS_SEPARATED_ACTOR_INITIAL_MUTATIONS : 100)
+    (separateCritic || compositeCritic
+      ? ASTEROIDS_SEPARATED_ACTOR_INITIAL_MUTATIONS
+      : 100)
   const maxGenerations = options.iterations ?? 500
   const scoreProfile = parseAsteroidsScoreProfile(
     options.scoreProfile,
@@ -275,13 +292,13 @@ export async function runAsteroidsOracleCase(
         )
   const seed = options.seed ?? 'demo:asteroids'
   const ppo = options.mode !== 'vanilla'
-  if (criticArchitecture === 'separate-fixed-topology') {
+  if (separateCritic || compositeCritic) {
     if (!ppo) {
-      throw new Error('A separate critic requires a PPO mode')
+      throw new Error('A separate or composite critic requires a PPO mode')
     }
     if (options.algorithm !== 'ES-HyperNEAT') {
       throw new Error(
-        'The Project 41 separate critic currently supports ES-HyperNEAT only'
+        'The separate and composite critics currently support ES-HyperNEAT actors only'
       )
     }
   }
@@ -308,7 +325,7 @@ export async function runAsteroidsOracleCase(
   const policyAlgorithmOptions = createPolicyAlgorithmOptions({
     algorithm: options.algorithm,
     actionCount: ASTEROIDS_ACTION_COUNT,
-    valueHead: ppo && !separateCritic,
+    valueHead: ppo && !separateCritic && !compositeCritic,
     trainable: ppo,
     hiddenLayerSizes: [16, 16],
     inputPoints: createAsteroidsPolicyInputPoints(observationEncoding),
@@ -325,10 +342,78 @@ export async function runAsteroidsOracleCase(
   } as unknown as NonNullable<
     EvolutionSessionOptions<AlgorithmContext>['algorithm']
   >
+  const rawActorOptions = policyAlgorithmOptions as {
+    configData?: ConfigData
+    genomeOptions?: GenomeOptions
+  }
+  const criticPolicyOptions = createPolicyAlgorithmOptions({
+    algorithm: 'NEAT',
+    actionCount: 1,
+    valueHead: false,
+    trainable: true,
+    variation,
+  }) as { configData?: ConfigData; genomeOptions?: GenomeOptions }
+  const compositeConfig: CompositeConfigData = {
+    neat: rawActorOptions.configData?.neat ?? defaultNEATConfigOptions,
+    version: 1,
+    components: [
+      {
+        key: ASTEROIDS_COMPOSITE_ACTOR_KEY,
+        algorithmId: 'es-hyperneat',
+        configData: rawActorOptions.configData ?? {
+          neat: defaultNEATConfigOptions,
+        },
+      },
+      {
+        key: ASTEROIDS_COMPOSITE_CRITIC_KEY,
+        algorithmId: 'neat',
+        configData: criticPolicyOptions.configData ?? {
+          neat: defaultNEATConfigOptions,
+        },
+      },
+    ],
+  }
+  const compositeOptions: CompositeGenomeOptions = {
+    version: 1,
+    components: [
+      {
+        key: ASTEROIDS_COMPOSITE_ACTOR_KEY,
+        algorithmId: 'es-hyperneat',
+        genomeOptions: {
+          ...rawActorOptions.genomeOptions,
+          initConfig: {
+            inputs: environment.description.inputs,
+            outputs: ASTEROIDS_ACTION_COUNT,
+          },
+        },
+        initConfig: { inputs: 4, outputs: 2 },
+      },
+      {
+        key: ASTEROIDS_COMPOSITE_CRITIC_KEY,
+        algorithmId: 'neat',
+        genomeOptions: {
+          ...defaultBackpropNEATGenomeOptions,
+          ...criticPolicyOptions.genomeOptions,
+          hiddenActivation: Activation.Tanh,
+          outputActivation: [[1, Activation.Linear]],
+        },
+        initConfig: { inputs: environment.description.inputs, outputs: 1 },
+      },
+    ],
+  }
+  const compositeAlgorithmOptions = {
+    algorithm: AsteroidsCompositeActorCriticAlgorithm,
+    configData: compositeConfig,
+    genomeOptions: compositeOptions,
+  } as unknown as NonNullable<
+    EvolutionSessionOptions<AlgorithmContext>['algorithm']
+  >
   const session = new EvolutionSession<AlgorithmContext>({
-    algorithm: separateCritic
-      ? separatedAlgorithmOptions
-      : policyAlgorithmOptions,
+    algorithm: compositeCritic
+      ? compositeAlgorithmOptions
+      : separateCritic
+        ? separatedAlgorithmOptions
+        : policyAlgorithmOptions,
     task: createModuleEvaluationTaskConfig({
       descriptor: environment,
       moduleSpecifier: '@neat-evolution/demo/asteroids-environment',
@@ -355,7 +440,14 @@ export async function runAsteroidsOracleCase(
             executorModuleSpecifier:
               '@neat-evolution/demo/asteroids-separated-actor-critic-executor',
           }
-        : {}),
+        : compositeCritic
+          ? {
+              algorithmModuleSpecifier:
+                '@neat-evolution/demo/asteroids-composite-actor-critic-algorithm',
+              executorModuleSpecifier:
+                '@neat-evolution/demo/asteroids-composite-actor-critic-executor',
+            }
+          : {}),
       ...(options.threadCount == null
         ? {}
         : { threadCount: options.threadCount }),

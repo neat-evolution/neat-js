@@ -273,12 +273,19 @@ if (args.reportPath != null) {
 }
 
 function validatePPOStudyArgs(): void {
-  if (args.criticArchitecture === 'separate-fixed-topology') {
+  if (
+    args.criticArchitecture === 'separate-fixed-topology' ||
+    args.criticArchitecture === 'coevolved-composite'
+  ) {
     if (args.algorithms.length !== 1 || args.algorithms[0] !== 'ES-HyperNEAT') {
-      throw new Error('The separate critic requires --method ES-HyperNEAT')
+      throw new Error(
+        'The separate and composite critics require --method ES-HyperNEAT'
+      )
     }
     if (args.modes.includes('vanilla')) {
-      throw new Error('The separate critic requires PPO-only modes')
+      throw new Error(
+        'The separate and composite critics require PPO-only modes'
+      )
     }
   }
   if (args.studyPhase == null) return

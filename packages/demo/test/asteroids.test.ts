@@ -1162,6 +1162,34 @@ describe('Asteroids ALE environment', () => {
     expect(result.inheritedTestRawReturn).toBeTypeOf('number')
   }, 30_000)
 
+  test('runs composite PPO with coevolved actor and critic writeback', async () => {
+    const result = await runAsteroidsOracleCase({
+      algorithm: 'ES-HyperNEAT',
+      mode: 'ppo-lamarckian',
+      criticArchitecture: 'coevolved-composite',
+      seed: 'asteroids-test:project-42-composite-critic',
+      iterations: 1,
+      populationSize: 4,
+      initialMutations: 20,
+      episodes: 1,
+      validationEpisodes: 1,
+      testEpisodes: 1,
+      maxEpisodeSteps: 8,
+      maxNoops: 0,
+      threadCount: 1,
+      taskCount: 1,
+    })
+
+    expect(result.criticArchitecture).toBe('coevolved-composite')
+    expect(result.status).toBe('completed')
+    expect(result.learningWork.learnerUpdates).toBeGreaterThan(0)
+    expect(result.learningWork.learnerSamples).toBeGreaterThan(0)
+    expect(result.learningWork.fullRedevelopments).toBe(1)
+    expect(result.selectionPreLearningRawReturn).toBeTypeOf('number')
+    expect(result.selectionFixedTopologyRawReturn).toBeTypeOf('number')
+    expect(result.inheritedTestRawReturn).toBeTypeOf('number')
+  }, 30_000)
+
   test.each([
     'ppo-no-update',
     'ppo-baldwinian',

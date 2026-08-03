@@ -51,7 +51,10 @@ export interface DemoMatrixArgs {
   epochs?: number
   learningRate?: number
   valueLossCoefficient?: number
-  criticArchitecture?: 'shared-phenotype' | 'separate-fixed-topology'
+  criticArchitecture?:
+    | 'shared-phenotype'
+    | 'separate-fixed-topology'
+    | 'coevolved-composite'
   variationProfile?:
     | 'standard'
     | 'asexual'
@@ -223,11 +226,17 @@ export function parseDemoMatrixArgs(
       if (task !== 'asteroids') {
         throw new Error('--critic is supported only by the Asteroids demo')
       }
-      if (next !== 'shared' && next !== 'separate') {
-        throw new Error('Asteroids critic must be shared or separate')
+      if (next !== 'shared' && next !== 'separate' && next !== 'composite') {
+        throw new Error(
+          'Asteroids critic must be shared, separate, or composite'
+        )
       }
       args.criticArchitecture =
-        next === 'shared' ? 'shared-phenotype' : 'separate-fixed-topology'
+        next === 'shared'
+          ? 'shared-phenotype'
+          : next === 'separate'
+            ? 'separate-fixed-topology'
+            : 'coevolved-composite'
       index++
     } else if (arg === '--variation' && next) {
       if (
@@ -453,7 +462,7 @@ export function printDemoHelp(task: DemoTask): void {
       '  --variation standard|asexual|learning-stable|inheritance-only'
     )
     console.log(
-      '  --critic shared|separate       Asteroids PPO actor/critic topology'
+      '  --critic shared|separate|composite  Asteroids PPO actor/critic topology'
     )
     console.log('  --value-loss-coefficient N')
     console.log('  --study development|confirmation --bootstrap-samples N')

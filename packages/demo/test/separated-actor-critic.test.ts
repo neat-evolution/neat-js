@@ -1,5 +1,6 @@
 import {
   Activation,
+  isCompositeGenomeUpdate,
   ownedParameterContentSignature,
   type ParameterId,
   type Phenotype,
@@ -107,7 +108,72 @@ describe('Project 41 separated actor-critic executor', () => {
       )
     ).toBe(false)
   })
+
+  test('namespaces and inherits both genomes for a composite organism', () => {
+    const actor = createTrainableExecutor(createTestActorPhenotype())
+    const critic = createTrainableExecutor(createTestCriticPhenotype())
+    const executor = createSeparatedActorCriticExecutor(
+      { actor, critic },
+      {
+        algorithmId: 'project-42-composite',
+        schemaSignature: 'actor:es|critic:neat',
+        revision: 0,
+        actorKey: 'actor',
+        criticKey: 'critic',
+      }
+    )
+
+    const owners = executor.getOwnedParameters().map(({ ownerId }) => ownerId)
+    expect(
+      owners.some(
+        (owner) =>
+          owner.kind === 'composite-component' && owner.componentKey === 'actor'
+      )
+    ).toBe(true)
+    expect(
+      owners.some(
+        (owner) =>
+          owner.kind === 'composite-component' &&
+          owner.componentKey === 'critic'
+      )
+    ).toBe(true)
+
+    const candidate = executor.createRedevelopedCandidate()
+    expect(isCompositeGenomeUpdate(candidate.update)).toBe(true)
+    if (!isCompositeGenomeUpdate(candidate.update)) {
+      throw new Error('Expected composite update')
+    }
+    expect(candidate.update.components.map(({ key }) => key)).toEqual([
+      'actor',
+      'critic',
+    ])
+  })
 })
+
+function createTestCriticPhenotype(): Phenotype {
+  return {
+    length: 3,
+    inputs: [0, 1],
+    outputs: [2],
+    actions: [
+      [PhenotypeActionType.Link, 0, 2, 0.1],
+      [PhenotypeActionType.Link, 1, 2, -0.1],
+      [PhenotypeActionType.Activation, 2, 0, Activation.Linear],
+    ],
+    parameterOwnership: {
+      kind: 'direct',
+      ownerId: { kind: 'direct-genome' },
+      parameterIds: [
+        { kind: 'link-weight', fromNodeKey: 0, toNodeKey: 2 },
+        { kind: 'link-weight', fromNodeKey: 1, toNodeKey: 2 },
+        { kind: 'node-bias', nodeKey: 2 },
+      ],
+      updateSource: { algorithm: 'project-42-test-critic', revision: 0 },
+    },
+    outputActivationGroups: [[1, Activation.Linear]],
+    trainableBiases: true,
+  }
+}
 
 function createTestActorPhenotype(): Phenotype {
   const inputCount = 2

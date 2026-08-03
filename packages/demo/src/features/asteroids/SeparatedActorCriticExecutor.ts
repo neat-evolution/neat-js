@@ -1,7 +1,11 @@
 import {
   Activation,
+  type ComponentParameterOwnerId,
+  createCompositeGenomeUpdate,
   type GenomeUpdate,
+  genomeUpdateIdentity,
   type OwnedGradient,
+  type OwnedParameterValue,
   ownedParameterKey,
   type Phenotype,
   type PhenotypeAction,
@@ -25,6 +29,14 @@ export const ASTEROIDS_SEPARATED_CRITIC_ARCHITECTURE =
 interface ExecutorPair {
   actor: TrainableExecutor
   critic: TrainableExecutor
+}
+
+export interface CompositeActorCriticOptions {
+  algorithmId: string
+  schemaSignature: string
+  revision: number
+  actorKey: string
+  criticKey: string
 }
 
 /** Worker executor entrypoint paired with SeparatedActorESHyperNEATAlgorithm. */
@@ -100,11 +112,12 @@ export function createSeparatedCriticPhenotype(inputCount: number): Phenotype {
 }
 
 export function createSeparatedActorCriticExecutor(
-  pair: ExecutorPair
+  pair: ExecutorPair,
+  composite?: CompositeActorCriticOptions
 ): TrainableExecutor {
   const actorOutputCount = ASTEROIDS_ACTION_COUNT
-  const actorKeys = ownedKeys(pair.actor)
-  const criticKeys = ownedKeys(pair.critic)
+  const actorKeys = ownedKeys(pair.actor, composite?.actorKey)
+  const criticKeys = ownedKeys(pair.critic, composite?.criticKey)
   for (const key of actorKeys) {
     if (criticKeys.has(key)) {
       throw new Error(`Actor and critic share owned parameter ${key}`)
@@ -154,8 +167,10 @@ export function createSeparatedActorCriticExecutor(
     const critic: OwnedGradient[] = []
     for (const gradient of gradients) {
       const key = ownedParameterKey(gradient.ownerId, gradient.parameterId)
-      if (actorKeys.has(key)) actor.push(gradient)
-      else if (criticKeys.has(key)) critic.push(gradient)
+      if (actorKeys.has(key))
+        actor.push(unwrapGradient(gradient, composite?.actorKey))
+      else if (criticKeys.has(key))
+        critic.push(unwrapGradient(gradient, composite?.criticKey))
       else throw new Error(`Unknown actor-critic owned gradient ${key}`)
     }
     pair.actor.applyOwnedGradients(actor, learningRate)
@@ -176,7 +191,16 @@ export function createSeparatedActorCriticExecutor(
       pair.critic.createSnapshot()
     )
 
-  const getGenomeUpdate = pair.actor.getGenomeUpdate
+  const getGenomeUpdate = (): GenomeUpdate => {
+    if (composite == null) {
+      const update = pair.actor.getGenomeUpdate?.()
+      if (update == null) {
+        throw new Error('Actor does not expose an inheritable genome update')
+      }
+      return update
+    }
+    return createCompositeUpdate(pair, composite)
+  }
   const executor: TrainableExecutor = {
     forward,
     forwardWithSoftmaxContext,
@@ -202,22 +226,55 @@ export function createSeparatedActorCriticExecutor(
         pair.critic.getWeightGradients()
       ),
     getOwnedParameters: () => [
-      ...pair.actor.getOwnedParameters(),
-      ...pair.critic.getOwnedParameters(),
+      ...namespaceParameters(
+        pair.actor.getOwnedParameters(),
+        composite?.actorKey
+      ),
+      ...namespaceParameters(
+        pair.critic.getOwnedParameters(),
+        composite?.criticKey
+      ),
     ],
     getOwnedGradients: () => [
-      ...pair.actor.getOwnedGradients(),
-      ...pair.critic.getOwnedGradients(),
+      ...namespaceGradients(
+        pair.actor.getOwnedGradients(),
+        composite?.actorKey
+      ),
+      ...namespaceGradients(
+        pair.critic.getOwnedGradients(),
+        composite?.criticKey
+      ),
     ],
     applyOwnedGradients,
-    ...(getGenomeUpdate == null
-      ? {}
-      : { getGenomeUpdate: (): GenomeUpdate => getGenomeUpdate() }),
-    // Only actor changes are inheritable and should schedule genome writeback.
-    hasParameterChanges: () => pair.actor.hasParameterChanges?.() ?? true,
+    getGenomeUpdate,
+    hasParameterChanges: () =>
+      composite == null
+        ? (pair.actor.hasParameterChanges?.() ?? true)
+        : (pair.actor.hasParameterChanges?.() ?? true) ||
+          (pair.critic.hasParameterChanges?.() ?? true),
     createSnapshot,
     createRedevelopedCandidate() {
       const actor = pair.actor.createRedevelopedCandidate()
+      if (composite != null) {
+        const critic = pair.critic.createRedevelopedCandidate()
+        const update = createCompositeGenomeUpdate({
+          algorithm: composite.algorithmId,
+          sourceRevision: composite.revision,
+          schemaSignature: composite.schemaSignature,
+          components: [
+            { key: composite.actorKey, update: actor.update },
+            { key: composite.criticKey, update: critic.update },
+          ],
+        })
+        return {
+          id: genomeUpdateIdentity(update),
+          update,
+          executor: createCombinedStaticExecutor(
+            actor.executor,
+            critic.executor
+          ),
+        }
+      }
       return {
         id: actor.id,
         update: actor.update,
@@ -258,14 +315,79 @@ function appendDenseLayer(
   }
 }
 
-function ownedKeys(executor: TrainableExecutor): Set<string> {
+function ownedKeys(
+  executor: TrainableExecutor,
+  componentKey?: string
+): Set<string> {
   return new Set(
-    executor
-      .getOwnedParameters()
-      .map(({ ownerId, parameterId }) =>
-        ownedParameterKey(ownerId, parameterId)
-      )
+    namespaceParameters(executor.getOwnedParameters(), componentKey).map(
+      ({ ownerId, parameterId }) => ownedParameterKey(ownerId, parameterId)
+    )
   )
+}
+
+function namespaceParameters(
+  parameters: readonly OwnedParameterValue[],
+  componentKey?: string
+): OwnedParameterValue[] {
+  if (componentKey == null) return [...parameters]
+  return parameters.map((parameter) => ({
+    ...parameter,
+    ownerId: {
+      kind: 'composite-component',
+      componentKey,
+      ownerId: parameter.ownerId as ComponentParameterOwnerId,
+    },
+  }))
+}
+
+function namespaceGradients(
+  gradients: readonly OwnedGradient[],
+  componentKey?: string
+): OwnedGradient[] {
+  if (componentKey == null) return [...gradients]
+  return gradients.map((gradient) => ({
+    ...gradient,
+    ownerId: {
+      kind: 'composite-component',
+      componentKey,
+      ownerId: gradient.ownerId as ComponentParameterOwnerId,
+    },
+  }))
+}
+
+function unwrapGradient(
+  gradient: OwnedGradient,
+  componentKey?: string
+): OwnedGradient {
+  if (componentKey == null) return gradient
+  if (
+    gradient.ownerId.kind !== 'composite-component' ||
+    gradient.ownerId.componentKey !== componentKey
+  ) {
+    throw new Error(`Expected gradient for composite component ${componentKey}`)
+  }
+  return { ...gradient, ownerId: gradient.ownerId.ownerId }
+}
+
+function createCompositeUpdate(
+  pair: ExecutorPair,
+  composite: CompositeActorCriticOptions
+): GenomeUpdate {
+  const actor = pair.actor.getGenomeUpdate?.()
+  const critic = pair.critic.getGenomeUpdate?.()
+  if (actor == null || critic == null) {
+    throw new Error('Composite actor and critic must expose genome updates')
+  }
+  return createCompositeGenomeUpdate({
+    algorithm: composite.algorithmId,
+    sourceRevision: composite.revision,
+    schemaSignature: composite.schemaSignature,
+    components: [
+      { key: composite.actorKey, update: actor },
+      { key: composite.criticKey, update: critic },
+    ],
+  })
 }
 
 function splitErrors(

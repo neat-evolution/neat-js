@@ -122,12 +122,16 @@ describe('demo matrix CLI', () => {
     expect(args.variationProfile).toBe('inheritance-only')
     expect(args.valueLossCoefficient).toBe(0.1)
     expect(args.criticArchitecture).toBe('separate-fixed-topology')
+    expect(
+      parseDemoMatrixArgs('asteroids', ['--critic', 'composite'])
+        .criticArchitecture
+    ).toBe('coevolved-composite')
     expect(() =>
       parseDemoMatrixArgs('asteroids', ['--variation', 'averaged'])
     ).toThrow('Unknown policy variation profile')
     expect(() =>
       parseDemoMatrixArgs('asteroids', ['--critic', 'paired-population'])
-    ).toThrow('Asteroids critic must be shared or separate')
+    ).toThrow('Asteroids critic must be shared, separate, or composite')
     expect(() =>
       parseDemoMatrixArgs('cartpole', ['--critic', 'separate'])
     ).toThrow('supported only by the Asteroids demo')
