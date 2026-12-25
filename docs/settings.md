@@ -74,9 +74,9 @@ probability goes from 0 (never) to 1 (always).
 | `mutateBiasProbability` | `0.2` | the chance that a mutation moves the bias of one hidden node or output | 0 to 0.5 | with 0 no run solved XOR, 0.5 is the same |
 | `mutateBiasSize` | `0.5` | a bias moves by a random step, at most this big | 0.1 to 1 | 0.1 is the same |
 | `addLinkProbability` | `0.2` | the chance that a mutation adds a link | 0.1 to 0.5 | 0.05 is much slower on XOR, 0.5 is the same |
-| `removeLinkProbability` | `0.08` | the chance that a mutation removes a link | 0 to 0.2 | 0 is no better |
+| `removeLinkProbability` | `0` | the chance that a mutation removes a link. Use it to keep networks small | 0 to 0.05 | with 0.08, the default before, 24 of 100 XOR runs got stuck; with 0, none |
 | `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link | 0.03 to 0.3 | 0.1 and 0.3 make larger networks, not better ones |
-| `removeNodeProbability` | `0.006` | the chance that a mutation removes a hidden node with its links | 0 to 0.1 | 0 is better in the game with 42 inputs, and the same elsewhere |
+| `removeNodeProbability` | `0` | the chance that a mutation removes a hidden node with its links | 0 to 0.05 | 0.006, the default before, is the same |
 | `onlyHiddenNodeDistance` | `true` | compare only the hidden nodes of two networks when they are sorted into species, and not their inputs and outputs | leave it | not tested |
 | `linkDistanceWeight` | `0.5` | how much links count when two networks are compared; nodes count the rest | leave it | not tested |
 
@@ -193,6 +193,7 @@ A session has its own options for this, in
 | A weight can get a new value | no | no | yes | yes | yes |
 | Add a link | 20% | 20% | 5%, or 30% in a large population | 50% | 2.5% |
 | Add a node | 3% | 3% | 3% | 20% | 1% |
+| Remove a link | never | 8% | never | 50% | 2.5% |
 | Species | 3 | 8 | as many as differ enough | as many as differ enough | 10 |
 | Share that has children | 20% | 20% | not stated | 20% | 20% |
 | Children of one parent | 25% | 25% | 25% | none | 50% |

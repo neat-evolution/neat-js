@@ -43,9 +43,9 @@ export const defaultNEATConfigOptions: NEATConfigOptions = {
   mutateBiasProbability: 0.2,
   mutateBiasSize: 0.5,
   addLinkProbability: 0.2,
-  removeLinkProbability: 0.08,
+  removeLinkProbability: 0,
   addNodeProbability: 0.03,
-  removeNodeProbability: 0.006,
+  removeNodeProbability: 0,
   onlyHiddenNodeDistance: true,
   linkDistanceWeight: 0.5,
 }

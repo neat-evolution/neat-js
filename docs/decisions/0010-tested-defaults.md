@@ -30,6 +30,7 @@ each group has two parents. Good networks from different groups never meet.
 | Weights that a mutation moves | one | a tenth |
 | Hidden nodes of NEAT | sigmoid | tanh |
 | Hidden nodes of the three HyperNEATs | none, so they could only add up | GELU, or tanh in ES-HyperNEAT and DES-HyperNEAT |
+| Removing links and hidden nodes | in 8% and 0.6% of the mutations | off |
 | Species | 8 | 3 |
 
 Median score on examples that the networks did not learn from, for NEAT, after 10,000 networks were
@@ -37,7 +38,7 @@ scored in each run. 1 is perfect in each task.
 
 | Task | Inputs, outputs | Before, 24 runs | Now, 12 runs |
 | --- | --- | --- | --- |
-| XOR | 2, 1 | 0.78, none solved | 1.00, 11 solved |
+| XOR | 2, 1 | 0.78, none solved | 1.00, all solved |
 | Iris | 4, 3 | 0.68 | 0.90 |
 | Pole on a cart | 8, 1 | 0.64 | 0.85 |
 | Small game with falling rocks | 42, 3 | 0.28 | 0.79 |
@@ -50,6 +51,11 @@ differently, so the same seed gives other networks there.
 
 ## What we learned about the rest
 
+- **Removing links traps small networks.** With two inputs, a network that loses both links answers 0.5
+  to everything. That is as good as any network without a hidden node, so evolution stays there. With
+  three species, 24 of 100 XOR runs of 100 generations ended like that, and none of 100 with removal
+  off. The puzzle with 6 inputs got a little better too. The game with 42 inputs lost 0.05 with three
+  species and nothing with one. The others stayed the same.
 - **Growth was not too slow.** Adding nodes three or ten times as often made none of four tasks better.
 - **Species help little.** One species beat eight with 42 and with 48 inputs, in 12 of 12 seeds each.
   On a puzzle with 6 inputs that needs hidden nodes, one species was worse than three in long runs
