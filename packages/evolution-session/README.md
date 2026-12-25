@@ -59,6 +59,7 @@ it lets a page draw between two pages of genomes, but a slow environment still h
 | `environment`      |                                                | the task                                          |
 | `createWorker`     | none                                           | starts one worker                                 |
 | `threads`          | one less than the cores                        | how many workers score and breed                  |
+| `workers`          | none                                           | shared workers, instead of the two above          |
 | `schedule`         | each genome alone                              | which genomes are scored together                 |
 | `config`           | the algorithm's                                | mutation settings                                 |
 | `genomeOptions`    | the algorithm's, and yours are merged over it  | genome and network settings                       |
@@ -173,6 +174,44 @@ Known limits:
 Every pull request tests Vite 8.4.4 and Astro 7.5.2 with Solid in Chromium, in development and as a
 production build. The same examples ran by hand on Vite 6.4.1 and 7.3.8 and on Astro 5.16.3, on
 2026-12-25. Other browsers and bundlers were not tried.
+
+## Several populations behind a game
+
+Several sessions can share one set of workers. Put them in a worker of their own, the population
+worker, and the page has only the game to do. The file `train.worker.ts` stays as it is, with all the
+algorithms, and `createEnvironment` makes the task of each session from its factory options.
+
+```ts
+// population.worker.ts
+const workers = new SharedWorkers({
+  createWorker: () =>
+    new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' }),
+})
+
+servePopulations({
+  hunter: new EvolutionSession({ algorithm: HyperNEATAlgorithm, environment: hunting, workers }),
+  miner: new EvolutionSession({ algorithm: NEATAlgorithm, environment: mining, workers }),
+})
+```
+
+```ts
+// the page
+const populations = new PopulationWorker<'hunter' | 'miner'>({
+  createWorker: () =>
+    new Worker(new URL('./population.worker.ts', import.meta.url), { type: 'module' }),
+  onGeneration: (name, { best }) => fleet.set(name, best), // for the next ship
+})
+const hunters = populations.evolve('hunter') // limits and errors as for a session
+const miners = populations.evolve('miner')
+await populations.stop('miner') // the hunters go on, and get its share of the workers
+await populations.close() // ends everything
+```
+
+The sessions get about the same share of the workers' time, so a slow algorithm hardly holds up a quick
+one. A page that is busy gets only the newest generation. To go on after a reload, save
+`session.checkpoint` in the population worker, for example in IndexedDB. When a worker dies, all
+sessions end with its error. [examples/game](../../examples/game/) is a whole app, and
+[decision 0011](../../docs/decisions/0011-shared-workers.md) has the measurements.
 
 ## The champion
 
