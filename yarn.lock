@@ -753,7 +753,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/neat-publish@workspace:.claude/skills/neat-publish"
   dependencies:
-    conventional-commits-parser: "npm:^6.2.1"
+    conventional-commits-parser: "npm:^7.1.5"
     execa: "npm:^10.2.1"
     typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
@@ -2169,18 +2169,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"conventional-commits-parser@npm:^6.2.1":
-  version: 6.2.1
-  resolution: "conventional-commits-parser@npm:6.2.1"
-  dependencies:
-    meow: "npm:^13.0.0"
-  bin:
-    conventional-commits-parser: dist/cli/index.js
-  checksum: 10/342764ac7c8114e3030d9d86968eafa3023ed887bc66412f89891fb55f09179d151a02342142a4039ca3375a7e39553d29789e022afd08edddbd995a1d5d9c24
-  languageName: node
-  linkType: hard
-
-"conventional-commits-parser@npm:^7.0.0":
+"conventional-commits-parser@npm:^7.0.0, conventional-commits-parser@npm:^7.1.5":
   version: 7.1.5
   resolution: "conventional-commits-parser@npm:7.1.5"
   dependencies:
@@ -3337,13 +3326,6 @@ __metadata:
   version: 2.12.2
   resolution: "mdn-data@npm:2.12.2"
   checksum: 10/854e41715a9358e69f9a530117cd6ca7e71d06176469de8d70b1e629753b6827f5bd730995c16ad3750f3c9bad92230f8e4e178de2b34926b05f5205d27d76af
-  languageName: node
-  linkType: hard
-
-"meow@npm:^13.0.0":
-  version: 13.2.0
-  resolution: "meow@npm:13.2.0"
-  checksum: 10/4eff5bc921fed0b8a471ad79069d741a0210036d717547d0c7f36fdaf84ef7a3036225f38b6a53830d84dc9cbf8b944b097fde62381b8b5b215119e735ce1063
   languageName: node
   linkType: hard
 

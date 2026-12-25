@@ -16,7 +16,7 @@
     "verify": "node scripts/verify.js"
   },
   "dependencies": {
-    "conventional-commits-parser": "^6.2.1",
+    "conventional-commits-parser": "^7.1.5",
     "execa": "^10.2.1"
   },
   "devDependencies": {
