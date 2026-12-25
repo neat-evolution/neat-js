@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "First release. Activation functions, losses and classification metrics, with no dependencies.",
+  "packageName": "@neat-evolution/ml-core",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

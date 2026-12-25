@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
+  "comment": "BREAKING: evolution and reproduction pass one seeded RNG through every step, and reproducers return their organisms in a fixed order. Fitness is applied only from a complete evaluation. Add `PopulationCreator`, run records and structured logging.",
   "packageName": "@neat-evolution/evolution",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"

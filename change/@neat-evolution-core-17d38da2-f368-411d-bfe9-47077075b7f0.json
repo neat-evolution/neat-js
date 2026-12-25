@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
+  "comment": "BREAKING: mutation and crossover take the random number generator as an argument, so a seeded run repeats exactly. Add evaluation result and telemetry types and output activation groups. Mutation and genome distance do less work.",
   "packageName": "@neat-evolution/core",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"

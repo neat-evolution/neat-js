@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
+  "comment": "BREAKING: evaluation returns a transaction, and `requestEvaluateIndependentBatch` and `requestEvaluateGroup` replace `requestEvaluateBatch`. Workers run on worker-runtime, in Node and in browsers, with limited page sizes, performance reports and metrics sent back to the main thread.",
   "packageName": "@neat-evolution/worker-evaluator",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"

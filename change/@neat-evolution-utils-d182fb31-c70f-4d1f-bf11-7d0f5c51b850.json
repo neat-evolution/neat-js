@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
+  "comment": "BREAKING: `genRange` is now `genIntRange`, and seeds give different numbers than before (xoroshiro128+ replaces mulberry32). Add `genGaussian`, `derive`, `deriveInt` and `toSeed`.",
   "packageName": "@neat-evolution/utils",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"

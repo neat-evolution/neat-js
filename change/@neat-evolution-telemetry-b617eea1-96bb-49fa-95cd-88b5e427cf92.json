@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
+  "comment": "First release. The types and recorders that carry metrics between evaluation, evolution and workers.",
   "packageName": "@neat-evolution/telemetry",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"

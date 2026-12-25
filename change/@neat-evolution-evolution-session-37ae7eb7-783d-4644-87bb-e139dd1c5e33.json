@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "First release. Runs a whole evolution from one configuration: population, workers, seed, saving, resuming and shutdown.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

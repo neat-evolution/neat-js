@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
+  "comment": "BREAKING: one `StaticExecutor` replaces the sync and async executors, their factories and `isSyncExecutor`/`isAsyncExecutor`. Add `forwardInto` for caller-owned outputs and softmax over groups of outputs. Activation functions come from ml-core.",
   "packageName": "@neat-evolution/executor",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"

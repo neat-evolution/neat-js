@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
+  "comment": "BREAKING: genome operations take an RNG. Add `createSubstrateCoordinateProfile` and `PopulationCreator`.",
   "packageName": "@neat-evolution/hyperneat",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"
