@@ -26,8 +26,9 @@ const child = rng.derive('generation:0')
 
 ## Evidence
 
-- `evolution-session/test/worker-reproduction-parity.test.ts` checks that one reproduction step
-  gives identical populations locally, with one worker and with three, for all five algorithms.
+- `evolution-session/test/checkpoint.test.ts` checks that a run gives identical populations without
+  workers, with one worker, with three, and after it was saved and continued, for all five
+  algorithms.
 - A comparison of 82 full runs (30 generations, population 40, all five algorithms, local and worker
   paths) was repeated five times with identical results. For DES-HyperNEAT, two lists in its shared
   state had to be sorted first, because their order depends on which worker answers first. This
@@ -49,4 +50,4 @@ const child = rng.derive('generation:0')
 - `toSeed()` returns the seed a generator started from, not its current position. To resume in the
   middle of a sequence, derive a labelled child instead.
 - Seeds are reduced to 32 bits, so two different labels can, rarely, give the same generator.
-- `threadRNG`, `setThreadRNGSeed` and `resetThreadRNG` are deprecated. No library package uses them.
+- There is no global generator. Code that needs one creates it with `createRNG()` and passes it on.

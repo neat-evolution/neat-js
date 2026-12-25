@@ -1,10 +1,7 @@
 import type { NEATConfigOptions, NodeFactory } from '@neat-evolution/core'
 
 import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import {
-  type DESHyperNEATGenomeOptions,
-  defaultDESHyperNEATGenomeOptions,
-} from './DESHyperNEATGenomeOptions.js'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
 import { DESHyperNEATNode } from './DESHyperNEATNode.js'
 import type { DESHyperNEATNodeFactoryOptions } from './DESHyperNEATNodeFactoryOptions.js'
 
@@ -25,8 +22,3 @@ export const createNodeFactory =
       createNodeFactory(options)
     )
   }
-
-/**
- * @deprecated Use `createNodeFactory` instead.
- */
-export const createNode = createNodeFactory(defaultDESHyperNEATGenomeOptions)

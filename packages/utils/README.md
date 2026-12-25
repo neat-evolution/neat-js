@@ -23,11 +23,11 @@ The `utils` package is a foundational dependency for several other packages
 within the `neat-js` monorepo, particularly those involved in evolutionary
 processes and data handling.
 
-- **`@neat-evolution/core`**: Utilizes `threadRNG` for various mutation
-  operations and `binarySearchFirst` for efficient searching within genetic
-  distance calculations.
-- **`@neat-evolution/evolution`**: Employs `shuffle` for randomizing populations
-  and `threadRNG` for probabilistic selections during the evolutionary process.
+- **`@neat-evolution/core`**: Draws its mutations from an `RNG`, and uses
+  `binarySearchFirst` for efficient searching within genetic distance
+  calculations.
+- **`@neat-evolution/evolution`**: Derives a generator for each generation and
+  each child, so that a run can be repeated.
 - **`@neat-evolution/dataset-environment`**: Uses `shuffle` for randomizing
   dataset entries during preparation and `createRNG` for reproducible data
   splitting.
@@ -89,9 +89,8 @@ The `utils` package exposes the following key functions and interfaces:
   instance. It can be optionally seeded for reproducible random number
   sequences.
 
-- **`threadRNG(): RNG`**: A function that returns a global, thread-safe random
-  number generator instance. This is a crude port of Rust's `rand` crate's
-  `thread_rng` function.
+- **`hashString(str: string): number`**: A 32-bit hash of a string, for seeds and
+  checksums. It is not for security.
 
 - **`shuffle<T>(array: T[], rng: RNG): T[]`**: Implements the Durstenfeld
   algorithm (a variation of the Fisher-Yates algorithm) to shuffle an array
@@ -104,10 +103,10 @@ The functions in `@neat-evolution/utils` are designed to be imported and used
 directly by other packages.
 
 ```typescript
-import { binarySearchFirst, shuffle, threadRNG } from "@neat-evolution/utils";
+import { binarySearchFirst, createRNG, shuffle } from "@neat-evolution/utils";
 
-// Get a random number generator
-const rng = threadRNG();
+// The same seed gives the same numbers. Without a seed it picks a random one.
+const rng = createRNG("my seed");
 
 // Generate a random number
 const randomNumber = rng.gen();
