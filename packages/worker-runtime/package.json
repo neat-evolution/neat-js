@@ -13,43 +13,19 @@
     "access": "public",
     "registry": "https://npm.pkg.github.com"
   },
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/cjs/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/esm/index.d.ts",
-        "node": "./dist/esm/node.js",
-        "browser": "./dist/esm/browser.js",
-        "default": "./dist/esm/node.js"
-      },
-      "require": {
-        "types": "./dist/cjs/index.d.ts",
-        "node": "./dist/cjs/node.js",
-        "browser": "./dist/cjs/browser.js",
-        "default": "./dist/cjs/node.js"
-      }
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
+      "default": "./dist/node.js"
     },
     "./browser": {
-      "import": {
-        "types": "./dist/esm/browser.d.ts",
-        "default": "./dist/esm/browser.js"
-      },
-      "require": {
-        "types": "./dist/cjs/browser.d.ts",
-        "default": "./dist/cjs/browser.js"
-      }
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
     },
     "./node": {
-      "import": {
-        "types": "./dist/esm/node.d.ts",
-        "default": "./dist/esm/node.js"
-      },
-      "require": {
-        "types": "./dist/cjs/node.d.ts",
-        "default": "./dist/cjs/node.js"
-      }
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
     }
   },
   "files": [
@@ -70,6 +46,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

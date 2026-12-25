@@ -15,34 +15,16 @@
   },
   "exports": {
     "./activation": {
-      "import": {
-        "types": "./dist/esm/activation/index.d.ts",
-        "default": "./dist/esm/activation/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/activation/index.d.ts",
-        "default": "./dist/cjs/activation/index.js"
-      }
+      "types": "./dist/activation/index.d.ts",
+      "default": "./dist/activation/index.js"
     },
     "./loss": {
-      "import": {
-        "types": "./dist/esm/loss/index.d.ts",
-        "default": "./dist/esm/loss/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/loss/index.d.ts",
-        "default": "./dist/cjs/loss/index.js"
-      }
+      "types": "./dist/loss/index.d.ts",
+      "default": "./dist/loss/index.js"
     },
     "./metric": {
-      "import": {
-        "types": "./dist/esm/metric/index.d.ts",
-        "default": "./dist/esm/metric/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/metric/index.d.ts",
-        "default": "./dist/cjs/metric/index.js"
-      }
+      "types": "./dist/metric/index.d.ts",
+      "default": "./dist/metric/index.js"
     }
   },
   "files": [
@@ -62,6 +44,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

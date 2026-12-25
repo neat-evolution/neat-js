@@ -548,7 +548,7 @@ async function ensurePrepared(repoRootToUse, skipBuild) {
       repoRootToUse
     )
   } else if (
-    !existsSync(resolve(repoRootToUse, 'packages/demo/dist/esm/demo.js'))
+    !existsSync(resolve(repoRootToUse, 'packages/demo/dist/demo.js'))
   ) {
     throw new Error(
       `Build output missing in ${repoRootToUse}; rerun without --skip-build`

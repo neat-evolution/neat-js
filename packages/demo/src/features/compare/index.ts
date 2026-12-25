@@ -61,7 +61,7 @@ if (args.seconds > 0) {
 
 const dataset = await loadDataset({
   ...defaultDatasetOptions,
-  dataset: new URL('../../../../generated/iris', import.meta.url).pathname,
+  dataset: new URL('../../../generated/iris', import.meta.url).pathname,
   validationFraction: 0.1,
   testFraction: 0.1,
 })

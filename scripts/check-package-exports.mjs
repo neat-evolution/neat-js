@@ -1,129 +1,146 @@
+// Checks the public packages as an app gets them: packs each one, installs it in a temporary folder
+// outside the repo, checks its types and runs it. Build first.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import {
+  cpSync,
+  globSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
 
-const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const packagesRoot = join(repositoryRoot, 'packages')
-const expectedRepository = 'https://github.com/neat-evolution/neat-js.git'
+const repo = resolve(import.meta.dirname, '..')
 const failures = []
 
-function fail(message) {
-  failures.push(message)
+/** Runs a command to its end, and records what it printed when it fails. */
+function run(label, command, args, cwd) {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8' })
+  if (result.status === 0) return
+  const output = `${result.stdout}${result.stderr}`.trim()
+  failures.push(`${label} failed: ${result.error ?? output}`)
 }
 
-function readJson(pathname) {
-  return JSON.parse(readFileSync(pathname, 'utf8'))
+function readJson(file) {
+  return JSON.parse(readFileSync(file, 'utf8'))
 }
 
-function collectTargets(value, targets = []) {
-  if (typeof value === 'string') {
-    targets.push(value)
-    return targets
+function checkManifest(directory, manifest) {
+  const expected = {
+    name: `@neat-evolution/${directory}`,
+    license: 'MIT',
+    repository: {
+      type: 'git',
+      url: 'https://github.com/neat-evolution/neat-js.git',
+      directory: `packages/${directory}`,
+    },
+    engines: { node: '>=24' },
   }
-  if (value == null || typeof value !== 'object') return targets
-  for (const nested of Object.values(value)) collectTargets(nested, targets)
-  return targets
-}
-
-function packageSpecifier(name, exportName) {
-  return exportName === '.' ? name : `${name}${exportName.slice(1)}`
-}
-
-function smokeEntryPoint(name, exportName, condition) {
-  const specifier = packageSpecifier(name, exportName)
-  const source =
-    condition === 'import'
-      ? `await import(${JSON.stringify(specifier)})`
-      : `require(${JSON.stringify(specifier)})`
-  const args =
-    condition === 'import'
-      ? ['--input-type=module', '--eval', source]
-      : ['--eval', source]
-  runNode(`${specifier} ${condition}`, args)
-}
-
-function runNode(label, args) {
-  const result = spawnSync(process.execPath, args, {
-    cwd: repositoryRoot,
-    encoding: 'utf8',
-  })
-  if (result.status !== 0) {
-    fail(`${label} smoke failed: ${(result.stderr || result.stdout).trim()}`)
+  for (const [key, value] of Object.entries(expected)) {
+    if (JSON.stringify(manifest[key]) !== JSON.stringify(value)) {
+      failures.push(`${directory}: ${key} must be ${JSON.stringify(value)}`)
+    }
+  }
+  const { access, registry } = manifest.publishConfig ?? {}
+  if (access !== 'public' || registry !== 'https://npm.pkg.github.com') {
+    failures.push(`${directory}: publishConfig has the wrong registry`)
   }
 }
 
-const workspaceDirectories = readdirSync(packagesRoot)
-  .map((name) => join(packagesRoot, name))
-  .filter((pathname) => existsSync(join(pathname, 'package.json')))
-  .sort()
-
-let packageCount = 0
-let exportCount = 0
-
-for (const packageDirectory of workspaceDirectories) {
-  const manifest = readJson(join(packageDirectory, 'package.json'))
+const manifests = new Map()
+for (const file of globSync(join(repo, 'packages/*/package.json')).sort()) {
+  const manifest = readJson(file)
   if (manifest.private === true) continue
-  packageCount++
-
-  const directoryName = relative(packagesRoot, packageDirectory)
-  const expectedName = `@neat-evolution/${directoryName}`
-  if (manifest.name !== expectedName) {
-    fail(`${directoryName} is named ${manifest.name}; expected ${expectedName}`)
-  }
-  if (manifest.license !== 'MIT') fail(`${manifest.name} must declare MIT`)
-  if (manifest.repository?.url !== expectedRepository) {
-    fail(`${manifest.name} has an incorrect repository URL`)
-  }
-  if (manifest.repository?.directory !== `packages/${directoryName}`) {
-    fail(`${manifest.name} has an incorrect repository directory`)
-  }
-  if (manifest.publishConfig?.access !== 'public') {
-    fail(`${manifest.name} must publish with public access`)
-  }
-  if (manifest.publishConfig?.registry !== 'https://npm.pkg.github.com') {
-    fail(`${manifest.name} has an incorrect publish registry`)
-  }
-  if (!Array.isArray(manifest.files) || !manifest.files.includes('dist/**/*')) {
-    fail(`${manifest.name} must include dist/**/* in its published files`)
-  }
-
-  const targets = collectTargets(manifest.exports)
-  exportCount += Object.keys(manifest.exports ?? {}).length
-  for (const target of targets) {
-    if (!existsSync(join(packageDirectory, target))) {
-      fail(`${manifest.name} export target is missing: ${target}`)
-    }
-  }
-  for (const legacyTarget of [manifest.main, manifest.module, manifest.types]) {
-    if (
-      typeof legacyTarget === 'string' &&
-      !existsSync(join(packageDirectory, legacyTarget))
-    ) {
-      fail(`${manifest.name} legacy entry is missing: ${legacyTarget}`)
-    }
-  }
-
-  for (const exportName of Object.keys(manifest.exports ?? {})) {
-    smokeEntryPoint(manifest.name, exportName, 'import')
-    smokeEntryPoint(manifest.name, exportName, 'require')
-  }
-
-  console.log(`verified ${manifest.name} (ESM + CJS)`)
+  checkManifest(basename(dirname(file)), manifest)
+  manifests.set(manifest.name, manifest)
 }
 
-// Loading a package does not call it, so also run an evolution
-const evolutionScript = join(import.meta.dirname, 'run-built-evolution.mjs')
-for (const condition of ['import', 'require']) {
-  runNode(`evolution ${condition}`, [evolutionScript, condition])
+const folder = realpathSync(mkdtempSync(join(tmpdir(), 'neat-packages-')))
+try {
+  const packed = join(folder, '%s.tgz')
+  run(
+    'pack',
+    'yarn',
+    ['workspaces', 'foreach', '-A', '--no-private', 'pack', '--out', packed],
+    repo
+  )
+
+  // Each package gets a folder with only the dependencies that it declares, so one that forgot a
+  // dependency does not find it.
+  const home = (name) => join(folder, 'store', name, 'node_modules')
+  const link = (modules, name) => {
+    const target = manifests.has(name)
+      ? join(home(name), name)
+      : realpathSync(join(repo, 'node_modules', name))
+    mkdirSync(dirname(join(modules, name)), { recursive: true })
+    symlinkSync(target, join(modules, name))
+  }
+  const app = join(folder, 'app')
+  const specifiers = []
+  for (const name of manifests.keys()) {
+    const target = join(home(name), name)
+    mkdirSync(target, { recursive: true })
+    const archive = join(folder, `${name.replace('/', '-')}.tgz`)
+    run(`unpack ${name}`, 'tar', [
+      '-xzf',
+      archive,
+      '-C',
+      target,
+      '--strip-components=1',
+    ])
+    const { dependencies = {}, exports } = readJson(
+      join(target, 'package.json')
+    )
+    for (const dependency of Object.keys(dependencies)) {
+      link(home(name), dependency)
+    }
+    link(join(app, 'node_modules'), name)
+    for (const path of Object.keys(exports)) {
+      specifiers.push(join(name, path))
+    }
+  }
+
+  writeFileSync(join(app, 'package.json'), '{ "type": "module" }')
+  writeFileSync(
+    join(app, 'index.ts'),
+    specifiers.map((name) => `import '${name}'\n`).join('')
+  )
+  run('import', process.execPath, ['index.ts'], app)
+
+  link(join(app, 'node_modules'), '@types/node')
+  const tsc = join(repo, 'node_modules/typescript/bin/tsc')
+  for (const resolution of ['bundler', 'nodenext']) {
+    const module = resolution === 'bundler' ? 'esnext' : 'nodenext'
+    run(
+      `types with ${resolution}`,
+      process.execPath,
+      `${tsc} --ignoreConfig --noEmit --strict --target es2024 --types node --module ${module} --moduleResolution ${resolution} index.ts`.split(
+        ' '
+      ),
+      app
+    )
+  }
+
+  // Loading a package does not call it, so also run an evolution.
+  cpSync(join(import.meta.dirname, 'evolution.fixture.ts'), join(app, 'run.ts'))
+  run('evolution', process.execPath, ['run.ts'], app)
+
+  if (failures.length === 0) {
+    console.log(
+      `Checked ${manifests.size} packages and ${specifiers.length} exports.`
+    )
+  }
+} finally {
+  rmSync(folder, { recursive: true, force: true })
 }
 
 if (failures.length > 0) {
-  console.error(`\nPackage export verification failed (${failures.length}):`)
+  console.error(`Package check failed (${failures.length}):`)
   for (const failure of failures) console.error(`- ${failure}`)
   process.exitCode = 1
-} else {
-  console.log(
-    `\nVerified ${packageCount} public packages and ${exportCount} export paths.`
-  )
 }

@@ -109,8 +109,8 @@ what each one imports today, and the path of one generation through them.
 - **No `!`** (non-null assertion). Narrow with a check and an early return, `continue` or throw.
 - **No `any`.** Use `unknown` and narrow it. The linter warns; do not add new warnings.
 - **Imports:** relative imports end in `.js`. Tests import from `vite-plus/test`.
-- **Exports point at `dist/`** in ES modules (`dist/esm`) and CommonJS (`dist/cjs`), each with its
-  own types. `yarn check:package-exports` checks them.
+- **ES modules only, for Node 24** ([0009](docs/decisions/0009-es-modules-node-24.md)). Exports point
+  at `dist/`. `yarn check:package-exports` packs the packages, then installs and runs them.
 - **The library ships no worker files.** An app writes its own and starts it with
   `new Worker(new URL('./x.worker.ts', import.meta.url))`. Bundlers find the file only when that is
   written in the app. A worker receives its code as objects, never as a module path or a name

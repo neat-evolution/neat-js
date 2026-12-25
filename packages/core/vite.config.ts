@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite-plus'
 
-import { libraryBuild, packTasks } from '../../pack.config.ts'
+import { packConfig, packTasks } from '../../pack.config.ts'
 
 export default defineConfig({
-  pack: libraryBuild(['src/index.ts']),
+  pack: packConfig(['src/index.ts']),
   run: packTasks('core'),
 })

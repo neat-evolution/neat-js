@@ -3,7 +3,7 @@ import { extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const sourceRoots = ['apps', 'packages', 'scripts']
+const sourceRoots = ['packages', 'scripts']
 const ignoredDirectories = new Set(['coverage', 'dist', 'node_modules'])
 const checkedExtensions = new Set([
   '.cjs',

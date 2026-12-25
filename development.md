@@ -48,7 +48,7 @@ Make your code changes in the appropriate packages. [AGENTS.md](AGENTS.md) lists
 
 | Part            | Does                               | Set up in                                      |
 | --------------- | ---------------------------------- | ---------------------------------------------- |
-| `vp pack`       | builds `dist/esm` and `dist/cjs`   | `pack.config.ts`, `packages/*/vite.config.ts`  |
+| `vp pack`       | builds `dist` of each package      | `pack.config.ts`, `packages/*/vite.config.ts`  |
 | `vp run`        | runs builds in order, and caches   | the `pack` task in `pack.config.ts`            |
 | `vp check`      | format, lint and types             | `vite.config.ts`, `tsconfig.base.json`         |
 | `vp test`       | Vitest                             | `vite.config.ts`, `packages/*/vite.config.ts`  |

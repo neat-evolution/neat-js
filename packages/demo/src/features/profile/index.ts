@@ -101,7 +101,7 @@ console.log()
 
 const datasetOptions: DatasetOptions = {
   ...defaultDatasetOptions,
-  dataset: new URL('../../../../generated/iris', import.meta.url).pathname,
+  dataset: new URL('../../../generated/iris', import.meta.url).pathname,
   validationFraction: 0.1,
   testFraction: 0.1,
 }
@@ -197,7 +197,7 @@ session.disconnect()
 
 const outputDir =
   args.output ||
-  join(new URL('../../../../.artifacts/cpuprofiles', import.meta.url).pathname)
+  join(new URL('../../../.artifacts/cpuprofiles', import.meta.url).pathname)
 await mkdir(outputDir, { recursive: true })
 
 const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
@@ -359,8 +359,8 @@ function normalizeFilePath(url: string): string {
       // keep as-is
     }
   }
-  // Map dist/esm/*.js and dist/cjs/*.js back to src/*.ts
-  p = p.replace(/\/dist\/(?:esm|cjs)\//, '/src/')
+  // Map dist/*.js back to src/*.ts
+  p = p.replace(/\/dist\//, '/src/')
   p = p.replace(/\.js$/, '.ts')
   return p
 }

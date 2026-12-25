@@ -16,12 +16,12 @@
   },
   "exports": {
     "./cartpole-worker": {
-      "types": "./dist/esm/cartpole.worker.d.ts",
-      "default": "./dist/esm/cartpole.worker.js"
+      "types": "./dist/cartpole.worker.d.ts",
+      "default": "./dist/cartpole.worker.js"
     },
     "./dataset-worker": {
-      "types": "./dist/esm/dataset.worker.d.ts",
-      "default": "./dist/esm/dataset.worker.js"
+      "types": "./dist/dataset.worker.d.ts",
+      "default": "./dist/dataset.worker.js"
     }
   },
   "files": [
@@ -37,15 +37,15 @@
     "test": "yarn build && vp test",
     "benchmark": "yarn build && vp test bench",
     "dev:workspace": "vp run --parallel --filter '{.}...' dev",
-    "demo": "node ./dist/esm/features/iris/index.js",
-    "iris": "node ./dist/esm/features/iris/index.js",
-    "compare": "node ./dist/esm/features/compare/index.js",
-    "compare-hyperneat": "node ./dist/esm/features/compare-hyperneat/index.js",
-    "cartpole": "node ./dist/esm/features/cartpole/index.js",
-    "cartpole:acceptance": "node ./dist/esm/features/cartpole/acceptance.js",
-    "diagnose-des": "node ./dist/esm/features/compare-hyperneat/diagnose-des.js",
-    "profile:des": "node ./dist/esm/features/profile/index.js",
-    "start": "node ./dist/esm/features/iris/index.js",
+    "demo": "node ./dist/features/iris/index.js",
+    "iris": "node ./dist/features/iris/index.js",
+    "compare": "node ./dist/features/compare/index.js",
+    "compare-hyperneat": "node ./dist/features/compare-hyperneat/index.js",
+    "cartpole": "node ./dist/features/cartpole/index.js",
+    "cartpole:acceptance": "node ./dist/features/cartpole/acceptance.js",
+    "diagnose-des": "node ./dist/features/compare-hyperneat/diagnose-des.js",
+    "profile:des": "node ./dist/features/profile/index.js",
+    "start": "node ./dist/features/iris/index.js",
     "profile": "node ./scripts/profile.js",
     "profile:worker": "node ./scripts/profile.js",
     "profile:baseline:es-hyperneat": "node ./scripts/profile.js --name baseline-es-hyperneat-r10-i200-s30-t1-ms500 --runs 10 --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
@@ -81,6 +81,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

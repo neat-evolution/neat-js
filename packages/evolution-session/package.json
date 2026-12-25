@@ -13,29 +13,14 @@
     "access": "public",
     "registry": "https://npm.pkg.github.com"
   },
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/cjs/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/esm/index.d.ts",
-        "default": "./dist/esm/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/index.d.ts",
-        "default": "./dist/cjs/index.js"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./algorithms": {
-      "import": {
-        "types": "./dist/esm/algorithms.d.ts",
-        "default": "./dist/esm/algorithms.js"
-      },
-      "require": {
-        "types": "./dist/cjs/algorithms.d.ts",
-        "default": "./dist/cjs/algorithms.js"
-      }
+      "types": "./dist/algorithms.d.ts",
+      "default": "./dist/algorithms.js"
     }
   },
   "files": [
@@ -74,6 +59,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

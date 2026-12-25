@@ -13,6 +13,7 @@ change landed in the code.
 | [0006: Lifetime learning removed](0006-lifetime-learning.md) | Networks used to train while they were being scored. It was tested and taken out. |
 | [0007: Manual releases](0007-manual-releases.md) | Merging to `main` publishes nothing. |
 | [0008: Sessions take objects](0008-sessions-take-objects.md) | An app passes objects and starts its own worker file. Nothing is loaded by name or path. |
+| [0009: ES modules, Node 24](0009-es-modules-node-24.md) | No CommonJS build and no support for an older Node. |
 
 ## Adding one
 
