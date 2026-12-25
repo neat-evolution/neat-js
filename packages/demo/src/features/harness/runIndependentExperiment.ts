@@ -44,6 +44,11 @@ export interface IndependentExperimentOptions<
   /** How often the first population evolves, at most. */
   maxGenerations: number
   targetFitness: number
+  /**
+   * A second check for a champion that reaches the target. Its score may be luck, because it is the
+   * best of many. Only a champion that passes counts, and the first one is the network of the run.
+   */
+  confirmTarget?: (executor: StaticExecutor) => boolean
   /** Earliest generation that may count as achievement. Defaults to zero. */
   minimumTargetGeneration?: number
   stopOnTarget?: boolean
@@ -58,7 +63,8 @@ export interface IndependentExperimentOptions<
 
 /**
  * Evolves a population whose networks are scored one by one, until it reaches a fitness or the last
- * generation, and then tests the network with the best selection fitness once on held-out data.
+ * generation. It then tests one network once on held-out data: the confirmed one, or else the one with
+ * the best selection fitness.
  *
  * Tournaments need another way to choose a champion, because their scores cannot be compared
  * between generations.
@@ -80,6 +86,7 @@ export async function runIndependentExperiment<
   const elapsedMs = () => performance.now() - startedAt
   const generations: Generation[] = []
   const best: Array<{ champion: Champion; generation: Generation }> = []
+  let confirmed: (typeof best)[number] | undefined
   const session = new EvolutionSession({
     ...options.session,
     onGeneration: ({ number, champion }) => {
@@ -88,7 +95,11 @@ export async function runIndependentExperiment<
         selectionFitness: champion.fitness,
         targetReached:
           number - 1 >= minimumTargetGeneration &&
-          champion.fitness >= targetFitness,
+          champion.fitness >= targetFitness &&
+          (options.confirmTarget?.(
+            championExecutor(options.session.algorithm, champion)
+          ) ??
+            true),
         elapsedMs: elapsedMs(),
       }
       const { population } = session
@@ -97,6 +108,9 @@ export async function runIndependentExperiment<
           ? options.createGeneration(base, population)
           : (base as Generation)
       generations.push(generation)
+      if (options.confirmTarget != null && generation.targetReached) {
+        confirmed ??= { champion, generation }
+      }
       const previous = best.at(-1)?.generation.selectionFitness ?? -Infinity
       if (champion.fitness > previous) best.push({ champion, generation })
       if (stopOnTarget && generation.targetReached) void session.stop()
@@ -104,7 +118,7 @@ export async function runIndependentExperiment<
   })
   await session.evolve({ generations: maxGenerations + 1 })
 
-  const winner = best.at(-1)
+  const winner = confirmed ?? best.at(-1)
   if (winner == null) throw new Error('The experiment has no best network')
   const firstTarget = generations.find(({ targetReached }) => targetReached)
   const heldOut = options.evaluateChampion(

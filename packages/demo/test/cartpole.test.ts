@@ -12,6 +12,7 @@ import {
   cartPoleFitnessReward,
 } from '../src/features/cartpole/CartPole.ts'
 import {
+  CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION,
   CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN,
   summarizeCartPoleAcceptance,
 } from '../src/features/cartpole/cartPoleAcceptance.ts'
@@ -249,6 +250,12 @@ describe('CartPole-v1 oracle environment', () => {
         : result
     )
     expect(summarizeCartPoleAcceptance(unreliable).passed).toBe(false)
+
+    const slow = passing.map((result) => ({
+      ...result,
+      firstTargetGeneration: CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION + 1,
+    }))
+    expect(summarizeCartPoleAcceptance(slow).passed).toBe(false)
   })
 })
 

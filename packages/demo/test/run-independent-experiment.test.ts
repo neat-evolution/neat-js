@@ -1,4 +1,5 @@
 import { algorithms } from '@neat-evolution/evolution-session/algorithms'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -66,6 +67,40 @@ describe('runIndependentExperiment', () => {
         ...result.generations.map(({ selectionFitness }) => selectionFitness)
       )
     )
+  })
+
+  test('goes on until a second check confirms a champion, and tests that one', async () => {
+    const checked: unknown[] = []
+    const result = await runIndependentExperiment({
+      session,
+      maxGenerations: 5,
+      targetFitness: 0,
+      confirmTarget: (executor) => checked.push(executor) === 3,
+      evaluateChampion: (executor) => executor.forward([0.1, 0.2, 0, 0])[0],
+    })
+
+    expect(checked).toHaveLength(3)
+    expect(
+      result.generations.map(({ targetReached }) => targetReached)
+    ).toEqual([false, false, true])
+    expect(result.summary.firstTargetGeneration).toBe(2)
+    expect(result.championGeneration).toBe(result.generations[2])
+    expect(result.heldOut).toBe(
+      (checked[2] as StaticExecutor).forward([0.1, 0.2, 0, 0])[0]
+    )
+  })
+
+  test('does not ask for a check below the target', async () => {
+    const result = await runIndependentExperiment({
+      session,
+      maxGenerations: 1,
+      targetFitness: Infinity,
+      confirmTarget: () => {
+        throw new Error('not reached')
+      },
+      evaluateChampion: () => null,
+    })
+    expect(result.summary.stopReason).toBe('max-generations')
   })
 
   test('can ask for evolution before the target counts', async () => {

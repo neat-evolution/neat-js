@@ -20,6 +20,8 @@ export const CART_POLE_ACCEPTANCE_SEEDS = [
 
 export const CART_POLE_ACCEPTANCE_MINIMUM_SOLVE_RATE = 5 / 6
 export const CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN = 0.2
+/** CartPole is easy, so a broken setting shows in how long it takes and not in whether it works. */
+export const CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION = 10
 
 export interface CartPoleAcceptanceOptions {
   seeds?: readonly string[]
@@ -27,6 +29,7 @@ export interface CartPoleAcceptanceOptions {
   populationSize?: number
   episodes?: number
   testEpisodes?: number
+  validationEpisodes?: number
   fitnessProfile?: CartPoleFitnessProfile
   startProfile?: CartPoleStartProfile
   threadCount?: number
@@ -69,6 +72,7 @@ export async function runCartPoleAcceptance(
       populationSize: options.populationSize ?? 100,
       episodes: options.episodes ?? 100,
       testEpisodes: options.testEpisodes ?? 1_000,
+      validationEpisodes: options.validationEpisodes ?? 1_000,
       fitnessProfile: options.fitnessProfile ?? 'stability',
       startProfile: options.startProfile ?? 'wide',
       ...(options.threadCount == null
@@ -131,7 +135,8 @@ export function summarizeCartPoleAcceptance(
     completed.length === results.length &&
     solveRate >= CART_POLE_ACCEPTANCE_MINIMUM_SOLVE_RATE &&
     meanTestFitness >= CART_POLE_STABILITY_TEST_FITNESS &&
-    minimumTestRandomMargin >= CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN
+    minimumTestRandomMargin >= CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN &&
+    meanSolvedGeneration <= CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION
 
   return {
     results: [...results],
