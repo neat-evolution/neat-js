@@ -1,4 +1,7 @@
-# Gaussian formula
+# 0002: Gaussian formula
+
+- Status: decided
+- Date: 2026-07-16
 
 **Decision:** `Gaussian` and `OffsetGaussian` use the formulas from the Rust program this library was
 translated from. The translation had squared `x` but not the 2.5.

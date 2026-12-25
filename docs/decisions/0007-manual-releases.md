@@ -1,4 +1,7 @@
-# Manual releases
+# 0007: Manual releases
+
+- Status: decided
+- Date: 2026-12-24
 
 **Decision:** packages are published only when someone starts the `Release` workflow by hand, from
 `main`. Merging a pull request publishes nothing.

@@ -1,4 +1,7 @@
-# Seeded randomness
+# 0001: Seeded randomness
+
+- Status: decided
+- Date: 2026-03-20
 
 **Decision:** code that needs randomness receives an `RNG` from its caller. The same seed, settings
 and version should give the same run, with or without workers.
@@ -28,7 +31,7 @@ const child = rng.derive('generation:0')
 - A comparison of 82 full runs (30 generations, population 40, all five algorithms, local and worker
   paths) was repeated five times with identical results. For DES-HyperNEAT, two lists in its shared
   state had to be sorted first, because their order depends on which worker answers first. This
-  comparison is not in the repository; see the [board](../board.md).
+  comparison is not in the repository; see the [board](../../.devnotes/board.md).
 
 ## What can still make runs differ
 

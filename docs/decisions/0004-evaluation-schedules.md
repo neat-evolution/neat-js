@@ -1,4 +1,7 @@
-# Evaluation schedules
+# 0004: Evaluation schedules
+
+- Status: decided
+- Date: 2026-07-17
 
 **Decision:** an `EvaluationSchedule` decides which genomes are evaluated together and in what
 order. The evaluator decides where the work runs. This replaced the `evaluation-strategy` package.

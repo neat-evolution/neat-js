@@ -1,4 +1,7 @@
-# One worker runtime
+# 0003: One worker runtime
+
+- Status: decided
+- Date: 2026-07-16
 
 **Decision:** `@neat-evolution/worker-runtime` owns everything about running workers. It replaced
 `worker-threads` (the Node and browser difference), `worker-pool` (which worker is free) and
