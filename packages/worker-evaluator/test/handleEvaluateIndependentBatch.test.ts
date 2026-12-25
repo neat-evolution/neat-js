@@ -1,5 +1,5 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
-import { describe, expect, test } from 'vite-plus/test'
+import { describe, expect, test, vi } from 'vite-plus/test'
 import { handleEvaluateIndependentBatch } from '../src/worker/handleEvaluateIndependentBatch.js'
 
 describe('handleEvaluateIndependentBatch', () => {
@@ -51,5 +51,46 @@ describe('handleEvaluateIndependentBatch', () => {
 
     expect(createdAtBatchEvaluation).toBe(3)
     expect(result.performance.maximumLiveExecutors).toBe(3)
+  })
+
+  test('runs in a browser worker, which has no process global', async () => {
+    const payload = {
+      genomeOptions: [{ hiddenNodes: [], links: [] }],
+    }
+    const context = {
+      genomeFactoryConfig: {
+        configProvider: {} as never,
+        stateProvider: {} as never,
+        genomeOptions: {},
+        initConfig: { inputs: 1, outputs: 1 },
+      },
+      threadInfo: {
+        createConfig: (() => ({})) as never,
+        createState: (() => ({})) as never,
+        createGenome: (() => ({})) as never,
+        createPhenotype: (() => ({})) as never,
+        createExecutor: (): StaticExecutor => ({
+          forward: () => new Float64Array([0]),
+          forwardBatch: () => [],
+        }),
+        environment: {
+          description: { inputs: 1, outputs: 1 },
+          isAsync: false,
+          evaluate: () => 1,
+          evaluateAsync: async () => 1,
+          toFactoryOptions: () => null,
+        },
+      },
+    }
+
+    vi.stubGlobal('process', undefined)
+    const pending = handleEvaluateIndependentBatch(payload, context)
+    const result = await pending.finally(() => {
+      vi.unstubAllGlobals()
+    })
+
+    expect(result.outcomes).toHaveLength(1)
+    expect(result.performance.maxObservedRssBytes).toBe(0)
+    expect(result.performance.maxObservedHeapUsedBytes).toBe(0)
   })
 })

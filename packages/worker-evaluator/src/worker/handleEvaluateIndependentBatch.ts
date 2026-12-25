@@ -7,6 +7,7 @@ import type {
   EvaluateIndependentBatchResult,
 } from '../actions.js'
 import { createWorkerExecutor } from './createWorkerExecutor.js'
+import { readMemoryUsage } from './readMemoryUsage.js'
 import type { ThreadContext } from './ThreadContext.js'
 
 export type HandleEvaluateIndependentBatchFn = (
@@ -17,7 +18,7 @@ export type HandleEvaluateIndependentBatchFn = (
 export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
   async (options, context) => {
     const startedAt = performance.now()
-    const memoryAtStart = process.memoryUsage()
+    const memoryAtStart = readMemoryUsage()
     const { genomeOptions, seed, seeds } = options
     if (context.threadInfo == null) {
       throw new Error(
@@ -42,7 +43,7 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
     let maxObservedRssBytes = memoryAtStart.rss
     let maxObservedHeapUsedBytes = memoryAtStart.heapUsed
     const observeMemory = (): void => {
-      const memory = process.memoryUsage()
+      const memory = readMemoryUsage()
       maxObservedRssBytes = Math.max(maxObservedRssBytes, memory.rss)
       maxObservedHeapUsedBytes = Math.max(
         maxObservedHeapUsedBytes,
@@ -103,7 +104,7 @@ export const handleEvaluateIndependentBatch: HandleEvaluateIndependentBatchFn =
     )
     const finalizationMs = performance.now() - finalizationStartedAt
     observeMemory()
-    const memoryAtEnd = process.memoryUsage()
+    const memoryAtEnd = readMemoryUsage()
     return {
       outcomes,
       performance: {
