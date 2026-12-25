@@ -9,7 +9,7 @@ import {
   type Population,
 } from '@neat-evolution/evolution'
 import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import {
   EvolutionSession,

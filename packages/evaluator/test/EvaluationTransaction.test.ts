@@ -1,5 +1,5 @@
 import type { FitnessData } from '@neat-evolution/core'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { createEvaluationTransaction } from '../src/EvaluationTransaction.js'
 

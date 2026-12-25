@@ -3,7 +3,7 @@ import {
   type FitnessData,
 } from '@neat-evolution/evaluator'
 import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { Population } from '../src/Population.js'
 

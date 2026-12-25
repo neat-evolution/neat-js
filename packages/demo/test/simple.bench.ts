@@ -1,7 +1,9 @@
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 describe('simple benchmark', () => {
-  bench('math', () => {
-    Math.sqrt(100)
+  test('math', async ({ bench }) => {
+    await bench('math', () => {
+      Math.sqrt(100)
+    }).run()
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import type { Matrix, Vector } from '../src/index.js'
 import { crossentropy, crossentropySingle } from '../src/index.js'

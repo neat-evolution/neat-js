@@ -1,5 +1,5 @@
 import { createRNG, type RNG } from '@neat-evolution/utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import type { EvolutionOptions } from '../src/EvolutionOptions.js'
 import { evolve } from '../src/evolve.js'

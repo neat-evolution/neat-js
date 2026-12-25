@@ -103,7 +103,7 @@ for (const packageDirectory of workspaceDirectories) {
   }
 
   for (const exportName of Object.keys(manifest.exports ?? {})) {
-    if (/Script$/u.test(exportName)) continue
+    if (exportName.endsWith('Script')) continue
     smokeEntryPoint(manifest.name, exportName, 'import')
     smokeEntryPoint(manifest.name, exportName, 'require')
   }

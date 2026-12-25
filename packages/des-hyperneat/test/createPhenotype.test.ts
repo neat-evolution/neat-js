@@ -10,7 +10,7 @@ import {
 } from '@neat-evolution/core'
 import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
 import { createExecutor } from '@neat-evolution/executor'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import {
   createConfig,

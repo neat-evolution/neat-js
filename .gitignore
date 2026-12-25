@@ -54,9 +54,6 @@ web_modules/
 # Optional npm cache directory
 .npm
 
-# Optional eslint cache
-.eslintcache
-
 # Optional stylelint cache
 .stylelintcache
 
@@ -141,7 +138,10 @@ dist
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
-.turbo
+
+# Vitest
+.vitest
+
 .gemini/
 .devnotes/
 .worktrees/

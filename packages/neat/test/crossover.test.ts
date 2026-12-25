@@ -1,5 +1,5 @@
 import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import type { NEATGenome } from '../src/NEATGenome.js'
 import type { NEATLinkData } from '../src/NEATGenomeFactoryOptions.js'

@@ -1,7 +1,7 @@
 import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import { NEATAlgorithm, type NEATContext } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import {
   createEvolutionSessionConfig,
   createIndependentWorkerEvaluationConfig,

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { Methods } from '../src/demo.js'
 import {
   createIrisDESHyperNEATDevelopmentProfile,
@@ -7,7 +7,7 @@ import {
 } from '../src/features/iris/irisAlgorithmOptions.js'
 import { runIrisOracleCase } from '../src/features/iris/irisOracle.js'
 
-describe.sequential('Iris demo', () => {
+describe('Iris demo', { concurrent: false }, () => {
   test('pins the fixed HyperNEAT Iris coordinate profile', () => {
     expect(createIrisHyperNEATSubstrateProfile()).toEqual({
       inputCount: 4,
@@ -72,6 +72,7 @@ describe.sequential('Iris demo', () => {
       algorithm,
       seed: 'iris-integration',
       iterations: 1,
+      datasetPath: new URL('../generated/iris', import.meta.url).pathname,
       populationSize: 4,
       initialMutations: 20,
       threadCount: 1,

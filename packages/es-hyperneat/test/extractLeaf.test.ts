@@ -1,5 +1,5 @@
 import type { Point } from '@neat-evolution/hyperneat'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import type { WeightFn } from '../src/index.js'
 

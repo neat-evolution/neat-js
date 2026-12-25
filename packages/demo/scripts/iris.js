@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 /**
  * Asynchronously reads the 'iris.data' file and writes processed content to 'generated/iris'.
  */
-async function processIrisData() {
+export default async function processIrisData() {
   const outputPath = new URL('../generated/iris', import.meta.url).pathname
 
   try {
@@ -49,8 +49,5 @@ async function processIrisData() {
   console.log('Generated iris data.')
 }
 
-// Call the function to process the data
-processIrisData().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+// Run directly, or by the tests as their global setup (vite.config.ts)
+if (import.meta.main) await processIrisData()

@@ -14,14 +14,10 @@
     "access": "public",
     "registry": "https://npm.pkg.github.com"
   },
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/types/index.d.ts",
   "exports": {
     "./cartpole-environment": {
-      "types": "./dist/types/features/cartpole/createCartPoleEnvironment.d.ts",
-      "import": "./dist/esm/features/cartpole/createCartPoleEnvironment.js",
-      "require": "./dist/cjs/features/cartpole/createCartPoleEnvironment.js"
+      "types": "./dist/esm/features/cartpole/createCartPoleEnvironment.d.ts",
+      "default": "./dist/esm/features/cartpole/createCartPoleEnvironment.js"
     }
   },
   "files": [
@@ -29,19 +25,14 @@
     "src/**/*"
   ],
   "scripts": {
-    "build": "yarn clean && concurrently --timings --prefix --names \"cjs,esm,tsc\" \"yarn build:cjs\" \"yarn build:esm\" \"yarn build:types\"",
-    "build:workspace": "turbo run build --filter='@neat-evolution/demo...'",
-    "build:cjs": "mkdir -p dist/cjs && echo '{\"type\":\"commonjs\",\"main\":\"./index.js\"}' > dist/cjs/package.json && swc src -d dist/cjs --source-maps --strip-leading-paths --copy-files -C module.type=commonjs",
-    "build:esm": "swc src -d dist/esm --source-maps --strip-leading-paths --copy-files -C module.type=es6",
-    "build:types": "tsgo --declaration --emitDeclarationOnly --project tsconfig.types.json --outDir dist/types",
-    "clean": "rimraf dist coverage",
-    "coverage": "vitest --coverage --run",
-    "debug": "yarn build && nodemon --exec 'node --inspect=0.0.0.0:9229 ./dist/esm/index.js'",
-    "dev": "yarn clean && concurrently --timings --prefix --names \"cjs,esm,tsc\" \"yarn dev:cjs\" \"yarn dev:esm\" \"yarn dev:types\"",
-    "dev:cjs": "mkdir -p dist/cjs && echo '{\"type\":\"commonjs\",\"main\":\"./index.js\"}' > dist/cjs/package.json && swc --watch src -d dist/cjs --strip-leading-paths --source-maps --copy-files -C module.type=commonjs",
-    "dev:esm": "swc --watch src -d dist/esm --strip-leading-paths --source-maps --copy-files -C module.type=es6",
-    "dev:types": "tsc --watch --declaration --emitDeclarationOnly --project tsconfig.types.json --outDir dist/types",
-    "dev:workspace": "turbo run dev --filter=@neat-evolution/demo... --concurrency 20",
+    "build": "vp run pack",
+    "dev": "vp pack --watch",
+    "check": "yarn build && vp check",
+    "format": "yarn build && vp check --fix",
+    "lint": "yarn build && vp lint",
+    "test": "yarn build && vp test",
+    "benchmark": "yarn build && vp test bench",
+    "dev:workspace": "vp run --parallel --filter '{.}...' dev",
     "demo": "node ./dist/esm/features/iris/index.js",
     "iris": "node ./dist/esm/features/iris/index.js",
     "compare": "node ./dist/esm/features/compare/index.js",
@@ -51,12 +42,6 @@
     "diagnose-des": "node ./dist/esm/features/compare-hyperneat/diagnose-des.js",
     "profile:des": "node ./dist/esm/features/profile/index.js",
     "start": "node ./dist/esm/features/iris/index.js",
-    "format": "biome check --write",
-    "lint": "biome lint",
-    "precommit": "lint-staged",
-    "test": "node ./scripts/iris.js && vitest --run",
-    "benchmark": "vitest bench --run --passWithNoTests",
-    "bench": "node ./scripts/iris.js && vitest bench --run",
     "profile": "node ./scripts/profile.js",
     "profile:worker": "node ./scripts/profile.js",
     "profile:baseline:es-hyperneat": "node ./scripts/profile.js --name baseline-es-hyperneat-r10-i200-s30-t1-k100-ms500 --runs 10 --iterations 200 --secondsLimit 30 --threadCount 1 --taskCount 100 --memorySampleMs 500 --quiet-training",
@@ -66,8 +51,7 @@
     "profile:baseline:des-hyperneat": "node ./scripts/profile.js --name baseline-des-hyperneat-r10-i200-s60-t4-k100-ms500 --runs 10 --method DES-HyperNEAT --iterations 200 --secondsLimit 60 --threadCount 4 --taskCount 100 --memorySampleMs 500 --quiet-training",
     "profile:compare:des-hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-des-hyperneat-r10-i200-s60-t4-k100-ms500 --method DES-HyperNEAT --iterations 200 --secondsLimit 60 --threadCount 4 --taskCount 100 --memorySampleMs 500 --quiet-training",
     "profile:experiment:worker-pipeline": "node ./scripts/worker-pipeline-experiment.js --method DES-HyperNEAT --runs 3 --iterations 200 --secondsLimit 60 --threadCount 8 --taskCount 100 --quiet-training",
-    "profile:compare:worktree": "node ./scripts/compare-worktree-performance.js",
-    "check": "tsgo --noEmit"
+    "profile:compare:worktree": "node ./scripts/compare-worktree-performance.js"
   },
   "dependencies": {
     "@neat-evolution/core": "workspace:^",
@@ -84,37 +68,17 @@
     "@neat-evolution/hyperneat": "workspace:^",
     "@neat-evolution/neat": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
-    "@neat-evolution/worker-evaluator": "workspace:^",
-    "@swc/helpers": "^0.5.19"
+    "@neat-evolution/worker-evaluator": "workspace:^"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.4",
     "@neat-evolution/evaluation-schedule": "workspace:^",
     "@neat-evolution/worker-reproducer": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",
-    "@swc/cli": "^0.7.9",
-    "@swc/core": "^1.15.3",
-    "@typescript/native-preview": "7.0.0-dev.20260220.1",
-    "@vitest/coverage-v8": "^4.0.14",
-    "concurrently": "^9.2.1",
     "execa": "^9.6.1",
-    "lint-staged": "^16.2.7",
-    "nodemon": "^3.1.11",
-    "rimraf": "^6.1.2",
-    "turbo": "^2.8.16",
-    "typescript": "^5.9.3",
-    "vitest": "^4.0.14"
+    "typescript": "~7.0.2",
+    "vite-plus": "catalog:"
   },
-  "lint-staged": {
-    "*": [
-      "biome check --write --no-errors-on-unmatched"
-    ]
-  },
-  "browserslist": [
-    "node >=16"
-  ],
   "engines": {
     "node": ">=16"
-  },
-  "packageManager": "yarn@4.12.0"
+  }
 }

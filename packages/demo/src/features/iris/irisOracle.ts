@@ -39,6 +39,8 @@ import {
 } from './irisAlgorithmOptions.js'
 
 export interface IrisOracleRunOptions {
+  /** Defaults to `generated/iris` in the working directory. */
+  datasetPath?: string
   algorithm: DemoAlgorithm
   seed?: string
   iterations?: number
@@ -127,7 +129,7 @@ export async function runIrisOracleCase(
   const method = options.algorithm as Methods
   const dataset = await loadDataset({
     ...defaultDatasetOptions,
-    dataset: join(process.cwd(), 'generated', 'iris'),
+    dataset: options.datasetPath ?? join(process.cwd(), 'generated', 'iris'),
     validationFraction: 0.2,
     testFraction: 0.2,
     stratify: true,

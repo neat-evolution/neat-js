@@ -4,7 +4,7 @@ import {
   loadDataset,
 } from '@neat-evolution/dataset-environment'
 import { createExecutor } from '@neat-evolution/executor'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { createPhenotype } from '../src/createPhenotype.js'
 import type { NEATGenome } from '../src/NEATGenome.js'

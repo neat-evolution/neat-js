@@ -11,7 +11,7 @@ import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtim
 import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { LocalEvaluator } from '../src/LocalEvaluator.js'
 import type { AnyAlgorithm } from '../src/types.js'

@@ -6,7 +6,7 @@ import {
   type SpeciesOptions,
 } from '@neat-evolution/evolution'
 import { createRNG } from '@neat-evolution/utils'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
 import { createConfig } from '../src/createConfig.js'
 import { createGenome } from '../src/createGenome.js'

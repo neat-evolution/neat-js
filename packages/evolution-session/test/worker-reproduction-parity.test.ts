@@ -13,7 +13,7 @@ import {
   WorkerReproducer,
   type WorkerReproducerOptions,
 } from '@neat-evolution/worker-reproducer'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import {
   getBuiltInEvolutionAlgorithmDefinition,

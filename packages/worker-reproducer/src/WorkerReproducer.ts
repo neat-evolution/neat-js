@@ -93,11 +93,12 @@ export class WorkerReproducer implements Reproducer {
         ? { shutdownTimeoutMs: options.shutdownTimeoutMs }
         : {}),
     })
-    this.dispatcher = new Dispatcher(this.pool, {
-      ...(options.callTimeoutMs != null
+    this.dispatcher = new Dispatcher(
+      this.pool,
+      options.callTimeoutMs != null
         ? { callTimeoutMs: options.callTimeoutMs }
-        : {}),
-    })
+        : {}
+    )
     this.addTypedMessageHandler(
       ActionType.REQUEST_SET_CPPN_STATE_REDIRECT,
       this.handleRequestSetCPPNStateRedirect.bind(this)
@@ -196,11 +197,10 @@ export class WorkerReproducer implements Reproducer {
           worker,
           initReproducer({
             workerIndex,
-            reproducerOptions: {
-              ...(this.options.enableCustomState != null
+            reproducerOptions:
+              this.options.enableCustomState != null
                 ? { enableCustomState: this.options.enableCustomState }
-                : {}),
-            },
+                : {},
             populationOptions: this.population.populationOptions,
             configData: this.population.configProvider.toJSON(),
             genomeOptions: this.population.genomeOptions,
@@ -314,11 +314,12 @@ export class WorkerReproducer implements Reproducer {
     )
     if (initialized) {
       await this.dispatcher
-        .broadcast(terminateAction(null), {
-          ...(this.callOptions.timeout != null
+        .broadcast(
+          terminateAction(null),
+          this.callOptions.timeout != null
             ? { timeout: this.callOptions.timeout }
-            : {}),
-        })
+            : {}
+        )
         .catch(() => undefined)
     }
     await this.dispatcher.terminate({

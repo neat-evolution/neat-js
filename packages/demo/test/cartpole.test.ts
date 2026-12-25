@@ -4,7 +4,7 @@ import type {
 } from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG, type RNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import {
   CART_POLE_V1_MAX_EPISODE_STEPS,
   CartPole,

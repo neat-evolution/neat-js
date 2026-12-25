@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { defaultDatasetOptions } from '../src/DatasetOptions.js'
 import { loadDataset } from '../src/loadDataset.js'

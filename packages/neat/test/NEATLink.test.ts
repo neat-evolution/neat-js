@@ -7,7 +7,7 @@ import {
   toNodeKey,
 } from '@neat-evolution/core'
 import { createRNG } from '@neat-evolution/utils'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
 import { createLink } from '../src/createLink.js'
 import type { NEATLink } from '../src/NEATLink.js'

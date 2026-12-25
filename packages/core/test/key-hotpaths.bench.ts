@@ -1,4 +1,4 @@
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 import { NodeType, toNodeKey } from '../src/index.js'
 import { toLinkKey } from '../src/link/linkRefToKey.js'
@@ -126,132 +126,93 @@ describe('Key Hot Path Benchmark', () => {
     toLinkKey(from, repeatedData.targetKeys[index] as number)
   )
 
-  bench(
-    'toLinkKey current implementation unique pairs',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentData.sourceKeys.length; i++) {
-        acc ^= toLinkKey(
-          currentData.sourceKeys[i] as number,
-          currentData.targetKeys[i] as number
-        )
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'toLinkKey current implementation inlined unique pairs',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentData.sourceKeys.length; i++) {
-        acc ^= currentToLinkKeyNoCache(
-          currentData.sourceKeys[i] as number,
-          currentData.targetKeys[i] as number
-        )
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'toLinkKey cheaper candidate unique pairs',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentData.sourceKeys.length; i++) {
-        acc ^= cheaperToLinkKeyCandidate(
-          currentData.sourceKeys[i] as number,
-          currentData.targetKeys[i] as number
-        )
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'hashInnovationKey repeated keys',
-    () => {
-      let acc = 0
-      for (let loop = 0; loop < 32; loop++) {
-        for (let i = 0; i < repeatedInnovationKeys.length; i++) {
-          acc ^= hashInnovationKey(repeatedInnovationKeys[i] as number)
+  test('compares variants', async ({ bench }) => {
+    await bench.compare(
+      bench('toLinkKey current implementation unique pairs', () => {
+        let acc = 0
+        for (let i = 0; i < currentData.sourceKeys.length; i++) {
+          acc ^= toLinkKey(
+            currentData.sourceKeys[i] as number,
+            currentData.targetKeys[i] as number
+          )
         }
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'hashInnovationKey unique keys',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentInnovationKeys.length; i++) {
-        acc ^= hashInnovationKey(currentInnovationKeys[i] as number)
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'hashInnovationKey no cache unique keys',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentInnovationKeys.length; i++) {
-        acc ^= hashInnovationKeyNoCache(currentInnovationKeys[i] as number)
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'split innovation current flow unique pairs',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentData.sourceKeys.length; i++) {
-        const innovationKey = toLinkKey(
-          currentData.sourceKeys[i] as number,
-          currentData.targetKeys[i] as number
-        )
-        acc ^= hashInnovationKey(innovationKey)
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'split innovation direct path unique pairs',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentData.sourceKeys.length; i++) {
-        acc ^= splitInnovationNodeId(
-          currentData.sourceKeys[i] as number,
-          currentData.targetKeys[i] as number
-        )
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
-
-  bench(
-    'split innovation direct candidate unique pairs',
-    () => {
-      let acc = 0
-      for (let i = 0; i < currentData.sourceKeys.length; i++) {
-        acc ^= directSplitNodeIdCandidate(
-          currentData.sourceKeys[i] as number,
-          currentData.targetKeys[i] as number
-        )
-      }
-      consumeBenchmarkResult(acc)
-    },
-    { iterations: 200 }
-  )
+        consumeBenchmarkResult(acc)
+      }),
+      bench('toLinkKey current implementation inlined unique pairs', () => {
+        let acc = 0
+        for (let i = 0; i < currentData.sourceKeys.length; i++) {
+          acc ^= currentToLinkKeyNoCache(
+            currentData.sourceKeys[i] as number,
+            currentData.targetKeys[i] as number
+          )
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      bench('toLinkKey cheaper candidate unique pairs', () => {
+        let acc = 0
+        for (let i = 0; i < currentData.sourceKeys.length; i++) {
+          acc ^= cheaperToLinkKeyCandidate(
+            currentData.sourceKeys[i] as number,
+            currentData.targetKeys[i] as number
+          )
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      bench('hashInnovationKey repeated keys', () => {
+        let acc = 0
+        for (let loop = 0; loop < 32; loop++) {
+          for (let i = 0; i < repeatedInnovationKeys.length; i++) {
+            acc ^= hashInnovationKey(repeatedInnovationKeys[i] as number)
+          }
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      bench('hashInnovationKey unique keys', () => {
+        let acc = 0
+        for (let i = 0; i < currentInnovationKeys.length; i++) {
+          acc ^= hashInnovationKey(currentInnovationKeys[i] as number)
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      bench('hashInnovationKey no cache unique keys', () => {
+        let acc = 0
+        for (let i = 0; i < currentInnovationKeys.length; i++) {
+          acc ^= hashInnovationKeyNoCache(currentInnovationKeys[i] as number)
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      bench('split innovation current flow unique pairs', () => {
+        let acc = 0
+        for (let i = 0; i < currentData.sourceKeys.length; i++) {
+          const innovationKey = toLinkKey(
+            currentData.sourceKeys[i] as number,
+            currentData.targetKeys[i] as number
+          )
+          acc ^= hashInnovationKey(innovationKey)
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      bench('split innovation direct path unique pairs', () => {
+        let acc = 0
+        for (let i = 0; i < currentData.sourceKeys.length; i++) {
+          acc ^= splitInnovationNodeId(
+            currentData.sourceKeys[i] as number,
+            currentData.targetKeys[i] as number
+          )
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      bench('split innovation direct candidate unique pairs', () => {
+        let acc = 0
+        for (let i = 0; i < currentData.sourceKeys.length; i++) {
+          acc ^= directSplitNodeIdCandidate(
+            currentData.sourceKeys[i] as number,
+            currentData.targetKeys[i] as number
+          )
+        }
+        consumeBenchmarkResult(acc)
+      }),
+      { iterations: 200 }
+    )
+  })
 })

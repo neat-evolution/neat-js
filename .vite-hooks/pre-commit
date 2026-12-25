@@ -1,0 +1,10 @@
+[ -n "$CI" ] && exit 0
+
+if [ "$(git branch --show-current)" = "main" ]; then
+  echo "You can't commit directly to main branch"
+  exit 1
+fi
+
+# Types come from the built packages. Then format and lint the staged files (the `staged` block in
+# vite.config.ts), and type-check the whole repo: a change here can break a package that uses it.
+yarn build && yarn vp staged && yarn vp check --no-fmt --quiet
