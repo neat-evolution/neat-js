@@ -10,6 +10,7 @@ import { createPhenotype } from '../src/createPhenotype.ts'
 import type { NEATGenome } from '../src/NEATGenome.ts'
 
 import { testCases } from './fixtures/fitness/testCases.ts'
+import { withRustInputs } from './fixtures/rustInputs.ts'
 
 vi.mock('@neat-evolution/utils', async () => {
   const actual = await vi.importActual<typeof import('@neat-evolution/utils')>(
@@ -48,7 +49,7 @@ describe('Genome fitness fixtures', () => {
   test.each(formattedTestCases)(
     '%s',
     async (_name: string, a: NEATGenome, expected: number) => {
-      const phenotype = createPhenotype(a)
+      const phenotype = withRustInputs(createPhenotype(a))
       const executor = createExecutor(phenotype)
       const fitness = await environment.evaluate(executor)
       expect(fitness).toBe(expected)

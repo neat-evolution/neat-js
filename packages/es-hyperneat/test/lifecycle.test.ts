@@ -1,4 +1,8 @@
-import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
+import {
+  Activation,
+  defaultNEATConfigOptions,
+  isPhenotypeActivationAction,
+} from '@neat-evolution/core'
 import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
@@ -36,6 +40,18 @@ const createLifecycleGenome = () => {
 }
 
 describe('ES-HyperNEAT genome lifecycle', () => {
+  test('reads the inputs as they are', () => {
+    const genome = createLifecycleGenome()
+    genome.genomeOptions.hiddenActivation = Activation.Sigmoid
+    const { actions, inputs } = createPhenotype(genome)
+
+    for (const action of actions.filter(isPhenotypeActivationAction)) {
+      const isInput = inputs.includes(action[1])
+      if (isInput) expect(action.slice(2)).toEqual([0, Activation.None])
+      else expect(action[3]).not.toBe(Activation.None)
+    }
+  })
+
   test('preserves its generator, search options, output groups, and inference', () => {
     const genome = createLifecycleGenome()
     const cloned = genome.clone()

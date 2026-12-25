@@ -1,4 +1,5 @@
 import {
+  Activation,
   Connections,
   isActionEdge,
   type PhenotypeAction,
@@ -161,16 +162,20 @@ export const createPhenotype: PhenotypeFactory<
       const bias = isInput
         ? 0
         : (cppn.forward([0.0, 0.0, normalizedX, normalizedY])[1] as number)
+      let activation = genome.genomeOptions.hiddenActivation
+      if (isInput) {
+        activation = Activation.None // The network reads its inputs as they are.
+      } else if (nodeIndex >= firstOutputId) {
+        activation = resolveOutputActivation(
+          genome.genomeOptions.outputActivation,
+          nodeIndex - firstOutputId
+        )
+      }
       actions.push([
         PhenotypeActionType.Activation,
         nodeIndex,
         bias,
-        nodeIndex < firstOutputId
-          ? genome.genomeOptions.hiddenActivation
-          : resolveOutputActivation(
-              genome.genomeOptions.outputActivation,
-              nodeIndex - firstOutputId
-            ),
+        activation,
       ])
     }
   }

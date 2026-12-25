@@ -1,4 +1,5 @@
 import {
+  Activation,
   type Connection,
   Connections,
   isActionEdge,
@@ -446,8 +447,9 @@ export const createPhenotype: PhenotypeFactory<
     } else {
       const [nodePointId] = action
       const index = nodeMapping.get(nodePointId) as number
+      const isInput = flattenedInputIds.has(nodePointId)
       let bias = 0
-      if (useBias && !flattenedInputIds.has(nodePointId)) {
+      if (useBias && !isInput) {
         const topologyNodeKey = topologyNodeKeyByNodePointId?.get(nodePointId)
         const pointId = pointIdByNodePointId?.get(nodePointId)
         const point =
@@ -465,16 +467,16 @@ export const createPhenotype: PhenotypeFactory<
         ])[1] as number
         bias = cppnBias + (genome.getNodeByKey(topologyNodeKey)?.bias ?? 0)
       }
-      actions.push([
-        PhenotypeActionType.Activation,
-        index,
-        bias,
-        index < firstOutputId
-          ? genome.genomeOptions.hiddenActivation
-          : groupedOutputActivation
-            ? resolveOutputActivation(outputActivation, index - firstOutputId)
-            : outputActivation,
-      ])
+      let activation = genome.genomeOptions.hiddenActivation
+      if (isInput) {
+        activation = Activation.None // The network reads its inputs as they are.
+      } else if (index >= firstOutputId) {
+        activation = resolveOutputActivation(
+          outputActivation,
+          index - firstOutputId
+        )
+      }
+      actions.push([PhenotypeActionType.Activation, index, bias, activation])
     }
   }
 

@@ -17,6 +17,7 @@ import {
   createState,
   defaultNEATGenomeOptions,
 } from '../src/index.ts'
+import { withRustInputs } from './fixtures/rustInputs.ts'
 
 const input0 = toNodeKey(NodeType.Input, 0)
 const input1 = toNodeKey(NodeType.Input, 1)
@@ -56,11 +57,9 @@ const createReferenceGenome = () => {
 }
 
 // Generated from the original Rust production NEAT Developer at 431d3bf.
-// Its input actions intentionally use the hidden Sigmoid activation before
-// propagation; this test preserves that observable legacy behavior.
 describe('Rust NEAT parity', () => {
   test('develops and executes a mixed direct and hidden topology', () => {
-    const phenotype = createPhenotype(createReferenceGenome())
+    const phenotype = withRustInputs(createPhenotype(createReferenceGenome()))
 
     expect(phenotype.length).toBe(6)
     expect(phenotype.inputs).toEqual([0, 1, 2])
