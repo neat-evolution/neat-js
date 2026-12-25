@@ -35,9 +35,21 @@ Not here: running an evolution inside an app. That is [session](session.md).
   ([261225-algorithms-iris-data](../tickets/open/261225-algorithms-iris-data.md)).
 - Show what the indirect algorithms are for
   ([261225-algorithms-geometry-task](../tickets/open/261225-algorithms-geometry-task.md)).
-- Find out why DES-HyperNEAT is slow
+- Make DES-HyperNEAT faster. Its networks grew with the new defaults, and a coarser search grid is
+  the first thing to try
   ([261225-algorithms-des-speed](../tickets/open/261225-algorithms-des-speed.md)).
 - Small ones: benchmarks in `core`
   ([261225-algorithms-core-benchmarks](../tickets/open/261225-algorithms-core-benchmarks.md)) and a
   test that does not wait
   ([261225-algorithms-unawaited-mutate](../tickets/open/261225-algorithms-unawaited-mutate.md)).
+- Make the code smaller ([01-package-organization](../projects/01-package-organization/README.md)
+  has the reasons and the order): innovation state
+  ([261225-algorithms-innovation-state](../tickets/open/261225-algorithms-innovation-state.md)),
+  `cppn` without `neat`
+  ([261225-algorithms-cppn-without-neat](../tickets/open/261225-algorithms-cppn-without-neat.md)),
+  one `createPopulation`
+  ([261225-algorithms-one-create-population](../tickets/open/261225-algorithms-one-create-population.md)),
+  settings per node and link
+  ([261225-algorithms-node-link-slots](../tickets/open/261225-algorithms-node-link-slots.md)) and
+  the rest of the profiling scripts
+  ([261225-algorithms-demo-profiling](../tickets/open/261225-algorithms-demo-profiling.md)).

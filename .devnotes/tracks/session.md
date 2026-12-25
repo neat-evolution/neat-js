@@ -26,3 +26,9 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 - `evaluation-schedule` without `worker-runtime`
   ([261225-session-schedule-page-size](../tickets/open/261225-session-schedule-page-size.md)).
+- Make the code smaller ([01-package-organization](../projects/01-package-organization/README.md) has
+  the reasons and the order): one set of task methods
+  ([261225-session-task-interface](../tickets/open/261225-session-task-interface.md)), one way to run
+  ([261225-session-one-way-to-run](../tickets/open/261225-session-one-way-to-run.md)), and the two
+  worker packages as parts of the session
+  ([261225-session-workers-inside](../tickets/open/261225-session-workers-inside.md)).

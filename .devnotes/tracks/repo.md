@@ -22,7 +22,9 @@ skill, `AGENTS.md`, `development.md`, `docs/` and these notes.
 - Correct change files for breaking changes, before the next one is made
   ([261225-repo-breaking-change-type](../tickets/open/261225-repo-breaking-change-type.md)).
 - Smaller files ([261225-repo-large-files](../tickets/open/261225-repo-large-files.md)).
-- A crash inside Node during tests, seen once
-  ([261225-repo-v8-crash-in-tests](../tickets/open/261225-repo-v8-crash-in-tests.md)).
 - A leftover secret
   ([261225-repo-leftover-settings](../tickets/open/261225-repo-leftover-settings.md)).
+- Make the code smaller ([01-package-organization](../projects/01-package-organization/README.md) has
+  the reasons and the order): small cleanups
+  ([261225-repo-small-cleanups](../tickets/open/261225-repo-small-cleanups.md)) and three small packages
+  ([261225-repo-fold-packages](../tickets/open/261225-repo-fold-packages.md)), which waits for the owner.

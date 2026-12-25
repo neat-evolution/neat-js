@@ -31,7 +31,7 @@ published. The release contains breaking changes, so apps have to move to it.
 6. Install `@neat-evolution/evolution-session` and `@neat-evolution/neat` in a new project outside this
    repo, and run the quick start of the [README](../../../README.md).
 
-If step 3 stops halfway, [development.md](../../../development.md#release-process) says how to go on.
+If step 3 stops halfway, [development.md](../../../development.md#release) says how to go on.
 
 GitHub keeps new packages private, as the old ones are. An app needs a token that can read them, and
 the main app has one for its CI.
