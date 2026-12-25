@@ -169,6 +169,36 @@ describe('CartPole-v1 oracle environment', () => {
     expect(telemetry.get('cartpole.terminationRate')).toBe(0)
   })
 
+  test('gives networks the speeds through tanh, because they have no limit', () => {
+    const simulator = new CartPole(1)
+    const [position, speed, angle, angularSpeed] = simulator.reset(
+      createRNG('large speeds:episode:0'),
+      'wide'
+    )
+    const read: number[][] = []
+    const executor = {
+      forward: (inputs: Float64Array) => {
+        read.push(Array.from(inputs))
+        return new Float64Array([1, 0])
+      },
+      forwardBatch: () => [],
+    } as StaticExecutor
+    new CartPoleEnvironment({
+      episodes: 1,
+      maxEpisodeSteps: 1,
+      seed: 'large speeds',
+      startProfile: 'wide',
+    }).evaluate(executor)
+    expect(read).toEqual([
+      [
+        position,
+        Math.tanh(speed ?? NaN),
+        angle,
+        Math.tanh(angularSpeed ?? NaN),
+      ],
+    ])
+  })
+
   test('pins useful random and expert baselines', () => {
     const baselines = runCartPoleBaselines({
       episodes: 32,

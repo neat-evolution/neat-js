@@ -74,6 +74,10 @@ differently, so the same seed gives other networks there.
 
 - A network that was saved before this change gives other answers now, because its inputs are no longer
   bent. Train it again.
+- Large inputs need care. Before, an activation function also held each input within a limit. The CartPole
+  demo has two speeds, which have no limit. Its networks scored 0.918 with the speeds as they are, 0.922
+  with only the speeds sent through tanh, and 0.923 before all the changes (40 runs each). So the task
+  does that now. Removing links and the number of species made no difference to that score.
 - A first network with many inputs and outputs is large. With 48 inputs and 8 outputs it has 384 links.
 
 ## What this does not show

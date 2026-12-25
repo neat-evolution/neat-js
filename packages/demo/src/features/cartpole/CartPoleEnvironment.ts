@@ -137,6 +137,7 @@ export class CartPoleEnvironment implements Environment<CartPoleFactoryOptions> 
     let totalReturn = 0
     let terminationCount = 0
     const episodeSeeds: string[] = []
+    const inputs = new Float64Array(CART_POLE_INPUT_COUNT)
 
     for (
       let episodeIndex = 0;
@@ -155,7 +156,7 @@ export class CartPoleEnvironment implements Environment<CartPoleFactoryOptions> 
       })
 
       for (let step = 0; step < this.options.maxEpisodeSteps; step++) {
-        const actionValues = agent.act(observation)
+        const actionValues = agent.act(toInputs(observation, inputs))
         let action: number
         try {
           action = argmax(actionValues, CART_POLE_ACTION_COUNT)
@@ -212,6 +213,21 @@ export class CartPoleEnvironment implements Environment<CartPoleFactoryOptions> 
         )
       : createRNG(`${this.options.seed}:episode:${episodeIndex}`)
   }
+}
+
+/**
+ * What a network reads. The two speeds have no limit, so they go through tanh:
+ * docs/settings.md#before-the-settings
+ */
+function toInputs(
+  [position, speed, angle, angularSpeed]: Float64Array,
+  inputs: Float64Array
+): Float64Array {
+  inputs[0] = position as number
+  inputs[1] = Math.tanh(speed as number)
+  inputs[2] = angle as number
+  inputs[3] = Math.tanh(angularSpeed as number)
+  return inputs
 }
 
 interface CartPoleEpisodeBatch {
