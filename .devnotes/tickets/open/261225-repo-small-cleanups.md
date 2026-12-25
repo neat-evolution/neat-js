@@ -44,7 +44,7 @@ Part of [01-package-organization](../../projects/01-package-organization/README.
 - [ ] If drain mode stays: calls that were made before the workers reported ready are rejected at
       once, because `checkDrained` sees no busy worker
       (`packages/worker-runtime/src/WorkerPool.ts:465`).
-- [ ] `reportCacheStats` (`packages/es-hyperneat/src/search/findConnections.ts:16`) and its counters
+- [x] `reportCacheStats` (`packages/es-hyperneat/src/search/findConnections.ts:16`) and its counters
       are removed. Their last user was a deleted profiler.
 - [x] `packages/core/src/state/README.md` no longer describes removed code. Its subject is now in
       `packages/core/docs/innovation-numbers.md`.

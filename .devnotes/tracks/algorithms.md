@@ -14,6 +14,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
 
 - **The same seed gives the same run**
   ([0001](../../docs/decisions/0001-seeded-randomness.md)).
+- **Speed comes from doing less work for the same network.** Settings that make smaller networks are a
+  choice for each experiment, and no reason to change a default.
 - **This library evolves networks. It does not train them.** Gradient learning and reinforcement
   learning are not planned. [0006](../../docs/decisions/0006-lifetime-learning.md) says when to look
   again.
@@ -35,9 +37,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
   ([261225-algorithms-iris-data](../tickets/open/261225-algorithms-iris-data.md)).
 - Show what the indirect algorithms are for
   ([261225-algorithms-geometry-task](../tickets/open/261225-algorithms-geometry-task.md)).
-- Make DES-HyperNEAT faster. Its networks grew with the new defaults, and a coarser search grid is
-  the first thing to try
-  ([261225-algorithms-des-speed](../tickets/open/261225-algorithms-des-speed.md)).
+- Collect the links of a DES-HyperNEAT network in arrays, which is what still takes time besides the
+  search ([261225-algorithms-link-graph](../tickets/open/261225-algorithms-link-graph.md)).
 - Small ones: benchmarks in `core`
   ([261225-algorithms-core-benchmarks](../tickets/open/261225-algorithms-core-benchmarks.md)) and a
   test that does not wait
