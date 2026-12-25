@@ -143,6 +143,6 @@ dist
 !.yarn/versions
 .turbo
 .gemini/
-.devnotes/
+.operator/
 .worktrees/
 GEMINI.md
