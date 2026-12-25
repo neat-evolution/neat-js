@@ -81,7 +81,7 @@ The pull request will trigger a GitHub Actions workflow that will build, test, a
 
 ## Release Process
 
-When a pull request is merged into `main`, the `release.yml` workflow is triggered. This workflow uses `beachball` to:
+Merging to `main` does not publish anything. To release, run the `Release` workflow (`release.yml`) by hand from `main`: use **Run workflow** on the Actions page, or `gh workflow run release.yml`. It uses `beachball` to:
 
 1.  Bump the versions of the packages based on the change files.
 2.  Publish the updated packages to the package registry.

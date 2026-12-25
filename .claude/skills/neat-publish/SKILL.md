@@ -78,7 +78,15 @@ node .claude/skills/neat-publish/scripts/generate-change-files.js --dry-run
 
 ## Phase 4: Merge and Release
 
-Use the merge-and-release script to automate the entire merge-to-publish cycle:
+Merging does not publish. The `Release` workflow only runs when it is started by
+hand from `main`:
+
+```bash
+gh workflow run release.yml
+```
+
+The merge-and-release script merges the PR and then waits for a release run, so
+start the workflow once the merge has landed:
 
 ```bash
 node .claude/skills/neat-publish/scripts/merge-and-release.js

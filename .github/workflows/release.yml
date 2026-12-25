@@ -16,14 +16,13 @@ permissions:
   issues: write
 
 on:
-  # Release on push to main
-  push:
-    branches: [main]
+  # Publishing is a deliberate step: run it by hand from main
+  workflow_dispatch:
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, 'ci skip') && !contains(github.event.head_commit.message, 'skip ci')"
+    if: github.ref == 'refs/heads/main'
     env:
       # Yarn 4 reads auth token from this env var for npm scopes
       YARN_NPM_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
