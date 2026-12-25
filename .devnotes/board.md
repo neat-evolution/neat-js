@@ -24,6 +24,7 @@ one command.
 | [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
 | [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |
+| [261225-algorithms-des-speed](tickets/open/261225-algorithms-des-speed.md) | DES-HyperNEAT needs far more time than the others |
 | [261225-algorithms-core-benchmarks](tickets/open/261225-algorithms-core-benchmarks.md) | `core` benchmarks import a package that `core` does not declare |
 | [261225-algorithms-unawaited-mutate](tickets/open/261225-algorithms-unawaited-mutate.md) | A mutation test checks before the mutation is done |
 
@@ -33,6 +34,7 @@ one command.
 | --- | --- |
 | [261225-repo-breaking-change-type](tickets/open/261225-repo-breaking-change-type.md) | The change file script marks breaking changes as major |
 | [261225-repo-large-files](tickets/open/261225-repo-large-files.md) | Split the largest source files |
+| [261225-repo-v8-crash-in-tests](tickets/open/261225-repo-v8-crash-in-tests.md) | The test run crashes inside Node now and then |
 | [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md) | Remove a secret that nothing uses |
 
 ## Parked

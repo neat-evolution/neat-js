@@ -20,3 +20,7 @@ cost. Add a small task with real geometry and compare against NEAT at equal comp
 ## Log
 
 - 2026-12-25: filed from the old board.
+- 2026-12-25: the study of the settings gives a start. HyperNEAT and ES-HyperNEAT did worse than NEAT
+  on XOR and Iris, and HyperNEAT learned nothing in a small game with 42 inputs whose places it was not
+  told. The options that steer the search of ES-HyperNEAT and DES-HyperNEAT were not tested at all, so
+  test them on this task.
