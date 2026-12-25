@@ -2,7 +2,6 @@ import type {
   ContextEventType,
   RuntimeListener,
   RuntimeWorkerContext,
-  Transferable,
 } from '../types.js'
 
 const scope: DedicatedWorkerGlobalScope | undefined =
@@ -11,8 +10,8 @@ const scope: DedicatedWorkerGlobalScope | undefined =
     : undefined
 
 export const browserWorkerContext: RuntimeWorkerContext = {
-  postMessage(message: unknown, transferList?: Transferable[]) {
-    scope?.postMessage(message, transferList as globalThis.Transferable[])
+  postMessage(message: unknown) {
+    scope?.postMessage(message)
   },
 
   addEventListener(type: ContextEventType, listener: RuntimeListener) {
@@ -21,9 +20,5 @@ export const browserWorkerContext: RuntimeWorkerContext = {
 
   removeEventListener(type: ContextEventType, listener: RuntimeListener) {
     scope?.removeEventListener(type, listener as EventListener)
-  },
-
-  close() {
-    scope?.close()
   },
 }

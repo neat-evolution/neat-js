@@ -1,11 +1,13 @@
 import {
+  deserializeError,
   errorFromEvent,
   WorkerCallAbortedError,
   WorkerClosedError,
   WorkerFailedError,
-  WorkerQueueFullError,
 } from './errors.js'
-import type { RuntimeListener, RuntimeWorker, WorkerOptions } from './types.js'
+import { listenToWorker } from './listenToWorker.js'
+import { isWorkerMessage } from './messages.js'
+import type { AppWorker } from './types.js'
 
 export const WORKER_READY = '__WORKER_READY__'
 export const WORKER_ERROR = 'WORKER_ERROR'
@@ -19,18 +21,14 @@ export type WorkerState =
   | 'closed'
 
 export interface WorkerPoolOptions {
+  /** Starts one worker, such as `() => new Worker(new URL('./x.worker.ts', import.meta.url))`. */
+  createWorker: () => AppWorker
+  /** How many workers to start. */
   threadCount: number
-  /** Maximum number of callers waiting for a worker. */
-  taskCount: number
-  workerScriptUrl: URL | string
-  workerOptions?: WorkerOptions
+  /** How long the workers may take to report ready. 30 seconds by default. */
   startupTimeoutMs?: number
+  /** How long `drain` waits for running work. 30 seconds by default. */
   shutdownTimeoutMs?: number
-  /** Primarily useful for embedding a platform transport or deterministic tests. */
-  workerFactory?: (
-    scriptURL: URL | string,
-    options: WorkerOptions
-  ) => RuntimeWorker
 }
 
 export interface AcquireOptions {
@@ -44,26 +42,23 @@ export interface TerminateOptions {
 }
 
 interface WorkerRecord {
-  worker: RuntimeWorker
+  worker: AppWorker
   state: WorkerState
   readyPromise: Promise<void>
   resolveReady: () => void
   rejectReady: (error: unknown) => void
-  listeners: Array<{
-    type: 'message' | 'error' | 'messageerror' | 'exit'
-    listener: RuntimeListener
-  }>
+  stopListening: Array<() => void>
 }
 
 interface Waiter {
-  resolve: (worker: RuntimeWorker) => void
+  resolve: (worker: AppWorker) => void
   reject: (error: unknown) => void
   signal: AbortSignal | undefined
   abortHandler: (() => void) | undefined
 }
 
 export type WorkerFailureListener = (
-  worker: RuntimeWorker | undefined,
+  worker: AppWorker | undefined,
   error: Error
 ) => void
 
@@ -84,15 +79,20 @@ function positiveTimeout(value: number, name: string): number {
   return value
 }
 
-export abstract class WorkerPoolBase {
+function describeReason(reason: unknown): string {
+  return reason instanceof Error ? reason.message : JSON.stringify(reason)
+}
+
+/** Owns its workers from start to stop, and lends them out one at a time. */
+export class WorkerPool {
   public readonly threadCount: number
-  public readonly taskCount: number
   public readonly startupTimeoutMs: number
   public readonly shutdownTimeoutMs: number
 
+  private readonly createWorker: () => AppWorker
   private readonly records: WorkerRecord[] = []
-  private readonly recordByWorker = new Map<RuntimeWorker, WorkerRecord>()
-  private readonly idleWorkers: RuntimeWorker[] = []
+  private readonly recordByWorker = new Map<AppWorker, WorkerRecord>()
+  private readonly idleWorkers: AppWorker[] = []
   private readonly waiters: Waiter[] = []
   private readonly failureListeners = new Set<WorkerFailureListener>()
   private readonly readyPromise: Promise<void>
@@ -108,15 +108,8 @@ export abstract class WorkerPoolBase {
   private terminateAllPromise: Promise<void> | undefined
   private resolveDrained: (() => void) | undefined
 
-  protected constructor(
-    options: WorkerPoolOptions,
-    defaultWorkerFactory: (
-      scriptURL: URL | string,
-      workerOptions: WorkerOptions
-    ) => RuntimeWorker
-  ) {
+  constructor(options: WorkerPoolOptions) {
     this.threadCount = positiveInteger(options.threadCount, 'threadCount')
-    this.taskCount = positiveInteger(options.taskCount, 'taskCount')
     this.startupTimeoutMs = positiveTimeout(
       options.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS,
       'startupTimeoutMs'
@@ -125,20 +118,17 @@ export abstract class WorkerPoolBase {
       options.shutdownTimeoutMs ?? DEFAULT_SHUTDOWN_TIMEOUT_MS,
       'shutdownTimeoutMs'
     )
-
-    const workerFactory = options.workerFactory ?? defaultWorkerFactory
-    this.readyPromise = this.initialize(
-      options.workerScriptUrl,
-      options.workerOptions ?? {},
-      workerFactory
-    )
+    this.createWorker = options.createWorker
+    this.readyPromise = this.initialize()
+    // A pool can close before anyone waits for it. That is not an unhandled error.
+    this.readyPromise.catch(() => undefined)
   }
 
   public async ready(): Promise<void> {
     await this.readyPromise
   }
 
-  public async acquire(options?: AcquireOptions): Promise<RuntimeWorker> {
+  public async acquire(options?: AcquireOptions): Promise<AppWorker> {
     await this.awaitReady(options?.signal)
     this.throwIfUnavailable()
 
@@ -149,15 +139,12 @@ export abstract class WorkerPoolBase {
       return worker
     }
 
-    if (this.waiters.length >= this.taskCount) {
-      throw new WorkerQueueFullError(this.taskCount)
-    }
     const signal = options?.signal
     if (signal?.aborted === true) {
       throw new WorkerCallAbortedError(signal.reason)
     }
 
-    return await new Promise<RuntimeWorker>((resolve, reject) => {
+    return await new Promise<AppWorker>((resolve, reject) => {
       const waiter: Waiter = {
         resolve,
         reject,
@@ -178,7 +165,7 @@ export abstract class WorkerPoolBase {
     })
   }
 
-  public release(worker: RuntimeWorker): void {
+  public release(worker: AppWorker): void {
     const record = this.getRecord(worker)
     if (record.state === 'closing' || record.state === 'closed') return
     if (record.state !== 'busy') {
@@ -210,7 +197,7 @@ export abstract class WorkerPoolBase {
   }
 
   /** Reserve one known idle worker for a targeted call. */
-  public reserve(worker: RuntimeWorker): void {
+  public reserve(worker: AppWorker): void {
     this.throwIfUnavailable()
     const record = this.getRecord(worker)
     if (record.state !== 'idle') {
@@ -223,7 +210,7 @@ export abstract class WorkerPoolBase {
   }
 
   public async run<T>(
-    operation: (worker: RuntimeWorker) => Promise<T> | T,
+    operation: (worker: AppWorker) => Promise<T> | T,
     options?: AcquireOptions
   ): Promise<T> {
     const worker = await this.acquire(options)
@@ -234,7 +221,7 @@ export abstract class WorkerPoolBase {
     }
   }
 
-  public quarantine(worker: RuntimeWorker, cause: unknown): void {
+  public quarantine(worker: AppWorker, cause: unknown): void {
     const record = this.recordByWorker.get(worker)
     if (record == null || record.state === 'closed') return
     const error =
@@ -254,15 +241,15 @@ export abstract class WorkerPoolBase {
     return () => this.failureListeners.delete(listener)
   }
 
-  public getWorkers(): RuntimeWorker[] {
+  public getWorkers(): AppWorker[] {
     return this.records.map(({ worker }) => worker)
   }
 
-  public getAvailableWorkers(): RuntimeWorker[] {
+  public getAvailableWorkers(): AppWorker[] {
     return [...this.idleWorkers]
   }
 
-  public getWorkerState(worker: RuntimeWorker): WorkerState | undefined {
+  public getWorkerState(worker: AppWorker): WorkerState | undefined {
     return this.recordByWorker.get(worker)?.state
   }
 
@@ -275,18 +262,10 @@ export abstract class WorkerPoolBase {
     await this.terminatePromise
   }
 
-  private async initialize(
-    scriptURL: URL | string,
-    workerOptions: WorkerOptions,
-    workerFactory: (
-      scriptURL: URL | string,
-      workerOptions: WorkerOptions
-    ) => RuntimeWorker
-  ): Promise<void> {
+  private async initialize(): Promise<void> {
     try {
       for (let index = 0; index < this.threadCount; index++) {
-        const worker = workerFactory(scriptURL, workerOptions)
-        this.addWorker(worker, index)
+        this.addWorker(this.createWorker(), index)
       }
       await this.withTimeout(
         Promise.all(this.records.map(({ readyPromise }) => readyPromise)).then(
@@ -295,7 +274,7 @@ export abstract class WorkerPoolBase {
         this.startupTimeoutMs,
         () =>
           new WorkerFailedError(
-            `Worker pool startup timed out after ${this.startupTimeoutMs}ms`
+            `The workers did not report ready within ${this.startupTimeoutMs} ms. Check that the worker file sets up its handlers. ${this.workerOrigin()}`
           )
       )
       this.throwIfUnavailable()
@@ -311,86 +290,59 @@ export abstract class WorkerPoolBase {
     }
   }
 
-  private addWorker(worker: RuntimeWorker, index: number): void {
+  private addWorker(worker: AppWorker, index: number): void {
     let resolveReady: () => void = () => undefined
     let rejectReady: (error: unknown) => void = () => undefined
     const readyPromise = new Promise<void>((resolve, reject) => {
       resolveReady = resolve
       rejectReady = reject
     })
+    // It can fail before `initialize` waits for it.
+    readyPromise.catch(() => undefined)
     const record: WorkerRecord = {
       worker,
       state: 'starting',
       readyPromise,
       resolveReady,
       rejectReady,
-      listeners: [],
+      stopListening: [],
     }
     this.records.push(record)
     this.recordByWorker.set(worker, record)
 
-    const onMessage: RuntimeListener = (event) => {
-      const message = this.eventData(event)
-      if (
-        message == null ||
-        typeof message !== 'object' ||
-        !('type' in message)
-      ) {
-        return
-      }
-      if (message.type === WORKER_READY && record.state === 'starting') {
-        record.state = 'idle'
-        this.idleWorkers.push(worker)
-        record.resolveReady()
-      } else if (message.type === WORKER_ERROR) {
-        const payload = 'payload' in message ? message.payload : undefined
-        this.quarantine(
-          worker,
-          new WorkerFailedError(`Worker ${index} reported an error`, payload)
-        )
-      }
+    const fail = (error: Error | undefined): void => {
+      const message =
+        record.state === 'starting'
+          ? `Worker ${index} could not start: ${error?.message ?? 'its file did not load, and the browser says why only in its console'}. ${this.workerOrigin()}`
+          : `Worker ${index} failed: ${error?.message ?? 'no reason was given'}`
+      this.quarantine(worker, new WorkerFailedError(message, error))
     }
-    const onError: RuntimeListener = (event) => {
-      this.quarantine(
-        worker,
-        new WorkerFailedError(
-          `Worker ${index} encountered a fatal error`,
-          errorFromEvent(event, 'Unknown worker error')
-        )
-      )
-    }
-    const onMessageError: RuntimeListener = (event) => {
-      this.quarantine(
-        worker,
-        new WorkerFailedError(
-          `Worker ${index} encountered a message error`,
-          errorFromEvent(event, 'Unknown worker message error')
-        )
-      )
-    }
-    const onExit: RuntimeListener = (code) => {
-      if (record.state === 'closing' || record.state === 'closed') return
-      this.quarantine(
-        worker,
-        new WorkerFailedError(
-          `Worker ${index} exited unexpectedly (${String(code)})`
-        )
-      )
-    }
-
-    this.listen(record, 'message', onMessage)
-    this.listen(record, 'error', onError)
-    this.listen(record, 'messageerror', onMessageError)
-    this.listen(record, 'exit', onExit)
+    record.stopListening.push(
+      listenToWorker(worker, 'message', (message) => {
+        if (!isWorkerMessage(message)) return
+        if (message.type === WORKER_READY && record.state === 'starting') {
+          record.state = 'idle'
+          this.idleWorkers.push(worker)
+          record.resolveReady()
+        } else if (message.type === WORKER_ERROR) {
+          fail(deserializeError(message.payload))
+        }
+      }),
+      listenToWorker(worker, 'error', (event) => fail(errorFromEvent(event))),
+      listenToWorker(worker, 'messageerror', () =>
+        fail(new Error('a message could not be read'))
+      ),
+      listenToWorker(worker, 'exit', (code) => {
+        if (record.state === 'closing' || record.state === 'closed') return
+        fail(new Error(`it exited with code ${String(code)}`))
+      })
+    )
   }
 
-  private listen(
-    record: WorkerRecord,
-    type: 'message' | 'error' | 'messageerror' | 'exit',
-    listener: RuntimeListener
-  ): void {
-    record.listeners.push({ type, listener })
-    record.worker.addEventListener(type, listener)
+  /** The app's own code that starts a worker. It names the file, which browsers do not. */
+  private workerOrigin(): string {
+    const source = String(this.createWorker).replaceAll(/\s+/g, ' ')
+    return `It was made by: ${source.length > 300 ? `${source.slice(0, 300)}…` : source}`
   }
 
   private async awaitReady(signal?: AbortSignal): Promise<void> {
@@ -417,27 +369,26 @@ export abstract class WorkerPoolBase {
     }
   }
 
-  private getRecord(worker: RuntimeWorker): WorkerRecord {
+  private getRecord(worker: AppWorker): WorkerRecord {
     const record = this.recordByWorker.get(worker)
     if (record == null)
       throw new WorkerFailedError('Worker is not owned by pool')
     return record
   }
 
-  private failRuntime(worker: RuntimeWorker | undefined, error: Error): void {
+  private failRuntime(worker: AppWorker | undefined, error: Error): void {
     if (this.failure != null) return
     this.failure = error
     for (const record of this.records) {
-      if (record.state === 'starting') {
-        record.state = 'failed'
-        record.rejectReady(error)
-      }
+      if (record.state === 'starting') record.state = 'failed'
+      // Does nothing to a worker that was ready.
+      record.rejectReady(error)
     }
     this.rejectWaiters(error)
     this.notifyFailure(worker, error)
   }
 
-  private notifyFailure(worker: RuntimeWorker | undefined, error: Error): void {
+  private notifyFailure(worker: AppWorker | undefined, error: Error): void {
     for (const listener of this.failureListeners) listener(worker, error)
   }
 
@@ -455,7 +406,7 @@ export abstract class WorkerPoolBase {
     }
   }
 
-  private removeIdle(worker: RuntimeWorker): void {
+  private removeIdle(worker: AppWorker): void {
     const index = this.idleWorkers.indexOf(worker)
     if (index >= 0) this.idleWorkers.splice(index, 1)
   }
@@ -469,7 +420,7 @@ export abstract class WorkerPoolBase {
     const closeError = new WorkerClosedError(
       options?.reason == null
         ? `Worker runtime ${mode} shutdown`
-        : `Worker runtime ${mode} shutdown: ${String(options.reason)}`
+        : `Worker runtime ${mode} shutdown: ${describeReason(options.reason)}`
     )
 
     if (mode === 'drain' && this.failure == null) {
@@ -521,21 +472,12 @@ export abstract class WorkerPoolBase {
         try {
           await record.worker.terminate()
         } finally {
-          for (const { type, listener } of record.listeners) {
-            record.worker.removeEventListener(type, listener)
-          }
-          record.listeners.length = 0
+          for (const stop of record.stopListening.splice(0)) stop()
           record.state = 'closed'
         }
       })
     )
     this.idleWorkers.length = 0
-  }
-
-  private eventData(event: unknown): unknown {
-    return event != null && typeof event === 'object' && 'data' in event
-      ? (event as { data: unknown }).data
-      : event
   }
 
   private async withTimeout<T>(

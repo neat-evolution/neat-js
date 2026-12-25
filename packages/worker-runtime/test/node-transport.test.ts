@@ -1,3 +1,4 @@
+import { Worker } from 'node:worker_threads'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { Dispatcher, WorkerPool } from '../src/node.js'
@@ -22,9 +23,8 @@ describe('Node worker transport', () => {
       `data:text/javascript,${encodeURIComponent(workerSource)}`
     )
     const pool = new WorkerPool({
+      createWorker: () => new Worker(workerUrl),
       threadCount: 1,
-      taskCount: 1,
-      workerScriptUrl: workerUrl,
       startupTimeoutMs: 2_000,
     })
     const dispatcher = new Dispatcher(pool, { callTimeoutMs: 2_000 })

@@ -1,27 +1,24 @@
 import {
-  type MessagePort,
   Worker as NodeWorker,
   type WorkerOptions as NodeWorkerOptions,
 } from 'node:worker_threads'
 
 import { CompatMessageEvent } from '../MessageEvent.js'
-import type {
-  RuntimeListener,
-  RuntimeWorker,
-  Transferable,
-  WorkerEventType,
-  WorkerOptions,
-} from '../types.js'
+import type { AppWorker, RuntimeListener, WorkerEventType } from '../types.js'
 
-export class Worker implements RuntimeWorker {
+/** Starts a worker from the URL of its script. */
+export class Worker implements AppWorker {
   public readonly nodeWorker: NodeWorker
   private readonly listenerMap = new WeakMap<
     RuntimeListener,
     Map<WorkerEventType, RuntimeListener>
   >()
 
-  constructor(scriptURL: string | URL, options: WorkerOptions = {}) {
-    const { credentials: _credentials, type: _type, ...nodeOptions } = options
+  constructor(
+    scriptURL: string | URL,
+    options: { name?: string; type?: 'module' } = {}
+  ) {
+    const { type: _type, ...nodeOptions } = options
     this.nodeWorker = new NodeWorker(
       scriptURL,
       nodeOptions as NodeWorkerOptions
@@ -50,11 +47,8 @@ export class Worker implements RuntimeWorker {
     listeners?.delete(type)
   }
 
-  public postMessage(message: unknown, transferList?: Transferable[]) {
-    this.nodeWorker.postMessage(
-      message,
-      transferList as Array<ArrayBuffer | MessagePort> | undefined
-    )
+  public postMessage(message: unknown) {
+    this.nodeWorker.postMessage(message)
   }
 
   public async terminate(): Promise<void> {

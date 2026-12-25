@@ -1,23 +1,14 @@
-import type {
-  RuntimeListener,
-  RuntimeWorker,
-  Transferable,
-  WorkerEventType,
-  WorkerOptions,
-} from '../types.js'
+import type { AppWorker, RuntimeListener, WorkerEventType } from '../types.js'
 
-export class Worker implements RuntimeWorker {
+/** Starts a worker from the URL of its script. */
+export class Worker implements AppWorker {
   public readonly webWorker: globalThis.Worker
 
-  constructor(scriptURL: string | URL, options: WorkerOptions = {}) {
-    const workerOptions: globalThis.WorkerOptions = {
-      ...(options.credentials != null
-        ? { credentials: options.credentials }
-        : {}),
-      ...(options.name != null ? { name: options.name } : {}),
-      ...(options.type != null ? { type: options.type } : {}),
-    }
-    this.webWorker = new globalThis.Worker(scriptURL, workerOptions)
+  constructor(
+    scriptURL: string | URL,
+    options: { name?: string; type?: 'module' } = {}
+  ) {
+    this.webWorker = new globalThis.Worker(scriptURL, options)
   }
 
   public addEventListener(type: WorkerEventType, listener: RuntimeListener) {
@@ -32,8 +23,8 @@ export class Worker implements RuntimeWorker {
     }
   }
 
-  public postMessage(message: unknown, transferList?: Transferable[]) {
-    this.webWorker.postMessage(message, transferList as Transferable[])
+  public postMessage(message: unknown) {
+    this.webWorker.postMessage(message)
   }
 
   public terminate() {

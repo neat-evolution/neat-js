@@ -1,18 +1,14 @@
-import { type MessagePort, parentPort } from 'node:worker_threads'
+import { parentPort } from 'node:worker_threads'
 
 import type {
   ContextEventType,
   RuntimeListener,
   RuntimeWorkerContext,
-  Transferable,
 } from '../types.js'
 
 export const nodeWorkerContext: RuntimeWorkerContext = {
-  postMessage(message: unknown, transferList?: Transferable[]) {
-    parentPort?.postMessage(
-      message,
-      transferList as Array<ArrayBuffer | MessagePort> | undefined
-    )
+  postMessage(message: unknown) {
+    parentPort?.postMessage(message)
   },
 
   addEventListener(type: ContextEventType, listener: RuntimeListener) {
@@ -21,9 +17,5 @@ export const nodeWorkerContext: RuntimeWorkerContext = {
 
   removeEventListener(type: ContextEventType, listener: RuntimeListener) {
     if (type !== 'error') parentPort?.off(type, listener)
-  },
-
-  close() {
-    parentPort?.close()
   },
 }

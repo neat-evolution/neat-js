@@ -13,12 +13,10 @@ import { FakeWorker, responseTo } from './fakes.js'
 
 function createRuntime(worker: FakeWorker, callTimeoutMs = 100) {
   const pool = new WorkerPool({
+    createWorker: () => worker,
     threadCount: 1,
-    taskCount: 4,
-    workerScriptUrl: 'fake.js',
     startupTimeoutMs: 100,
     shutdownTimeoutMs: 100,
-    workerFactory: () => worker,
   })
   const dispatcher = new Dispatcher(pool, { callTimeoutMs })
   return { pool, dispatcher }
@@ -130,6 +128,25 @@ describe('Dispatcher', () => {
     expect(dispatcher.pendingCallCount).toBe(0)
     if (request != null) worker.emit('message', responseTo(request, 'late'))
     expect(dispatcher.pendingCallCount).toBe(0)
+    await dispatcher.terminate()
+    vi.useRealTimers()
+  })
+
+  it('waits as long as a call takes when no limit is set', async () => {
+    vi.useFakeTimers()
+    const worker = new FakeWorker()
+    let request: Parameters<typeof responseTo>[0] | undefined
+    worker.postHandler = (message) => {
+      request = message
+    }
+    const dispatcher = new Dispatcher(
+      new WorkerPool({ createWorker: () => worker, threadCount: 1 })
+    )
+    const call = dispatcher.call({ type: 'SLOW', payload: null })
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+
+    if (request != null) worker.emit('message', responseTo(request, 'done'))
+    await expect(call).resolves.toBe('done')
     await dispatcher.terminate()
     vi.useRealTimers()
   })

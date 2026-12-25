@@ -56,6 +56,32 @@ describe('HandlerBase', () => {
     handler.close()
   })
 
+  it('still answers when the error cannot be copied to another thread', async () => {
+    const context = new FakeWorkerContext()
+    context.postHandler = (message) => {
+      structuredClone(message)
+    }
+    const handler = new HandlerBase(context)
+    handler.register('FAIL', () => {
+      throw Object.assign(new TypeError('worker failure'), { retry: () => {} })
+    })
+
+    context.emit('message', {
+      type: 'FAIL',
+      payload: null,
+      meta: { callId: 'failure' },
+    })
+    await vi.waitFor(() => {
+      const reply = context.posted.at(-1)
+      expect(reply?.payload).toEqual({
+        name: 'TypeError',
+        message: 'worker failure',
+        stack: expect.any(String),
+      })
+    })
+    handler.close()
+  })
+
   it('returns a protocol error for a missing operation instead of hanging', async () => {
     const context = new FakeWorkerContext()
     const handler = new HandlerBase(context)

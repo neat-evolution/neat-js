@@ -1,6 +1,5 @@
 import { CallManager } from './CallManager.js'
 import {
-  serializeError,
   WorkerCallAbortedError,
   WorkerCallTimeoutError,
   WorkerClosedError,
@@ -8,28 +7,23 @@ import {
   WorkerPostMessageError,
   WorkerProtocolError,
 } from './errors.js'
+import { listenToWorker } from './listenToWorker.js'
 import { isWorkerMessage } from './messages.js'
+import { postErrorReply } from './postErrorReply.js'
 import type {
-  BroadcastOptions,
+  AppWorker,
   CallOptions,
   DispatcherContext,
   DispatcherHandlerFn,
   MessageCreator,
-  RuntimeListener,
-  RuntimeWorker,
-  Transferable,
   WorkerMessage,
 } from './types.js'
-import type { WorkerPoolBase } from './WorkerPool.js'
+import type { WorkerPool } from './WorkerPool.js'
 
 export interface DispatcherOptions {
+  /** Fail a call after this many milliseconds. There is no limit when left out. */
   callTimeoutMs?: number
   onUnhandledError?: (error: unknown) => void
-}
-
-interface WorkerBinding {
-  worker: RuntimeWorker
-  listener: RuntimeListener
 }
 
 export class Dispatcher {
@@ -38,13 +32,13 @@ export class Dispatcher {
     string,
     Set<DispatcherHandlerFn<unknown, unknown>>
   >()
-  private readonly workerBindings: WorkerBinding[] = []
+  private readonly stopListening: Array<() => void> = []
   private readonly removeFailureListener: () => void
   private readonly onUnhandledError: (error: unknown) => void
   private closed = false
 
   constructor(
-    private readonly pool: WorkerPoolBase,
+    private readonly pool: WorkerPool,
     options?: DispatcherOptions
   ) {
     this.callManager = new CallManager(options?.callTimeoutMs)
@@ -90,7 +84,7 @@ export class Dispatcher {
   }
 
   public async callOnWorker<R = unknown>(
-    worker: RuntimeWorker,
+    worker: AppWorker,
     message: WorkerMessage<unknown, R>,
     options?: CallOptions
   ): Promise<R> {
@@ -146,7 +140,7 @@ export class Dispatcher {
 
   public async broadcast<R = unknown>(
     message: WorkerMessage<unknown, R>,
-    options?: BroadcastOptions
+    options?: CallOptions
   ): Promise<R[]> {
     await this.pool.ready()
     this.throwIfClosed()
@@ -209,10 +203,7 @@ export class Dispatcher {
     this.closed = true
     this.callManager.close(error)
     this.removeFailureListener()
-    for (const { worker, listener } of this.workerBindings) {
-      worker.removeEventListener('message', listener)
-    }
-    this.workerBindings.length = 0
+    for (const stop of this.stopListening.splice(0)) stop()
     this.eventListeners.clear()
   }
 
@@ -228,22 +219,15 @@ export class Dispatcher {
 
   private bindWorkerListeners(): void {
     for (const worker of this.pool.getWorkers()) {
-      const listener: RuntimeListener = (event) => {
-        const incoming =
-          event != null && typeof event === 'object' && 'data' in event
-            ? (event as { data: unknown }).data
-            : event
-        void this.onMessage(incoming, worker).catch(this.onUnhandledError)
-      }
-      worker.addEventListener('message', listener)
-      this.workerBindings.push({ worker, listener })
+      this.stopListening.push(
+        listenToWorker(worker, 'message', (message) => {
+          void this.onMessage(message, worker).catch(this.onUnhandledError)
+        })
+      )
     }
   }
 
-  private async onMessage(
-    incoming: unknown,
-    worker: RuntimeWorker
-  ): Promise<void> {
+  private async onMessage(incoming: unknown, worker: AppWorker): Promise<void> {
     if (!isWorkerMessage(incoming)) return
     if (this.callManager.handleResponse(incoming)) return
 
@@ -283,7 +267,7 @@ export class Dispatcher {
     }
   }
 
-  private createContext(worker: RuntimeWorker): DispatcherContext {
+  private createContext(worker: AppWorker): DispatcherContext {
     return {
       send: (message) => this.postMessage(worker, message),
       call: this.call.bind(this),
@@ -293,42 +277,24 @@ export class Dispatcher {
     }
   }
 
-  private reply(
-    worker: RuntimeWorker,
-    callId: string,
-    payload: unknown,
-    transferList: Transferable[] = []
-  ): void {
-    this.postMessage(
-      worker,
-      {
-        type: 'RESPONSE',
-        payload,
-        meta: { callId, isResponse: true, transferList },
-      },
-      transferList
-    )
-  }
-
-  private replyError(
-    worker: RuntimeWorker,
-    callId: string,
-    error: unknown
-  ): void {
+  private reply(worker: AppWorker, callId: string, payload: unknown): void {
     this.postMessage(worker, {
-      type: 'RESPONSE_ERROR',
-      payload: serializeError(error),
-      error: true,
+      type: 'RESPONSE',
+      payload,
       meta: { callId, isResponse: true },
     })
   }
 
-  private postMessage(
-    worker: RuntimeWorker,
-    message: WorkerMessage,
-    transferList: Transferable[] = message.meta?.transferList ?? []
-  ): void {
-    worker.postMessage(message, transferList)
+  private replyError(worker: AppWorker, callId: string, error: unknown): void {
+    postErrorReply(
+      (message) => this.postMessage(worker, message),
+      callId,
+      error
+    )
+  }
+
+  private postMessage(worker: AppWorker, message: WorkerMessage): void {
+    worker.postMessage(message)
   }
 
   private throwIfClosed(): void {

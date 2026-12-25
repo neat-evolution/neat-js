@@ -11,6 +11,7 @@ import {
   createWorkerPages,
   Dispatcher,
   type WorkerMessage,
+  Worker,
   WorkerPool,
 } from '@neat-evolution/worker-runtime'
 
@@ -80,12 +81,11 @@ export class WorkerReproducer implements Reproducer {
       new URL('./workerReproducerScript.js', import.meta.url)
     this.pool = new WorkerPool({
       threadCount: options.threadCount,
-      taskCount: population.populationOptions.populationSize,
-      workerScriptUrl,
-      workerOptions: {
-        name: 'WorkerReproducer',
-        type: 'module',
-      },
+      createWorker: () =>
+        new Worker(workerScriptUrl, {
+          name: 'WorkerReproducer',
+          type: 'module',
+        }),
       ...(options.startupTimeoutMs != null
         ? { startupTimeoutMs: options.startupTimeoutMs }
         : {}),

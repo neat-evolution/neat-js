@@ -10,7 +10,7 @@ interface PendingCall {
   owner: object | undefined
   resolve: (value: unknown) => void
   reject: (reason: unknown) => void
-  timeoutId: ReturnType<typeof setTimeout>
+  timeoutId: ReturnType<typeof setTimeout> | undefined
   signal: AbortSignal | undefined
   abortHandler: (() => void) | undefined
 }
@@ -26,10 +26,9 @@ export class CallManager {
   private readonly pendingCalls = new Map<string, PendingCall>()
   private closedError: Error | undefined
 
-  constructor(public readonly defaultTimeout = 60_000) {
-    if (!Number.isFinite(defaultTimeout) || defaultTimeout <= 0) {
-      throw new RangeError('defaultTimeout must be a positive finite number')
-    }
+  /** Calls have no time limit unless one is given here or with the call. */
+  constructor(public readonly defaultTimeout?: number) {
+    assertTimeout(defaultTimeout, 'defaultTimeout')
   }
 
   public createCall<T>(
@@ -52,9 +51,7 @@ export class CallManager {
     }
 
     const timeout = options?.timeout ?? this.defaultTimeout
-    if (!Number.isFinite(timeout) || timeout <= 0) {
-      throw new RangeError('timeout must be a positive finite number')
-    }
+    assertTimeout(timeout, 'timeout')
 
     const signal = options?.signal
     if (signal?.aborted === true) {
@@ -72,9 +69,12 @@ export class CallManager {
       rejectPromise = reject
     })
 
-    const timeoutId = setTimeout(() => {
-      this.rejectCall(callId, new WorkerCallTimeoutError(timeout))
-    }, timeout)
+    const timeoutId =
+      timeout == null
+        ? undefined
+        : setTimeout(() => {
+            this.rejectCall(callId, new WorkerCallTimeoutError(timeout))
+          }, timeout)
     const abortSignal = signal
     const abortHandler =
       abortSignal == null
@@ -167,5 +167,11 @@ export class CallManager {
       call.signal.removeEventListener('abort', call.abortHandler)
     }
     return call
+  }
+}
+
+function assertTimeout(value: number | undefined, name: string): void {
+  if (value != null && (!Number.isFinite(value) || value <= 0)) {
+    throw new RangeError(`${name} must be a positive finite number`)
   }
 }

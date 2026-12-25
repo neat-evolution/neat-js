@@ -7,12 +7,12 @@ import {
   WorkerProtocolError,
 } from './errors.js'
 import { isWorkerMessage } from './messages.js'
+import { postErrorReply } from './postErrorReply.js'
 import type {
   CallOptions,
   MessageCreator,
   RuntimeListener,
   RuntimeWorkerContext,
-  Transferable,
   WorkerContext,
   WorkerHandlerFn,
   WorkerMessage,
@@ -46,7 +46,7 @@ export class HandlerBase {
       void this.handleMessage(event).catch(this.onUnhandledError)
     }
     this.errorListener = (event) => {
-      const error = errorFromEvent(event, 'Unknown worker error')
+      const error = errorFromEvent(event) ?? new Error('Unknown worker error')
       try {
         this.postMessage({
           type: WORKER_ERROR,
@@ -143,51 +143,34 @@ export class HandlerBase {
       return
     }
 
-    const transferList: Transferable[] = []
     const context: WorkerContext = {
       message,
       send: (outgoing) => this.postMessage(outgoing),
-      transfer: (items) => transferList.push(...items),
       call: this.call.bind(this),
     }
     try {
       const result = await handler(message.payload, context)
-      if (callId != null) this.reply(callId, result, transferList)
+      if (callId != null) this.reply(callId, result)
     } catch (error) {
       if (callId != null) this.replyError(callId, error)
       else this.onUnhandledError(error)
     }
   }
 
-  private reply(
-    callId: string,
-    payload: unknown,
-    transferList: Transferable[]
-  ): void {
-    this.postMessage(
-      {
-        type: 'RESPONSE',
-        payload,
-        meta: { callId, isResponse: true, transferList },
-      },
-      transferList
-    )
-  }
-
-  private replyError(callId: string, error: unknown): void {
+  private reply(callId: string, payload: unknown): void {
     this.postMessage({
-      type: 'RESPONSE_ERROR',
-      payload: serializeError(error),
-      error: true,
+      type: 'RESPONSE',
+      payload,
       meta: { callId, isResponse: true },
     })
   }
 
-  private postMessage(
-    message: WorkerMessage,
-    transferList: Transferable[] = message.meta?.transferList ?? []
-  ): void {
-    this.scope.postMessage(message, transferList)
+  private replyError(callId: string, error: unknown): void {
+    postErrorReply((message) => this.postMessage(message), callId, error)
+  }
+
+  private postMessage(message: WorkerMessage): void {
+    this.scope.postMessage(message)
   }
 
   private throwIfClosed(): void {

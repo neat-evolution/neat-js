@@ -27,6 +27,7 @@ import type { RNG } from '@neat-evolution/utils'
 import {
   type CallOptions,
   Dispatcher,
+  Worker,
   WorkerPool,
 } from '@neat-evolution/worker-runtime'
 
@@ -115,12 +116,11 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
 
     this.pool = new WorkerPool({
       threadCount: options.threadCount,
-      taskCount: options.taskCount,
-      workerScriptUrl,
-      workerOptions: {
-        name: 'WorkerEvaluator',
-        type: 'module',
-      },
+      createWorker: () =>
+        new Worker(workerScriptUrl, {
+          name: 'WorkerEvaluator',
+          type: 'module',
+        }),
       ...(options.startupTimeoutMs != null
         ? { startupTimeoutMs: options.startupTimeoutMs }
         : {}),

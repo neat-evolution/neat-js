@@ -47,16 +47,6 @@ export class WorkerClosedError extends WorkerRuntimeError {
   }
 }
 
-export class WorkerQueueFullError extends WorkerRuntimeError {
-  constructor(limit: number) {
-    super(
-      `Worker queue is full (maximum ${limit} waiting tasks)`,
-      'WORKER_QUEUE_FULL'
-    )
-    this.name = 'WorkerQueueFullError'
-  }
-}
-
 export class WorkerPostMessageError extends WorkerRuntimeError {
   constructor(cause: unknown) {
     super('Unable to post message to worker', 'WORKER_POST_MESSAGE', { cause })
@@ -113,12 +103,25 @@ export function deserializeError(serialized: unknown): Error {
   return error
 }
 
-export function errorFromEvent(event: unknown, fallback: string): Error {
+/**
+ * The error behind a worker's `error` event. Browsers send one of three things: an event with the
+ * error, an event with only its text and place, or an event with nothing at all when the file could
+ * not be loaded.
+ */
+export function errorFromEvent(event: unknown): Error | undefined {
   if (event instanceof Error) return event
-  if (event != null && typeof event === 'object' && 'error' in event) {
-    const nested = (event as { error: unknown }).error
-    if (nested instanceof Error) return nested
-    return new Error(String(nested))
+  if (typeof event === 'string') return new Error(event)
+  if (event == null || typeof event !== 'object') return undefined
+  const { error, message, filename, lineno, colno } = event as Partial<
+    Record<'error' | 'message' | 'filename' | 'lineno' | 'colno', unknown>
+  >
+  if (error instanceof Error) return error
+  if (typeof message !== 'string' || message === '') {
+    return typeof error === 'string' ? new Error(error) : undefined
   }
-  return new Error(event == null ? fallback : String(event))
+  return new Error(
+    typeof filename === 'string' && filename !== ''
+      ? `${message} (${filename}:${String(lineno)}:${String(colno)})`
+      : message
+  )
 }

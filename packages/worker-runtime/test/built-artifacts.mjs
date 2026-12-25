@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { Worker } from 'node:worker_threads'
 
 const workerSource = `
   import { parentPort } from 'node:worker_threads'
@@ -19,9 +20,8 @@ const workerUrl = new URL(
 
 async function verifyRuntime(runtime) {
   const pool = new runtime.WorkerPool({
+    createWorker: () => new Worker(workerUrl),
     threadCount: 1,
-    taskCount: 1,
-    workerScriptUrl: workerUrl,
     startupTimeoutMs: 2_000,
   })
   const dispatcher = new runtime.Dispatcher(pool, { callTimeoutMs: 2_000 })
