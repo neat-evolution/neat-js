@@ -1,3 +1,4 @@
+import type { AlgorithmContext } from '@neat-evolution/core'
 import type { RNG } from '@neat-evolution/utils'
 
 import type { Organism } from '../Organism.js'
@@ -6,14 +7,15 @@ import type { Species } from '../Species.js'
 
 import type { Reproducer } from './Reproducer.js'
 
-export const createReproducer = <P extends Population>(
-  population: P
+/** Breeds a population in this thread. */
+export const createReproducer = <Ctx extends AlgorithmContext>(
+  population: Population<Ctx>
 ): Reproducer => {
   return {
     copyElites: async (speciesIds: number[]) => {
-      const organisms: Array<Organism> = []
+      const organisms: Array<Organism<Ctx>> = []
       for (const i of speciesIds) {
-        const species = population.species.get(i) as Species
+        const species = population.species.get(i) as Species<Ctx>
         // Steal elites from number of offsprings
         const elitesTakenFromOffspring = Math.min(
           population.populationOptions.elitesFromOffspring,
@@ -24,19 +26,19 @@ export const createReproducer = <P extends Population>(
 
         // Directly copy elites, without crossover or mutation
         for (let j = 0; j < species.elites; j++) {
-          const organism = species.organisms[j % species.size] as Organism
+          const organism = species.organisms[j % species.size] as Organism<Ctx>
           const elite = organism.asElite()
           organisms.push(elite)
         }
       }
-      return organisms
+      return organisms as unknown as Organism[]
     },
     reproduce: async (speciesIds: number[], rng: RNG) => {
-      const organisms: Array<Organism> = []
+      const organisms: Array<Organism<Ctx>> = []
       let offspringIndex = 0
 
       for (const i of speciesIds) {
-        const species = population.species.get(i) as Species
+        const species = population.species.get(i) as Species<Ctx>
         const reproductions = Math.floor(species.offsprings)
 
         // Breed new organisms
@@ -59,7 +61,7 @@ export const createReproducer = <P extends Population>(
             throw new Error('Unable to gather father organism')
           }
 
-          let child: Organism
+          let child: Organism<Ctx>
           if (
             rng.gen() <
             population.populationOptions.asexualReproductionProbability
@@ -83,7 +85,7 @@ export const createReproducer = <P extends Population>(
           organisms.push(child)
         }
       }
-      return organisms
+      return organisms as unknown as Organism[]
     },
   }
 }
