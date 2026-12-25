@@ -4,6 +4,9 @@ All packages are in `packages/` and are named `@neat-evolution/<name>`. The last
 each package's source imports from this repository, leaving out tests and benchmarks. There are no
 import cycles.
 
+This describes what is there. The rules for what a package may import are in
+[AGENTS.md](../../AGENTS.md).
+
 ## Base: imports nothing from this repository
 
 | Package | What it does |

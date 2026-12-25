@@ -2,18 +2,9 @@
 
 In rough order. Each item was checked against the code when it was written.
 
-## Before the next release
-
-- **Rewrite the change files.** Of the 23 in `change/`, 20 announce learning features that were
-  removed, and three name packages that no longer exist (`evaluation-strategy`, `evolution-manager`,
-  `execution-manager`). Breaking changes need describing instead.
-- **Turn the release check back on.** `check:beachball` and `check:beachball:local` in
-  `package.json` are set to `true`, the shell command that always succeeds. Pull requests pass
-  whatever their change files say.
-- **Fix the release helper script.** `.claude/skills/neat-publish/scripts/merge-and-release.js`
-  merges and then waits for a release that no longer starts by itself.
-
 ## Make `evolution-session` simple to use in an app
+
+This comes before the next release, so that apps only have to move once.
 
 It should take a task and an algorithm and just run. Today:
 

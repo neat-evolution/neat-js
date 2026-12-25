@@ -14,7 +14,8 @@ land, be tested on `main` and be released together later.
 `main` can be ahead of the published packages, so check the registry for what users have. Someone
 also has to remember to release.
 
-## Before the next release
+## How a release stays honest
 
-The change files are out of date and the check that would catch it is switched off. Fix both first:
-see the [board](../board.md). The steps are in [development.md](../../development.md).
+Every pull request that changes a package needs a change file, and a check fails without one. The
+release turns those files into version numbers and changelogs. The steps are in
+[development.md](../../development.md).
