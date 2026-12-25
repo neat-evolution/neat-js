@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "Upgrade development dependencies.",
+  "packageName": "@neat-evolution/dataset-environment",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "none"
+}
