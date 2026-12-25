@@ -25,7 +25,7 @@ test('a population without settings uses the defaults', async () => {
   )
 
   expect(population.configProvider.toJSON()).toEqual({
-    neat: defaultNEATConfigOptions,
+    neat: { ...defaultNEATConfigOptions, initialMutations: 100 },
     cppn: defaultNEATConfigOptions,
   })
   await population.mutate(createRNG('defaults:mutate'))

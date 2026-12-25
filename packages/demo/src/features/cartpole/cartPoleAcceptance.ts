@@ -25,7 +25,6 @@ export interface CartPoleAcceptanceOptions {
   seeds?: readonly string[]
   iterations?: number
   populationSize?: number
-  initialMutations?: number
   episodes?: number
   testEpisodes?: number
   fitnessProfile?: CartPoleFitnessProfile
@@ -68,7 +67,6 @@ export async function runCartPoleAcceptance(
       seed,
       iterations: options.iterations ?? 100,
       populationSize: options.populationSize ?? 100,
-      initialMutations: options.initialMutations ?? 100,
       episodes: options.episodes ?? 100,
       testEpisodes: options.testEpisodes ?? 1_000,
       fitnessProfile: options.fitnessProfile ?? 'stability',

@@ -15,7 +15,6 @@ const session = {
   algorithm: algorithms.NEAT,
   environment: new CartPoleEnvironment(environmentOptions),
   population: { populationSize: 4 },
-  initialMutations: 2,
   seed: 'experiment',
 }
 

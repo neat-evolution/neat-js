@@ -1,4 +1,3 @@
-import { createRNG, type RNG } from '@neat-evolution/utils'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { EvolutionOptions } from '../src/EvolutionOptions.ts'
@@ -29,7 +28,8 @@ function createMockPopulation(speciesCount = 1, organismsPerSpecies = 5) {
   return {
     species,
     extinctSpecies: new Map(),
-    async mutate() {},
+    isNew: false,
+    async start() {},
     async evolve() {},
     async evaluate() {
       evaluateCount++
@@ -53,38 +53,6 @@ function createMockPopulation(speciesCount = 1, organismsPerSpecies = 5) {
 }
 
 describe('evolve telemetry recording', () => {
-  it('uses an independent deterministic stream for every initial mutation pass', async () => {
-    const population = createMockPopulation()
-    const mutationSeeds: string[] = []
-    population.mutate = async (rng?: RNG) => {
-      if (rng === undefined) {
-        throw new Error('Initial mutation requires an RNG')
-      }
-      mutationSeeds.push(rng.toSeed())
-    }
-
-    await evolve(population as never, {
-      iterations: 1,
-      initialMutations: 4,
-      secondsLimit: 0,
-      logInterval: 0,
-      logTimeIntervalMs: 0,
-      earlyStop: false,
-      earlyStopPatience: 10,
-      earlyStopMinThreshold: 0,
-      rng: createRNG('project-15-initial-mutations'),
-      quiet: true,
-    })
-
-    expect(new Set(mutationSeeds).size).toBe(4)
-    expect(mutationSeeds).toEqual([
-      '__rng:1263888592',
-      '__rng:2016226097',
-      '__rng:4042438595',
-      '__rng:598995211',
-    ])
-  })
-
   it('records generation and run-summary', async () => {
     const population = createMockPopulation()
     const recorded: Array<{ metric: string; value: unknown }> = []
@@ -103,7 +71,6 @@ describe('evolve telemetry recording', () => {
 
     const options: EvolutionOptions = {
       iterations: 3,
-      initialMutations: 0,
       secondsLimit: 0,
       logInterval: 10,
       logTimeIntervalMs: 0,
@@ -180,7 +147,6 @@ describe('evolve telemetry recording', () => {
 
     const options: EvolutionOptions = {
       iterations: 100,
-      initialMutations: 0,
       secondsLimit: 0,
       logInterval: 10,
       logTimeIntervalMs: 0,
@@ -217,7 +183,6 @@ describe('evolve telemetry recording', () => {
 
     const options: EvolutionOptions = {
       iterations: fitnesses.length,
-      initialMutations: 0,
       secondsLimit: 0,
       logInterval: 0,
       logTimeIntervalMs: 0,
@@ -266,7 +231,6 @@ describe('evolve telemetry recording', () => {
 
     await evolve(population as never, {
       iterations: fitnesses.length,
-      initialMutations: 0,
       secondsLimit: 0,
       logInterval: 0,
       logTimeIntervalMs: 0,
@@ -315,7 +279,6 @@ describe('evolve telemetry recording', () => {
 
     const options: EvolutionOptions = {
       iterations: 10,
-      initialMutations: 0,
       secondsLimit: 0,
       logInterval: 10,
       logTimeIntervalMs: 0,
@@ -342,7 +305,6 @@ describe('evolve telemetry recording', () => {
 
     const options: EvolutionOptions = {
       iterations: 2,
-      initialMutations: 0,
       secondsLimit: 0,
       logInterval: 10,
       logTimeIntervalMs: 0,

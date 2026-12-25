@@ -265,7 +265,11 @@ async function run() {
                 }),
             ...(options.initialMutations == null
               ? {}
-              : { initialMutations: options.initialMutations }),
+              : {
+                  config: {
+                    neat: { initialMutations: options.initialMutations },
+                  },
+                }),
             onGeneration: ({ number, champion }) =>
               console.log(`generation ${number} fitness ${champion.fitness}`),
           },

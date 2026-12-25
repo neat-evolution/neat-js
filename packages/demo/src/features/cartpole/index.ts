@@ -45,7 +45,7 @@ function printResult(result: CartPoleOracleResult): void {
     `  selection=${result.selectionFitness.toFixed(3)} test=${result.testFitness.toFixed(3)} v1=${result.testV1Return.toFixed(3)} generations=${result.evolvedGenerations}`
   )
   console.log(
-    `  train=${result.trainingEpisodes} fresh shared starts/evaluation test=${result.testEpisodes} fixed unseen starts population=${result.populationSize} priming=${result.initialMutations}`
+    `  train=${result.trainingEpisodes} fresh shared starts/evaluation test=${result.testEpisodes} fixed unseen starts population=${result.populationSize}`
   )
   let best = -Infinity
   for (let index = 0; index < result.generations.length; index++) {
@@ -71,7 +71,6 @@ const preset = args.full
   ? {
       iterations: 500,
       populationSize: 100,
-      initialMutations: 100,
       episodes: 10,
       testEpisodes: 100,
       fitnessProfile: 'stability' as const,
@@ -81,7 +80,6 @@ const preset = args.full
   : {
       iterations: 1,
       populationSize: 8,
-      initialMutations: 20,
       episodes: 2,
       testEpisodes: 10,
       fitnessProfile: 'v1' as const,
@@ -106,9 +104,6 @@ const results = await runCartPoleOracleMatrix({
   ...(args.populationSize == null
     ? {}
     : { populationSize: args.populationSize }),
-  ...(args.initialMutations == null
-    ? {}
-    : { initialMutations: args.initialMutations }),
   ...(args.episodes == null ? {} : { episodes: args.episodes }),
   ...(args.testEpisodes == null ? {} : { testEpisodes: args.testEpisodes }),
   ...(args.maxEpisodeSteps == null

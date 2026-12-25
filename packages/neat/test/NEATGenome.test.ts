@@ -1,6 +1,7 @@
 import {
   defaultNEATConfigOptions,
   type InitConfig,
+  type NEATConfigOptions,
   NodeType,
   nodeKeyToType,
   nodeRefToKey,
@@ -155,6 +156,70 @@ describe('NEATGenome class', () => {
         )
         expect(genome.toJSON()).toEqual(data)
       })
+    })
+  })
+
+  describe('mutate', () => {
+    const quiet = {
+      mutateLinkWeightProbability: 0,
+      mutateBiasProbability: 0,
+      addNodeProbability: 0,
+      addLinkProbability: 0,
+      removeNodeProbability: 0,
+      removeLinkProbability: 0,
+    }
+    /** A network with 100 links, before and after one mutation. */
+    const mutateOnce = async (neat: Partial<NEATConfigOptions>) => {
+      const genome = createGenome(
+        createConfig({ neat: { ...quiet, ...neat } }),
+        state,
+        genomeOptions,
+        { inputs: 10, outputs: 10 }
+      )
+      await genome.connect(createRNG('connect'))
+      const read = () => ({
+        weights: Array.from(genome.links.values(), ({ weight }) => weight),
+        biases: Array.from(genome.outputs.values(), ({ bias }) => bias),
+      })
+      const before = read()
+      await genome.mutate(createRNG('mutate'))
+      const after = read()
+      const steps = (key: 'weights' | 'biases') =>
+        after[key].flatMap((value, i) => {
+          const step = Math.abs(value - (before[key][i] ?? 0))
+          return step > 0 ? [step] : []
+        })
+      return { weights: steps('weights'), biases: steps('biases') }
+    }
+
+    test('moves a share of the weights by a limited step', async () => {
+      const { weights, biases } = await mutateOnce({
+        mutateLinkWeightProbability: 1,
+        mutateLinkWeightShare: 0.3,
+        mutateLinkWeightSize: 0.2,
+      })
+      expect(weights.length).toBeGreaterThan(15)
+      expect(weights.length).toBeLessThan(45)
+      expect(Math.max(...weights)).toBeLessThanOrEqual(0.2)
+      expect(biases).toHaveLength(0)
+    })
+
+    test('moves one weight when the share is 0', async () => {
+      const { weights } = await mutateOnce({
+        mutateLinkWeightProbability: 1,
+        mutateLinkWeightShare: 0,
+      })
+      expect(weights).toHaveLength(1)
+    })
+
+    test('moves one bias', async () => {
+      const { weights, biases } = await mutateOnce({
+        mutateBiasProbability: 1,
+        mutateBiasSize: 0.1,
+      })
+      expect(weights).toHaveLength(0)
+      expect(biases).toHaveLength(1)
+      expect(biases[0]).toBeLessThanOrEqual(0.1)
     })
   })
 

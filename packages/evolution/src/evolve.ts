@@ -49,13 +49,10 @@ export const evolve = async <
       break
     }
 
-    // The first iteration mutates a new population. Later ones evolve it.
     const rootRng = options.rng ?? createRNG()
     const generationRng = rootRng.derive(`generation:${iteration}`)
-    if (iteration === 0 && options.initialMutations > 0) {
-      for (let pass = 0; pass < options.initialMutations; pass++) {
-        await population.mutate(generationRng.derive(`mutation:${pass}`))
-      }
+    if (population.isNew) {
+      await population.start(generationRng.derive('start'))
     } else {
       await population.evolve(generationRng.derive('reproduction'))
     }

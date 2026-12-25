@@ -82,8 +82,6 @@ export interface EvolutionSessionOptions<
   genomeOptions?: Partial<GenomeOptionsOf<Ctx>>
   /** Settings for the population, merged over `defaultPopulationOptions`. */
   population?: Partial<PopulationOptions>
-  /** How often the first population is mutated before it is scored. 100 by default. */
-  initialMutations?: number
   /** Runs with the same seed and settings give the same networks. */
   seed?: string
   /** Receives the metrics that the environment and the schedule record. */
@@ -314,13 +312,10 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       await population.evaluate(generation.derive('evaluation'))
       return
     }
-    const mutations = rng.derive('initial-mutations')
-    const rounds = this.options.initialMutations ?? 100
-    for (let round = 0; round < rounds; round++) {
-      await population.mutate(mutations.derive(`round:${round}`))
+    await population.start(rng.derive('start'), async () => {
       await nextTask() // This part runs in the page, so let it draw.
       if (this.stopping) throw new Error('Stopped')
-    }
+    })
     await population.evaluate(rng.derive('initial-evaluation'))
   }
 

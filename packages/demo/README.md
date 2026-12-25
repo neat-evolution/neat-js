@@ -39,7 +39,7 @@ The acceptance gate requires at least five of six robust test solves, a mean
 test stability of at least `0.900`, and a lead of at least `0.200` over every
 matched random-action control.
 
-Useful options: `--generations`, `--population`, `--initial-mutations`,
+Useful options: `--generations`, `--population`,
 `--episodes`, `--test-episodes`, `--steps`, `--fitness`, `--starts`, `--seed`, and `--threads`.
 
 ## Iris

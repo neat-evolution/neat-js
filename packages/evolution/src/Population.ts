@@ -342,6 +342,31 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     )
   }
 
+  /**
+   * Make a new population ready for its first evaluation. Every network gets random links, and then
+   * `initialMutations` mutations. `onRound` is called between the rounds.
+   */
+  async start(rng: RNG, onRound?: () => Promise<void>): Promise<void> {
+    let i = 0
+    for (const { genome } of this.organismValues()) {
+      await genome.connect(rng.derive(`connect:${i}`))
+      i++
+    }
+    const { initialMutations } = this.configProvider.neat()
+    for (let round = 0; round < initialMutations; round++) {
+      await onRound?.()
+      await this.mutate(rng.derive(`round:${round}`))
+    }
+  }
+
+  /** Nothing was scored yet, so `start()` comes before `evolve()`. */
+  get isNew(): boolean {
+    for (const { fitness } of this.organismValues()) {
+      if (fitness != null) return false
+    }
+    return true
+  }
+
   async mutate(rng: RNG) {
     const promises: Array<Promise<void>> = []
     let i = 0

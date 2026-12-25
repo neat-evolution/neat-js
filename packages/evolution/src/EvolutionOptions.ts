@@ -9,7 +9,6 @@ export interface EvolutionOptions<
   O extends Organism<any> = Organism<any>,
 > {
   iterations: number
-  initialMutations: number
   secondsLimit: number
   logInterval: number
   logTimeIntervalMs: number
@@ -32,7 +31,6 @@ export const defaultEvolutionOptions: EvolutionOptions<
   Organism<any>
 > = {
   iterations: 100,
-  initialMutations: 100,
   secondsLimit: 0,
   logInterval: 10,
   logTimeIntervalMs: 0,

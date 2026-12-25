@@ -148,6 +148,18 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     }
   }
 
+  /** The small networks of its nodes and links start with random links as well. */
+  override async connect(rng: RNG): Promise<void> {
+    await super.connect(rng)
+    for (const part of [
+      ...this.inputs.values(),
+      ...this.outputs.values(),
+      ...this.links.values(),
+    ]) {
+      await part.cppn.connect(rng)
+    }
+  }
+
   override async mutationAddLink(rng: RNG): Promise<void> {
     const sizeBefore = this.links.size
     await super.mutationAddLink(rng)
@@ -188,6 +200,10 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
         }
       }
     }
+  }
+
+  protected override mutateBias(rng: RNG): void {
+    if (this.genomeOptions.useBias === true) super.mutateBias(rng)
   }
 
   protected override async mutateAdditional(rng: RNG): Promise<void> {

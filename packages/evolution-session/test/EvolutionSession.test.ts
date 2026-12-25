@@ -36,7 +36,6 @@ function createSession(options: Partial<EvolutionSessionOptions> = {}) {
     algorithm: algorithms.NEAT,
     environment: createEnvironment(),
     population: { populationSize: 20 },
-    initialMutations: 5,
     seed: 'test',
     ...options,
   })
@@ -125,7 +124,6 @@ describe('EvolutionSession', () => {
           algorithm: NEATAlgorithm,
           environment: createEnvironment(),
           population: { populationSize: 10 },
-          initialMutations: 1,
         })
     )
     await one?.evolve({ generations: 1 })

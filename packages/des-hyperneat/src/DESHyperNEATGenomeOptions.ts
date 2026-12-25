@@ -46,8 +46,6 @@ export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
   ...defaultCPPNGenomeOptions,
   ...defaultESHyperNEATGenomeOptions,
   useBias: false,
-  mutateHiddenBiasProbability: 0,
-  mutateOutputBiasProbability: 0,
   singleCPPNState: false,
   inputConfig: 'line',
   outputConfig: 'line',

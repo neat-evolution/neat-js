@@ -152,7 +152,7 @@ async function runVariant(
     environment,
     createWorker: createDatasetWorker,
     genomeOptions: { ...sharedOverrides, ...genomeOptions },
-    initialMutations,
+    config: { neat: { initialMutations } },
     onGeneration: () => {
       const { population } = session
       const row = population == null ? null : inspectPopulation(population)

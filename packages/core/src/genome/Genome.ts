@@ -32,6 +32,7 @@ export interface Genome<Ctx extends AlgorithmContext = AlgorithmContext> {
     otherFitness: number,
     rng: RNG
   ) => GenomeTypeOf<Ctx>
+  connect: (rng: RNG) => Promise<void>
   mutate: (rng: RNG) => Promise<void>
   distance: (other: GenomeTypeOf<Ctx>) => number
   insertLink: (link: LinkTypeOf<Ctx>, isSafe?: boolean) => void

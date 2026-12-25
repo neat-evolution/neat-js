@@ -8,7 +8,7 @@ import type { Champion } from './champion.ts'
  * Raise this when a checkpoint of the last release can no longer be continued, for example because
  * an algorithm changed how it saves its genomes. Old checkpoints are then ignored, not converted.
  */
-export const CHECKPOINT_VERSION = 2
+export const CHECKPOINT_VERSION = 3
 
 /** The last finished generation of a run, as plain data. */
 export interface EvolutionCheckpoint {

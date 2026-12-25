@@ -27,7 +27,6 @@ describe('Iris demo', { concurrent: false }, () => {
         iterations: 1,
         datasetPath: new URL('../generated/iris', import.meta.url).pathname,
         populationSize: 4,
-        initialMutations: 20,
         threadCount: 1,
         stopOnTarget: false,
       }

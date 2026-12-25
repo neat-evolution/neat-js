@@ -24,12 +24,10 @@ const preset = args.full
   ? {
       iterations: 500,
       populationSize: 100,
-      initialMutations: 100,
     }
   : {
       iterations: 1,
       populationSize: 8,
-      initialMutations: 20,
       threadCount: 1,
     }
 
@@ -72,9 +70,6 @@ for (let run = 0; run < args.runCount; run++) {
     ...(args.populationSize == null
       ? {}
       : { populationSize: args.populationSize }),
-    ...(args.initialMutations == null
-      ? {}
-      : { initialMutations: args.initialMutations }),
     ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
     ...(args.pageSize == null ? {} : { pageSize: args.pageSize }),
     stopOnTarget: args.full && !args.fixedWork,
@@ -127,7 +122,6 @@ if (args.reportPath != null) {
         controls: {
           generations: args.generations ?? preset.iterations,
           populationSize: args.populationSize ?? preset.populationSize,
-          initialMutations: args.initialMutations ?? preset.initialMutations,
           threadCount: args.threadCount ?? null,
           pageSize: args.pageSize ?? null,
           fixedWork: args.fixedWork,

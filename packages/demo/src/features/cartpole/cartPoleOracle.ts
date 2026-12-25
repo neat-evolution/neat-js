@@ -31,7 +31,6 @@ export interface CartPoleOracleRunOptions {
   seed?: string
   iterations?: number
   populationSize?: number
-  initialMutations?: number
   episodes?: number
   testEpisodes?: number
   fitnessProfile?: CartPoleFitnessProfile
@@ -46,7 +45,6 @@ export interface CartPoleOracleCompletedResult extends IndependentExperimentSumm
   seed: string
   status: 'completed'
   populationSize: number
-  initialMutations: number
   trainingEpisodes: number
   testEpisodes: number
   fitnessProfile: CartPoleFitnessProfile
@@ -95,7 +93,6 @@ export async function runCartPoleOracleCase(
     options.maxEpisodeSteps ?? CART_POLE_V1_MAX_EPISODE_STEPS
   const maxGenerations = options.iterations ?? 100
   const populationSize = options.populationSize ?? 100
-  const initialMutations = options.initialMutations ?? 100
   const fitnessProfile = options.fitnessProfile ?? 'v1'
   const startProfile = options.startProfile ?? 'v1'
   const stopOnTarget = options.stopOnTarget ?? true
@@ -126,7 +123,6 @@ export async function runCartPoleOracleCase(
       schedule: new IndependentEvaluationSchedule({ seedMode: 'shared' }),
       genomeOptions: createCartPoleGenomeOptions(options.algorithm),
       population: { populationSize },
-      initialMutations,
       seed: `${seed}:evolution:${options.algorithm}`,
     },
     maxGenerations,
@@ -229,7 +225,6 @@ export async function runCartPoleOracleCase(
     seed,
     status: 'completed',
     populationSize,
-    initialMutations,
     trainingEpisodes: episodes,
     testEpisodes,
     fitnessProfile,

@@ -23,7 +23,7 @@ import type {
   CPPNNodeData,
 } from './CPPNGenomeFactoryOptions.ts'
 import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
-import type { CPPNNode } from './CPPNNode.ts'
+import { type CPPNNode, pickActivation } from './CPPNNode.ts'
 import type { CPPNGenomeFactory } from './createGenome.ts'
 import { createNodeFactory } from './createNode.ts'
 
@@ -152,8 +152,7 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
     if (factoryOptions != null) {
       this.hydrate(factoryOptions)
     } else {
-      // Fresh genome — use deterministic default activation for output nodes.
-      // All organisms start identical; initial mutations will diversify activations.
+      // Not random yet: `connect()` picks an activation when the network starts.
       const outputsCount = this.initConfig.outputs
       for (let i = 0; i < outputsCount; i++) {
         const defaultOutputActivation =
@@ -170,6 +169,14 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
         )
         this.outputs.set(toNodeKey(NodeType.Output, i), node)
       }
+    }
+  }
+
+  override async connect(rng: RNG): Promise<void> {
+    await super.connect(rng)
+    if (this.genomeOptions.standaloneOutputActivation != null) return
+    for (const node of this.outputs.values()) {
+      node.activation = pickActivation(node.type, this.genomeOptions, rng)
     }
   }
 

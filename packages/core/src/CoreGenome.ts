@@ -130,51 +130,21 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       this.mutateLinkWeight(rng)
     }
 
-    const biasOpts = this.genomeOptions as {
-      mutateHiddenBiasProbability?: number
-      mutateHiddenBiasSize?: number
-      mutateOutputBiasProbability?: number
-      mutateOutputBiasSize?: number
+    if (rng.gen() < neatConfig.mutateBiasProbability) {
+      this.mutateBias(rng)
     }
-    this.mutateNodeBias(
-      this.hiddenNodes,
-      biasOpts.mutateHiddenBiasProbability ?? 0,
-      biasOpts.mutateHiddenBiasSize ?? 0.03,
-      rng
-    )
-    this.mutateNodeBias(
-      this.outputs,
-      biasOpts.mutateOutputBiasProbability ?? 0,
-      biasOpts.mutateOutputBiasSize ?? 0.03,
-      rng
-    )
 
     await this.mutateAdditional(rng)
   }
 
   protected async mutateAdditional(_rng: RNG): Promise<void> {}
 
-  protected mutateNodeBias(
-    nodes: Map<NodeKey, NodeTypeOf<Ctx>>,
-    probability: number,
-    biasSize: number,
-    rng: RNG
-  ): void {
-    if (probability <= 0 || nodes.size === 0) {
-      return
-    }
-    if (rng.gen() >= probability) {
-      return
-    }
-    const randomIndex = rng.genIntRange(0, nodes.size)
-    let i = 0
-    for (const node of nodes.values()) {
-      if (i === randomIndex) {
-        node.bias += (rng.gen() - 0.5) * 2.0 * biasSize
-        break
-      }
-      i++
-    }
+  /** Move the bias of one hidden node or output. */
+  protected mutateBias(rng: RNG): void {
+    const size = this.config.neat().mutateBiasSize
+    const nodes = [...this.hiddenNodes.values(), ...this.outputs.values()]
+    const node = nodes[rng.genIntRange(0, nodes.length)]
+    if (node != null) node.bias += (rng.gen() - 0.5) * 2 * size
   }
 
   distance(other: GenomeTypeOf<Ctx>): number {
@@ -461,35 +431,18 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     }
   }
 
+  /** Move some of the weights. One of them always moves, so a small network changes as well. */
   mutateLinkWeight(rng: RNG): void {
-    const linkSize = this.links.size
-    if (linkSize === 0) {
+    if (this.links.size === 0) {
       return
     }
-    const neatConfig = this.config.neat()
-
-    const updateLinkWeight = (link: LinkTypeOf<Ctx>, delta: number): void => {
-      link.weight += delta
-      this.connections.setEdge(link.from, link.to, link.weight)
-    }
-
-    if (neatConfig.mutateOnlyOneLink) {
-      const linkIndex = rng.genIntRange(0, linkSize)
-      let i = 0
-      for (const link of this.links.values()) {
-        if (i === linkIndex) {
-          updateLinkWeight(
-            link,
-            (rng.gen() - 0.5) * 2.0 * neatConfig.mutateLinkWeightSize
-          )
-          break
-        }
-        i++
-      }
-    } else {
-      const weightSize = neatConfig.mutateLinkWeightSize
-      for (const link of this.links.values()) {
-        updateLinkWeight(link, (rng.gen() - 0.5) * 2 * weightSize)
+    const { mutateLinkWeightShare, mutateLinkWeightSize } = this.config.neat()
+    const always = rng.genIntRange(0, this.links.size)
+    let i = 0
+    for (const link of this.links.values()) {
+      if (i++ === always || rng.gen() < mutateLinkWeightShare) {
+        link.weight += (rng.gen() - 0.5) * 2 * mutateLinkWeightSize
+        this.connections.setEdge(link.from, link.to, link.weight)
       }
     }
   }
@@ -598,29 +551,47 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       }
       const targetKey = nodeRefToKey(target)
       if (!this.connections.createsCycle(sourceKey, targetKey)) {
-        const innovation = await this.state
-          .neat()
-          .getConnectInnovation(sourceKey, targetKey)
-
-        const weight =
-          (rng.gen() - 0.5) * 2.0 * this.config.neat().initialLinkWeightSize
-
-        const linkFactoryOptions: LinkFactoryOptions = {
-          from: sourceKey,
-          to: targetKey,
-          weight,
-          innovation,
-        }
-        const link = this.createLink(
-          linkFactoryOptions,
-          this.config.link(),
-          this.state.link()
-        )
-
-        this.insertLink(link, true)
+        await this.addRandomLink(sourceKey, targetKey, rng)
         break
       }
     }
+  }
+
+  /** Give a new genome its first links. They go from the inputs straight to the outputs. */
+  async connect(rng: RNG): Promise<void> {
+    const { initialLinkProbability } = this.config.neat()
+    for (const from of this.inputs.keys()) {
+      for (const to of this.outputs.keys()) {
+        if (
+          rng.gen() < initialLinkProbability &&
+          !this.links.has(toLinkKey(from, to))
+        ) {
+          await this.addRandomLink(from, to, rng)
+        }
+      }
+    }
+  }
+
+  private async addRandomLink(
+    from: NodeKey,
+    to: NodeKey,
+    rng: RNG
+  ): Promise<void> {
+    const innovation = await this.state.neat().getConnectInnovation(from, to)
+    const weight =
+      (rng.gen() - 0.5) * 2 * this.config.neat().initialLinkWeightSize
+    const linkFactoryOptions: LinkFactoryOptions = {
+      from,
+      to,
+      weight,
+      innovation,
+    }
+    const link = this.createLink(
+      linkFactoryOptions,
+      this.config.link(),
+      this.state.link()
+    )
+    this.insertLink(link, true)
   }
 
   mutationRemoveLink(rng: RNG): void {

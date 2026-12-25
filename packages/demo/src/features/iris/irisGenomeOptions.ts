@@ -66,9 +66,6 @@ export function createIrisGenomeOptions(
     case 'NEAT':
       return {
         ...defaultNEATGenomeOptions,
-        mutateHiddenBiasProbability: 0.3,
-        mutateOutputBiasProbability: 0.3,
-        hiddenActivation: Activation.Tanh,
         outputActivation,
       }
     case 'CPPN':

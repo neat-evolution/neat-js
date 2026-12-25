@@ -1,10 +1,8 @@
 import type { Algorithm, InitConfig } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-import {
-  createConfig as createNEATConfig,
-  createState as createNEATState,
-} from '@neat-evolution/neat'
+import { createConfig as createHyperNEATConfig } from '@neat-evolution/hyperneat'
+import { createState as createNEATState } from '@neat-evolution/neat'
 
 import { createGenome } from './createGenome.ts'
 import { createPhenotype } from './createPhenotype.ts'
@@ -17,7 +15,7 @@ export const ESHyperNEATAlgorithm: Algorithm<ESHyperNEATContext> &
   name: 'ES-HyperNEAT',
   defaultOptions: defaultESHyperNEATGenomeOptions,
   enableCustomState: false,
-  createConfig: (factoryOptions) => createNEATConfig(factoryOptions),
+  createConfig: (factoryOptions) => createHyperNEATConfig(factoryOptions),
   createGenome,
   createPhenotype,
   createState: () => createNEATState(),
