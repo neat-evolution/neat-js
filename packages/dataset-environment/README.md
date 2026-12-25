@@ -27,8 +27,8 @@ This package is a specialized environment provider within the `neat-js`
 ecosystem. It builds upon the `environment` and `core` packages and is utilized
 by the `demo` package to showcase NEAT algorithms on a real-world dataset.
 
-- **`@neat-evolution/environment`**: Implements the `StandardEnvironment`
-  interface defined in this package.
+- **`@neat-evolution/environment`**: `DatasetEnvironment` implements its
+  `Environment` interface.
 - **`@neat-evolution/core`**: Uses `InitConfig` for defining dataset dimensions.
 - **`@neat-evolution/utils`**: Leverages `createRNG` and `shuffle` for dataset
   preparation (e.g., shuffling data).
@@ -57,9 +57,8 @@ The `dataset-environment` package exposes several important components:
   also handles shuffling and adding a bias input if configured.
 
 - **`DatasetEnvironment` class**: The core environment implementation. It takes
-  a `Dataset` object and provides `evaluate` and `evaluateAsync` methods to
-  calculate the fitness of a neural network based on its performance on the
-  dataset. It supports both mean squared error (MSE) for regression and
+  a `Dataset` object, and its `evaluate` method calculates the fitness of a
+  neural network from its performance on the dataset. It supports both mean squared error (MSE) for regression and
   cross-entropy for classification.
 
 - **`createEnvironment(environmentData: SharedArrayBuffer | null): DatasetEnvironment`**:

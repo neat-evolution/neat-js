@@ -67,7 +67,6 @@ export interface WorkerEvaluationPagePerformance {
   maximumLiveExecutors: number
   executorCreationMs: number
   evaluationMs: number
-  finalizationMs: number
   elapsedMs: number
   rssStartBytes: number
   rssEndBytes: number

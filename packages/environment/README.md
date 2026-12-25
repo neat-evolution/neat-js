@@ -15,13 +15,16 @@ sufficient on a main thread when workers reconstruct the full environment.
 interface Environment<EFO> extends EnvironmentConfig<EFO> {
   isAsync: boolean
   evaluate(executor, context?): number
-  evaluateAsync(executor, context?): Promise<number>
+  evaluateAsync?(executor, context?): Promise<number>
   evaluateBatch?(executors, contexts?): number[]
   evaluateBatchAsync?(executors, contexts?): Promise<number[]>
   evaluateGroup?(executors, context?): number[]
   evaluateGroupAsync?(executors, context?): Promise<number[]>
 }
 ```
+
+Most environments need only `evaluate`. Set `isAsync` to use the async methods
+instead; `evaluateAsync` is then required.
 
 The two multi-executor forms have different semantics:
 
@@ -52,9 +55,6 @@ const environment = {
   description: { inputs: 9, outputs: 9 },
   isAsync: false,
   evaluate(executor) {
-    return evaluatePuzzle(executor)
-  },
-  async evaluateAsync(executor) {
     return evaluatePuzzle(executor)
   },
   evaluateGroup([first, second], context) {

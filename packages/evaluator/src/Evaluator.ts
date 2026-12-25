@@ -1,11 +1,9 @@
 import type {
   AnyGenome,
   ConfigData,
-  EvaluationResult,
   EvaluationTelemetryRecord,
   FitnessData,
   GenomeEntries,
-  GenomeEntry,
   GenomeOptions,
   InitConfig,
 } from '@neat-evolution/core'
@@ -14,14 +12,6 @@ import type { RNG } from '@neat-evolution/utils'
 import type { EvaluationTransaction } from './EvaluationTransaction.js'
 
 export type { FitnessData }
-
-export interface EvaluationContext {
-  evaluateIndependent: (entry: GenomeEntry) => Promise<EvaluationResult>
-  evaluateIndependentBatch: (
-    entries: Array<GenomeEntry>
-  ) => Promise<EvaluationResult[]>
-  evaluateGroup: (entries: Array<GenomeEntry>) => Promise<EvaluationResult[]>
-}
 
 export interface Evaluator<EFO = unknown> {
   environment: Environment<EFO>

@@ -56,9 +56,8 @@ fitness.
 
 ## Local evaluation
 
-`LocalEvaluator` is the supported in-process implementation. It uses the same
-schedule, lifecycle, result, transaction, and telemetry contracts as
-`WorkerEvaluator`.
+`LocalEvaluator` scores a population in the current thread. It uses the same
+schedules, transactions and telemetry as `WorkerEvaluator`.
 
 ```typescript
 import { LocalEvaluator } from '@neat-evolution/evaluator'
@@ -66,8 +65,8 @@ import { LocalEvaluator } from '@neat-evolution/evaluator'
 const evaluator = new LocalEvaluator(algorithm, environment, { schedule })
 ```
 
-Set `runtimeConfig.executorModuleSpecifier` to load `createExecutor` from
-another module. `createEvaluator()` constructs a `LocalEvaluator`.
+Pass `createExecutor` to run networks with something other than
+`@neat-evolution/executor`.
 
 ## Telemetry
 
@@ -78,10 +77,12 @@ visible, and an abort does not replace the last committed records.
 
 ## Exports
 
-- `Evaluator`, `EvaluatorFactoryOptions`, and `RuntimeConfig`
+- `Evaluator`
 - `EvaluationTransaction` and `createEvaluationTransaction`
 - `EvaluationAccumulator`
-- `LocalEvaluator` and `createEvaluator`
+- `LocalEvaluator` and `LocalEvaluatorOptions`
+- `scoreIndependent`, `scoreIndependentBatch` and `scoreGroup`, which run an
+  environment on executors and check its scores
 - `GenomeEntry`, `GenomeEntries`, and correlated evaluation result types
 
 ## License

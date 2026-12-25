@@ -17,18 +17,15 @@ export interface EnvironmentConfig<EFO = unknown> {
   toFactoryOptions: () => EFO
 }
 
-/**
- * Full environment interface with evaluation methods.
- * Required for local (non-worker) evaluation.
- */
+/** A task that scores networks. */
 export interface Environment<EFO = unknown> extends EnvironmentConfig<EFO> {
-  /** Force async evaluation in the evaluator */
+  /** Use the async methods. `evaluateAsync` is then required. */
   isAsync: boolean
   evaluate: (
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ) => number
-  evaluateAsync: (
+  evaluateAsync?: (
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ) => Promise<number>
@@ -51,5 +48,3 @@ export interface Environment<EFO = unknown> extends EnvironmentConfig<EFO> {
     context?: PartialEvaluationContext
   ) => Promise<number[]>
 }
-
-export type StandardEnvironment<EFO = unknown> = Environment<EFO>

@@ -48,9 +48,6 @@ function createEnvironment(options?: { groupCalls?: { count: number } }) {
     description: { inputs: 1, outputs: 1 },
     isAsync: false,
     evaluate: evaluateOne,
-    async evaluateAsync(executor, context) {
-      return evaluateOne(executor, context)
-    },
     evaluateGroup(executors, context) {
       if (options?.groupCalls != null) options.groupCalls.count++
       return executors.map((executor, index) => {
@@ -77,23 +74,37 @@ async function collect(
 }
 
 describe('LocalEvaluator', () => {
-  test('uses the executor module named in the runtime config', async () => {
+  test('uses the executor factory it is given', async () => {
+    const executor: StaticExecutor = {
+      forward: () => new Float64Array([7]),
+      forwardBatch: () => [],
+    }
     const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
-      runtimeConfig: {
-        executorModuleSpecifier: '@neat-evolution/utils',
-      },
+      createExecutor: () => executor,
     })
 
-    await expect(evaluator.initGenomeFactory()).rejects.toThrow(
-      '@neat-evolution/utils must export createExecutor'
+    const { fitness } = await collect(
+      evaluator,
+      entriesFor([createGenome('a')])
     )
+    expect(fitness).toEqual([[0, 0, 7]])
+  })
+
+  test('names the method that an async environment is missing', async () => {
+    const evaluator = new LocalEvaluator(algorithm, {
+      ...createEnvironment(),
+      isAsync: true,
+    })
+
+    await expect(
+      collect(evaluator, entriesFor([createGenome('a')]))
+    ).rejects.toThrow('does not implement evaluateAsync')
   })
 
   test('default independent schedule stages until explicit commit', async () => {
     const first = createGenome('first')
     const second = createGenome('second')
     const evaluator = new LocalEvaluator(algorithm, createEnvironment())
-    await evaluator.initGenomeFactory()
 
     const { fitness, transaction } = await collect(
       evaluator,
@@ -116,7 +127,6 @@ describe('LocalEvaluator', () => {
     const first = createGenome('first')
     const second = createGenome('second')
     const evaluator = new LocalEvaluator(algorithm, createEnvironment())
-    await evaluator.initGenomeFactory()
     const transaction = evaluator.evaluate(
       entriesFor([first, second]),
       createRNG('local-abort')
@@ -147,7 +157,6 @@ describe('LocalEvaluator', () => {
       createEnvironment({ groupCalls }),
       { schedule }
     )
-    await evaluator.initGenomeFactory()
 
     const { fitness, transaction } = await collect(
       evaluator,
@@ -170,7 +179,6 @@ describe('LocalEvaluator', () => {
     const environment = createEnvironment()
     environment.evaluate = () => Number.NaN
     const evaluator = new LocalEvaluator(algorithm, environment)
-    await evaluator.initGenomeFactory()
 
     const transaction = evaluator.evaluate(
       entriesFor([genome]),

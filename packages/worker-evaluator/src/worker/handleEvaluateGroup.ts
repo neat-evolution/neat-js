@@ -1,6 +1,4 @@
-import { createBoundContext } from '@neat-evolution/evaluator'
-import type { StaticExecutor } from '@neat-evolution/executor'
-import { createRNG } from '@neat-evolution/utils'
+import { scoreGroup } from '@neat-evolution/evaluator'
 import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type { EvaluateGroupPayload, EvaluateGroupResult } from '../actions.js'
@@ -24,30 +22,11 @@ export const handleEvaluateGroup: HandleEvaluateGroupFn = async (
     throw new Error('genomeFactoryConfig not initialized')
   }
 
-  const executors: StaticExecutor[] = genomeOptions.map((options) =>
-    createWorkerExecutor(options, context)
+  const outcomes = await scoreGroup(
+    context.threadInfo.environment,
+    genomeOptions.map((options) => createWorkerExecutor(options, context)),
+    context.telemetry,
+    seed
   )
-  const boundContext = createBoundContext(
-    { telemetry: context.telemetry, rng: createRNG(seed) },
-    executors
-  )
-  const { environment } = context.threadInfo
-
-  let fitnessScores: number[]
-  if (environment.isAsync) {
-    if (environment.evaluateGroupAsync == null) {
-      throw new Error('evaluateGroupAsync not implemented on environment')
-    }
-    fitnessScores = await environment.evaluateGroupAsync(
-      executors,
-      boundContext
-    )
-  } else {
-    if (environment.evaluateGroup == null) {
-      throw new Error('evaluateGroup not implemented on environment')
-    }
-    fitnessScores = environment.evaluateGroup(executors, boundContext)
-  }
-
-  return { outcomes: await boundContext.finalize(fitnessScores) }
+  return { outcomes }
 }

@@ -6,8 +6,8 @@ import {
 } from '@neat-evolution/dataset-environment'
 import {
   type AnyAlgorithm,
-  createEvaluator,
   type Evaluator,
+  LocalEvaluator,
 } from '@neat-evolution/evaluator'
 import {
   createReproducer,
@@ -74,7 +74,7 @@ describe('Population class', () => {
     genomeOptions = defaultNEATGenomeOptions
     populationOptions = defaultPopulationOptions
     environment = await createEnvironment()
-    evaluator = createEvaluator(NEATAlgorithm as AnyAlgorithm, environment, {})
+    evaluator = new LocalEvaluator(NEATAlgorithm as AnyAlgorithm, environment)
   })
 
   test('should correctly initialize', () => {

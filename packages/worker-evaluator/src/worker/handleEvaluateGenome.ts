@@ -1,5 +1,4 @@
-import { createBoundContext } from '@neat-evolution/evaluator'
-import { createRNG } from '@neat-evolution/utils'
+import { scoreIndependent } from '@neat-evolution/evaluator'
 import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type { EvaluateGenomePayload, EvaluateGenomeResult } from '../actions.js'
@@ -24,24 +23,11 @@ export const handleEvaluateGenome: HandleEvaluateGenomeFn = async (
     throw new Error('genomeFactoryConfig not initialized')
   }
 
-  const { environment } = context.threadInfo
-  const executor = createWorkerExecutor(genomeFactoryOptions, context)
-  const boundContext = createBoundContext(
-    { telemetry: context.telemetry, rng: createRNG(seed) },
-    [executor]
+  const outcome = await scoreIndependent(
+    context.threadInfo.environment,
+    createWorkerExecutor(genomeFactoryOptions, context),
+    context.telemetry,
+    seed
   )
-
-  // evaluate the genome
-  let fitness: number
-
-  // allow for different types of environments
-  if (environment.isAsync) {
-    fitness = await environment.evaluateAsync(executor, boundContext)
-  } else {
-    fitness = environment.evaluate(executor, boundContext)
-  }
-
-  const outcome = (await boundContext.finalize([fitness]))[0]
-  if (outcome == null) throw new Error('Missing independent outcome')
   return { outcome }
 }

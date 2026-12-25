@@ -1,40 +1,41 @@
 import type {
   AnyGenome,
-  ConfigData,
   EvaluationOutcome,
   EvaluationResult,
   EvaluationTelemetryRecord,
-  GenomeOptions,
-  InitConfig,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
 import {
+  type EvaluationSchedule,
   type EvaluationSchedulerContext,
   IndependentEvaluationSchedule,
 } from '@neat-evolution/evaluation-schedule'
-import type { ExecutorFactory, StaticExecutor } from '@neat-evolution/executor'
+import {
+  createExecutor,
+  type ExecutorFactory,
+  type StaticExecutor,
+} from '@neat-evolution/executor'
 import type { MetricSink } from '@neat-evolution/telemetry'
-import { createRNG, type RNG } from '@neat-evolution/utils'
-import { createBoundContext } from './createBoundContext.js'
+import type { RNG } from '@neat-evolution/utils'
 import { EvaluationAccumulator } from './EvaluationAccumulator.js'
 import { createEvaluationTransaction } from './EvaluationTransaction.js'
 import type { Evaluator } from './Evaluator.js'
-import type { EvaluatorFactoryOptions } from './EvaluatorFactoryOptions.js'
 import type { GenomeEntries, GenomeEntry } from './GenomeEntries.js'
-import type { RuntimeConfig } from './RuntimeConfig.js'
-import type { AnyAlgorithm } from './types.js'
+import type { LocalEvaluatorOptions } from './LocalEvaluatorOptions.js'
+import {
+  scoreGroup,
+  scoreIndependent,
+  scoreIndependentBatch,
+} from './scoreExecutors.js'
+import type { AnyErasedAlgorithm } from './types.js'
 
-const DEFAULT_EXECUTOR_MODULE_SPECIFIER = '@neat-evolution/executor'
-
-/** Supported in-process evaluator with the same transaction contract as workers. */
+/** Scores a population in this thread, with the same transactions as workers. */
 export class LocalEvaluator<EFO> implements Evaluator<EFO> {
-  public readonly algorithm: AnyAlgorithm
-  public readonly enableAsync = true
+  public readonly algorithm: AnyErasedAlgorithm
   public readonly environment: Environment<EFO>
 
-  private executorFactory: ExecutorFactory | undefined
-  private readonly runtimeConfig: RuntimeConfig | undefined
-  private readonly schedule: NonNullable<EvaluatorFactoryOptions['schedule']>
+  private readonly executorFactory: ExecutorFactory
+  private readonly schedule: EvaluationSchedule
   private readonly telemetry?: MetricSink
   private readonly telemetryByGenome = new WeakMap<
     AnyGenome,
@@ -42,31 +43,19 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   >()
 
   constructor(
-    algorithm: AnyAlgorithm,
+    algorithm: AnyErasedAlgorithm,
     environment: Environment<EFO>,
-    options: EvaluatorFactoryOptions = {}
+    options: LocalEvaluatorOptions = {}
   ) {
     this.algorithm = algorithm
     this.environment = environment
-    this.runtimeConfig = options.runtimeConfig
+    this.executorFactory = options.createExecutor ?? createExecutor
     this.schedule = options.schedule ?? new IndependentEvaluationSchedule()
     if (options.telemetry != null) this.telemetry = options.telemetry
   }
 
-  async initGenomeFactory<CD extends ConfigData>(
-    _configData?: CD,
-    _genomeOptions?: GenomeOptions,
-    _initConfig?: InitConfig
-  ): Promise<void> {
-    const moduleSpecifier =
-      this.runtimeConfig?.executorModuleSpecifier ??
-      DEFAULT_EXECUTOR_MODULE_SPECIFIER
-    const mod = await import(/* @vite-ignore */ moduleSpecifier)
-    if (typeof mod.createExecutor !== 'function') {
-      throw new Error(`${moduleSpecifier} must export createExecutor`)
-    }
-    this.executorFactory = mod.createExecutor as ExecutorFactory
-  }
+  /** Nothing to prepare: genomes are scored where they already are. */
+  async initGenomeFactory(): Promise<void> {}
 
   getTelemetry(
     genome: AnyGenome
@@ -95,14 +84,24 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
       parallelism: 1,
       evaluateIndependent: async (entry, seed) => {
         const evaluationIndex = accumulator.beginEvaluation()
-        const outcome = await this.evaluateIndependent(entry, seed)
+        const outcome = await scoreIndependent(
+          this.environment,
+          this.createExecutor(entry),
+          this.telemetry,
+          seed
+        )
         return this.stageOne(accumulator, entry, outcome, evaluationIndex)
       },
       evaluateIndependentBatch: async (entries, seeds) => {
         const evaluationIndexes = entries.map(() =>
           accumulator.beginEvaluation()
         )
-        const outcomes = await this.evaluateIndependentBatch(entries, seeds)
+        const outcomes = await scoreIndependentBatch(
+          this.environment,
+          entries.map((entry) => this.createExecutor(entry)),
+          this.telemetry,
+          seeds
+        )
         return entries.map((entry, index) => {
           const outcome = outcomes[index]
           const evaluationIndex = evaluationIndexes[index]
@@ -114,7 +113,12 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
       },
       evaluateGroup: async (entries, seed) => {
         const evaluationIndex = accumulator.beginEvaluation()
-        const outcomes = await this.evaluateGroup(entries, seed)
+        const outcomes = await scoreGroup(
+          this.environment,
+          entries.map((entry) => this.createExecutor(entry)),
+          this.telemetry,
+          seed
+        )
         return accumulator.stage(entries, outcomes, evaluationIndex)
       },
       ...(this.telemetry != null ? { telemetry: this.telemetry } : {}),
@@ -133,126 +137,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     return result
   }
 
-  private createExecutors(entries: readonly GenomeEntry[]): StaticExecutor[] {
-    const executorFactory = this.executorFactory
-    if (executorFactory == null) {
-      throw new Error(
-        'LocalEvaluator not initialized; call initGenomeFactory()'
-      )
-    }
-    return entries.map(([, , genome]) =>
-      executorFactory(this.algorithm.createPhenotype(genome))
-    )
-  }
-
-  private async evaluateIndependent(
-    entry: GenomeEntry,
-    seed?: string
-  ): Promise<EvaluationOutcome> {
-    const [executor] = this.createExecutors([entry])
-    if (executor == null) throw new Error('Failed to create executor')
-    const context = createBoundContext(
-      { telemetry: this.telemetry, rng: createRNG(seed) },
-      [executor]
-    )
-    const fitness = this.environment.isAsync
-      ? await this.environment.evaluateAsync(executor, context)
-      : this.environment.evaluate(executor, context)
-    const outcomes = await context.finalize([fitness])
-    const outcome = outcomes[0]
-    if (outcome == null) throw new Error('Missing independent outcome')
-    return outcome
-  }
-
-  private async evaluateGroup(
-    entries: readonly GenomeEntry[],
-    seed?: string
-  ): Promise<EvaluationOutcome[]> {
-    const executors = this.createExecutors(entries)
-    const context = createBoundContext(
-      { telemetry: this.telemetry, rng: createRNG(seed) },
-      executors
-    )
-
-    let fitnessScores: number[]
-    if (this.environment.isAsync) {
-      if (this.environment.evaluateGroupAsync == null) {
-        throw new Error('evaluateGroupAsync not implemented on environment')
-      }
-      fitnessScores = await this.environment.evaluateGroupAsync(
-        executors,
-        context
-      )
-    } else {
-      if (this.environment.evaluateGroup == null) {
-        throw new Error('evaluateGroup not implemented on environment')
-      }
-      fitnessScores = this.environment.evaluateGroup(executors, context)
-    }
-    return await context.finalize(fitnessScores)
-  }
-
-  private async evaluateIndependentBatch(
-    entries: readonly GenomeEntry[],
-    seeds?: string | readonly (string | undefined)[]
-  ): Promise<EvaluationOutcome[]> {
-    const explicitSeeds =
-      typeof seeds === 'string' || seeds == null ? undefined : seeds
-    if (explicitSeeds != null && explicitSeeds.length !== entries.length) {
-      throw new Error(
-        `Expected ${entries.length} independent seeds, received ${explicitSeeds.length}`
-      )
-    }
-    const executors = this.createExecutors(entries)
-    const contexts = executors.map((executor, index) =>
-      createBoundContext(
-        {
-          telemetry: this.telemetry,
-          rng: createRNG(
-            explicitSeeds == null
-              ? `${typeof seeds === 'string' ? seeds : ''}:independent:${index}`
-              : explicitSeeds[index]
-          ),
-        },
-        [executor]
-      )
-    )
-
-    let fitnessScores: number[]
-    if (this.environment.isAsync) {
-      fitnessScores =
-        this.environment.evaluateBatchAsync != null
-          ? await this.environment.evaluateBatchAsync(executors, contexts)
-          : await Promise.all(
-              executors.map((executor, index) =>
-                this.environment.evaluateAsync(executor, contexts[index])
-              )
-            )
-    } else {
-      fitnessScores =
-        this.environment.evaluateBatch != null
-          ? this.environment.evaluateBatch(executors, contexts)
-          : executors.map((executor, index) =>
-              this.environment.evaluate(executor, contexts[index])
-            )
-    }
-    if (fitnessScores.length !== executors.length) {
-      throw new Error(
-        `Expected ${executors.length} independent fitness scores, received ${fitnessScores.length}`
-      )
-    }
-    return await Promise.all(
-      contexts.map(async (context, index) => {
-        const fitness = fitnessScores[index]
-        if (fitness === undefined) {
-          throw new Error(`Missing independent fitness at index ${index}`)
-        }
-        const outcome = (await context.finalize([fitness]))[0]
-        if (outcome == null) {
-          throw new Error(`Missing independent outcome at index ${index}`)
-        }
-        return outcome
-      })
-    )
+  private createExecutor([, , genome]: GenomeEntry): StaticExecutor {
+    return this.executorFactory(this.algorithm.createPhenotype(genome))
   }
 }

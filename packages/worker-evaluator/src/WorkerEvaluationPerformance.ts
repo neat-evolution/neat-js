@@ -19,7 +19,6 @@ export interface WorkerEvaluationPerformanceSummary {
   peakObservedHeapUsedBytes: number
   executorCreationMs: number
   evaluationMs: number
-  finalizationMs: number
   pageDetails: readonly WorkerEvaluationPageSummary[]
 }
 
@@ -82,7 +81,6 @@ export function combineWorkerEvaluationPerformance(
       ({ executorCreationMs }) => executorCreationMs
     ),
     evaluationMs: sum(summaries, ({ evaluationMs }) => evaluationMs),
-    finalizationMs: sum(summaries, ({ finalizationMs }) => finalizationMs),
   }
 }
 
@@ -131,7 +129,6 @@ export function summarizeWorkerEvaluationPerformance(
       ({ executorCreationMs }) => executorCreationMs
     ),
     evaluationMs: sum(pageDetails, ({ evaluationMs }) => evaluationMs),
-    finalizationMs: sum(pageDetails, ({ finalizationMs }) => finalizationMs),
     pageDetails,
   }
 }
