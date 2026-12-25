@@ -39,7 +39,7 @@ import {
   type NEATGenomeOptions,
   type NEATPopulation,
   type NEATReproducerFactory,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const createEnvironment = async () => {
   const options = {

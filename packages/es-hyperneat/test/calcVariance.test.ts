@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { type TestCase, testCases } from './fixtures/calc_variance/index.js'
+import { type TestCase, testCases } from './fixtures/calc_variance/index.ts'
 
 describe('QuadPoint.calcVariance', () => {
   test.each([...testCases.entries()])(

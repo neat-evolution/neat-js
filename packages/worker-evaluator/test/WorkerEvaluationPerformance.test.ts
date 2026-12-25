@@ -3,7 +3,7 @@ import {
   combineWorkerEvaluationPerformance,
   compactWorkerEvaluationPerformance,
   summarizeWorkerEvaluationPerformance,
-} from '../src/WorkerEvaluationPerformance.js'
+} from '../src/WorkerEvaluationPerformance.ts'
 
 describe('summarizeWorkerEvaluationPerformance', () => {
   test('summarizes page latency, residency, utilization, and memory', () => {

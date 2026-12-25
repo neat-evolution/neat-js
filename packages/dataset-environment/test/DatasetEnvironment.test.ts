@@ -1,12 +1,12 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { beforeEach, describe, expect, test, vi } from 'vite-plus/test'
-import type { Dataset, DatasetOptions } from '../src/index.js'
+import type { Dataset, DatasetOptions } from '../src/index.ts'
 import {
   DatasetEnvironment,
   datasetFromSharedBuffer,
   defaultDatasetOptions,
   loadDataset,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 describe('DatasetEnvironment', () => {
   test('should create a DatasetEnvironment', async () => {

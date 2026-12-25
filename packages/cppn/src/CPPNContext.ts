@@ -12,15 +12,15 @@ import type {
   NEATState,
 } from '@neat-evolution/neat'
 
-import type { CPPNGenome } from './CPPNGenome.js'
-import type { CPPNGenomeData } from './CPPNGenomeData.js'
+import type { CPPNGenome } from './CPPNGenome.ts'
+import type { CPPNGenomeData } from './CPPNGenomeData.ts'
 import type {
   CPPNGenomeFactoryOptions,
   CPPNNodeData,
-} from './CPPNGenomeFactoryOptions.js'
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
-import type { CPPNNode } from './CPPNNode.js'
-import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.js'
+} from './CPPNGenomeFactoryOptions.ts'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
+import type { CPPNNode } from './CPPNNode.ts'
+import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.ts'
 
 export interface CPPNContext<
   GO extends CPPNGenomeOptions = CPPNGenomeOptions,

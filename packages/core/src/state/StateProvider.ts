@@ -1,7 +1,7 @@
-import type { NodeKey } from '../node/nodeRefToKey.js'
+import type { NodeKey } from '../node/nodeRefToKey.ts'
 
-import type { InnovationKey } from './hashInnovationKey.js'
-import type { StateData } from './StateData.js'
+import type { InnovationKey } from './hashInnovationKey.ts'
+import type { StateData } from './StateData.ts'
 
 export interface State<D> {
   toJSON: () => D

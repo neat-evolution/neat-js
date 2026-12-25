@@ -1,8 +1,8 @@
 import type { AlgorithmContext } from '@neat-evolution/core'
 
-import type { Organism } from '../Organism.js'
-import type { Population } from '../Population.js'
-import type { Species } from '../Species.js'
+import type { Organism } from '../Organism.ts'
+import type { Population } from '../Population.ts'
+import type { Species } from '../Species.ts'
 
 /** Copy the best organisms of each species, without crossover or mutation. */
 export const copyElites = <Ctx extends AlgorithmContext>(

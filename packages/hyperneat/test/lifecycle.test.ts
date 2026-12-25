@@ -9,7 +9,7 @@ import {
   createPhenotype,
   createState,
   defaultHyperNEATGenomeOptions,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const outputActivation = [
   [2, Activation.Softmax],

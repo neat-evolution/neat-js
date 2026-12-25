@@ -1,6 +1,6 @@
 ---
 title: Remove two unused methods from `CoreLink`
-status: open
+status: closed
 track: algorithms
 created: 2026-12-25
 updated: 2026-12-25
@@ -12,8 +12,9 @@ change file.
 
 ## Done when
 
-- [ ] Both methods are gone, with a change file for `core`.
+- [x] Both methods are gone, with a change file for `core`.
 
 ## Log
 
 - 2026-12-25: filed from the old board. No caller found in `packages/`.
+- 2026-12-25: closed. Nothing in the main app calls them either.

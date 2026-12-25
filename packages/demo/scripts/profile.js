@@ -12,8 +12,6 @@ import { execa } from 'execa'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootDir = resolve(__dirname, '..')
-const distDir = resolve(rootDir, 'dist/esm')
-const demoJs = join(distDir, 'demo.js')
 
 const PERF_MATCH_KEYS = [
   'method',
@@ -158,14 +156,6 @@ async function waitWithHeartbeat(label, phase, promise, heartbeatMs = 15000) {
   } finally {
     clearInterval(timer)
   }
-}
-
-async function ensureBuild() {
-  if (existsSync(demoJs)) {
-    return
-  }
-  console.log('Build missing, running build...')
-  await run('yarn', ['build'])
 }
 
 async function ensureDataset() {
@@ -330,37 +320,6 @@ function loadPreviousAggregateSummary(
     return { path: pathname, summary }
   }
   return null
-}
-
-function _loadPreviousAggregateSummaries(
-  profileDir,
-  currentRunDir,
-  runConfig,
-  runCount,
-  limit
-) {
-  if (!existsSync(profileDir)) return []
-  const currentDirName =
-    dirname(currentRunDir) === profileDir ? currentRunDir.split('/').pop() : ''
-  const candidates = readdirSync(profileDir)
-    .filter((name) => name !== currentDirName)
-    .map((name) => join(profileDir, name, 'summary.json'))
-    .filter((pathname) => existsSync(pathname))
-    .sort()
-    .reverse()
-
-  const matches = []
-  for (const pathname of candidates) {
-    const summary = readJson(pathname)
-    if (summary?.aggregate?.kind !== 'multi-run') continue
-    if (summary.aggregate?.runCount !== runCount) continue
-    const previousConfig = extractRunConfig(summary)
-    if (!matchesConfigOnKeys(previousConfig, runConfig, PERF_MATCH_KEYS))
-      continue
-    matches.push({ path: pathname, summary })
-    if (matches.length >= limit) break
-  }
-  return matches
 }
 
 function loadNamedBaselineSummary(
@@ -857,7 +816,6 @@ async function main() {
   const targetScript = resolve(rootDir, 'scripts/profile-target.js')
   const analyzeScript = resolve(rootDir, 'scripts/analyze-profile.js')
 
-  await ensureBuild()
   await ensureDataset()
   mkdirSync(runDir, { recursive: true })
 

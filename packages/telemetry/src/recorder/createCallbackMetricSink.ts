@@ -1,4 +1,4 @@
-import type { MetricName, MetricSink } from './MetricSink.js'
+import type { MetricName, MetricSink } from './MetricSink.ts'
 
 export type MetricHandler = (metric: string, value: unknown) => void
 export type MetricHandlers<TMetrics extends object> = Partial<{

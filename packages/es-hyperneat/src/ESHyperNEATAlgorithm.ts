@@ -7,10 +7,10 @@ import {
   createState as createNEATState,
 } from '@neat-evolution/neat'
 
-import { createGenome } from './createGenome.js'
-import { createPhenotype } from './createPhenotype.js'
-import type { ESHyperNEATContext } from './ESHyperNEATContext.js'
-import { defaultESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
+import { createGenome } from './createGenome.ts'
+import { createPhenotype } from './createPhenotype.ts'
+import type { ESHyperNEATContext } from './ESHyperNEATContext.ts'
+import { defaultESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 
 export const ESHyperNEATAlgorithm: Algorithm<ESHyperNEATContext> &
   PopulationCreator<ESHyperNEATContext> = {

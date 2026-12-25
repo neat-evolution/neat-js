@@ -5,7 +5,7 @@ Two small browser apps. They have no settings for the workers, because a bundler
 | Folder            | What it shows                                                                          |
 | ----------------- | -------------------------------------------------------------------------------------- |
 | [`vite`](vite/)   | Evolves XOR with NEAT. Shows progress, stops, and goes on after a reload.              |
-| [`astro`](astro/) | Two features on one Astro page with Solid. Their files have the same names, and each uses its own algorithm. |
+| [`astro`](astro/) | Two features on one Astro page with Solid 2. Their files have the same names, and each uses its own algorithm. |
 
 Open one from the root of the repo:
 

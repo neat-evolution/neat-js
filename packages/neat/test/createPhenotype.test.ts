@@ -16,7 +16,7 @@ import {
   type NEATGenome,
   type NEATGenomeOptions,
   type NEATState,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 describe('createPhenotype', () => {
   let stateProvider: NEATState

@@ -7,18 +7,18 @@ import type {
   StateData,
 } from '@neat-evolution/core'
 
-import type { NEATConfig } from './NEATConfig.js'
-import type { NEATGenome } from './NEATGenome.js'
-import type { NEATGenomeData } from './NEATGenomeData.js'
+import type { NEATConfig } from './NEATConfig.ts'
+import type { NEATGenome } from './NEATGenome.ts'
+import type { NEATGenomeData } from './NEATGenomeData.ts'
 import type {
   NEATGenomeFactoryOptions,
   NEATHiddenNodeData,
   NEATLinkData,
-} from './NEATGenomeFactoryOptions.js'
-import type { NEATGenomeOptions } from './NEATGenomeOptions.js'
-import type { NEATLink } from './NEATLink.js'
-import type { NEATNode } from './NEATNode.js'
-import type { NEATState } from './NEATState.js'
+} from './NEATGenomeFactoryOptions.ts'
+import type { NEATGenomeOptions } from './NEATGenomeOptions.ts'
+import type { NEATLink } from './NEATLink.ts'
+import type { NEATNode } from './NEATNode.ts'
+import type { NEATState } from './NEATState.ts'
 
 export interface NEATContext extends AlgorithmContext {
   Config: {

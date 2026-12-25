@@ -365,17 +365,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@neat-evolution/core@workspace:*, @neat-evolution/core@workspace:^, @neat-evolution/core@workspace:packages/core":
+"@neat-evolution/core@workspace:^, @neat-evolution/core@workspace:packages/core":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/core@workspace:packages/core"
   dependencies:
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/cppn@workspace:*, @neat-evolution/cppn@workspace:^, @neat-evolution/cppn@workspace:packages/cppn":
+"@neat-evolution/cppn@workspace:^, @neat-evolution/cppn@workspace:packages/cppn":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/cppn@workspace:packages/cppn"
   dependencies:
@@ -385,7 +384,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -400,7 +398,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/ml-core": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -427,12 +424,11 @@ __metadata:
     "@neat-evolution/worker-evaluator": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
     execa: "npm:^10.2.1"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/des-hyperneat@workspace:*, @neat-evolution/des-hyperneat@workspace:^, @neat-evolution/des-hyperneat@workspace:packages/des-hyperneat":
+"@neat-evolution/des-hyperneat@workspace:^, @neat-evolution/des-hyperneat@workspace:packages/des-hyperneat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/des-hyperneat@workspace:packages/des-hyperneat"
   dependencies:
@@ -445,24 +441,22 @@ __metadata:
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/environment@workspace:*, @neat-evolution/environment@workspace:^, @neat-evolution/environment@workspace:packages/environment":
+"@neat-evolution/environment@workspace:^, @neat-evolution/environment@workspace:packages/environment":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/environment@workspace:packages/environment"
   dependencies:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/es-hyperneat@workspace:*, @neat-evolution/es-hyperneat@workspace:^, @neat-evolution/es-hyperneat@workspace:packages/es-hyperneat":
+"@neat-evolution/es-hyperneat@workspace:^, @neat-evolution/es-hyperneat@workspace:packages/es-hyperneat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/es-hyperneat@workspace:packages/es-hyperneat"
   dependencies:
@@ -474,7 +468,6 @@ __metadata:
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -483,10 +476,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime"
   dependencies:
-    "@neat-evolution/executor": "workspace:*"
-    "@neat-evolution/telemetry": "workspace:*"
-    "@neat-evolution/utils": "workspace:*"
-    typescript: "npm:~7.1.2"
+    "@neat-evolution/executor": "workspace:^"
+    "@neat-evolution/telemetry": "workspace:^"
+    "@neat-evolution/utils": "workspace:^"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -499,7 +491,6 @@ __metadata:
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -515,7 +506,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -524,28 +514,27 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evolution-session@workspace:packages/evolution-session"
   dependencies:
-    "@neat-evolution/core": "workspace:*"
-    "@neat-evolution/cppn": "workspace:*"
-    "@neat-evolution/des-hyperneat": "workspace:*"
-    "@neat-evolution/environment": "workspace:*"
-    "@neat-evolution/es-hyperneat": "workspace:*"
+    "@neat-evolution/core": "workspace:^"
+    "@neat-evolution/cppn": "workspace:^"
+    "@neat-evolution/des-hyperneat": "workspace:^"
+    "@neat-evolution/environment": "workspace:^"
+    "@neat-evolution/es-hyperneat": "workspace:^"
     "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
-    "@neat-evolution/evolution": "workspace:*"
-    "@neat-evolution/executor": "workspace:*"
-    "@neat-evolution/hyperneat": "workspace:*"
-    "@neat-evolution/neat": "workspace:*"
-    "@neat-evolution/telemetry": "workspace:*"
-    "@neat-evolution/utils": "workspace:*"
-    "@neat-evolution/worker-evaluator": "workspace:*"
-    "@neat-evolution/worker-reproducer": "workspace:*"
-    "@neat-evolution/worker-runtime": "workspace:*"
-    typescript: "npm:~7.1.2"
+    "@neat-evolution/evolution": "workspace:^"
+    "@neat-evolution/executor": "workspace:^"
+    "@neat-evolution/hyperneat": "workspace:^"
+    "@neat-evolution/neat": "workspace:^"
+    "@neat-evolution/telemetry": "workspace:^"
+    "@neat-evolution/utils": "workspace:^"
+    "@neat-evolution/worker-evaluator": "workspace:^"
+    "@neat-evolution/worker-reproducer": "workspace:^"
+    "@neat-evolution/worker-runtime": "workspace:^"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evolution@workspace:*, @neat-evolution/evolution@workspace:^, @neat-evolution/evolution@workspace:packages/evolution":
+"@neat-evolution/evolution@workspace:^, @neat-evolution/evolution@workspace:packages/evolution":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evolution@workspace:packages/evolution"
   dependencies:
@@ -554,24 +543,22 @@ __metadata:
     "@neat-evolution/logger": "workspace:^"
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    quick-lru: "npm:^7.3.0"
-    typescript: "npm:~7.1.2"
+    quick-lru: "npm:^8.0.0"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/executor@workspace:*, @neat-evolution/executor@workspace:^, @neat-evolution/executor@workspace:packages/executor":
+"@neat-evolution/executor@workspace:^, @neat-evolution/executor@workspace:packages/executor":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/executor@workspace:packages/executor"
   dependencies:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/ml-core": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/hyperneat@workspace:*, @neat-evolution/hyperneat@workspace:^, @neat-evolution/hyperneat@workspace:packages/hyperneat":
+"@neat-evolution/hyperneat@workspace:^, @neat-evolution/hyperneat@workspace:packages/hyperneat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/hyperneat@workspace:packages/hyperneat"
   dependencies:
@@ -582,7 +569,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -591,7 +577,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/logger@workspace:packages/logger"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -600,7 +585,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/ml-core@workspace:packages/ml-core"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -611,12 +595,11 @@ __metadata:
   dependencies:
     conventional-commits-parser: "npm:^7.1.5"
     execa: "npm:^10.2.1"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/neat@workspace:*, @neat-evolution/neat@workspace:^, @neat-evolution/neat@workspace:packages/neat":
+"@neat-evolution/neat@workspace:^, @neat-evolution/neat@workspace:packages/neat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/neat@workspace:packages/neat"
   dependencies:
@@ -626,31 +609,28 @@ __metadata:
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/telemetry@workspace:*, @neat-evolution/telemetry@workspace:^, @neat-evolution/telemetry@workspace:packages/telemetry":
+"@neat-evolution/telemetry@workspace:^, @neat-evolution/telemetry@workspace:packages/telemetry":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/telemetry@workspace:packages/telemetry"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/utils@workspace:*, @neat-evolution/utils@workspace:^, @neat-evolution/utils@workspace:packages/utils":
+"@neat-evolution/utils@workspace:^, @neat-evolution/utils@workspace:packages/utils":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/utils@workspace:packages/utils"
   dependencies:
     pure-rand: "npm:^8.4.2"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-evaluator@workspace:*, @neat-evolution/worker-evaluator@workspace:^, @neat-evolution/worker-evaluator@workspace:packages/worker-evaluator":
+"@neat-evolution/worker-evaluator@workspace:^, @neat-evolution/worker-evaluator@workspace:packages/worker-evaluator":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-evaluator@workspace:packages/worker-evaluator"
   dependencies:
@@ -662,12 +642,11 @@ __metadata:
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-reproducer@workspace:*, @neat-evolution/worker-reproducer@workspace:packages/worker-reproducer":
+"@neat-evolution/worker-reproducer@workspace:^, @neat-evolution/worker-reproducer@workspace:packages/worker-reproducer":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-reproducer@workspace:packages/worker-reproducer"
   dependencies:
@@ -681,16 +660,14 @@ __metadata:
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-runtime@workspace:*, @neat-evolution/worker-runtime@workspace:^, @neat-evolution/worker-runtime@workspace:packages/worker-runtime":
+"@neat-evolution/worker-runtime@workspace:^, @neat-evolution/worker-runtime@workspace:packages/worker-runtime":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-runtime@workspace:packages/worker-runtime"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -722,17 +699,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@oxc-project/runtime@npm:=0.162.0":
-  version: 0.162.0
-  resolution: "@oxc-project/runtime@npm:0.162.0"
-  checksum: 10/71962fbca8b5c037680e8ea47a0bf80700b1c95e98e354b9b9dfb453be691a02be637d1d39ff0c31d956cb86ac8c49593ce2ed885ddab2f7ccdb84858749e1b0
+"@oxc-project/runtime@npm:=0.163.0":
+  version: 0.163.0
+  resolution: "@oxc-project/runtime@npm:0.163.0"
+  checksum: 10/24bc833cf8d1c847d7a9b6e7705826e2218468ac08da45af8839ea57890592915fc34c9f18cfcd10197ab9a35dfc76e855b506539f2a5adb1ccbcc1c3b4c279c
   languageName: node
   linkType: hard
 
-"@oxc-project/types@npm:=0.162.0":
-  version: 0.162.0
-  resolution: "@oxc-project/types@npm:0.162.0"
-  checksum: 10/5b6974855f28b4f46aeef6cfa2836d5bd5274debdd30476fc48f26f7a4c572eb989839d4bb3f7ec7c7438c1567553a76484a49f1a1d91b1c8c49fad7534571f5
+"@oxc-project/types@npm:=0.163.0":
+  version: 0.163.0
+  resolution: "@oxc-project/types@npm:0.163.0"
+  checksum: 10/f9580afccd38b049faa015023da0d9136e886e9883e5d3912fcd8189d92930df94e3bfece5eae4f48919f86b27f1740b09007f73fa12440ca136120e88013bc1
   languageName: node
   linkType: hard
 
@@ -1500,58 +1477,58 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.0"
+"@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.1"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-darwin-x64@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-darwin-x64@npm:1.11.0"
+"@voidzero-dev/vite-plus-darwin-x64@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-darwin-x64@npm:1.11.1"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.1"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.1"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.1"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.1"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.0"
+"@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.1"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.0"
+"@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.1"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
@@ -3056,10 +3033,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"quick-lru@npm:^7.3.0":
-  version: 7.3.0
-  resolution: "quick-lru@npm:7.3.0"
-  checksum: 10/5acbfe925c47065a479df2df6899491fded29e910f56a436094c7370031b5cdcbfbf44f70bb10f2c4ade0d6b1f8c90e20cce780494e9f6eedd5fdef8ff8a90a8
+"quick-lru@npm:^8.0.0":
+  version: 8.0.0
+  resolution: "quick-lru@npm:8.0.0"
+  checksum: 10/04b84820b516d4abfb7dded301e4b9cdab7ed58ba825b5acefdd04c9b22d0ec7dfee7ddbcc5f9c56be3dded7eaec1b03c8292994b6302f36e042c16b017c43ac
   languageName: node
   linkType: hard
 
@@ -3550,12 +3527,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite-plus@npm:1.11.0":
-  version: 1.11.0
-  resolution: "vite-plus@npm:1.11.0"
+"vite-plus@npm:1.11.1":
+  version: 1.11.1
+  resolution: "vite-plus@npm:1.11.1"
   dependencies:
-    "@oxc-project/runtime": "npm:=0.162.0"
-    "@oxc-project/types": "npm:=0.162.0"
+    "@oxc-project/runtime": "npm:=0.163.0"
+    "@oxc-project/types": "npm:=0.163.0"
     "@oxlint/plugins": "npm:=1.98.0"
     "@vitest/browser": "npm:5.1.2"
     "@vitest/browser-preview": "npm:5.1.2"
@@ -3564,18 +3541,18 @@ __metadata:
     "@vitest/snapshot": "npm:5.1.2"
     "@vitest/spy": "npm:5.1.2"
     "@vitest/utils": "npm:5.1.2"
-    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.0"
+    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.1"
     oxfmt: "npm:=0.83.0"
     oxlint: "npm:=1.98.0"
     tsrs: "npm:=7.1.0-rc.5"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.4000"
+    vite: "npm:@voidzero-dev/vite-plus-core@8.4.4001"
     vitest: "npm:5.1.2"
   peerDependencies:
     "@vitest/browser-playwright": 5.1.2
@@ -3609,23 +3586,23 @@ __metadata:
     vp: ./bin/vp
     vpr: ./bin/vpr
     vpx: ./bin/vpx
-  checksum: 10/ec6ba7f121817d94acbc2c3383d27ff722e54b71cfe04ca721ba4a13a02f19aa4884e4b322f298c031e0637198dc8be23fd5595087b5eb24b03f8e60ad032945
+  checksum: 10/3380039ccc1a14a28dd44c3f128447199ae6b63e4416026c9e91ab2566134da6ab897e95338b6107ce4209d582d9c5f0e94d1d44ed79620968dfa517aeeeb679
   languageName: node
   linkType: hard
 
-"vite@npm:@voidzero-dev/vite-plus-core@8.4.4000":
-  version: 8.4.4000
-  resolution: "@voidzero-dev/vite-plus-core@npm:8.4.4000"
+"vite@npm:@voidzero-dev/vite-plus-core@8.4.4001":
+  version: 8.4.4001
+  resolution: "@voidzero-dev/vite-plus-core@npm:8.4.4001"
   dependencies:
-    "@oxc-project/types": "npm:=0.162.0"
-    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.0"
+    "@oxc-project/types": "npm:=0.163.0"
+    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.1"
     fsevents: "npm:~2.3.3"
     lightningcss: "npm:^1.33.0"
     napi-windows-process-start-time: "npm:^0.1.0"
@@ -3715,7 +3692,7 @@ __metadata:
       optional: true
     yaml:
       optional: true
-  checksum: 10/cd4ae6af6be84d8b1ba949c5822db6d2d6d8f3f566e21f2d2d8a1cfaf81aa50642dfe16ade0dbf821ccf017d231f0e2daeb82a2940a333351a9458b4874f9286
+  checksum: 10/93a3bced100a60b5c31e00adc578e761c2fad61e61a9582ded16e36f059293aa30e3cacc82317e4c1574cb654f3bf21fd6422b80d42ebe4807d37e5030fc5b58
   languageName: node
   linkType: hard
 

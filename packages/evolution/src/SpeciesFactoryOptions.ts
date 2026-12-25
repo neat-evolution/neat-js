@@ -1,7 +1,7 @@
 import type { AlgorithmContext } from '@neat-evolution/core'
 
-import type { Organism } from './Organism.js'
-import type { SpeciesState } from './SpeciesData.js'
+import type { Organism } from './Organism.ts'
+import type { SpeciesState } from './SpeciesData.ts'
 
 export interface SpeciesFactoryOptions<Ctx extends AlgorithmContext> {
   organisms: Array<Organism<Ctx>>

@@ -48,8 +48,8 @@ Make your code changes in the appropriate packages. [AGENTS.md](AGENTS.md) lists
 
 | Part            | Does                               | Set up in                                      |
 | --------------- | ---------------------------------- | ---------------------------------------------- |
-| `vp pack`       | builds `dist/esm` and `dist/cjs`   | `pack.config.ts`, `packages/*/vite.config.ts`  |
-| `vp run`        | runs builds in order, and caches   | the `pack` task in `pack.config.ts`            |
+| `vp pack`       | builds `dist` of each package      | `pack.config.ts`, `packages/*/vite.config.ts`  |
+| `vp run`        | builds all packages                | `build` in `package.json`                      |
 | `vp check`      | format, lint and types             | `vite.config.ts`, `tsconfig.base.json`         |
 | `vp test`       | Vitest                             | `vite.config.ts`, `packages/*/vite.config.ts`  |
 | `yarn test:browser` | the [examples](examples/README.md) in Chromium | `examples/test/vite.config.ts`     |
@@ -100,8 +100,18 @@ The pull request starts a GitHub Actions workflow that builds, checks and tests 
 
 ## Release Process
 
-Merging to `main` does not publish anything. To release, run the `Release` workflow (`release.yml`) by hand from `main`: use **Run workflow** on the Actions page, or `gh workflow run release.yml`. It uses `beachball` to:
+Merging to `main` does not publish anything ([0007](docs/decisions/0007-manual-releases.md)). To release, start the `Release` workflow (`release.yml`) by hand from `main`: use **Run workflow** on the Actions page, or `gh workflow run release.yml`. It builds the packages, and then `beachball`:
 
-1.  Bump the versions of the packages based on the change files.
-2.  Publish the updated packages to the package registry.
-3.  Create a new git tag for the release.
+1.  Bumps the versions and writes the changelogs, from the change files.
+2.  Publishes the packages to GitHub Packages, dependencies first. `demo` is private and stays out.
+3.  Pushes one commit, `chore: publish [skip ci]`, and a tag for each package to `main`.
+
+To see the versions and changelogs of the next release without publishing, run this in a clean checkout. The last line puts everything back:
+
+```bash
+yarn beachball bump
+git diff packages
+git restore change packages && git clean -f packages
+```
+
+If the workflow stops halfway, some packages are published and `main` does not know it. Fix the cause, run `yarn beachball sync --token "$(gh auth token)"` on a branch, which copies the published versions into the manifests, merge that, and start the workflow again.

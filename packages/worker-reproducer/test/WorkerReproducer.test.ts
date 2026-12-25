@@ -19,13 +19,13 @@ import {
 } from '@neat-evolution/worker-runtime'
 import { afterEach, describe, expect, test } from 'vite-plus/test'
 
-import { WorkerReproducer } from '../src/index.js'
+import { WorkerReproducer } from '../src/index.ts'
 import {
   algorithms,
   crash,
   registerTestReproducer,
   start,
-} from './fixtures/parts.js'
+} from './fixtures/parts.ts'
 
 const evaluator: Evaluator = {
   environment: {

@@ -1,4 +1,4 @@
-import type { NumericVector } from '../loss/types.js'
+import type { NumericVector } from '../loss/types.ts'
 
 /** Fraction of aligned binary predictions matching targets at a threshold. */
 export function binaryAccuracy(

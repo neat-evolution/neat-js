@@ -1,7 +1,7 @@
 import { CoreConfig, type NEATConfigOptions } from '@neat-evolution/core'
 
-import type { DESHyperNEATConfigData } from './DESHyperNEATConfigData.js'
-import type { DESHyperNEATConfigFactoryOptions } from './DESHyperNEATConfigFactoryOptions.js'
+import type { DESHyperNEATConfigData } from './DESHyperNEATConfigData.ts'
+import type { DESHyperNEATConfigFactoryOptions } from './DESHyperNEATConfigFactoryOptions.ts'
 
 export class DESHyperNEATConfig extends CoreConfig<
   DESHyperNEATConfigFactoryOptions,

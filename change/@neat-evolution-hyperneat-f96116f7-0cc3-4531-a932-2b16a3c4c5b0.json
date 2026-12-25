@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: remove what nothing uses: `toPointKey`, `fromPointKey`, `PointKey` and `isSubstrateActivationAction`.",
+  "packageName": "@neat-evolution/hyperneat",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

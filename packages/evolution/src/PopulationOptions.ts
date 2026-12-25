@@ -1,4 +1,4 @@
-import { defaultSpeciesOptions, type SpeciesOptions } from './SpeciesOptions.js'
+import { defaultSpeciesOptions, type SpeciesOptions } from './SpeciesOptions.ts'
 
 export interface PopulationOptions extends SpeciesOptions {
   populationSize: number

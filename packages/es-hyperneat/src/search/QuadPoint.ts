@@ -1,9 +1,9 @@
 import type { Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.js'
+import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
 
-import type { WeightFn } from './findConnections.js'
-import { quickSelectMedian } from './quickSelectMedian.js'
+import type { WeightFn } from './findConnections.ts'
+import { quickSelectMedian } from './quickSelectMedian.ts'
 
 type PointEdge = {
   node: Point

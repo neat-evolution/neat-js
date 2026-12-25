@@ -2,20 +2,20 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { dirname, resolve } from 'node:path'
-import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
+import { parseDemoMatrixArgs } from '../harness/demoMatrix.ts'
 import {
   createIrisDESHyperNEATDevelopmentProfile,
   createIrisESHyperNEATSearchProfile,
   createIrisHyperNEATSubstrateProfile,
   parseIrisAlgorithmProfile,
-} from './irisGenomeOptions.js'
-import { type IrisOracleResult, runIrisOracleMatrix } from './irisOracle.js'
+} from './irisGenomeOptions.ts'
+import { type IrisOracleResult, runIrisOracleMatrix } from './irisOracle.ts'
 import {
   createIrisReadinessSummary,
   type IrisReadinessSummary,
   type MeanInterval,
   type RateInterval,
-} from './irisReadinessSummary.js'
+} from './irisReadinessSummary.ts'
 
 const args = parseDemoMatrixArgs('iris', process.argv.slice(2))
 if (args.algorithms.length === 0) process.exit(0)

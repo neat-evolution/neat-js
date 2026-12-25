@@ -1,9 +1,9 @@
-import type { NEATConfigOptions } from '../NEATConfigOptions.js'
+import type { NEATConfigOptions } from '../NEATConfigOptions.ts'
 
-import type { ConfigData } from './ConfigData.js'
-import type { ConfigFactoryOptions } from './ConfigFactoryOptions.js'
-import type { ConfigOptions } from './ConfigOptions.js'
-import type { ConfigProvider } from './ConfigProvider.js'
+import type { ConfigData } from './ConfigData.ts'
+import type { ConfigFactoryOptions } from './ConfigFactoryOptions.ts'
+import type { ConfigOptions } from './ConfigOptions.ts'
+import type { ConfigProvider } from './ConfigProvider.ts'
 
 export class CoreConfig<
   CFO extends ConfigFactoryOptions,

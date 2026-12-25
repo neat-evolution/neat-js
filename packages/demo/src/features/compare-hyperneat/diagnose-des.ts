@@ -27,7 +27,7 @@ import {
 } from '@neat-evolution/des-hyperneat'
 import { EvolutionSession } from '@neat-evolution/evolution-session'
 
-import { createDatasetWorker } from '../../workers.js'
+import { createDatasetWorker } from '../../workers.ts'
 
 // --- Args ---
 
@@ -48,7 +48,7 @@ const args = parseArgs(process.argv.slice(2))
 
 const datasetOptions: DatasetOptions = {
   ...defaultDatasetOptions,
-  dataset: new URL('../../../../generated/iris', import.meta.url).pathname,
+  dataset: new URL('../../../generated/iris', import.meta.url).pathname,
   validationFraction: 0.1,
   testFraction: 0.1,
 }

@@ -11,65 +11,45 @@
   },
   "publishConfig": {
     "access": "public",
-    "registry": "https://npm.pkg.github.com"
-  },
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/cjs/index.d.ts",
-  "exports": {
-    ".": {
-      "import": {
-        "types": "./dist/esm/index.d.ts",
-        "node": "./dist/esm/node.js",
-        "browser": "./dist/esm/browser.js",
-        "default": "./dist/esm/node.js"
+    "registry": "https://npm.pkg.github.com",
+    "exports": {
+      ".": {
+        "types": "./dist/node.d.ts",
+        "browser": "./dist/browser.js",
+        "default": "./dist/node.js"
       },
-      "require": {
-        "types": "./dist/cjs/index.d.ts",
-        "node": "./dist/cjs/node.js",
-        "browser": "./dist/cjs/browser.js",
-        "default": "./dist/cjs/node.js"
-      }
-    },
-    "./browser": {
-      "import": {
-        "types": "./dist/esm/browser.d.ts",
-        "default": "./dist/esm/browser.js"
+      "./browser": {
+        "types": "./dist/browser.d.ts",
+        "default": "./dist/browser.js"
       },
-      "require": {
-        "types": "./dist/cjs/browser.d.ts",
-        "default": "./dist/cjs/browser.js"
-      }
-    },
-    "./node": {
-      "import": {
-        "types": "./dist/esm/node.d.ts",
-        "default": "./dist/esm/node.js"
-      },
-      "require": {
-        "types": "./dist/cjs/node.d.ts",
-        "default": "./dist/cjs/node.js"
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
       }
     }
   },
+  "exports": {
+    ".": {
+      "browser": "./src/browser.ts",
+      "default": "./src/node.ts"
+    },
+    "./browser": "./src/browser.ts",
+    "./node": "./src/node.ts"
+  },
   "files": [
-    "dist/**/*",
-    "src/**/*"
+    "dist"
   ],
   "scripts": {
-    "build": "vp run pack",
-    "dev": "vp pack --watch",
-    "check": "yarn build && vp check",
-    "format": "yarn build && vp check --fix",
-    "lint": "yarn build && vp lint",
-    "test": "yarn build && vp test",
-    "test:built": "node test/built-artifacts.mjs"
+    "build": "vp pack",
+    "check": "vp check",
+    "format": "vp check --fix",
+    "lint": "vp lint",
+    "test": "vp test"
   },
   "devDependencies": {
-    "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

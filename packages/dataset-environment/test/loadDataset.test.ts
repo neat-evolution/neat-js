@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { defaultDatasetOptions } from '../src/DatasetOptions.js'
-import { loadDataset } from '../src/loadDataset.js'
+import { defaultDatasetOptions } from '../src/DatasetOptions.ts'
+import { loadDataset } from '../src/loadDataset.ts'
 
 describe('loadDataset', () => {
   test('should load a iris dataset from a file', async () => {

@@ -1,6 +1,6 @@
-import { resolveEngine } from './engine.js'
-import { isMuted } from './muting.js'
-import type { Logger } from './types.js'
+import { resolveEngine } from './engine.ts'
+import { isMuted } from './muting.ts'
+import type { Logger } from './types.ts'
 
 export const createLogger = (channel: string): Logger => {
   return {

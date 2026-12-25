@@ -2,10 +2,10 @@ import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import { createConfig, createState } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, test } from 'vite-plus/test'
-import { CPPNGenome } from '../src/CPPNGenome.js'
-import { defaultCPPNGenomeOptions } from '../src/CPPNGenomeOptions.js'
-import { createGenome } from '../src/createGenome.js'
-import { createPhenotype } from '../src/createPhenotype.js'
+import { CPPNGenome } from '../src/CPPNGenome.ts'
+import { defaultCPPNGenomeOptions } from '../src/CPPNGenomeOptions.ts'
+import { createGenome } from '../src/createGenome.ts'
+import { createPhenotype } from '../src/createPhenotype.ts'
 
 describe('CPPN createPhenotype Benchmark', async () => {
   const config = createConfig({ neat: defaultNEATConfigOptions })

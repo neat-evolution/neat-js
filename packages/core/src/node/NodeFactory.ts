@@ -1,14 +1,14 @@
 import type { RNG } from '@neat-evolution/utils'
 
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigNodeOptionsOf,
   NodeFactoryOptionsOf,
   NodeTypeOf,
   StateNodeOf,
-} from '../contexts/helpers.js'
+} from '../contexts/helpers.ts'
 
-import type { NodeFactoryOptions } from './NodeFactoryOptions.js'
+import type { NodeFactoryOptions } from './NodeFactoryOptions.ts'
 
 export interface NodeFactory<Ctx extends AlgorithmContext> {
   (

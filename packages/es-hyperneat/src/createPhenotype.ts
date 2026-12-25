@@ -16,8 +16,8 @@ import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
 import { createExecutor } from '@neat-evolution/executor'
 import { type Point, parseNodes } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
-import { exploreSubstrate } from './search/exploreSubstrate.js'
+import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
+import { exploreSubstrate } from './search/exploreSubstrate.ts'
 
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<ESHyperNEATGenomeOptions>,

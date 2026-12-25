@@ -9,8 +9,8 @@ import { evolve } from '@neat-evolution/evolution'
 import {
   createPopulation,
   type NEATReproducerFactory,
-} from './createPopulation.js'
-import type { NEATGenomeOptions } from './NEATGenomeOptions.js'
+} from './createPopulation.ts'
+import type { NEATGenomeOptions } from './NEATGenomeOptions.ts'
 
 export const neat = async (
   createReproducer: NEATReproducerFactory,

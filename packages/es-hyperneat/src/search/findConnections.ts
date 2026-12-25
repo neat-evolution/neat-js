@@ -1,9 +1,9 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.js'
+import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
 
-import { QuadPoint } from './QuadPoint.js'
+import { QuadPoint } from './QuadPoint.ts'
 
 export type WeightFn = (x: number, y: number) => number
 type PointTarget = { node: Point; edge: number }

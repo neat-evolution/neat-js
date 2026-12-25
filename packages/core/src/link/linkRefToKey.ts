@@ -1,7 +1,6 @@
-import type { NodeRef } from '../node/NodeRef.js'
-import { type NodeKey, nodeRefToKey } from '../node/nodeRefToKey.js'
+import type { NodeKey } from '../node/nodeRefToKey.ts'
 
-import type { LinkRef } from './LinkRef.js'
+import type { LinkRef } from './LinkRef.ts'
 
 export type LinkKey = number
 export type LinkNodeKey = NodeKey
@@ -24,10 +23,6 @@ const mix32 = (value: number): number => {
 
 export const linkRefToKey = (linkRef: LinkRef): LinkKey => {
   return toLinkKey(linkRef.from, linkRef.to)
-}
-
-export const nodeRefsToLinkKey = (from: NodeRef, to: NodeRef): LinkKey => {
-  return toLinkKey(nodeRefToKey(from), nodeRefToKey(to))
 }
 
 export const toLinkKey = (from: LinkNodeKey, to: LinkNodeKey): LinkKey => {

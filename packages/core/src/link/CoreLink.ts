@@ -1,23 +1,22 @@
 import type { RNG } from '@neat-evolution/utils'
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigLinkOptionsOf,
   LinkFactoryOptionsOf,
   LinkTypeOf,
   StateLinkDataOf,
   StateLinkOf,
-} from '../contexts/helpers.js'
-import type { NodeKey } from '../node/nodeRefToKey.js'
-import type { InnovationKey } from '../state/hashInnovationKey.js'
+} from '../contexts/helpers.ts'
+import type { NodeKey } from '../node/nodeRefToKey.ts'
+import type { InnovationKey } from '../state/hashInnovationKey.ts'
 
-import type { Link } from './Link.js'
-import type { LinkData } from './LinkData.js'
-import type { LinkFactory } from './LinkFactory.js'
-import type { LinkFactoryOptions } from './LinkFactoryOptions.js'
-import { toLinkKey } from './linkRefToKey.js'
+import type { Link } from './Link.ts'
+import type { LinkData } from './LinkData.ts'
+import type { LinkFactory } from './LinkFactory.ts'
+import type { LinkFactoryOptions } from './LinkFactoryOptions.ts'
+import { toLinkKey } from './linkRefToKey.ts'
 
 export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
-  // LinkRef — writable to support object pooling
   public from: NodeKey
   public to: NodeKey
 
@@ -46,14 +45,6 @@ export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
     this.config = config
     this.state = state
     this.createLink = createLink
-  }
-
-  /** Reset numeric fields from factory options. Used by pool acquire. */
-  _resetData(factoryOptions: LinkFactoryOptions): void {
-    this.from = factoryOptions.from
-    this.to = factoryOptions.to
-    this.weight = factoryOptions.weight
-    this.innovation = factoryOptions.innovation
   }
 
   /**
@@ -94,11 +85,6 @@ export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
 
   distance(other: LinkTypeOf<Ctx>): number {
     return Math.tanh(Math.abs(this.weight - other.weight))
-  }
-
-  /** Return this link to an object pool for reuse. Override in subclasses. */
-  release(): void {
-    // No-op by default.
   }
 
   toString(): string {

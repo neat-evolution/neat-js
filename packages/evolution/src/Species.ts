@@ -9,10 +9,10 @@ import type {
 } from '@neat-evolution/core'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { Organism } from './Organism.js'
-import type { SpeciesData, SpeciesState } from './SpeciesData.js'
-import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.js'
-import type { SpeciesOptions } from './SpeciesOptions.js'
+import type { Organism } from './Organism.ts'
+import type { SpeciesData, SpeciesState } from './SpeciesData.ts'
+import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.ts'
+import type { SpeciesOptions } from './SpeciesOptions.ts'
 
 /// Collection of similar organisms
 // The lock is used to add new organisms without affecting the reproduction of the previous generation.

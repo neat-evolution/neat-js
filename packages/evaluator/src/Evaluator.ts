@@ -6,7 +6,7 @@ import type {
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
 import type { RNG } from '@neat-evolution/utils'
-import type { EvaluationTransaction } from './EvaluationTransaction.js'
+import type { EvaluationTransaction } from './EvaluationTransaction.ts'
 
 export type { FitnessData }
 

@@ -7,7 +7,7 @@ import {
 import {
   type CPPNNodeOptions,
   defaultCPPNNodeOptions,
-} from './CPPNNodeOptions.js'
+} from './CPPNNodeOptions.ts'
 
 export interface CPPNGenomeOptions extends GenomeOptions, CPPNNodeOptions {
   /**

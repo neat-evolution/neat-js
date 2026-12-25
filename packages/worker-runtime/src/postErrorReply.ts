@@ -1,5 +1,5 @@
-import { serializeError } from './errors.js'
-import type { WorkerMessage } from './types.js'
+import { serializeError } from './errors.ts'
+import type { WorkerMessage } from './types.ts'
 
 /**
  * Answer a call with an error. An error can carry something that cannot be copied to another

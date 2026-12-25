@@ -1,4 +1,4 @@
-import type { Activation } from './Activation.js'
+import type { Activation } from './Activation.ts'
 
 /** A group of consecutive outputs sharing an activation function. */
 export type OutputActivationGroup = readonly [

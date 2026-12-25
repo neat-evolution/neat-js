@@ -1,9 +1,9 @@
 import type { Point } from '@neat-evolution/hyperneat'
 import { describe, expect, test } from 'vite-plus/test'
 
-import type { WeightFn } from '../src/index.js'
+import type { WeightFn } from '../src/index.ts'
 
-import { type TestCase, testCases } from './fixtures/extract_leaf/index.js'
+import { type TestCase, testCases } from './fixtures/extract_leaf/index.ts'
 
 const cloneArgs = (
   args: [

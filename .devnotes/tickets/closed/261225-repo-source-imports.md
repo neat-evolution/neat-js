@@ -1,6 +1,6 @@
 ---
 title: Let packages import each other's source
-status: open
+status: closed
 track: repo
 created: 2026-12-25
 updated: 2026-12-25
@@ -23,9 +23,14 @@ An early trial of this change broke many `evolution-session` tests, so start wit
 
 ## Done when
 
-- [ ] `yarn check` and `yarn test` pass on a fresh clone with no `dist/` folders.
-- [ ] `yarn check:package-exports` still passes on the built packages.
+- [x] `yarn check` and `yarn test` pass on a fresh clone with no `dist/` folders.
+- [x] `yarn check:package-exports` still passes on the built packages.
 
 ## Log
 
 - 2026-12-25: filed. Left out of the move to Vite+ on purpose, to keep that change small.
+- 2026-12-25: closed. `exports` points at `src/`, and `publishConfig.exports` at `dist/`, which Yarn and
+  Beachball put in the published manifest. Relative imports end in `.ts`, and the four enums and seven
+  short constructors are written out, so Node runs the source in workers too. The demo has no build
+  any more, and the build task with its list of inputs is gone. A build of all packages takes 3
+  seconds without a cache.

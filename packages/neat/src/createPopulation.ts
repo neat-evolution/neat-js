@@ -9,9 +9,9 @@ import type {
 } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 
-import { NEATAlgorithm } from './NEATAlgorithm.js'
-import type { NEATContext } from './NEATContext.js'
-import type { NEATGenomeOptions } from './NEATGenomeOptions.js'
+import { NEATAlgorithm } from './NEATAlgorithm.ts'
+import type { NEATContext } from './NEATContext.ts'
+import type { NEATGenomeOptions } from './NEATGenomeOptions.ts'
 
 export type NEATPopulation = Population<NEATContext>
 

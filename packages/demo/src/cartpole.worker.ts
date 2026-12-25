@@ -4,7 +4,7 @@ import { algorithms } from '@neat-evolution/evolution-session/algorithms'
 import {
   CartPoleEnvironment,
   type CartPoleFactoryOptions,
-} from './features/cartpole/CartPoleEnvironment.js'
+} from './features/cartpole/CartPoleEnvironment.ts'
 
 serveWorker({
   algorithms: Object.values(algorithms),

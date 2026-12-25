@@ -1,4 +1,4 @@
-import type { IrisOracleResult } from './irisOracle.js'
+import type { IrisOracleResult } from './irisOracle.ts'
 
 const NORMAL_95 = 1.959963984540054
 

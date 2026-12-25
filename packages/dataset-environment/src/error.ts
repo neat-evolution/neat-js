@@ -2,7 +2,7 @@ import {
   categoricalCrossEntropy,
   meanSquaredError,
 } from '@neat-evolution/ml-core/loss'
-import type { Matrix, Vector } from './types.js'
+import type { Matrix, Vector } from './types.ts'
 
 export const normalize = (list: Vector): Vector => {
   let sum = 0

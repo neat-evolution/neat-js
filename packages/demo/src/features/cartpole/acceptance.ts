@@ -1,4 +1,4 @@
-import { runCartPoleAcceptance } from './cartPoleAcceptance.js'
+import { runCartPoleAcceptance } from './cartPoleAcceptance.ts'
 
 const json = process.argv.slice(2).includes('--json')
 const summary = await runCartPoleAcceptance()

@@ -5,7 +5,7 @@ import type {
 } from '@neat-evolution/core'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { EvaluationAccumulator } from '../src/EvaluationAccumulator.js'
+import { EvaluationAccumulator } from '../src/EvaluationAccumulator.ts'
 
 function createHarness() {
   const genome = {} as unknown as AnyGenome

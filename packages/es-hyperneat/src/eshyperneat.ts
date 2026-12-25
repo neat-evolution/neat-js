@@ -9,8 +9,8 @@ import { evolve } from '@neat-evolution/evolution'
 import {
   createPopulation,
   type ESHyperNEATReproducerFactory,
-} from './createPopulation.js'
-import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
+} from './createPopulation.ts'
+import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 
 export const eshyperneat = async (
   createReproducer: ESHyperNEATReproducerFactory,

@@ -28,7 +28,7 @@ import {
   defaultESHyperNEATGenomeOptions,
   QuadPoint,
   type WeightFn,
-} from '../../../src/index.js'
+} from '../../../src/index.ts'
 
 export interface QuadPointJSONData {
   x: number

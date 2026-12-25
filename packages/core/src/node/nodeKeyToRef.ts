@@ -1,6 +1,6 @@
-import type { NodeRef, NodeRefTuple } from './NodeRef.js'
-import { type NodeKey, nodeKeyShift } from './nodeRefToKey.js'
-import { NodeType } from './NodeType.js'
+import type { NodeRef } from './NodeRef.ts'
+import { type NodeKey, nodeKeyShift } from './nodeRefToKey.ts'
+import { NodeType } from './NodeType.ts'
 
 const bitsToNodeType = (bits: number): NodeType => {
   switch (bits) {
@@ -28,8 +28,4 @@ export const nodeKeyToType = (key: NodeKey): NodeType => {
 
 export const nodeKeyToId = (key: NodeKey): number => {
   return key >>> 0
-}
-
-export const nodeKeyToRefTuple = (key: NodeKey): NodeRefTuple => {
-  return [nodeKeyToType(key), nodeKeyToId(key)]
 }

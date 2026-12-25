@@ -1,8 +1,8 @@
 import type { InitConfig } from '@neat-evolution/core'
 
-import type { DESHyperNEATGenomeOptions } from '../DESHyperNEATGenomeOptions.js'
+import type { DESHyperNEATGenomeOptions } from '../DESHyperNEATGenomeOptions.ts'
 
-import { parseNumSubstrates } from './parseNumSubstrates.js'
+import { parseNumSubstrates } from './parseNumSubstrates.ts'
 
 export const topologyInitConfig = (
   /** The real initConfig extracted from the environment */

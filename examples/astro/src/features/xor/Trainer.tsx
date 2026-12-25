@@ -1,6 +1,6 @@
 import { EvolutionSession } from '@neat-evolution/evolution-session'
 import { NEATAlgorithm } from '@neat-evolution/neat'
-import { createSignal, onCleanup, onMount } from 'solid-js'
+import { createSignal, onSettled } from 'solid-js'
 
 import { createEnvironment } from './task.ts'
 
@@ -19,11 +19,12 @@ export default function Trainer() {
     },
   })
 
-  onMount(async () => {
-    const reason = await session.evolve({ generations: 10 })
-    setStatus((last) => `${last}, ${reason}`)
+  onSettled(() => {
+    void session.evolve({ generations: 10 }).then((reason) => {
+      setStatus((last) => `${last}, ${reason}`)
+    })
+    return () => session.stop()
   })
-  onCleanup(() => session.stop())
 
   return <p id="xor">{status()}</p>
 }

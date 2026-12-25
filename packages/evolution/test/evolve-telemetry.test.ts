@@ -1,10 +1,10 @@
 import { createRNG, type RNG } from '@neat-evolution/utils'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { EvolutionOptions } from '../src/EvolutionOptions.js'
-import { evolve } from '../src/evolve.js'
-import type { GenerationRecord } from '../src/records/GenerationRecord.js'
-import type { RunSummaryRecord } from '../src/records/RunSummaryRecord.js'
+import type { EvolutionOptions } from '../src/EvolutionOptions.ts'
+import { evolve } from '../src/evolve.ts'
+import type { GenerationRecord } from '../src/records/GenerationRecord.ts'
+import type { RunSummaryRecord } from '../src/records/RunSummaryRecord.ts'
 
 function createMockPopulation(speciesCount = 1, organismsPerSpecies = 5) {
   const organisms = Array.from({ length: organismsPerSpecies }, (_) => ({

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { softmax } from '../src/index.js'
+import { softmax } from '../src/index.ts'
 
 describe('softmax', () => {
   test('is stable for extreme logits', () => {

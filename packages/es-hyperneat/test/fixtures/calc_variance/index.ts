@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import {
   defaultESHyperNEATGenomeOptions,
   QuadPoint,
-} from '../../../src/index.js'
+} from '../../../src/index.ts'
 
 export interface QuadPointJSONData {
   x: number

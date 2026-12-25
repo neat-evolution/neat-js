@@ -16,7 +16,7 @@ import {
   createPhenotype,
   createState,
   defaultHyperNEATGenomeOptions,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const weightOutput = toNodeKey(NodeType.Output, 0)
 const biasOutput = toNodeKey(NodeType.Output, 1)

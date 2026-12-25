@@ -21,7 +21,7 @@ import {
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
 
-import { createDatasetWorker } from '../../workers.js'
+import { createDatasetWorker } from '../../workers.ts'
 
 // --- Argument parsing ---
 
@@ -64,7 +64,7 @@ console.log()
 
 const datasetOptions: DatasetOptions = {
   ...defaultDatasetOptions,
-  dataset: new URL('../../../../generated/iris', import.meta.url).pathname,
+  dataset: new URL('../../../generated/iris', import.meta.url).pathname,
   validationFraction: 0.1,
   testFraction: 0.1,
 }

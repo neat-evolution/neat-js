@@ -1,22 +1,22 @@
-import type { ConfigData } from '../config/ConfigData.js'
-import type { ConfigFactoryOptions } from '../config/ConfigFactoryOptions.js'
-import type { ConfigOptions } from '../config/ConfigOptions.js'
-import type { ConfigProvider } from '../config/ConfigProvider.js'
-import type { Genome } from '../genome/Genome.js'
-import type { GenomeData } from '../genome/GenomeData.js'
-import type { GenomeFactoryOptions } from '../genome/GenomeFactoryOptions.js'
-import type { GenomeOptions } from '../genome/GenomeOptions.js'
-import type { Link } from '../link/Link.js'
-import type { LinkFactoryOptions } from '../link/LinkFactoryOptions.js'
-import type { Node } from '../node/Node.js'
-import type { NodeFactoryOptions } from '../node/NodeFactoryOptions.js'
-import type { StateData } from '../state/StateData.js'
+import type { ConfigData } from '../config/ConfigData.ts'
+import type { ConfigFactoryOptions } from '../config/ConfigFactoryOptions.ts'
+import type { ConfigOptions } from '../config/ConfigOptions.ts'
+import type { ConfigProvider } from '../config/ConfigProvider.ts'
+import type { Genome } from '../genome/Genome.ts'
+import type { GenomeData } from '../genome/GenomeData.ts'
+import type { GenomeFactoryOptions } from '../genome/GenomeFactoryOptions.ts'
+import type { GenomeOptions } from '../genome/GenomeOptions.ts'
+import type { Link } from '../link/Link.ts'
+import type { LinkFactoryOptions } from '../link/LinkFactoryOptions.ts'
+import type { Node } from '../node/Node.ts'
+import type { NodeFactoryOptions } from '../node/NodeFactoryOptions.ts'
+import type { StateData } from '../state/StateData.ts'
 import type {
   ExtendedState,
   NEATState,
   StateProvider,
-} from '../state/StateProvider.js'
-import type { AlgorithmContext } from './AlgorithmContext.js'
+} from '../state/StateProvider.ts'
+import type { AlgorithmContext } from './AlgorithmContext.ts'
 
 export type ConfigFactoryOptionsOf<Ctx extends AlgorithmContext> =
   Ctx['Config']['FactoryOptions'] & ConfigFactoryOptions

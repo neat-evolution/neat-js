@@ -12,8 +12,8 @@ import {
   resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
-import type { NEATContext } from './NEATContext.js'
-import type { NEATGenome } from './NEATGenome.js'
+import type { NEATContext } from './NEATContext.ts'
+import type { NEATGenome } from './NEATGenome.ts'
 
 export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
   genome: NEATGenome

@@ -1,2 +1,2 @@
-export * from './scalar.js'
-export * from './vector.js'
+export * from './scalar.ts'
+export * from './vector.ts'

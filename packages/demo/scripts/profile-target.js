@@ -203,7 +203,7 @@ async function withMaybeSilencedTrainingLogs(quietTraining, fn) {
 async function run() {
   const options = parseArgs(process.argv.slice(2))
   logPhase('loading demo module')
-  const { demo } = await import('../dist/esm/demo.js')
+  const { demo } = await import('../src/demo.ts')
   logPhase('demo module loaded')
 
   mkdirSync(dirname(options.profileOutput), { recursive: true })

@@ -1,6 +1,6 @@
 import type { RNG } from '@neat-evolution/utils'
 
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigTypeOf,
   GenomeDataOf,
@@ -10,10 +10,10 @@ import type {
   LinkTypeOf,
   NodeTypeOf,
   StateTypeOf,
-} from '../contexts/helpers.js'
-import type { LinkKey } from '../link/linkRefToKey.js'
-import type { NodeKey } from '../node/nodeRefToKey.js'
-import type { InitConfig } from './InitConfig.js'
+} from '../contexts/helpers.ts'
+import type { LinkKey } from '../link/linkRefToKey.ts'
+import type { NodeKey } from '../node/nodeRefToKey.ts'
+import type { InitConfig } from './InitConfig.ts'
 
 export interface Genome<Ctx extends AlgorithmContext = AlgorithmContext> {
   readonly config: ConfigTypeOf<Ctx>

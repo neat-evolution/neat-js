@@ -3,7 +3,7 @@ import {
   type MetricSink,
   type MetricSinkConfig,
   normalizeMetricBufferCapacity,
-} from './MetricSink.js'
+} from './MetricSink.ts'
 
 /** Worker-side metric sink with bounded batched delivery to its parent. */
 export const createWorkerMetricSink = (

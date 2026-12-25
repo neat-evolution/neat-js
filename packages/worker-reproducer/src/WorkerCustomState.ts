@@ -1,16 +1,19 @@
 import type { LinkKey, NEATState, State } from '@neat-evolution/core'
 
-import { WorkerState } from './WorkerState.js'
+import { WorkerState } from './WorkerState.ts'
 
 /** Tells the main thread that `key` uses the CPPN state of `oldKey` from now on. */
 export type CloneCPPNState = (key: LinkKey, oldKey: LinkKey) => void
 
 /** Stands in for the state that keeps one CPPN state for each link, as DES-HyperNEAT does. */
 export class WorkerCustomState implements State<undefined> {
+  private readonly cloneCPPNState: CloneCPPNState
   private readonly singleCPPNState = new WorkerState()
   private readonly uniqueCPPNStates = new Map<LinkKey, NEATState>()
 
-  constructor(private readonly cloneCPPNState: CloneCPPNState) {}
+  constructor(cloneCPPNState: CloneCPPNState) {
+    this.cloneCPPNState = cloneCPPNState
+  }
 
   getKey(key: LinkKey): LinkKey {
     return key

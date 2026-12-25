@@ -1,4 +1,4 @@
-import type { Dataset } from './Dataset.js'
+import type { Dataset } from './Dataset.ts'
 
 // Converting SharedArrayBuffer to Dataset
 export const datasetFromSharedBuffer = (buffer: SharedArrayBuffer): Dataset => {

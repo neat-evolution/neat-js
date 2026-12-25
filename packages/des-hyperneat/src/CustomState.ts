@@ -2,7 +2,7 @@ import type { LinkKey, State, StateData } from '@neat-evolution/core'
 import { CPPNAlgorithm } from '@neat-evolution/cppn'
 import { NEATState } from '@neat-evolution/neat'
 
-import type { CustomStateData } from './CustomStateData.js'
+import type { CustomStateData } from './CustomStateData.ts'
 
 export class CustomState implements State<CustomStateData> {
   public readonly singleCPPNState: NEATState

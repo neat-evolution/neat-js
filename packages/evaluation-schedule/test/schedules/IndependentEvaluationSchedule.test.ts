@@ -2,8 +2,8 @@ import type { FitnessData, GenomeEntry } from '@neat-evolution/core'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test, vi } from 'vite-plus/test'
 
-import type { EvaluationSchedulerContext } from '../../src/EvaluationSchedulerContext.js'
-import { IndependentEvaluationSchedule } from '../../src/schedules/IndependentEvaluationSchedule.js'
+import type { EvaluationSchedulerContext } from '../../src/EvaluationSchedulerContext.ts'
+import { IndependentEvaluationSchedule } from '../../src/schedules/IndependentEvaluationSchedule.ts'
 
 function createEntries(count: number): GenomeEntry[] {
   return Array.from({ length: count }, (_, index) => [

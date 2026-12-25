@@ -1,19 +1,19 @@
 import type { RNG } from '@neat-evolution/utils'
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigNodeOptionsOf,
   NodeFactoryOptionsOf,
   NodeTypeOf,
   StateNodeDataOf,
   StateNodeOf,
-} from '../contexts/helpers.js'
+} from '../contexts/helpers.ts'
 
-import type { Node } from './Node.js'
-import type { NodeData } from './NodeData.js'
-import type { NodeFactory } from './NodeFactory.js'
-import type { NodeId } from './NodeRef.js'
-import { toNodeKey } from './nodeRefToKey.js'
-import type { NodeType } from './NodeType.js'
+import type { Node } from './Node.ts'
+import type { NodeData } from './NodeData.ts'
+import type { NodeFactory } from './NodeFactory.ts'
+import type { NodeId } from './NodeRef.ts'
+import { toNodeKey } from './nodeRefToKey.ts'
+import type { NodeType } from './NodeType.ts'
 
 export class CoreNode<
   Ctx extends AlgorithmContext = AlgorithmContext,

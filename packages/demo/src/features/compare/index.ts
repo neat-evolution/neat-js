@@ -23,8 +23,8 @@ import {
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
 
-import { createDemoGenomeOptions } from '../../demo.js'
-import { createDatasetWorker } from '../../workers.js'
+import { createDemoGenomeOptions } from '../../demo.ts'
+import { createDatasetWorker } from '../../workers.ts'
 
 function parseArgs(argv: string[]) {
   const args = {
@@ -61,7 +61,7 @@ if (args.seconds > 0) {
 
 const dataset = await loadDataset({
   ...defaultDatasetOptions,
-  dataset: new URL('../../../../generated/iris', import.meta.url).pathname,
+  dataset: new URL('../../../generated/iris', import.meta.url).pathname,
   validationFraction: 0.1,
   testFraction: 0.1,
 })

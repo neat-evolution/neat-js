@@ -6,11 +6,11 @@ import type {
 } from '@neat-evolution/evolution'
 import { evolve } from '@neat-evolution/evolution'
 
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
 import {
   type CPPNReproducerFactory,
   createPopulation,
-} from './createPopulation.js'
+} from './createPopulation.ts'
 
 export const cppn = async (
   createReproducer: CPPNReproducerFactory,

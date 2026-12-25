@@ -27,12 +27,12 @@ import {
   requestEvaluateGenome,
   requestEvaluateGroup,
   requestEvaluateIndependentBatch,
-} from './actions.js'
+} from './actions.ts'
 import {
   summarizeWorkerEvaluationPerformance,
   type WorkerEvaluationPageSummary,
   type WorkerEvaluationPerformanceSummary,
-} from './WorkerEvaluationPerformance.js'
+} from './WorkerEvaluationPerformance.ts'
 
 export interface WorkerEvaluatorOptions {
   /** Workers that called `registerEvaluator`. Whoever made the dispatcher also closes it. */
@@ -45,6 +45,7 @@ export interface WorkerEvaluatorOptions {
 
 /** Scores a population in workers. */
 export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
+  public readonly environment: Environment<EFO>
   private readonly dispatcher: Dispatcher
   private readonly schedule: EvaluationSchedule
   private readonly telemetry: MetricSink | undefined
@@ -55,9 +56,10 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
   private lastPerformanceSummary: WorkerEvaluationPerformanceSummary | undefined
 
   constructor(
-    public readonly environment: Environment<EFO>,
+    environment: Environment<EFO>,
     { dispatcher, schedule, telemetry }: WorkerEvaluatorOptions
   ) {
+    this.environment = environment
     this.dispatcher = dispatcher
     this.schedule = schedule ?? new IndependentEvaluationSchedule()
     this.telemetry = telemetry

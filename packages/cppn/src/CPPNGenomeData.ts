@@ -4,8 +4,8 @@ import type { NEATLinkData } from '@neat-evolution/neat'
 import type {
   CPPNGenomeFactoryOptions,
   CPPNNodeData,
-} from './CPPNGenomeFactoryOptions.js'
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
+} from './CPPNGenomeFactoryOptions.ts'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
 
 export type CPPNGenomeData<GO extends CPPNGenomeOptions> = GenomeData<
   ConfigData,

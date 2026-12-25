@@ -14,9 +14,9 @@ import {
 } from '@neat-evolution/cppn'
 import { createExecutor } from '@neat-evolution/executor'
 
-import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.js'
-import { load } from './substrate/load.js'
-import { isSubstrateLinkAction } from './SubstrateAction.js'
+import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.ts'
+import { load } from './substrate/load.ts'
+import { isSubstrateLinkAction } from './SubstrateAction.ts'
 
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<HyperNEATGenomeOptions>,

@@ -6,9 +6,9 @@ import {
 } from '@neat-evolution/core'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { createExecutor } from '../src/index.js'
+import { createExecutor } from '../src/index.ts'
 
-import { phenotype } from './fixtures/phenotype.js'
+import { phenotype } from './fixtures/phenotype.ts'
 
 const createGroupedSoftmaxPhenotype = (): Phenotype & {
   outputActivationGroups: readonly OutputActivationGroup[]

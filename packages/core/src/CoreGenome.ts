@@ -1,6 +1,6 @@
 import type { RNG } from '@neat-evolution/utils'
-import { Connections } from './Connections.js'
-import type { AlgorithmContext } from './contexts/AlgorithmContext.js'
+import { Connections } from './Connections.ts'
+import type { AlgorithmContext } from './contexts/AlgorithmContext.ts'
 import type {
   ConfigTypeOf,
   GenomeDataOf,
@@ -10,19 +10,19 @@ import type {
   LinkTypeOf,
   NodeTypeOf,
   StateTypeOf,
-} from './contexts/helpers.js'
-import type { Genome } from './genome/Genome.js'
-import type { GenomeFactory } from './genome/GenomeFactory.js'
-import type { InitConfig } from './genome/InitConfig.js'
-import type { LinkFactory } from './link/LinkFactory.js'
-import type { LinkFactoryOptions } from './link/LinkFactoryOptions.js'
-import { type LinkKey, toLinkKey } from './link/linkRefToKey.js'
-import type { NodeFactory } from './node/NodeFactory.js'
-import { nodeKeyToId, nodeKeyToType } from './node/nodeKeyToRef.js'
-import type { NodeRef } from './node/NodeRef.js'
-import { type NodeKey, nodeRefToKey } from './node/nodeRefToKey.js'
-import { NodeType } from './node/NodeType.js'
-import type { InnovationKey } from './state/hashInnovationKey.js'
+} from './contexts/helpers.ts'
+import type { Genome } from './genome/Genome.ts'
+import type { GenomeFactory } from './genome/GenomeFactory.ts'
+import type { InitConfig } from './genome/InitConfig.ts'
+import type { LinkFactory } from './link/LinkFactory.ts'
+import type { LinkFactoryOptions } from './link/LinkFactoryOptions.ts'
+import { type LinkKey, toLinkKey } from './link/linkRefToKey.ts'
+import type { NodeFactory } from './node/NodeFactory.ts'
+import { nodeKeyToId, nodeKeyToType } from './node/nodeKeyToRef.ts'
+import type { NodeRef } from './node/NodeRef.ts'
+import { type NodeKey, nodeRefToKey } from './node/nodeRefToKey.ts'
+import { NodeType } from './node/NodeType.ts'
+import type { InnovationKey } from './state/hashInnovationKey.ts'
 
 export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
   public readonly config: ConfigTypeOf<Ctx>

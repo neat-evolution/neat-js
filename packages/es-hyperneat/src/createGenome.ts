@@ -1,8 +1,8 @@
 import type { GenomeFactory, InitConfig } from '@neat-evolution/core'
 import { CPPNGenome, type CPPNGenomeFactoryOptions } from '@neat-evolution/cppn'
 
-import type { ESHyperNEATContext } from './ESHyperNEATContext.js'
-import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
+import type { ESHyperNEATContext } from './ESHyperNEATContext.ts'
+import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 
 export const createGenome: GenomeFactory<ESHyperNEATContext> = (
   configProvider: ESHyperNEATContext['Config']['Type'],

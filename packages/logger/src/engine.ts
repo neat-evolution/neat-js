@@ -1,4 +1,4 @@
-import type { LogEngine } from './types.js'
+import type { LogEngine } from './types.ts'
 
 const channelEngines = new Map<string, LogEngine>()
 let globalEngine: LogEngine = console

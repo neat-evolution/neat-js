@@ -1,7 +1,7 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { describe, expect, test } from 'vite-plus/test'
 
-import type { Environment, EnvironmentFactory } from '../src/index.js'
+import type { Environment, EnvironmentFactory } from '../src/index.ts'
 
 const executor: StaticExecutor = {
   forward: ([x = 0]) => [x],

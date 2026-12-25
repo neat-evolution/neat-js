@@ -5,7 +5,8 @@ Open work, one row per ticket, in rough order within each track. Finished work l
 
 **Now:** [261225-repo-next-release](tickets/open/261225-repo-next-release.md).
 
-**Waiting on the owner:** nothing.
+**Waiting on the owner:** [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md),
+one command.
 
 ## [session](tracks/session.md)
 
@@ -24,7 +25,6 @@ Open work, one row per ticket, in rough order within each track. Finished work l
 | [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |
 | [261225-algorithms-core-benchmarks](tickets/open/261225-algorithms-core-benchmarks.md) | `core` benchmarks import a package that `core` does not declare |
 | [261225-algorithms-unawaited-mutate](tickets/open/261225-algorithms-unawaited-mutate.md) | A mutation test checks before the mutation is done |
-| [261225-algorithms-unused-link-methods](tickets/open/261225-algorithms-unused-link-methods.md) | Remove two unused methods from `CoreLink` |
 
 ## [repo](tracks/repo.md)
 
@@ -32,13 +32,11 @@ Open work, one row per ticket, in rough order within each track. Finished work l
 | --- | --- |
 | [261225-repo-next-release](tickets/open/261225-repo-next-release.md) | Release the packages |
 | [261225-repo-breaking-change-type](tickets/open/261225-repo-breaking-change-type.md) | The change file script marks breaking changes as major |
-| [261225-repo-source-imports](tickets/open/261225-repo-source-imports.md) | Let packages import each other's source |
 | [261225-repo-large-files](tickets/open/261225-repo-large-files.md) | Split the largest source files |
-| [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md) | Remove a root script and a secret that nothing uses |
+| [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md) | Remove a secret that nothing uses |
 
 ## Parked
 
 | Ticket | Waits for |
 | --- | --- |
-| [261225-repo-quick-lru-8](tickets/parked/261225-repo-quick-lru-8.md): Upgrade quick-lru to 8 | an end to Node 20 support |
 | [261225-repo-jsdom-31](tickets/parked/261225-repo-jsdom-31.md): Upgrade jsdom to 31 | Node 24.15 |

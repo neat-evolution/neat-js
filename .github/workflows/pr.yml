@@ -25,9 +25,6 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable --refresh-lockfile
 
-      - name: Build
-        run: yarn build
-
       - name: Check formatting
         run: yarn fmt:check
 

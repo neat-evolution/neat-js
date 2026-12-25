@@ -1,6 +1,6 @@
 import { horizontalRow, type Point } from '@neat-evolution/hyperneat'
 
-import type { IOConfig } from '../DESHyperNEATGenomeOptions.js'
+import type { IOConfig } from '../DESHyperNEATGenomeOptions.ts'
 
 export const parseNodes = (
   conf: IOConfig,

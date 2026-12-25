@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { Connections } from '../src/Connections.js'
-import { type NodeKey, NodeType, toNodeKey } from '../src/index.js'
+import { Connections } from '../src/Connections.ts'
+import { type NodeKey, NodeType, toNodeKey } from '../src/index.ts'
 
 describe('Connections', () => {
   describe('Connections constructor', () => {

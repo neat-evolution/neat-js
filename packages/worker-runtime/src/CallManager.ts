@@ -3,8 +3,8 @@ import {
   WorkerCallAbortedError,
   WorkerCallTimeoutError,
   WorkerClosedError,
-} from './errors.js'
-import type { CallOptions, WorkerMessage } from './types.js'
+} from './errors.ts'
+import type { CallOptions, WorkerMessage } from './types.ts'
 
 interface PendingCall {
   owner: object | undefined
@@ -22,13 +22,15 @@ export interface ManagedCall<T> {
 }
 
 export class CallManager {
+  public readonly defaultTimeout: number | undefined
   private callCounter = 0
   private readonly pendingCalls = new Map<string, PendingCall>()
   private closedError: Error | undefined
 
   /** Calls have no time limit unless one is given here or with the call. */
-  constructor(public readonly defaultTimeout?: number) {
+  constructor(defaultTimeout?: number) {
     assertTimeout(defaultTimeout, 'defaultTimeout')
+    this.defaultTimeout = defaultTimeout
   }
 
   public createCall<T>(

@@ -1,12 +1,12 @@
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigLinkOptionsOf,
   LinkFactoryOptionsOf,
   LinkTypeOf,
   StateLinkOf,
-} from '../contexts/helpers.js'
+} from '../contexts/helpers.ts'
 
-import type { LinkFactoryOptions } from './LinkFactoryOptions.js'
+import type { LinkFactoryOptions } from './LinkFactoryOptions.ts'
 
 export interface LinkFactory<Ctx extends AlgorithmContext> {
   (

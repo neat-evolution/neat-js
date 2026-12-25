@@ -184,7 +184,7 @@ function withMaybeSilencedTrainingLogs(quietTraining, fn) {
 async function run() {
   const options = parseArgs(process.argv.slice(2))
   const demoModuleUrl = pathToFileURL(
-    resolve(options.packageRoot, 'dist/esm/demo.js')
+    resolve(options.packageRoot, 'src/demo.ts')
   ).href
   const { demo } = await import(demoModuleUrl)
 

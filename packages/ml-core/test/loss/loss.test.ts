@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   categoricalCrossEntropy,
   meanSquaredError,
-} from '../../src/loss/index.js'
+} from '../../src/loss/index.ts'
 
 describe('meanSquaredError', () => {
   test('averages squared differences over typed and plain vectors', () => {

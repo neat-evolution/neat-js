@@ -1,3 +1,3 @@
-export * from './actions.js'
-export * from './registerReproducer.js'
-export * from './WorkerReproducer.js'
+export * from './actions.ts'
+export * from './registerReproducer.ts'
+export * from './WorkerReproducer.ts'

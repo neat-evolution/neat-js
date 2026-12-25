@@ -16,22 +16,22 @@ import {
 import type { CPPNNodeData } from '@neat-evolution/cppn'
 import type { NEATLinkData } from '@neat-evolution/neat'
 
-import { createConfig } from '../../../src/createConfig.js'
-import { createGenome } from '../../../src/createGenome.js'
-import { createState } from '../../../src/createState.js'
-import type { DESHyperNEATConfig } from '../../../src/DESHyperNEATConfig.js'
-import type { DESHyperNEATGenome } from '../../../src/DESHyperNEATGenome.js'
+import { createConfig } from '../../../src/createConfig.ts'
+import { createGenome } from '../../../src/createGenome.ts'
+import { createState } from '../../../src/createState.ts'
+import type { DESHyperNEATConfig } from '../../../src/DESHyperNEATConfig.ts'
+import type { DESHyperNEATGenome } from '../../../src/DESHyperNEATGenome.ts'
 import type {
   DESHyperNEATGenomeFactoryOptions,
   DESHyperNEATLinkData,
   DESHyperNEATNodeData,
-} from '../../../src/DESHyperNEATGenomeFactoryOptions.js'
+} from '../../../src/DESHyperNEATGenomeFactoryOptions.ts'
 import {
   type DESHyperNEATGenomeOptions,
   defaultDESHyperNEATGenomeOptions,
-} from '../../../src/DESHyperNEATGenomeOptions.js'
-import type { DESHyperNEATState } from '../../../src/DESHyperNEATState.js'
-import { topologyInitConfig } from '../../../src/topology/topologyInitConfig.js'
+} from '../../../src/DESHyperNEATGenomeOptions.ts'
+import type { DESHyperNEATState } from '../../../src/DESHyperNEATState.ts'
+import { topologyInitConfig } from '../../../src/topology/topologyInitConfig.ts'
 
 async function readJSONFile(
   filePath: string

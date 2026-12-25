@@ -3,8 +3,8 @@ import { promises as fs } from 'node:fs'
 
 import { createRNG, shuffle } from '@neat-evolution/utils'
 
-import type { Dataset, DatasetPreparation } from './Dataset.js'
-import type { DatasetOptions } from './DatasetOptions.js'
+import type { Dataset, DatasetPreparation } from './Dataset.ts'
+import type { DatasetOptions } from './DatasetOptions.ts'
 
 interface SplitIndices {
   training: number[]

@@ -1,12 +1,12 @@
 import { muteChannel } from '@neat-evolution/logger'
 import { createRNG } from '@neat-evolution/utils'
 
-import type { EvolutionOptions } from './EvolutionOptions.js'
-import { logger, tui } from './logger.js'
-import type { Organism } from './Organism.js'
-import type { Population } from './Population.js'
-import type { GenerationRecord } from './records/GenerationRecord.js'
-import type { RunSummaryRecord } from './records/RunSummaryRecord.js'
+import type { EvolutionOptions } from './EvolutionOptions.ts'
+import { logger, tui } from './logger.ts'
+import type { Organism } from './Organism.ts'
+import type { Population } from './Population.ts'
+import type { GenerationRecord } from './records/GenerationRecord.ts'
+import type { RunSummaryRecord } from './records/RunSummaryRecord.ts'
 
 export const evolve = async <
   P extends Population<any>,

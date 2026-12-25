@@ -4,10 +4,10 @@ import {
   WorkerCallAbortedError,
   WorkerClosedError,
   WorkerFailedError,
-} from './errors.js'
-import { listenToWorker } from './listenToWorker.js'
-import { isWorkerMessage } from './messages.js'
-import type { AppWorker } from './types.js'
+} from './errors.ts'
+import { listenToWorker } from './listenToWorker.ts'
+import { isWorkerMessage } from './messages.ts'
+import type { AppWorker } from './types.ts'
 
 export const WORKER_READY = '__WORKER_READY__'
 export const WORKER_ERROR = 'WORKER_ERROR'

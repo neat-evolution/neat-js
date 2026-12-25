@@ -1,4 +1,4 @@
-import type { AppWorker, WorkerEventType } from './types.js'
+import type { AppWorker, WorkerEventType } from './types.ts'
 
 type Listener = (value: unknown) => void
 

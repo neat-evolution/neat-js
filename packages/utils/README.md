@@ -23,9 +23,7 @@ The `utils` package is a foundational dependency for several other packages
 within the `neat-js` monorepo, particularly those involved in evolutionary
 processes and data handling.
 
-- **`@neat-evolution/core`**: Draws its mutations from an `RNG`, and uses
-  `binarySearchFirst` for efficient searching within genetic distance
-  calculations.
+- **`@neat-evolution/core`**: Draws its mutations from an `RNG`.
 - **`@neat-evolution/evolution`**: Derives a generator for each generation and
   each child, so that a run can be repeated.
 - **`@neat-evolution/dataset-environment`**: Uses `shuffle` for randomizing
@@ -74,12 +72,6 @@ npm install @neat-evolution/utils
 
 The `utils` package exposes the following key functions and interfaces:
 
-- **`binarySearchFirst<T>(arr: T[], val: T): number`**: A function that performs
-  a binary search on a sorted array `arr` to find the first occurrence of `val`.
-  It returns the index of the value if found, or the index where the value
-  should be inserted to maintain sorted order. This function is inspired by
-  Rust's `Vec::binary_search`.
-
 - **`RNG` interface**: Defines the contract for a random number generator,
   including methods like `gen()` (to generate a random number between 0 and 1),
   `genIntRange(min, max)` (to generate a random integer within a specified range),
@@ -103,7 +95,7 @@ The functions in `@neat-evolution/utils` are designed to be imported and used
 directly by other packages.
 
 ```typescript
-import { binarySearchFirst, createRNG, shuffle } from "@neat-evolution/utils";
+import { createRNG, shuffle } from "@neat-evolution/utils";
 
 // The same seed gives the same numbers. Without a seed it picks a random one.
 const rng = createRNG("my seed");
@@ -120,11 +112,6 @@ console.log(`Random number in range: ${randomInRange}`);
 const myArray = [1, 2, 3, 4, 5];
 shuffle(myArray, rng);
 console.log(`Shuffled array: ${myArray}`); // Output: e.g., [3, 1, 5, 2, 4]
-
-// Perform a binary search
-const sortedArray = [10, 20, 30, 40, 50];
-const index = binarySearchFirst(sortedArray, 35);
-console.log(`Insert index for 35: ${index}`); // Output: 3 (index where 35 would be inserted)
 ```
 
 ## License

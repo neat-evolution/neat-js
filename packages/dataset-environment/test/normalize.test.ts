@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import type { Vector } from '../src/index.js'
-import { normalize } from '../src/index.js'
+import type { Vector } from '../src/index.ts'
+import { normalize } from '../src/index.ts'
 
-import { readTypedJSONLines } from './fixtures/readJSONLines.js'
+import { readTypedJSONLines } from './fixtures/readJSONLines.ts'
 
 interface NormalizeFixture {
   input: Vector

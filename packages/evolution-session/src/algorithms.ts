@@ -4,7 +4,7 @@ import { ESHyperNEATAlgorithm } from '@neat-evolution/es-hyperneat'
 import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
 import { NEATAlgorithm } from '@neat-evolution/neat'
 
-import type { EvolutionAlgorithm } from './EvolutionSession.js'
+import type { EvolutionAlgorithm } from './EvolutionSession.ts'
 
 export type AlgorithmName =
   | 'NEAT'

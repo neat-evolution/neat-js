@@ -1,15 +1,15 @@
 import type { RNG } from '@neat-evolution/utils'
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigNodeOptionsOf,
   NodeFactoryOptionsOf,
   NodeTypeOf,
   StateNodeDataOf,
   StateNodeOf,
-} from '../contexts/helpers.js'
-import type { NodeData } from './NodeData.js'
-import type { NodeFactory } from './NodeFactory.js'
-import type { NodeRef } from './NodeRef.js'
+} from '../contexts/helpers.ts'
+import type { NodeData } from './NodeData.ts'
+import type { NodeFactory } from './NodeFactory.ts'
+import type { NodeRef } from './NodeRef.ts'
 
 export interface Node<Ctx extends AlgorithmContext> extends NodeRef {
   bias: number

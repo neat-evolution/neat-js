@@ -1,4 +1,4 @@
-import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
+import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 
 export interface ESHyperNEATSearchProfile {
   inputCount: number

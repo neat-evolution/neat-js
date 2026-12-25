@@ -33,7 +33,7 @@ import {
   genomeActions,
   genomeConnections,
   genomeFactoryOptions,
-} from './fixtures/debugOutput.js'
+} from './fixtures/debugOutput.ts'
 
 describe('PopulationFactory', () => {
   let evaluator: LocalEvaluator<SharedArrayBuffer>

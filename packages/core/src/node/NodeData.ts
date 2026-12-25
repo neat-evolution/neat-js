@@ -1,6 +1,6 @@
-import type { ConfigOptions } from '../config/ConfigOptions.js'
+import type { ConfigOptions } from '../config/ConfigOptions.ts'
 
-import type { NodeFactoryOptions } from './NodeFactoryOptions.js'
+import type { NodeFactoryOptions } from './NodeFactoryOptions.ts'
 
 export interface NodeData<
   NFO extends NodeFactoryOptions,

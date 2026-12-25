@@ -1,14 +1,14 @@
-import { parseDemoMatrixArgs } from '../harness/demoMatrix.js'
+import { parseDemoMatrixArgs } from '../harness/demoMatrix.ts'
 import {
   CART_POLE_FITNESS_PROFILES,
   CART_POLE_START_PROFILES,
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
-} from './CartPole.js'
+} from './CartPole.ts'
 import {
   type CartPoleOracleResult,
   runCartPoleOracleMatrix,
-} from './cartPoleOracle.js'
+} from './cartPoleOracle.ts'
 
 function parseFitnessProfile(
   value?: string

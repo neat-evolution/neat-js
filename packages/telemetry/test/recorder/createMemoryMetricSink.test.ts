@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { createMemoryMetricSink } from '../../src/recorder/createMemoryMetricSink.js'
+import { createMemoryMetricSink } from '../../src/recorder/createMemoryMetricSink.ts'
 
 describe('createMemoryMetricSink', () => {
   it('preserves a declared metric map through record and read', () => {

@@ -10,13 +10,13 @@ import type {
   Inputs,
   Outputs,
   StaticExecutor,
-} from './Executor.js'
-import type { ExecutorFactory } from './ExecutorFactory.js'
-import { createSoftmaxGroups, normalizeSoftmaxGroups } from './softmaxGroups.js'
+} from './Executor.ts'
+import type { ExecutorFactory } from './ExecutorFactory.ts'
+import { createSoftmaxGroups, normalizeSoftmaxGroups } from './softmaxGroups.ts'
 import {
   type ActivationFunction,
   toActivationFunction,
-} from './toActivationFunction.js'
+} from './toActivationFunction.ts'
 
 const LINK_ACTION = 0
 const ACTIVATION_ACTION = 1

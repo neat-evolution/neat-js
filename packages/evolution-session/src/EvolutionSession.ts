@@ -30,16 +30,16 @@ import {
   loadGenome,
   type SavedGenome,
   saveGenome,
-} from './champion.js'
+} from './champion.ts'
 import {
   CHECKPOINT_VERSION,
   type EvolutionCheckpoint,
   type IgnoredCheckpoint,
   readCheckpoint,
   sealCheckpoint,
-} from './checkpoint.js'
-import { nextTask } from './nextTask.js'
-import { registerWorker, startWorker } from './startWorker.js'
+} from './checkpoint.ts'
+import { nextTask } from './nextTask.ts'
+import { registerWorker, startWorker } from './startWorker.ts'
 
 /** An algorithm that a session can run, such as `NEATAlgorithm`. */
 export type EvolutionAlgorithm<

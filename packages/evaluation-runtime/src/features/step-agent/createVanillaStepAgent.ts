@@ -1,5 +1,5 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
-import type { StepAgent } from './StepAgent.js'
+import type { StepAgent } from './StepAgent.ts'
 
 /** Create a stateless step agent that acts with the executor's raw outputs. */
 export const createVanillaStepAgent = (

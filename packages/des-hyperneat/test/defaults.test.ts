@@ -10,7 +10,7 @@ import { expect, test } from 'vite-plus/test'
 import {
   DESHyperNEATAlgorithm,
   defaultTopologyConfigOptions,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 test('a population without settings uses the defaults', async () => {
   const evaluator = new LocalEvaluator(DESHyperNEATAlgorithm, {

@@ -8,8 +8,8 @@ import {
   WorkerFailedError,
   WorkerPool,
   WorkerPostMessageError,
-} from '../src/index.js'
-import { FakeWorker, responseTo } from './fakes.js'
+} from '../src/node.ts'
+import { FakeWorker, responseTo } from './fakes.ts'
 
 function createRuntime(worker: FakeWorker, callTimeoutMs = 100) {
   const pool = new WorkerPool({

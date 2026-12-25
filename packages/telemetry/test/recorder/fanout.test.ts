@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { createCallbackMetricSink } from '../../src/recorder/createCallbackMetricSink.js'
-import { createMemoryMetricSink } from '../../src/recorder/createMemoryMetricSink.js'
-import { createFanoutMetricSink } from '../../src/recorder/fanout.js'
+import { createCallbackMetricSink } from '../../src/recorder/createCallbackMetricSink.ts'
+import { createMemoryMetricSink } from '../../src/recorder/createMemoryMetricSink.ts'
+import { createFanoutMetricSink } from '../../src/recorder/fanout.ts'
 
 describe('createFanoutMetricSink', () => {
   it('delegates record to all children that want the metric', () => {

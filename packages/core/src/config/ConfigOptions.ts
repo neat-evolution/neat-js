@@ -1,3 +1,3 @@
-import type { NEATConfigOptions } from '../NEATConfigOptions.js'
+import type { NEATConfigOptions } from '../NEATConfigOptions.ts'
 
 export type ConfigOptions = NEATConfigOptions | null

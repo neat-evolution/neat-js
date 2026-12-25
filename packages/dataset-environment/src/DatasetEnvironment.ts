@@ -4,11 +4,11 @@ import type {
 } from '@neat-evolution/environment'
 import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
-import { oneHotAccuracy } from './accuracy.js'
-import type { Dataset } from './Dataset.js'
-import { datasetToSharedBuffer } from './datasetToSharedBuffer.js'
-import { crossentropy, mse } from './error.js'
-import type { Matrix } from './types.js'
+import { oneHotAccuracy } from './accuracy.ts'
+import type { Dataset } from './Dataset.ts'
+import { datasetToSharedBuffer } from './datasetToSharedBuffer.ts'
+import { crossentropy, mse } from './error.ts'
+import type { Matrix } from './types.ts'
 
 export type DatasetSelectionSplit = 'training' | 'validation'
 

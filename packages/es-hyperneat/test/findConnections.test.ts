@@ -2,9 +2,9 @@ import { createPhenotype } from '@neat-evolution/cppn'
 import type { Point } from '@neat-evolution/hyperneat'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { findConnectionsPoints } from '../src/index.js'
+import { findConnectionsPoints } from '../src/index.ts'
 
-import { type TestCase, testCases } from './fixtures/find_connections/index.js'
+import { type TestCase, testCases } from './fixtures/find_connections/index.ts'
 
 const sortTargets = (targets: Array<{ node: Point; edge: number }>) => {
   return [...targets].sort((a, b) => {

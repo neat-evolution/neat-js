@@ -1,8 +1,8 @@
-import type { ConfigData } from '../config/ConfigData.js'
-import type { StateData } from '../state/StateData.js'
+import type { ConfigData } from '../config/ConfigData.ts'
+import type { StateData } from '../state/StateData.ts'
 
-import type { GenomeFactoryOptions } from './GenomeFactoryOptions.js'
-import type { GenomeOptions } from './GenomeOptions.js'
+import type { GenomeFactoryOptions } from './GenomeFactoryOptions.ts'
+import type { GenomeOptions } from './GenomeOptions.ts'
 
 export interface GenomeData<
   CD extends ConfigData,

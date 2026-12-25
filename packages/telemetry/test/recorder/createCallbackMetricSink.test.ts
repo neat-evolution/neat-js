@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { createCallbackMetricSink } from '../../src/recorder/createCallbackMetricSink.js'
+import { createCallbackMetricSink } from '../../src/recorder/createCallbackMetricSink.ts'
 
 describe('createCallbackMetricSink', () => {
   it('calls handler when metric is recorded', () => {

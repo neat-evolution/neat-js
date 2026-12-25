@@ -1,7 +1,7 @@
 import type { LinkFactory, LinkFactoryOptions } from '@neat-evolution/core'
 
-import type { NEATContext } from './NEATContext.js'
-import { NEATLink } from './NEATLink.js'
+import type { NEATContext } from './NEATContext.ts'
+import { NEATLink } from './NEATLink.ts'
 
 export const createLink: LinkFactory<NEATContext> = (
   factoryOptions: LinkFactoryOptions

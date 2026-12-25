@@ -11,57 +11,41 @@
   },
   "publishConfig": {
     "access": "public",
-    "registry": "https://npm.pkg.github.com"
-  },
-  "exports": {
-    "./activation": {
-      "import": {
-        "types": "./dist/esm/activation/index.d.ts",
-        "default": "./dist/esm/activation/index.js"
+    "registry": "https://npm.pkg.github.com",
+    "exports": {
+      "./activation": {
+        "types": "./dist/activation/index.d.ts",
+        "default": "./dist/activation/index.js"
       },
-      "require": {
-        "types": "./dist/cjs/activation/index.d.ts",
-        "default": "./dist/cjs/activation/index.js"
-      }
-    },
-    "./loss": {
-      "import": {
-        "types": "./dist/esm/loss/index.d.ts",
-        "default": "./dist/esm/loss/index.js"
+      "./loss": {
+        "types": "./dist/loss/index.d.ts",
+        "default": "./dist/loss/index.js"
       },
-      "require": {
-        "types": "./dist/cjs/loss/index.d.ts",
-        "default": "./dist/cjs/loss/index.js"
-      }
-    },
-    "./metric": {
-      "import": {
-        "types": "./dist/esm/metric/index.d.ts",
-        "default": "./dist/esm/metric/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/metric/index.d.ts",
-        "default": "./dist/cjs/metric/index.js"
+      "./metric": {
+        "types": "./dist/metric/index.d.ts",
+        "default": "./dist/metric/index.js"
       }
     }
   },
+  "exports": {
+    "./activation": "./src/activation/index.ts",
+    "./loss": "./src/loss/index.ts",
+    "./metric": "./src/metric/index.ts"
+  },
   "files": [
-    "dist/**/*",
-    "src/**/*"
+    "dist"
   ],
   "scripts": {
-    "build": "vp run pack",
-    "dev": "vp pack --watch",
-    "check": "yarn build && vp check",
-    "format": "yarn build && vp check --fix",
-    "lint": "yarn build && vp lint",
-    "test": "yarn build && vp test"
+    "build": "vp pack",
+    "check": "vp check",
+    "format": "vp check --fix",
+    "lint": "vp lint",
+    "test": "vp test"
   },
   "devDependencies": {
-    "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

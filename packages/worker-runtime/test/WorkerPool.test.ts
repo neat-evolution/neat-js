@@ -6,8 +6,8 @@ import {
   WorkerClosedError,
   WorkerFailedError,
   WorkerPool,
-} from '../src/index.js'
-import { FakeWorker } from './fakes.js'
+} from '../src/node.ts'
+import { FakeWorker } from './fakes.ts'
 
 function createPool(
   workers: FakeWorker[],

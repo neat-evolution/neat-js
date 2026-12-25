@@ -1,11 +1,11 @@
 import { describe, test } from 'vite-plus/test'
 
-import { NodeType, toNodeKey } from '../src/index.js'
-import { toLinkKey } from '../src/link/linkRefToKey.js'
+import { NodeType, toNodeKey } from '../src/index.ts'
+import { toLinkKey } from '../src/link/linkRefToKey.ts'
 import {
   hashInnovationKey,
   splitInnovationNodeId,
-} from '../src/state/hashInnovationKey.js'
+} from '../src/state/hashInnovationKey.ts'
 
 const LOW32 = 0x100000000
 const HIGH53_MASK = 0x1fffff

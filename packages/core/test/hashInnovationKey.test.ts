@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { NodeType, toNodeKey } from '../src/index.js'
+import { NodeType, toNodeKey } from '../src/index.ts'
 import {
   hashInnovationKey,
   splitInnovationNodeId,
-} from '../src/state/hashInnovationKey.js'
+} from '../src/state/hashInnovationKey.ts'
 
 describe('hashInnovationKey', () => {
   test('should generate consistent hash for the same input', () => {

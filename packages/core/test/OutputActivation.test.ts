@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { Activation, resolveOutputActivationGroups } from '../src/index.js'
+import { Activation, resolveOutputActivationGroups } from '../src/index.ts'
 
 describe('resolveOutputActivationGroups', () => {
   test('preserves adjacent groups using the same activation', () => {

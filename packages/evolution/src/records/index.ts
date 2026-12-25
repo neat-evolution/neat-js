@@ -1,2 +1,2 @@
-export * from './GenerationRecord.js'
-export * from './RunSummaryRecord.js'
+export * from './GenerationRecord.ts'
+export * from './RunSummaryRecord.ts'

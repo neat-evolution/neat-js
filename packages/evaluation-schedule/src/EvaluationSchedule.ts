@@ -4,7 +4,7 @@ import type {
   GenomeEntries,
 } from '@neat-evolution/core'
 
-import type { EvaluationSchedulerContext } from './EvaluationSchedulerContext.js'
+import type { EvaluationSchedulerContext } from './EvaluationSchedulerContext.ts'
 
 /**
  * Defines a pluggable population evaluation schedule.

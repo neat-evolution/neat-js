@@ -142,9 +142,7 @@ dist
 # Vitest
 .vitest
 
-.gemini/
 .worktrees/
-GEMINI.md
 
 # One person's Claude Code settings
 .claude/settings.local.json

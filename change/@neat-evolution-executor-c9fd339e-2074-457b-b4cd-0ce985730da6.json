@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`.",
+  "packageName": "@neat-evolution/executor",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

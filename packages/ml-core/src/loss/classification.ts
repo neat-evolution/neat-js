@@ -1,4 +1,4 @@
-import type { CategoricalLossOptions, NumericVector } from './types.js'
+import type { CategoricalLossOptions, NumericVector } from './types.ts'
 
 const DEFAULT_EPSILON = 1e-7
 

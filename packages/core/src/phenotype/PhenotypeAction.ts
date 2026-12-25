@@ -1,19 +1,22 @@
-import type { Activation } from '../Activation.js'
+import type { Activation } from '../Activation.ts'
 
-export enum PhenotypeActionType {
-  Link = 'Link',
-  Activation = 'Activation',
-}
+export const PhenotypeActionType = {
+  Link: 'Link',
+  Activation: 'Activation',
+} as const
+
+export type PhenotypeActionType =
+  (typeof PhenotypeActionType)[keyof typeof PhenotypeActionType]
 
 export type PhenotypeLinkAction = [
-  type: PhenotypeActionType.Link,
+  type: typeof PhenotypeActionType.Link,
   from: number,
   to: number,
   weight: number,
 ]
 
 export type PhenotypeActivationAction = [
-  type: PhenotypeActionType.Activation,
+  type: typeof PhenotypeActionType.Activation,
   node: number,
   bias: number,
   activation: Activation,

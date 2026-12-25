@@ -1,7 +1,7 @@
 import type { FitnessData } from '@neat-evolution/core'
 import { describe, expect, test, vi } from 'vite-plus/test'
 
-import { createEvaluationTransaction } from '../src/EvaluationTransaction.js'
+import { createEvaluationTransaction } from '../src/EvaluationTransaction.ts'
 
 async function collect(transaction: AsyncIterable<FitnessData>) {
   const results: FitnessData[] = []

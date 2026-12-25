@@ -2,7 +2,7 @@ import type {
   ContextEventType,
   RuntimeListener,
   RuntimeWorkerContext,
-} from '../types.js'
+} from '../types.ts'
 
 const scope: DedicatedWorkerGlobalScope | undefined =
   typeof self !== 'undefined' && typeof document === 'undefined'

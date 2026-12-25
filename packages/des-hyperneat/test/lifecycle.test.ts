@@ -20,7 +20,7 @@ import {
   defaultDESHyperNEATGenomeOptions,
   splitLink,
   topologyInitConfig,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const topologyInput = toNodeKey(NodeType.Input, 0)
 const topologyOutput = toNodeKey(NodeType.Output, 0)

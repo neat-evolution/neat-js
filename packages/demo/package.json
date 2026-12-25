@@ -3,51 +3,26 @@
   "version": "0.7.0",
   "private": true,
   "type": "module",
-  "sideEffects": false,
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/neat-evolution/neat-js.git",
     "directory": "packages/demo"
   },
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://npm.pkg.github.com"
-  },
-  "exports": {
-    "./cartpole-worker": {
-      "types": "./dist/esm/cartpole.worker.d.ts",
-      "default": "./dist/esm/cartpole.worker.js"
-    },
-    "./dataset-worker": {
-      "types": "./dist/esm/dataset.worker.d.ts",
-      "default": "./dist/esm/dataset.worker.js"
-    }
-  },
-  "files": [
-    "dist/**/*",
-    "src/**/*"
-  ],
   "scripts": {
-    "build": "vp run pack",
-    "dev": "vp pack --watch",
-    "check": "yarn build && vp check",
-    "format": "yarn build && vp check --fix",
-    "lint": "yarn build && vp lint",
-    "test": "yarn build && vp test",
-    "benchmark": "yarn build && vp test bench",
-    "dev:workspace": "vp run --parallel --filter '{.}...' dev",
-    "demo": "node ./dist/esm/features/iris/index.js",
-    "iris": "node ./dist/esm/features/iris/index.js",
-    "compare": "node ./dist/esm/features/compare/index.js",
-    "compare-hyperneat": "node ./dist/esm/features/compare-hyperneat/index.js",
-    "cartpole": "node ./dist/esm/features/cartpole/index.js",
-    "cartpole:acceptance": "node ./dist/esm/features/cartpole/acceptance.js",
-    "diagnose-des": "node ./dist/esm/features/compare-hyperneat/diagnose-des.js",
-    "profile:des": "node ./dist/esm/features/profile/index.js",
-    "start": "node ./dist/esm/features/iris/index.js",
+    "check": "vp check",
+    "format": "vp check --fix",
+    "lint": "vp lint",
+    "test": "vp test",
+    "benchmark": "vp test bench",
+    "iris": "node ./src/features/iris/index.ts",
+    "compare": "node ./src/features/compare/index.ts",
+    "compare-hyperneat": "node ./src/features/compare-hyperneat/index.ts",
+    "cartpole": "node ./src/features/cartpole/index.ts",
+    "cartpole:acceptance": "node ./src/features/cartpole/acceptance.ts",
+    "diagnose-des": "node ./src/features/compare-hyperneat/diagnose-des.ts",
+    "profile:des": "node ./src/features/profile/index.ts",
     "profile": "node ./scripts/profile.js",
-    "profile:worker": "node ./scripts/profile.js",
     "profile:baseline:es-hyperneat": "node ./scripts/profile.js --name baseline-es-hyperneat-r10-i200-s30-t1-ms500 --runs 10 --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
     "profile:compare:es-hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-es-hyperneat-r10-i200-s30-t1-ms500 --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
     "profile:baseline:hyperneat": "node ./scripts/profile.js --name baseline-hyperneat-r10-i200-s30-t1-ms500 --runs 10 --method HyperNEAT --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
@@ -77,10 +52,9 @@
     "@neat-evolution/evaluator": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",
     "execa": "^10.2.1",
-    "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

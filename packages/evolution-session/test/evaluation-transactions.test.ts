@@ -15,9 +15,9 @@ import { WorkerEvaluator } from '@neat-evolution/worker-evaluator'
 import { Dispatcher, WorkerPool } from '@neat-evolution/worker-runtime'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { type AlgorithmName, algorithms } from '../src/algorithms.js'
-import { startWorker } from '../src/startWorker.js'
-import { createEnvironment } from './fixtures/xor.js'
+import { type AlgorithmName, algorithms } from '../src/algorithms.ts'
+import { startWorker } from '../src/startWorker.ts'
+import { createEnvironment } from './fixtures/xor.ts'
 
 const groupSchedule: EvaluationSchedule = {
   async *evaluate(context, genomeEntries) {

@@ -1,7 +1,7 @@
-import type { Point } from '../Point.js'
-import type { Substrate } from '../Substrate.js'
+import type { Point } from '../Point.ts'
+import type { Substrate } from '../Substrate.ts'
 
-import { createLayeredSubstrateFromLayers } from './createSubstrate.js'
+import { createLayeredSubstrateFromLayers } from './createSubstrate.ts'
 
 export const layeredFromLayers = (
   inputs: Point[],

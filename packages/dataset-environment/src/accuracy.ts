@@ -2,7 +2,7 @@ import {
   binaryAccuracy as binaryVectorAccuracy,
   categoricalAccuracy,
 } from '@neat-evolution/ml-core/metric'
-import type { Matrix, Vector } from './types.js'
+import type { Matrix, Vector } from './types.ts'
 
 export const oneHotAccuracy = (targets: Matrix, outputs: Matrix): number => {
   let correctMatches = 0

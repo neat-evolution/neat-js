@@ -17,22 +17,22 @@ import {
   type WorkerEvaluationPerformanceAggregate,
   WorkerEvaluator,
 } from '@neat-evolution/worker-evaluator'
-import { createDatasetWorker } from '../../workers.js'
-import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
+import { createDatasetWorker } from '../../workers.ts'
+import { runExperimentMatrix } from '../harness/runExperimentMatrix.ts'
 import {
   type IndependentExperimentGeneration,
   type IndependentExperimentSummary,
   runIndependentExperiment,
-} from '../harness/runIndependentExperiment.js'
+} from '../harness/runIndependentExperiment.ts'
 import {
   readSpeciesGenerationTelemetry,
   type SpeciesStabilitySummary,
   summarizeSpeciesStability,
-} from '../harness/speciesTelemetry.js'
+} from '../harness/speciesTelemetry.ts'
 import {
   createIrisGenomeOptions,
   type IrisAlgorithmProfileName,
-} from './irisGenomeOptions.js'
+} from './irisGenomeOptions.ts'
 
 export interface IrisOracleRunOptions {
   /** Defaults to `generated/iris` in the working directory. */

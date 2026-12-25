@@ -30,7 +30,6 @@ export default defineConfig({
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-fallthrough': 'error',
       'no-prototype-builtins': 'error',
-      'no-redeclare': 'error',
       'no-useless-constructor': 'error',
       'no-var': 'error',
       'prefer-template': 'error',

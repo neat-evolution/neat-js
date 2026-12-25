@@ -1,24 +1,24 @@
 import type { AlgorithmContext, NEATConfigOptions } from '@neat-evolution/core'
 
-import type { CustomState } from './CustomState.js'
-import type { CustomStateData } from './CustomStateData.js'
-import type { DESHyperNEATConfig } from './DESHyperNEATConfig.js'
-import type { DESHyperNEATConfigData } from './DESHyperNEATConfigData.js'
-import type { DESHyperNEATConfigFactoryOptions } from './DESHyperNEATConfigFactoryOptions.js'
-import type { DESHyperNEATGenome } from './DESHyperNEATGenome.js'
-import type { DESHyperNEATGenomeData } from './DESHyperNEATGenomeData.js'
+import type { CustomState } from './CustomState.ts'
+import type { CustomStateData } from './CustomStateData.ts'
+import type { DESHyperNEATConfig } from './DESHyperNEATConfig.ts'
+import type { DESHyperNEATConfigData } from './DESHyperNEATConfigData.ts'
+import type { DESHyperNEATConfigFactoryOptions } from './DESHyperNEATConfigFactoryOptions.ts'
+import type { DESHyperNEATGenome } from './DESHyperNEATGenome.ts'
+import type { DESHyperNEATGenomeData } from './DESHyperNEATGenomeData.ts'
 import type {
   DESHyperNEATGenomeFactoryOptions,
   DESHyperNEATLinkData,
   DESHyperNEATNodeData,
-} from './DESHyperNEATGenomeFactoryOptions.js'
-import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
-import type { DESHyperNEATLink } from './DESHyperNEATLink.js'
-import type { DESHyperNEATLinkFactoryOptions } from './DESHyperNEATLinkFactoryOptions.js'
-import type { DESHyperNEATNode } from './DESHyperNEATNode.js'
-import type { DESHyperNEATNodeFactoryOptions } from './DESHyperNEATNodeFactoryOptions.js'
-import type { DESHyperNEATState } from './DESHyperNEATState.js'
-import type { DESHyperNEATStateData } from './DESHyperNEATStateData.js'
+} from './DESHyperNEATGenomeFactoryOptions.ts'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
+import type { DESHyperNEATLink } from './DESHyperNEATLink.ts'
+import type { DESHyperNEATLinkFactoryOptions } from './DESHyperNEATLinkFactoryOptions.ts'
+import type { DESHyperNEATNode } from './DESHyperNEATNode.ts'
+import type { DESHyperNEATNodeFactoryOptions } from './DESHyperNEATNodeFactoryOptions.ts'
+import type { DESHyperNEATState } from './DESHyperNEATState.ts'
+import type { DESHyperNEATStateData } from './DESHyperNEATStateData.ts'
 
 export interface DESHyperNEATContext extends AlgorithmContext {
   Config: {

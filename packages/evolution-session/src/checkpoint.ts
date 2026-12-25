@@ -2,7 +2,7 @@ import type { InitConfig } from '@neat-evolution/core'
 import type { Population } from '@neat-evolution/evolution'
 import { hashString } from '@neat-evolution/utils'
 
-import type { Champion } from './champion.js'
+import type { Champion } from './champion.ts'
 
 /**
  * Raise this when a checkpoint of the last release can no longer be continued, for example because

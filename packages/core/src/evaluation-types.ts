@@ -1,4 +1,4 @@
-import type { Algorithm, AlgorithmContext, Genome } from './index.js'
+import type { Algorithm, AlgorithmContext, Genome } from './index.ts'
 
 export type AnyAlgorithm<Ctx extends AlgorithmContext = AlgorithmContext> =
   Algorithm<Ctx>

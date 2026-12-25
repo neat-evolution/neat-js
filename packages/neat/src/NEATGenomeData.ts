@@ -4,8 +4,8 @@ import type {
   NEATGenomeFactoryOptions,
   NEATHiddenNodeData,
   NEATLinkData,
-} from './NEATGenomeFactoryOptions.js'
-import type { NEATGenomeOptions } from './NEATGenomeOptions.js'
+} from './NEATGenomeFactoryOptions.ts'
+import type { NEATGenomeOptions } from './NEATGenomeOptions.ts'
 
 export type NEATGenomeData = GenomeData<
   ConfigData,

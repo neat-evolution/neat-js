@@ -1,7 +1,7 @@
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
-import type { Genome } from '../genome/Genome.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
+import type { Genome } from '../genome/Genome.ts'
 
-import type { Phenotype } from './Phenotype.js'
+import type { Phenotype } from './Phenotype.ts'
 
 export type PhenotypeFactory<
   G extends Genome<Ctx>,

@@ -9,9 +9,9 @@ import type {
 } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 
-import { CPPNAlgorithm } from './CPPNAlgorithm.js'
-import type { CPPNContext } from './CPPNContext.js'
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
+import { CPPNAlgorithm } from './CPPNAlgorithm.ts'
+import type { CPPNContext } from './CPPNContext.ts'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
 
 export type CPPNPopulation = Population<CPPNContext>
 

@@ -5,8 +5,8 @@ import type {
   StateData,
 } from '@neat-evolution/core'
 
-import type { OrganismFactoryOptions } from './OrganismFactoryOptions.js'
-import type { SpeciesOptions } from './SpeciesOptions.js'
+import type { OrganismFactoryOptions } from './OrganismFactoryOptions.ts'
+import type { SpeciesOptions } from './SpeciesOptions.ts'
 
 export interface SpeciesState {
   currentAge: number

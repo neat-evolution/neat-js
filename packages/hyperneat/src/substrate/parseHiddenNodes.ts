@@ -1,6 +1,6 @@
-import type { Point } from '../Point.js'
+import type { Point } from '../Point.ts'
 
-import { horizontalRows } from './horizontalRows.js'
+import { horizontalRows } from './horizontalRows.ts'
 
 export const parseHiddenNodes = (
   hiddenLayers: Point[][] | null,

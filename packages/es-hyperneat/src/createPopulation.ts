@@ -9,9 +9,9 @@ import type {
 } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 
-import { ESHyperNEATAlgorithm } from './ESHyperNEATAlgorithm.js'
-import type { ESHyperNEATContext } from './ESHyperNEATContext.js'
-import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
+import { ESHyperNEATAlgorithm } from './ESHyperNEATAlgorithm.ts'
+import type { ESHyperNEATContext } from './ESHyperNEATContext.ts'
+import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 
 export type ESHyperNEATPopulation = Population<ESHyperNEATContext>
 

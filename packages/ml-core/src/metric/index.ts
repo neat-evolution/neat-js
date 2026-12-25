@@ -1,1 +1,1 @@
-export * from './classification.js'
+export * from './classification.ts'

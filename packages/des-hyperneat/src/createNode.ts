@@ -1,9 +1,9 @@
 import type { NEATConfigOptions, NodeFactory } from '@neat-evolution/core'
 
-import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
-import { DESHyperNEATNode } from './DESHyperNEATNode.js'
-import type { DESHyperNEATNodeFactoryOptions } from './DESHyperNEATNodeFactoryOptions.js'
+import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
+import { DESHyperNEATNode } from './DESHyperNEATNode.ts'
+import type { DESHyperNEATNodeFactoryOptions } from './DESHyperNEATNodeFactoryOptions.ts'
 
 export type DESHyperNEATNodeFactory = NodeFactory<DESHyperNEATContext>
 

@@ -1,7 +1,7 @@
-import type { NEATConfigOptions } from '../NEATConfigOptions.js'
+import type { NEATConfigOptions } from '../NEATConfigOptions.ts'
 
-import type { ConfigData } from './ConfigData.js'
-import type { ConfigOptions } from './ConfigOptions.js'
+import type { ConfigData } from './ConfigData.ts'
+import type { ConfigOptions } from './ConfigOptions.ts'
 
 export interface ConfigProvider<
   NCO extends ConfigOptions = ConfigOptions,

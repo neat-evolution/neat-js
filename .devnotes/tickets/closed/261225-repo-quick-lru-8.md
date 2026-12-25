@@ -1,6 +1,6 @@
 ---
 title: Upgrade quick-lru to 8
-status: parked
+status: closed
 track: repo
 created: 2026-12-25
 updated: 2026-12-25
@@ -16,9 +16,11 @@ Reopen: when the packages stop supporting Node 20.
 
 ## Done when
 
-- [ ] `engines.node` in the packages is `>=22` or higher, and `quick-lru` is on 8.
-- [ ] The CommonJS build of `evolution` still loads.
+- [x] `engines.node` in the packages is `>=22` or higher, and `quick-lru` is on 8.
+- [x] The published `evolution` still loads.
 
 ## Log
 
 - 2026-12-25: filed during a dependency upgrade.
+- 2026-12-25: closed. The packages ask for Node 24 now. `Population.extinctSpecies` only uses `set()`,
+  `size` and `entries()`, and the order of `entries()` did not change.

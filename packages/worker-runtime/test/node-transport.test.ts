@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { Dispatcher, WorkerPool } from '../src/node.js'
+import { Dispatcher, WorkerPool } from '../src/node.ts'
 
 const workerSource = `
   import { parentPort } from 'node:worker_threads'

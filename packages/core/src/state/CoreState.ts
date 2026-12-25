@@ -1,16 +1,16 @@
-import { NodeType } from '../index.js'
-import { toLinkKey } from '../link/linkRefToKey.js'
-import { type NodeKey, toNodeKey } from '../node/nodeRefToKey.js'
+import { NodeType } from '../index.ts'
+import { toLinkKey } from '../link/linkRefToKey.ts'
+import { type NodeKey, toNodeKey } from '../node/nodeRefToKey.ts'
 import {
   type InnovationKey,
   splitInnovationNodeId,
-} from './hashInnovationKey.js'
-import type { StateData } from './StateData.js'
+} from './hashInnovationKey.ts'
+import type { StateData } from './StateData.ts'
 import type {
   ExtendedState,
   NEATState,
   StateProvider,
-} from './StateProvider.js'
+} from './StateProvider.ts'
 
 export class CoreState<
   NSD = unknown,

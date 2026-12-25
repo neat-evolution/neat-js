@@ -1,7 +1,7 @@
 import { Activation } from '@neat-evolution/core'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { toActivationFunction } from '../src/index.js'
+import { toActivationFunction } from '../src/index.ts'
 
 describe('Rust-compatible CPPN activations', () => {
   test.each([-1, -0.4, 0, 0.25, 0.8])(

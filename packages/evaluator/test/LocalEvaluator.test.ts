@@ -13,8 +13,8 @@ import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { LocalEvaluator } from '../src/LocalEvaluator.js'
-import type { AnyAlgorithm } from '../src/types.js'
+import { LocalEvaluator } from '../src/LocalEvaluator.ts'
+import type { AnyAlgorithm } from '../src/types.ts'
 
 const phenotype: Phenotype = {
   length: 2,

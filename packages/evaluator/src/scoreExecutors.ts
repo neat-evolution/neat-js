@@ -4,7 +4,7 @@ import type { IndependentEvaluationSeeds } from '@neat-evolution/evaluation-sche
 import type { StaticExecutor } from '@neat-evolution/executor'
 import type { MetricSink } from '@neat-evolution/telemetry'
 import { createRNG } from '@neat-evolution/utils'
-import { type BoundContext, createBoundContext } from './createBoundContext.js'
+import { type BoundContext, createBoundContext } from './createBoundContext.ts'
 
 function missing(method: string): Error {
   return new Error(

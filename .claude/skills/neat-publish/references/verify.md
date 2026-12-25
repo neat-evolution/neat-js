@@ -9,7 +9,7 @@ It is designed for fast local validation while iterating on changes, especially 
 By default, the script:
 
 - finds workspaces with uncommitted changes
-- runs `check`, then `format`, then `build`, then `test` for each target workspace
+- runs `check`, then `format`, then `test` for each target workspace
 - executes package checks in parallel
 - prints JSON only
 
@@ -24,7 +24,6 @@ The default per-package verification commands are run in order:
 ```bash
 yarn workspace <workspace-name> run check
 yarn workspace <workspace-name> run format
-yarn workspace <workspace-name> run build
 yarn workspace <workspace-name> run test
 ```
 
@@ -48,7 +47,7 @@ Run multiple tasks:
 node .claude/skills/neat-publish/scripts/verify.js --check --build
 ```
 
-Once you pass any task selector (`--check`, `--format`, `--build`, `--test`, or `--task`), the default four-stage pipeline is replaced by the explicitly selected stages.
+Once you pass any task selector (`--check`, `--format`, `--build`, `--test`, or `--task`), only the tasks you selected run.
 
 Check changes since a git ref:
 
@@ -111,4 +110,3 @@ Example:
 
 - This is intentionally package-oriented. It runs separate `yarn workspace` calls per target workspace rather than one large monorepo check.
 - That keeps failures isolated and gives a direct repro command for each problem.
-- It runs `yarn build` once first, so the package scripts, which build what they need, find it cached.

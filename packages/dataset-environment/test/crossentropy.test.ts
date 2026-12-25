@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import type { Matrix, Vector } from '../src/index.js'
-import { crossentropy, crossentropySingle } from '../src/index.js'
+import type { Matrix, Vector } from '../src/index.ts'
+import { crossentropy, crossentropySingle } from '../src/index.ts'
 
-import { readTypedJSONLines } from './fixtures/readJSONLines.js'
+import { readTypedJSONLines } from './fixtures/readJSONLines.ts'
 
 interface CrossentropySingleFixture {
   target: Vector

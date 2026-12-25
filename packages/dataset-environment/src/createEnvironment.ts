@@ -1,6 +1,6 @@
 import type { EnvironmentFactory } from '@neat-evolution/environment'
-import { DatasetEnvironment } from './DatasetEnvironment.js'
-import { datasetFromSharedBuffer } from './datasetFromSharedBuffer.js'
+import { DatasetEnvironment } from './DatasetEnvironment.ts'
+import { datasetFromSharedBuffer } from './datasetFromSharedBuffer.ts'
 
 export const createEnvironment: EnvironmentFactory<SharedArrayBuffer | null> = (
   environmentData

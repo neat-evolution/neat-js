@@ -1,7 +1,7 @@
 import { Activation, type GenomeOptions } from '@neat-evolution/core'
 import { defaultCPPNNodeOptions } from '@neat-evolution/cppn'
 import type { AlgorithmName } from '@neat-evolution/evolution-session/algorithms'
-import { CART_POLE_ACTION_COUNT } from './CartPole.js'
+import { CART_POLE_ACTION_COUNT } from './CartPole.ts'
 
 /** Genome options with one softmax group over the CartPole actions. */
 export function createCartPoleGenomeOptions(

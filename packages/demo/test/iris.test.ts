@@ -7,8 +7,8 @@ import {
   createIrisDESHyperNEATDevelopmentProfile,
   createIrisESHyperNEATSearchProfile,
   createIrisHyperNEATSubstrateProfile,
-} from '../src/features/iris/irisGenomeOptions.js'
-import { runIrisOracleCase } from '../src/features/iris/irisOracle.js'
+} from '../src/features/iris/irisGenomeOptions.ts'
+import { runIrisOracleCase } from '../src/features/iris/irisOracle.ts'
 
 describe('Iris demo', { concurrent: false }, () => {
   test('pins the fixed HyperNEAT Iris coordinate profile', () => {
