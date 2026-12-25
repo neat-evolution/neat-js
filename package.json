@@ -28,7 +28,7 @@
     "clean:hard": "yarn clean && rm -rf node_modules packages/*/node_modules",
     "coverage": "yarn build && vp test --coverage",
     "demo": "yarn build && yarn workspace @neat-evolution/demo run start",
-    "fmt": "vp check --fix",
+    "fmt": "vp fmt && yarn build && vp check --fix",
     "fmt:check": "vp fmt --check",
     "format": "yarn fmt",
     "gemini": "yarn dlx @google/gemini-cli",
