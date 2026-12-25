@@ -29,21 +29,17 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
     populationFactoryOptions
   ) {
     const configProvider = DESHyperNEATAlgorithm.createConfig(config)
-    // capture the real initConfig for createPhenotype later
-    genomeOptions.initConfig = evaluator.environment.description
-    // choose initConfig based on topology config options
-    const initConfig = topologyInitConfig(
-      evaluator.environment.description,
-      genomeOptions
-    )
+    const { description } = evaluator.environment
+    // `createPhenotype` needs the size of the task.
+    const options = { ...genomeOptions, initConfig: description }
     return new Population<DESHyperNEATContext>(
       createReproducer,
       evaluator,
       DESHyperNEATAlgorithm,
       configProvider,
       populationOptions,
-      genomeOptions,
-      initConfig,
+      options,
+      topologyInitConfig(description, options),
       populationFactoryOptions
     )
   },

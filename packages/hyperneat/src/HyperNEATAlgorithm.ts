@@ -29,8 +29,6 @@ export const HyperNEATAlgorithm: Algorithm<HyperNEATContext> &
     populationFactoryOptions
   ) {
     const configProvider = HyperNEATAlgorithm.createConfig(config)
-    // capture the real initConfig for createPhenotype later
-    genomeOptions.initConfig = evaluator.environment.description
     // CPPN coordinate inputs: 4 inputs (x1, y1, x2, y2), 2 outputs (weight, bias)
     const cppnInitConfig: InitConfig = { inputs: 4, outputs: 2 }
     return new Population<HyperNEATContext>(
@@ -39,7 +37,8 @@ export const HyperNEATAlgorithm: Algorithm<HyperNEATContext> &
       HyperNEATAlgorithm,
       configProvider,
       populationOptions,
-      genomeOptions,
+      // `createPhenotype` needs the size of the task.
+      { ...genomeOptions, initConfig: evaluator.environment.description },
       cppnInitConfig,
       populationFactoryOptions
     )

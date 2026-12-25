@@ -1,16 +1,15 @@
-import type { InitConfig, NEATConfigOptions } from '@neat-evolution/core'
+import type { NEATConfigOptions } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 import type {
+  Population,
   PopulationFactoryOptions,
   PopulationOptions,
   ReproducerFactory,
 } from '@neat-evolution/evolution'
-import { Population } from '@neat-evolution/evolution'
 
 import { DESHyperNEATAlgorithm } from './DESHyperNEATAlgorithm.ts'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
 import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
-import { topologyInitConfig } from './topology/topologyInitConfig.ts'
 
 export type DESHyperNEATPopulation = Population<DESHyperNEATContext>
 
@@ -33,32 +32,12 @@ export const createPopulation = (
     DESHyperNEATContext['Genome']['FactoryOptions'],
     DESHyperNEATContext['Genome']['Options']
   >
-): DESHyperNEATPopulation => {
-  const configProvider = DESHyperNEATAlgorithm.createConfig({
-    neat: neatConfigOptions,
-    cppn: cppnConfigOptions,
-  })
-
-  // capture the real initConfig for createPhenotype later
-  genomeOptions.initConfig = evaluator.environment.description
-
-  // choose initConfig based on config options
-  const initConfig: InitConfig = topologyInitConfig(
-    evaluator.environment.description,
-    genomeOptions
+): DESHyperNEATPopulation =>
+  DESHyperNEATAlgorithm.createPopulation(
+    createReproducer,
+    evaluator,
+    { neat: neatConfigOptions, cppn: cppnConfigOptions },
+    populationOptions,
+    genomeOptions,
+    populationFactoryOptions
   )
-
-  const population: DESHyperNEATPopulation =
-    new Population<DESHyperNEATContext>(
-      createReproducer,
-      evaluator,
-      DESHyperNEATAlgorithm,
-      configProvider,
-      populationOptions,
-      genomeOptions,
-      initConfig,
-      populationFactoryOptions
-    )
-
-  return population
-}
