@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: the class `ConnectionSearch` replaces `findConnectionsPoints`, and `exploreSubstrate` takes the phenotype of the CPPN instead of an executor. `QuadPoint`, `WeightFn` and `reportCacheStats` are gone. Building a network takes about a third of the time, with the same result.",
+  "packageName": "@neat-evolution/es-hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

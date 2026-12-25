@@ -19,7 +19,6 @@ import {
   createGenome,
   defaultCPPNGenomeOptions,
 } from '@neat-evolution/cppn'
-import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 import {
   createConfig,
@@ -208,7 +207,7 @@ export interface TestCase {
   args: [
     inputs: Point[],
     outputs: Point[],
-    cppn: StaticExecutor,
+    cppn: Phenotype,
     depth: number,
     reverse: boolean,
     allowConnectionsToInput: boolean,
@@ -243,7 +242,6 @@ export const testCases: TestCase[] = rawTestCases.map(
       outputs: phenotypeData.outputs,
       actions: createActions(phenotypeData.actions),
     }
-    const cppn = createExecutor(phenotype)
     const pointIdByX = new Map<number, Map<number, number>>()
     let nextPointId = 0
     const getPointId = (point: Point): number => {
@@ -265,7 +263,7 @@ export const testCases: TestCase[] = rawTestCases.map(
       args: [
         inputs,
         outputs,
-        cppn,
+        phenotype,
         depth,
         reverse,
         allowConnectionsToInput,

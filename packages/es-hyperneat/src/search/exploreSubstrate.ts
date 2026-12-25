@@ -1,16 +1,15 @@
-import type { Connection } from '@neat-evolution/core'
-import type { StaticExecutor } from '@neat-evolution/executor'
+import type { Connection, Phenotype } from '@neat-evolution/core'
 import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 
 import type { SearchOptions } from './SearchOptions.ts'
 
-import { findConnectionsPoints } from './findConnections.ts'
+import { ConnectionSearch } from './ConnectionSearch.ts'
 
 /// Iteratively explore substrate by calling find_connections on discovered nodes
 export function exploreSubstrate<K extends number>(
   inputs: Point[],
   outputs: Point[],
-  cppn: StaticExecutor,
+  cppn: Phenotype,
   depth: number,
   reverse: boolean,
   allowConnectionsToInput: boolean,
@@ -30,6 +29,7 @@ export function exploreSubstrate<K extends number>(
   const nodes: Point[][] = [inputs]
   const connections: Array<Connection<K, number>> = []
   const resolutionReciprocal = 1 / POINT_SCALE
+  const search = new ConnectionSearch(cppn, reverse, options)
 
   for (let d = 0; d < depth; d++) {
     const discoveries: Array<Connection<K, number>> = []
@@ -39,24 +39,20 @@ export function exploreSubstrate<K extends number>(
     // Search from all nodes within previous layer of discoveries
     for (const node of layer) {
       const [x, y] = node
-      const targets = findConnectionsPoints(
+      const cells = search.from(
         x * resolutionReciprocal,
-        y * resolutionReciprocal,
-        cppn,
-        reverse,
-        options
+        y * resolutionReciprocal
       )
       const nodeKey = keyOf(node)
-      for (const target of targets) {
-        const targetPoint = target.node
+      for (const cell of cells) {
         // Use Math.trunc to match Rust's `as i64` truncation toward zero
         const targetNode: Point = [
-          Math.trunc(targetPoint[0] * POINT_SCALE),
-          Math.trunc(targetPoint[1] * POINT_SCALE),
+          Math.trunc((search.x[cell] as number) * POINT_SCALE),
+          Math.trunc((search.y[cell] as number) * POINT_SCALE),
         ]
         const targetKey = keyOf(targetNode)
         if (!visited.has(targetKey)) {
-          discoveries.push([nodeKey, targetKey, target.edge])
+          discoveries.push([nodeKey, targetKey, search.weights[cell] as number])
           discoveredPointsByKey.set(targetKey, targetNode)
         }
       }

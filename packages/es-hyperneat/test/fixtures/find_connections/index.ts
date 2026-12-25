@@ -18,7 +18,6 @@ import {
   createGenome,
   defaultCPPNGenomeOptions,
 } from '@neat-evolution/cppn'
-import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 import {
   createConfig,
@@ -194,7 +193,7 @@ export interface TestCase {
   args: [
     x: number,
     y: number,
-    cppn: StaticExecutor,
+    cppn: Phenotype,
     reverse: boolean,
     options: ESHyperNEATGenomeOptions,
   ]
@@ -241,10 +240,9 @@ export const testCases: TestCase[] = rawTestCases.map(
       actions: createActions(phenotypeData.actions),
     }
 
-    const cppn = createExecutor(phenotype)
     return {
       filePath,
-      args: [x, y, cppn, reverse, defaultESHyperNEATGenomeOptions],
+      args: [x, y, phenotype, reverse, defaultESHyperNEATGenomeOptions],
       genome,
       factoryOptions,
       phenotype,
