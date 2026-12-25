@@ -17,6 +17,7 @@
     "benchmark": "vp test bench",
     "iris": "node ./src/features/iris/index.ts",
     "compare": "node ./src/features/compare/index.ts",
+    "compare-settings": "node ./src/features/compare-settings/index.ts",
     "compare-hyperneat": "node ./src/features/compare-hyperneat/index.ts",
     "cartpole": "node ./src/features/cartpole/index.ts",
     "cartpole:acceptance": "node ./src/features/cartpole/acceptance.ts",
