@@ -648,17 +648,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@heygrady/tsconfig-bases@npm:^1.0.7":
-  version: 1.0.7
-  resolution: "@heygrady/tsconfig-bases@npm:1.0.7::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40heygrady%2Ftsconfig-bases%2F1.0.7%2F5a8fec2cebd586a6329a865f135a40a9f8b4567a"
-  dependencies:
-    "@tsconfig/node24": "npm:^24.0.0"
-    "@tsconfig/strictest": "npm:^2.0.5"
-    "@tsconfig/vite-react": "npm:^7.0.1"
-  checksum: 10/e398b9cc27d9e07f871ea0e8ced745b84484df6f082c4dd3c476c3bf3550caf27d205ed020fca6c2ba0da0b05ee54e4c40da0204ce29562906a2b5f1ceec1a36
-  languageName: node
-  linkType: hard
-
 "@isaacs/balanced-match@npm:^4.0.1":
   version: 4.0.1
   resolution: "@isaacs/balanced-match@npm:4.0.1"
@@ -955,7 +944,6 @@ __metadata:
   resolution: "@neat-evolution/core@workspace:packages/core"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/utils": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
@@ -976,7 +964,6 @@ __metadata:
   resolution: "@neat-evolution/cppn@workspace:packages/cppn"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
@@ -1002,7 +989,6 @@ __metadata:
   resolution: "@neat-evolution/dataset-environment@workspace:packages/dataset-environment"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
@@ -1028,7 +1014,6 @@ __metadata:
   resolution: "@neat-evolution/demo@workspace:packages/demo"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
     "@neat-evolution/dataset-environment": "workspace:^"
@@ -1068,7 +1053,6 @@ __metadata:
   resolution: "@neat-evolution/des-hyperneat@workspace:packages/des-hyperneat"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
     "@neat-evolution/es-hyperneat": "workspace:^"
@@ -1097,7 +1081,6 @@ __metadata:
   resolution: "@neat-evolution/environment@workspace:packages/environment"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
@@ -1120,7 +1103,6 @@ __metadata:
   resolution: "@neat-evolution/es-hyperneat@workspace:packages/es-hyperneat"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
@@ -1148,7 +1130,6 @@ __metadata:
   resolution: "@neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/executor": "workspace:*"
     "@neat-evolution/telemetry": "workspace:*"
     "@neat-evolution/utils": "workspace:*"
@@ -1171,7 +1152,6 @@ __metadata:
   resolution: "@neat-evolution/evaluation-schedule@workspace:packages/evaluation-schedule"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
@@ -1195,7 +1175,6 @@ __metadata:
   resolution: "@neat-evolution/evaluator@workspace:packages/evaluator"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
@@ -1222,7 +1201,6 @@ __metadata:
   resolution: "@neat-evolution/evolution-session@workspace:packages/evolution-session"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:*"
     "@neat-evolution/cppn": "workspace:*"
     "@neat-evolution/des-hyperneat": "workspace:*"
@@ -1259,7 +1237,6 @@ __metadata:
   resolution: "@neat-evolution/evolution@workspace:packages/evolution"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/logger": "workspace:^"
@@ -1285,7 +1262,6 @@ __metadata:
   resolution: "@neat-evolution/executor@workspace:packages/executor"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/ml-core": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
@@ -1307,7 +1283,6 @@ __metadata:
   resolution: "@neat-evolution/hyperneat@workspace:packages/hyperneat"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
@@ -1334,7 +1309,6 @@ __metadata:
   resolution: "@neat-evolution/logger@workspace:packages/logger"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1354,7 +1328,6 @@ __metadata:
   resolution: "@neat-evolution/ml-core@workspace:packages/ml-core"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1386,7 +1359,6 @@ __metadata:
   resolution: "@neat-evolution/neat@workspace:packages/neat"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
@@ -1412,7 +1384,6 @@ __metadata:
   resolution: "@neat-evolution/telemetry@workspace:packages/telemetry"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1432,7 +1403,6 @@ __metadata:
   resolution: "@neat-evolution/utils@workspace:packages/utils"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1453,7 +1423,6 @@ __metadata:
   resolution: "@neat-evolution/worker-evaluator@workspace:packages/worker-evaluator"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
@@ -1484,7 +1453,6 @@ __metadata:
   resolution: "@neat-evolution/worker-reproducer@workspace:packages/worker-reproducer"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
@@ -1508,7 +1476,6 @@ __metadata:
   resolution: "@neat-evolution/worker-runtime@workspace:packages/worker-runtime"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1986,13 +1953,6 @@ __metadata:
   version: 2.0.5
   resolution: "@tsconfig/strictest@npm:2.0.5"
   checksum: 10/c1dfc581c6b46218034aa05a0ea2d0284ae8dc3508a38bee7014dd6868ed681e6b88d4d13a8e1b7f35221e84cd020ffab18f3991bc9e652ce441775e2fcbad57
-  languageName: node
-  linkType: hard
-
-"@tsconfig/vite-react@npm:^7.0.1":
-  version: 7.0.2
-  resolution: "@tsconfig/vite-react@npm:7.0.2"
-  checksum: 10/1cee6fb2baa94644d4824158ef1df1902d6f6a01c421921ee8b3b6105398483781f032d2e1e0f0a3adb1feba7307ec9bef74107434e8181848449e3434cbb2de
   languageName: node
   linkType: hard
 
@@ -4976,6 +4936,8 @@ __metadata:
     "@commitlint/config-conventional": "npm:^20.0.0"
     "@commitlint/config-workspace-scopes": "npm:^20.0.0"
     "@manypkg/cli": "npm:^0.25.1"
+    "@tsconfig/node24": "npm:^24.0.0"
+    "@tsconfig/strictest": "npm:^2.0.5"
     beachball: "npm:^2.58.0"
     husky: "npm:^9.1.7"
     turbo: "npm:^2.8.16"

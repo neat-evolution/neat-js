@@ -89,7 +89,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
-    "@heygrady/tsconfig-bases": "^1.0.7",
     "@neat-evolution/evaluation-schedule": "workspace:^",
     "@neat-evolution/worker-reproducer": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",

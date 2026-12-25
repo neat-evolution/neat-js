@@ -56,7 +56,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
-    "@heygrady/tsconfig-bases": "^1.0.7",
     "@neat-evolution/executor": "workspace:^",
     "@swc/cli": "^0.7.9",
     "@swc/core": "^1.15.3",
