@@ -1,185 +1,96 @@
-# Profiling `@neat-evolution/demo`
+# Profiling the algorithms
 
-How to measure where the demo spends its time and memory, mostly in ES-HyperNEAT workers.
+How to find out why an algorithm is slow, and whether a change made it faster. All commands here run
+an algorithm on the Iris dataset and make that dataset themselves when it is missing.
 
-`profile:des` is the quick one. The other commands repeat a run and compare it with an earlier one.
+To run the demos, see the [demo README](../README.md). To time one function on its own, use the
+benchmarks in its package, for example
+`yarn workspace @neat-evolution/core benchmark test/crossover.bench.ts`.
 
-## A quick profile: `profile:des`
+## Find the slowest functions
 
-```bash
-node packages/demo/scripts/iris.js   # makes the dataset, needed once
-yarn workspace @neat-evolution/demo profile:des --method DES-HyperNEAT --iterations 50 --analyze
+```sh
+yarn workspace @neat-evolution/demo profile \
+  --runs 1 --method ES-HyperNEAT --iterations 15 --threadCount 4
 ```
 
-It runs one method on Iris, then prints times and memory use and writes a `.cpuprofile` file that
-Chrome DevTools can open.
+This takes a few seconds. Read the table **Top bottleneck branches**. `Self ms` is the time that a
+function spends itself, without the functions it calls. The table looks at the workers when there
+are any, because that is where networks are built and scored. For ES-HyperNEAT the search for hidden
+nodes leads the list (`packages/es-hyperneat/src/search/QuadPoint.ts`).
 
-- `--method <name>`: `HyperNEAT`, `ES-HyperNEAT` or `DES-HyperNEAT` (the default).
-- `--iterations <n>` and `--seconds <n>`: when to stop. The default is 50 generations and no time limit.
-- `--seed <text>`: repeat the same run.
-- `--local`: evaluate in the main thread, without workers.
-- `--analyze`: print the slowest functions. `--n <count>` sets how many.
-- `--heap`: also record what allocates memory.
-- `--output <folder>`: where the files go. The default is `packages/demo/.artifacts/cpuprofiles/`, which
-  Git ignores.
+The files are in `packages/demo/.artifacts/cpuprofiles/<name>/`, which Git ignores.
+`summary.json` has the same ranking as data. `profile.cpuprofile` is the main thread, and `workers/`
+has one profile per worker, for Chrome DevTools.
 
-## Goals
+## Check whether a change helped
 
-1. Find high-impact worker bottlenecks quickly (distinct functions, not noisy duplicate call paths).
-2. Track CPU and memory behavior across repeated runs.
-3. Compare against a valid baseline with matching run configuration.
+One run is too noisy to judge a change by. Record ten runs before the change, and compare ten runs
+after it:
 
-## Main Command
-
-```bash
-yarn workspace @neat-evolution/demo profile -- \
-  --iterations 200 \
-  --secondsLimit 30 \
-  --memorySampleMs 500 \
-  --runs 5
-```
-
-## Stable Baseline Workflow
-
-Use these package scripts for repeatable method-specific loops:
-
-```bash
-# 1) Establish or refresh locked baseline (10 runs, fixed config)
+```sh
+# Before the change
 yarn workspace @neat-evolution/demo profile:baseline:es-hyperneat
 
-# 2) Compare current code to that exact baseline (same config, 10 runs)
+# After the change
 yarn workspace @neat-evolution/demo profile:compare:es-hyperneat
-
-# 3) HyperNEAT baseline + compare
-yarn workspace @neat-evolution/demo profile:baseline:hyperneat
-yarn workspace @neat-evolution/demo profile:compare:hyperneat
-
-# 4) DES-HyperNEAT baseline + compare
-yarn workspace @neat-evolution/demo profile:baseline:des-hyperneat
-yarn workspace @neat-evolution/demo profile:compare:des-hyperneat
 ```
 
-Baseline folder used by these scripts:
-- `baseline-es-hyperneat-r10-i200-s30-t1-ms500`
-- `baseline-hyperneat-r10-i200-s30-t1-ms500`
-- `baseline-des-hyperneat-r10-i200-s60-t4-ms500`
+`hyperneat` and `des-hyperneat` have the same pair. `packages/demo/package.json` has the settings
+behind them. For other settings, name the baseline yourself:
 
-The compare script always pins `--baseline` to that folder and keeps `runCount`/config aligned, so deltas remain meaningful.
-All of them run with `--quiet-training` to suppress noisy training logs.
-
-To compare this checkout with another one, such as a worktree of `main`:
-
-```bash
-yarn workspace @neat-evolution/demo profile:compare:worktree --baseline-repo <absolute folder> --method NEAT
+```sh
+yarn workspace @neat-evolution/demo profile --method NEAT --runs 10 --name before-my-change
+yarn workspace @neat-evolution/demo profile --method NEAT --runs 10 --baseline before-my-change
 ```
 
-It runs them in turn with the same seeds, and writes a report to
-`packages/demo/.artifacts/performance-comparison/current-vs-main/`. Each checkout uses its own copy of
-the script. Without `--baseline-repo` it looks in `.worktrees/main`.
+Both sides need the same number of runs and the same settings. Otherwise the script says what
+differs and leaves the comparison out.
 
-## What `profile` does
+**Reading the result:**
 
-`packages/demo/scripts/profile.js` runs in phases for each run:
+- **Baseline comparison** has the change for each metric, and less is better. `Worker CPU ms` is the
+  one that a faster algorithm moves.
+- **Stability check** has the spread between runs as `CV %`. Believe a change that is clearly larger
+  than that. At more than 15% the script says `Stable: no`: close other programs and record both
+  sides again.
+- **Top bottleneck functions** is the ranking over all runs, with each function once. It shows
+  whether the function you worked on moved down.
 
-1. Collect CPU profile (`--cpu-prof`) plus memory summary from the profile target script.
-2. Analyze profile into a JSON summary.
-3. Aggregate all runs into one multi-run summary.
-4. Print a compact console report focused on actionable hotspots.
+Memory is sampled on a timer. It shows a trend from run to run, not which function allocates.
 
-Console phase logs are explicit:
-- `collecting profile (...)`
-- `analyzing profile (...)`
+## Compare a branch with `main`
 
-Per-phase timeouts are enforced so runs fail loudly instead of appearing frozen.
+`profile:compare:worktree` runs two checkouts in turn, with the same seeds, so a machine that slows
+down in the meantime slows both. Use it before merging, or for several algorithms at once:
 
-## Artifact layout
-
-Each profiling invocation writes one folder under:
-- `packages/demo/.artifacts/cpuprofiles/<run-name>/`
-
-For multi-run (`--runs > 1`):
-- `run-001/profile.cpuprofile`
-- `run-001/memory.json`
-- `run-001/summary.json`
-- `run-001/workers/*`
-- ...
-- top-level aggregate: `summary.json`
-
-For single-run (`--runs 1`):
-- artifacts are written directly in the run folder.
-
-## Important CLI options
-
-- `--runs <n>`: number of profiling runs to average (default: `5`).
-- `--name <folder-name>`: explicit artifact folder name.
-- `--output-dir <dir>`: artifact root (default: `.artifacts/cpuprofiles`).
-- `--baseline <folder-name>`: compare against this specific prior artifact folder.
-- `--quiet-training`: silence training logs from the demo run (default when using `profile.js`).
-- `--verbose-training`: show training logs (overrides quiet mode).
-- `--target-timeout-ms <ms>`: timeout for profile collection phase.
-- `--analyze-timeout-ms <ms>`: timeout for profile analysis phase.
-
-All other args are passed through to the demo/profile target (for example `--method`, `--iterations`, `--secondsLimit`, `--threadCount`, `--pageSize`, `--initialMutations`, `--memorySampleMs`).
-
-## Baseline comparison rules
-
-Default behavior (no `--baseline`):
-- picks the earlier summary with a matching config whose folder name sorts last. For runs without a
-  `--name` that is the newest one of that method.
-
-Pinned behavior (`--baseline <folder>`):
-- uses exactly that folder if valid.
-
-A baseline is only valid when:
-1. It is a multi-run aggregate summary.
-2. `runCount` matches.
-3. Config keys match exactly:
-   - `method`
-   - `iterations`
-   - `initialMutations`
-   - `secondsLimit`
-   - `threadCount`
-   - `pageSize`
-   - `memorySampleMs`
-
-If invalid, the script prints a clear reason (for example config mismatch or missing baseline).
-
-## Report semantics
-
-### Metrics table
-- Main CPU ms
-- Worker CPU ms
-- Memory delta RSS MB
-- Memory delta HeapUsed MB
-
-Includes mean/median/trimmed-mean/stddev/CV/min/max and stability indicators.
-
-### Bottlenecks table
-
-Printed as **Top bottleneck functions** (function-first aggregation):
-- each function appears once
-- contexts are merged
-- top context preview is shown as `... and N others`
-
-This intentionally de-emphasizes stack containers and highlights distinct functions to fix.
-
-## Memory sampling note
-
-`--memorySampleMs` controls sampling cadence (for example `500` means every 500ms).
-This is good for trend detection and run-to-run comparison, but does not attribute memory pressure to specific functions by itself.
-
-## Related microbenchmarks
-
-For targeted function-level perf checks (outside full demo variance), use Vitest benchmarks in package tests, for example:
-
-```bash
-yarn workspace @neat-evolution/core benchmark test/crossover.bench.ts
+```sh
+yarn workspace @neat-evolution/demo profile:compare:worktree \
+  --baseline-repo <absolute folder of the other checkout> --methods NEAT,ES-HyperNEAT
 ```
 
-## Iteration Loop
+The names are `NEAT`, `CPPN`, `HyperNEAT`, `ES-HyperNEAT` and `DES-HyperNEAT`, and `--all-methods`
+takes all five. The other checkout needs its dependencies installed, and no build. Without
+`--baseline-repo` it looks for `main` in `.worktrees/main`.
 
-1. Run compare command and identify the top actionable hotspot function.
-2. Investigate path with profile summary plus focused microbench (if available).
-3. Implement change.
-4. Re-run compare command.
-5. Keep change only if direction is favorable in hotspot + aggregate metrics.
+The report is `packages/demo/.artifacts/performance-comparison/current-vs-main/latest.md`, with a
+folder for each algorithm beside it. Here a positive change in time or memory is an improvement, the
+other way around than in `profile`.
+
+Each checkout runs its own `packages/demo/scripts/perf-compare-target.js`, so both need that script.
+
+## Options
+
+| Option                 | `profile`                     | `profile:compare:worktree` | What it sets                             |
+| ---------------------- | ----------------------------- | -------------------------- | ---------------------------------------- |
+| `--method <name>`      | `ES-HyperNEAT`                | `ES-HyperNEAT`             | the algorithm                            |
+| `--runs <n>`           | 5                             | 5                          | how many runs                            |
+| `--iterations <n>`     | 10                            | 200                        | generations per run                      |
+| `--secondsLimit <n>`   | 20                            | 30                         | time limit per run                       |
+| `--threadCount <n>`    | one less than the cores, up to 4 | 4                       | workers                                  |
+| `--initialMutations <n>` | the algorithm's             | the algorithm's            | mutations before the first generation    |
+| `--memorySampleMs <n>` | 1000                          | 250                        | time between two memory samples          |
+| `--output-dir <folder>` | `.artifacts/cpuprofiles`     | `.artifacts/performance-comparison/current-vs-main` | where the files go |
+| `--verbose-training`   | off                           | off                        | print the training log                   |
+
+`profile` also takes `--pageSize <n>`, how many genomes a worker gets at a time.

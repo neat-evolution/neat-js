@@ -1,6 +1,7 @@
 {
   "name": "@neat-evolution/demo",
   "version": "0.7.0",
+  "description": "Private runners for Iris, CartPole, algorithm comparisons, and profiling in this repo.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -21,8 +22,6 @@
     "compare-hyperneat": "node ./src/features/compare-hyperneat/index.ts",
     "cartpole": "node ./src/features/cartpole/index.ts",
     "cartpole:acceptance": "node ./src/features/cartpole/acceptance.ts",
-    "diagnose-des": "node ./src/features/compare-hyperneat/diagnose-des.ts",
-    "profile:des": "node ./src/features/profile/index.ts",
     "profile": "node ./scripts/profile.js",
     "profile:baseline:es-hyperneat": "node ./scripts/profile.js --name baseline-es-hyperneat-r10-i200-s30-t1-ms500 --runs 10 --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
     "profile:compare:es-hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-es-hyperneat-r10-i200-s30-t1-ms500 --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
