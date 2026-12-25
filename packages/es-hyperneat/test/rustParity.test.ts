@@ -37,8 +37,8 @@ const createReferenceGenome = (inputs: number, outputs: number) => {
     {
       ...defaultESHyperNEATGenomeOptions,
       initConfig: { inputs, outputs },
-      initialResolution: 3,
-      maxResolution: 4,
+      initialSearchDepth: 3,
+      maxSearchDepth: 4,
       iterationLevel: 1,
       maxDiscoveries: 16,
       maxOutgoing: 2,

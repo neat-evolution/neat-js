@@ -24,8 +24,6 @@ export interface HyperNEATGenomeOptions
   outputConfig: IOConfig
   hiddenLayerSizes: number[]
   hiddenLayers: Point[][] | null
-  /** ES-HyperNEAT */
-  resolution: number
 }
 
 export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
@@ -38,5 +36,4 @@ export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
   outputConfig: 'line',
   hiddenLayerSizes: [4, 4],
   hiddenLayers: null,
-  resolution: 1048576,
 }

@@ -70,8 +70,8 @@ describe('ES-HyperNEAT genome lifecycle', () => {
       expect(candidate.genomeOptions.iterationLevel).toBe(
         defaultESHyperNEATGenomeOptions.iterationLevel
       )
-      expect(candidate.genomeOptions.maxResolution).toBe(
-        defaultESHyperNEATGenomeOptions.maxResolution
+      expect(candidate.genomeOptions.maxSearchDepth).toBe(
+        defaultESHyperNEATGenomeOptions.maxSearchDepth
       )
 
       const phenotype = createPhenotype(candidate)

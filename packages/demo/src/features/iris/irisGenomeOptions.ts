@@ -1,12 +1,10 @@
 import { Activation, type GenomeOptions } from '@neat-evolution/core'
 import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
 import {
-  createDESHyperNEATDevelopmentProfile,
   type DESHyperNEATGenomeOptions,
   defaultDESHyperNEATGenomeOptions,
 } from '@neat-evolution/des-hyperneat'
 import {
-  createESHyperNEATSearchProfile,
   defaultESHyperNEATGenomeOptions,
   type ESHyperNEATGenomeOptions,
 } from '@neat-evolution/es-hyperneat'
@@ -113,29 +111,6 @@ export function createIrisHyperNEATSubstrateProfile() {
     4,
     3,
     createIrisGenomeOptions('HyperNEAT') as HyperNEATGenomeOptions
-  )
-}
-
-export function createIrisESHyperNEATSearchProfile(
-  profile: IrisAlgorithmProfileName = 'project-21'
-) {
-  return createESHyperNEATSearchProfile(
-    4,
-    3,
-    createIrisGenomeOptions('ES-HyperNEAT', profile) as ESHyperNEATGenomeOptions
-  )
-}
-
-export function createIrisDESHyperNEATDevelopmentProfile(
-  profile: IrisAlgorithmProfileName = 'project-21'
-) {
-  return createDESHyperNEATDevelopmentProfile(
-    4,
-    3,
-    createIrisGenomeOptions(
-      'DES-HyperNEAT',
-      profile
-    ) as DESHyperNEATGenomeOptions
   )
 }
 

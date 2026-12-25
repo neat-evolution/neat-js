@@ -52,8 +52,8 @@ const createReferenceGenome = () => {
   const options = {
     ...defaultDESHyperNEATGenomeOptions,
     initConfig,
-    initialResolution: 3,
-    maxResolution: 4,
+    initialSearchDepth: 3,
+    maxSearchDepth: 4,
     iterationLevel: 1,
     maxDiscoveries: 16,
     maxOutgoing: 2,

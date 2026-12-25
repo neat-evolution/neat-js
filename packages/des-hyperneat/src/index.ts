@@ -1,7 +1,6 @@
 export * from './CustomState.ts'
 export * from './CustomStateData.ts'
 export * from './createConfig.ts'
-export * from './createDESHyperNEATDevelopmentProfile.ts'
 export * from './createGenome.ts'
 export * from './createLink.ts'
 export * from './createNode.ts'

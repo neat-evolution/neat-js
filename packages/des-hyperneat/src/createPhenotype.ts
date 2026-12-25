@@ -26,7 +26,7 @@ import {
   exploreSubstrate,
 } from '@neat-evolution/es-hyperneat'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
-import type { Point } from '@neat-evolution/hyperneat'
+import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
 import type { DESHyperNEATGenome } from './DESHyperNEATGenome.ts'
 import type { DESHyperNEATLink } from './DESHyperNEATLink.ts'
@@ -49,7 +49,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // from
-  const r = genome.genomeOptions.resolution
+  const r = POINT_SCALE
   const inputNodes = parseNodes(
     genome.genomeOptions.inputConfig,
     r,

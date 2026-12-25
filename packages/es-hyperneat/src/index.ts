@@ -1,6 +1,5 @@
 export { createNode } from '@neat-evolution/cppn'
 export { createConfig, createLink, createState } from '@neat-evolution/neat'
-export * from './createESHyperNEATSearchProfile.ts'
 export * from './createGenome.ts'
 export * from './createPhenotype.ts'
 export * from './createPopulation.ts'

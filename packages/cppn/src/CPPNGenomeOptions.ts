@@ -21,7 +21,6 @@ export interface CPPNGenomeOptions extends GenomeOptions, CPPNNodeOptions {
   mutateOutputBiasProbability?: number
   mutateOutputBiasSize?: number
   mutateOutputActivationProbability: number
-  padMissingOutputs: boolean
 }
 
 export const defaultCPPNGenomeOptions: CPPNGenomeOptions = {
@@ -33,5 +32,4 @@ export const defaultCPPNGenomeOptions: CPPNGenomeOptions = {
   mutateOutputBiasProbability: 0.8,
   mutateOutputBiasSize: 0.03,
   mutateOutputActivationProbability: 0.1,
-  padMissingOutputs: false,
 }

@@ -5,7 +5,6 @@ import {
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
-import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
@@ -75,42 +74,5 @@ describe('CPPN genome lifecycle', () => {
     expect(child.getBias(output)).toBeCloseTo(-0.2, 14)
     expect(child.getActivation(hidden)).toBe(Activation.Tanh)
     expect(child.getActivation(output)).toBe(Activation.Sine)
-  })
-
-  test('preserves sparse padded outputs through clone and crossover', () => {
-    const output2 = toNodeKey(NodeType.Output, 2)
-    const createSparseGenome = () =>
-      createGenome(
-        createConfig({ neat: defaultNEATConfigOptions }),
-        createState(),
-        { ...defaultCPPNGenomeOptions, padMissingOutputs: true },
-        { inputs: 1, outputs: 3 },
-        {
-          hiddenNodes: [],
-          outputs: [
-            [0, 0.1, Activation.Linear],
-            [2, -0.2, Activation.Linear],
-          ],
-          links: [
-            [input, output, 0.5, toLinkKey(input, output)],
-            [input, output2, -0.25, toLinkKey(input, output2)],
-          ],
-        }
-      )
-    const genome = createSparseGenome()
-    const reference = createPhenotype(genome)
-
-    for (const candidate of [
-      genome.clone(),
-      genome.crossover(createSparseGenome(), 2, 1, createRNG('sparse')),
-    ]) {
-      const phenotype = createPhenotype(candidate)
-      expect(candidate.toFactoryOptions()).toEqual(genome.toFactoryOptions())
-      expect(phenotype.outputs).toEqual([1, 2, 3])
-      expect(phenotype.actions).toEqual(reference.actions)
-      expect(Array.from(createExecutor(phenotype).forward([2]))).toEqual([
-        1.1, 0, -0.7,
-      ])
-    }
   })
 })

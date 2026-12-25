@@ -107,7 +107,7 @@ functions:
 - **`ESHyperNEATGenomeOptions` and `defaultESHyperNEATGenomeOptions`**: Define
   configurable parameters specific to ES-HyperNEAT, including parameters for the
   search process (e.g., `varianceThreshold`, `divisionThreshold`,
-  `initialResolution`, `maxResolution`), input/output configurations, and activation
+  `initialSearchDepth`, `maxSearchDepth`), input/output configurations, and activation
   functions for hidden and output layers of the substrate.
 - **`exploreSubstrate`, `findConnections` (from `search` directory)**: These are
   core functions that implement the dynamic search process. `exploreSubstrate`
@@ -128,8 +128,8 @@ settings. Key fields and their defaults:
 | `varianceThreshold` | `0.2` | Minimum variance for a quadtree region to be explored further |
 | `divisionThreshold` | `0.2` | Minimum weight magnitude for a connection to be included |
 | `bandThreshold` | `0.3` | Band-pruning threshold for connection filtering |
-| `initialResolution` | `4` | Starting resolution for quadtree subdivision |
-| `maxResolution` | `5` | Maximum subdivision depth |
+| `initialSearchDepth` | `4` | Starting resolution for quadtree subdivision |
+| `maxSearchDepth` | `5` | Maximum subdivision depth |
 | `iterationLevel` | `3` | Number of hidden-layer iterations during substrate discovery |
 | `resolution` | `1048576` | Coordinate-space resolution for substrate points |
 | `maxDiscoveries` | `256` | Maximum hidden nodes discovered per exploration |
