@@ -12,7 +12,7 @@ serveWorker({ algorithms: [NEATAlgorithm], createEnvironment }) // the whole wor
 ```
 
 This changes a part of [0003](0003-worker-runtime.md): the default worker script URLs and the time
-limits are gone.
+limit of calls are gone.
 
 ## Why
 

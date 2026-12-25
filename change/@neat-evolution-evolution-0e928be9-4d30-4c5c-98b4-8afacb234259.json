@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `EvolutionOptions` no longer has `threadCount`, `iterationOffset`, `onIterationStart` and `onIterationComplete`. `ErasedAlgorithmDefinition` and `Population.evaluatorReady` are gone. Add `breed` and `copyElites`.",
+  "packageName": "@neat-evolution/evolution",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

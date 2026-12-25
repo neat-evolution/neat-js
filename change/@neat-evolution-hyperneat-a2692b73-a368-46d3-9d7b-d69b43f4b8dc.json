@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `HyperNEATAlgorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`.",
+  "packageName": "@neat-evolution/hyperneat",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

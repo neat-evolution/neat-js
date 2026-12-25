@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "Describe how a session uses a metric sink.",
+  "packageName": "@neat-evolution/telemetry",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "none"
+}

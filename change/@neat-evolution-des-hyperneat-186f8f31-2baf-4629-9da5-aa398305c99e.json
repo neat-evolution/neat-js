@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `createNode` and `createLink` are gone, use `createNodeFactory` and `createLinkFactory`. `DESHyperNEATAlgorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. A population can be created without settings.",
+  "packageName": "@neat-evolution/des-hyperneat",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

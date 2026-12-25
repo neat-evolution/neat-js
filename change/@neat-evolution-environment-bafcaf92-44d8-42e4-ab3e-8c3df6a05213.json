@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `EnvironmentConfig` and `StandardEnvironment` are gone, use `Environment`. `evaluateAsync` is needed only when `isAsync` is true.",
+  "packageName": "@neat-evolution/environment",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

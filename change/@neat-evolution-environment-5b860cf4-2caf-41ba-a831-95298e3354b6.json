@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "BREAKING: `evaluate` and its variants take a `StaticExecutor` and an evaluation context instead of an RNG. Add `evaluateGroup` for organisms that are scored together, and `EnvironmentConfig` for programs that evaluate only in workers.",
+  "comment": "BREAKING: `evaluate` and its variants take a `StaticExecutor` and an evaluation context instead of an RNG. Add `evaluateGroup` for organisms that are scored together.",
   "packageName": "@neat-evolution/environment",
   "email": "github@heygrady.net",
   "dependentChangeType": "patch"
