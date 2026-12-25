@@ -26,11 +26,6 @@
       "types": "./dist/types/backprop.d.ts",
       "import": "./dist/esm/backprop.js",
       "require": "./dist/cjs/backprop.js"
-    },
-    "./composite": {
-      "types": "./dist/types/composite.d.ts",
-      "import": "./dist/esm/composite.js",
-      "require": "./dist/cjs/composite.js"
     }
   },
   "files": [

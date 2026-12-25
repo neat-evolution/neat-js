@@ -42,7 +42,6 @@ export * from './node/nodeKeyToRef.js'
 export * from './node/nodeRefToKey.js'
 export * from './node/toNodeRef.js'
 export * from './OutputActivation.js'
-export * from './phenotype/CompositePhenotype.js'
 // src/phenotype/
 export * from './phenotype/Phenotype.js'
 export * from './phenotype/PhenotypeAction.js'
