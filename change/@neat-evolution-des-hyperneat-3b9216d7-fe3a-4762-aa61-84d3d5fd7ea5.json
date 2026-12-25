@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: networks read their inputs unchanged, and hidden nodes use tanh by default. A network that was saved by an older version gives other answers now and has to be trained again.",
+  "packageName": "@neat-evolution/des-hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

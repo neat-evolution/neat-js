@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `elites` replaces `elitesFromOffspring`, `globalElites` and `guaranteedElites`: how many of its best networks each species copies. The best network of all always stays, unless this is 0.",
+  "packageName": "@neat-evolution/evolution",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

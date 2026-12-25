@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `removeLinkProbability` and `removeNodeProbability` are 0 by default, because small networks got stuck without links. They were 0.08 and 0.006.",
+  "packageName": "@neat-evolution/core",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}
