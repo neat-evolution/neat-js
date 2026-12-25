@@ -1,7 +1,6 @@
 import {
   Activation,
   type Connection,
-  Connections,
   isActionEdge,
   type NodeKey,
   NodeType,
@@ -22,7 +21,7 @@ import {
   type CPPNGenomeOptions,
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
-import { exploreSubstrate } from '@neat-evolution/es-hyperneat'
+import { exploreSubstrate, LinkCollector } from '@neat-evolution/es-hyperneat'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
@@ -139,7 +138,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // Init assembled network
-  const assembledConnections = new Connections<NodePointId, number>()
+  const links = new LinkCollector()
 
   const nodeCPPNByNodeKey = new Map<NodeKey, StaticExecutor>()
   const getOrCreateNodeCPPN = (nodeKey: NodeKey): StaticExecutor => {
@@ -317,7 +316,7 @@ export const createPhenotype: PhenotypeFactory<
       for (const [fromPointId, toPointId, edge] of connections) {
         const fromId = getOrCreateNodePointId(sourceKey, fromPointId)
         const toId = getOrCreateNodePointId(targetKey, toPointId)
-        assembledConnections.add(fromId, toId, edge * weight, true)
+        links.add(fromId, toId, edge * weight)
       }
     } else {
       const [nodeKey] = action
@@ -373,7 +372,7 @@ export const createPhenotype: PhenotypeFactory<
           for (const [fromPointId, toPointId, edge] of connections) {
             const fromId = getOrCreateNodePointId(nodeKey, fromPointId)
             const toId = getOrCreateNodePointId(nodeKey, toPointId)
-            assembledConnections.add(fromId, toId, edge, true)
+            links.add(fromId, toId, edge)
           }
         }
       }
@@ -390,11 +389,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // Remove any node not on a path between input and output nodes
-  const pruned = assembledConnections.prune(
-    flattenedInputs,
-    flattenedOutputs,
-    true
-  )
+  const linkOrder = links.connect(flattenedInputs, flattenedOutputs)
 
   // Collect all hidden nodes, in all hidden substrates and I/O substrates
   const hiddenNodeIds: number[] = []
@@ -433,7 +428,7 @@ export const createPhenotype: PhenotypeFactory<
 
   const flattenedHiddenNodes: NodePointId[] = []
   for (const nodeId of hiddenNodeIds) {
-    if (!pruned.has(nodeId)) {
+    if (!linkOrder.isRemoved(nodeId)) {
       flattenedHiddenNodes.push(nodeId)
     }
   }
@@ -451,30 +446,18 @@ export const createPhenotype: PhenotypeFactory<
     (_, i) => i + firstOutputId
   )
 
-  const nodeMapping = new Map<NodePointId, number>()
-  for (let i = 0; i < nodes.length; i++) {
-    nodeMapping.set(nodes[i] as NodePointId, i)
-  }
+  const nodeMapping = new Int32Array(nextNodePointId)
+  for (const [i, node] of nodes.entries()) nodeMapping[node] = i
 
   // Map topologically sorted order to neural network actions.
   const actions: PhenotypeAction[] = []
   const inverseR = useBias ? 1 / r : 0
   const outputActivation = genome.genomeOptions.outputActivation
   const groupedOutputActivation = typeof outputActivation !== 'string'
-  const sortedActions = assembledConnections.sortTopologically()
 
-  for (const action of sortedActions) {
-    if (isActionEdge(action)) {
-      const [from, to, weight] = action
-      actions.push([
-        PhenotypeActionType.Link,
-        nodeMapping.get(from) as number,
-        nodeMapping.get(to) as number,
-        weight,
-      ])
-    } else {
-      const [nodePointId] = action
-      const index = nodeMapping.get(nodePointId) as number
+  linkOrder.forEachStep(
+    (nodePointId) => {
+      const index = nodeMapping[nodePointId] as number
       const isInput = flattenedInputIds.has(nodePointId)
       let bias = 0
       if (useBias && !isInput) {
@@ -505,11 +488,19 @@ export const createPhenotype: PhenotypeFactory<
         )
       }
       actions.push([PhenotypeActionType.Activation, index, bias, activation])
+    },
+    (from, to, weight) => {
+      actions.push([
+        PhenotypeActionType.Link,
+        nodeMapping[from] as number,
+        nodeMapping[to] as number,
+        weight,
+      ])
     }
-  }
+  )
 
   return {
-    length: nodeMapping.size,
+    length: nodes.length,
     inputs,
     outputs,
     actions,
