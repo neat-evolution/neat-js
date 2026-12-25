@@ -34,6 +34,7 @@ const createTestGenome = (
 ): DESHyperNEATGenome => {
   const genomeOptions: DESHyperNEATGenomeOptions = {
     ...defaultDESHyperNEATGenomeOptions,
+    hiddenActivation: Activation.None,
     ...optionOverrides,
     initConfig,
   }

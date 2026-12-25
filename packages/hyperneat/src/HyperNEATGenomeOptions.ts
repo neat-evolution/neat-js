@@ -30,10 +30,10 @@ export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
   ...defaultCPPNGenomeOptions,
   weightThreshold: 0.1,
-  hiddenActivation: Activation.None,
+  hiddenActivation: Activation.GELU,
   outputActivation: Activation.Softmax,
   inputConfig: 'line',
   outputConfig: 'line',
-  hiddenLayerSizes: [4, 4],
+  hiddenLayerSizes: [8],
   hiddenLayers: null,
 }

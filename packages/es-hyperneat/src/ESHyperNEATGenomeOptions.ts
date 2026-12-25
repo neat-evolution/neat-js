@@ -47,6 +47,6 @@ export const defaultESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions = {
   iterationLevel: 3,
   maxDiscoveries: 256,
   maxOutgoing: 32,
-  hiddenActivation: Activation.None,
+  hiddenActivation: Activation.Tanh,
   outputActivation: Activation.Softmax,
 }
