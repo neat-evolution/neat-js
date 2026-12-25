@@ -20,10 +20,6 @@ export const evolve = async <
   }
   const iterations =
     options.iterations > 0 ? options.iterations : Number.MAX_SAFE_INTEGER
-  const iterationOffset = options.iterationOffset ?? 0
-  if (!Number.isSafeInteger(iterationOffset) || iterationOffset < 0) {
-    throw new Error('Evolution iteration offset must be non-negative')
-  }
 
   const startTime = Date.now()
   let bestFitness = -Infinity
@@ -35,8 +31,7 @@ export const evolve = async <
   let completedIterations = 0
   let prevLogTime = startTime
 
-  for (let i = 0; i < iterations; i++) {
-    const iteration = iterationOffset + i
+  for (let iteration = 0; iteration < iterations; iteration++) {
     const iterationStartTime = Date.now()
 
     // Check abort/timeout before doing work
@@ -54,12 +49,10 @@ export const evolve = async <
       break
     }
 
-    options.onIterationStart?.(population, iteration)
-
-    // Mutate: initial mutations for i===0, or single mutation for i>0
+    // The first iteration mutates a new population. Later ones evolve it.
     const rootRng = options.rng ?? createRNG()
     const generationRng = rootRng.derive(`generation:${iteration}`)
-    if (i === 0 && options.initialMutations > 0) {
+    if (iteration === 0 && options.initialMutations > 0) {
       for (let pass = 0; pass < options.initialMutations; pass++) {
         await population.mutate(generationRng.derive(`mutation:${pass}`))
       }
@@ -114,7 +107,7 @@ export const evolve = async <
       }
     }
 
-    completedIterations = i + 1
+    completedIterations = iteration + 1
 
     const now = Date.now()
     const wantsIterationLog =
@@ -169,8 +162,6 @@ export const evolve = async <
         options.telemetry.record('generation', record)
       }
     }
-
-    options.onIterationComplete?.(population, iteration)
 
     // Stop only after the evaluated generation has been accounted for.
     if (shouldEarlyStop) {

@@ -46,7 +46,6 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly populationOptions: PopulationOptions
   public readonly genomeOptions: GenomeOptionsOf<Ctx>
   public readonly initConfig: InitConfig
-  public readonly evaluatorReady: Promise<void>
 
   constructor(
     createReproducer: ReproducerFactory<Population<Ctx>>,
@@ -150,11 +149,6 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
 
     // Must be last
     this.reproducer = createReproducer(this)
-    this.evaluatorReady = this.evaluator.initGenomeFactory(
-      this.configProvider.toJSON(),
-      this.genomeOptions,
-      this.initConfig
-    )
   }
 
   /// Add organism to population
@@ -397,8 +391,6 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   /// Update fitness of all organisms
   async evaluate(rng: RNG) {
-    await this.evaluatorReady
-
     const genomeEntries = Array.from(this.genomeEntries())
     const expected = new Map<
       string,

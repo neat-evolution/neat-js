@@ -89,13 +89,6 @@ export class CartPoleEnvironment implements Environment<CartPoleFactoryOptions> 
     )
   }
 
-  async evaluateAsync(
-    executor: StaticExecutor,
-    context?: PartialEvaluationContext
-  ): Promise<number> {
-    return this.evaluate(executor, context)
-  }
-
   evaluateStepAgent(
     agent: StepAgent,
     context?: PartialEvaluationContext,

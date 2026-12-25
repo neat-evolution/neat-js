@@ -155,69 +155,39 @@ not define vector output groups.
 
 ## Usage
 
-To run the CPPN algorithm, you typically call the `cppn` function, providing it
-with the necessary factories and options. This function will then manage the
-evolutionary process and return the best-performing genome found.
+Give `CPPNAlgorithm` to an [evolution session](../evolution-session/README.md), with an
+[environment](../environment/README.md) that scores a network. Every setting has a default.
 
-```typescript
-import { defaultNEATConfigOptions } from "@neat-evolution/core";
-import {
-  DatasetEnvironment,
-  defaultDatasetOptions,
-  loadDataset,
-} from "@neat-evolution/dataset-environment";
-import { createEvaluator } from "@neat-evolution/evaluator";
-import {
-  createReproducer,
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from "@neat-evolution/evolution";
+```ts
+// main.ts
+import { Activation } from '@neat-evolution/core'
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
+import { CPPNAlgorithm } from '@neat-evolution/cppn'
 
-import {
-  cppn,
-  CPPNAlgorithm,
-  defaultCPPNGenomeOptions,
-} from "@neat-evolution/cppn";
+import { createEnvironment } from './environment.ts'
 
-async function runCppyExample() {
-  // 1. Setup the environment (e.g., a dataset environment)
-  const datasetOptions = {
-    ...defaultDatasetOptions,
-    dataset: "./path/to/your/dataset.txt",
-  };
-  const dataset = await loadDataset(datasetOptions);
-  const environment = new DatasetEnvironment(dataset);
+const session = new EvolutionSession({
+  algorithm: CPPNAlgorithm,
+  environment: createEnvironment(),
+  // Choose from fewer activation functions than the default.
+  genomeOptions: {
+    hiddenActivations: [Activation.Sine, Activation.Gaussian, Activation.Tanh],
+    outputActivations: [Activation.Sigmoid],
+  },
+})
+await session.evolve({ generations: 20 })
 
-  // 2. Create an evaluator
-  const evaluator = createEvaluator(CPPNAlgorithm, environment, null);
-
-  // 3. Define evolution options
-  const evolutionOptions = { ...defaultEvolutionOptions, iterations: 100 };
-
-  // 4. Define NEAT-specific configuration (used by CPPN as well)
-  const neatConfigOptions = { ...defaultNEATConfigOptions };
-
-  // 5. Define population options
-  const populationOptions = { ...defaultPopulationOptions };
-
-  // 6. Define CPPN genome options
-  const cppnGenomeOptions = { ...defaultCPPNGenomeOptions };
-
-  // 7. Run the CPPN algorithm
-  const bestGenome = await cppn(
-    createReproducer,
-    evaluator,
-    evolutionOptions,
-    neatConfigOptions,
-    populationOptions,
-    cppnGenomeOptions,
-  );
-
-  console.log("Best CPPN genome found:", bestGenome);
+const best = session.checkpoint?.best
+if (best != null) {
+  console.log(best.fitness, championExecutor(CPPNAlgorithm, best).forward([1, 0]))
 }
-
-runCppyExample();
 ```
+
+`championExecutor` runs the evolved network itself. This run uses one thread. For workers, add the small worker file that the
+session's README shows.
+
+`cppn()` is the plain loop without a session. The
+[evolution README](../evolution/README.md) shows how to run one.
 
 ## License
 

@@ -26,7 +26,8 @@ export interface PopulationCreator<Ctx extends AlgorithmContext> {
   createPopulation: (
     createReproducer: ReproducerFactory<Population<Ctx>>,
     evaluator: Evaluator,
-    configData: ConfigDataOf<Ctx>,
+    /** The algorithm's default settings when left out. */
+    configData: ConfigDataOf<Ctx> | undefined,
     populationOptions: PopulationOptions,
     genomeOptions: GenomeOptionsOf<Ctx>,
     populationFactoryOptions?: PopulationFactoryOptions<

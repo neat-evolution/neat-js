@@ -1,470 +1,380 @@
 import type {
   Algorithm,
   AlgorithmContext,
-  AnyErasedAlgorithm,
+  AnyGenome,
   ConfigDataOf,
-  ConfigFactoryOptionsOf,
-  GenomeFactoryOptionsOf,
   GenomeOptionsOf,
-  InitConfig,
-  LinkDataOf,
-  NodeHiddenDataOf,
-  StateDataOf,
 } from '@neat-evolution/core'
-import type {
-  Environment,
-  EnvironmentConfig,
-} from '@neat-evolution/environment'
+import type { Environment } from '@neat-evolution/environment'
 import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
-import type { Evaluator } from '@neat-evolution/evaluator'
-import type {
-  EvolutionOptions,
-  PopulationCreator,
-  PopulationOptions,
-  Reproducer,
-} from '@neat-evolution/evolution'
 import {
-  defaultEvolutionOptions,
   defaultPopulationOptions,
-  evolve,
-  Organism,
-  type OrganismData,
   type Population,
-  type PopulationData,
-  type PopulationFactoryOptions,
+  type PopulationCreator,
+  type PopulationOptions,
 } from '@neat-evolution/evolution'
-import type { StaticExecutor } from '@neat-evolution/executor'
-import { createExecutor } from '@neat-evolution/executor'
 import type { MetricSink } from '@neat-evolution/telemetry'
-import { createRNG, type RNG } from '@neat-evolution/utils'
+import { createRNG } from '@neat-evolution/utils'
+import { WorkerEvaluator } from '@neat-evolution/worker-evaluator'
+import { WorkerReproducer } from '@neat-evolution/worker-reproducer'
 import {
-  createEvaluator as createWorkerEvaluator,
-  type WorkerEvaluator,
-  type WorkerEvaluatorOptions,
-} from '@neat-evolution/worker-evaluator'
-import {
-  createReproducerFactory as createWorkerReproducerFactory,
-  type Terminable,
-  type WorkerReproducerOptions,
-} from '@neat-evolution/worker-reproducer'
-import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
-import {
-  EVOLUTION_SESSION_CHECKPOINT_VERSION,
-  type EvolutionSessionCheckpoint,
-} from './EvolutionSessionCheckpoint.js'
-import type {
-  EvolutionSessionOptions,
-  WorkerEvaluationBackendConfig,
-} from './EvolutionSessionConfig.js'
-import { createEvolutionSessionConfig } from './EvolutionSessionConfig.js'
+  type AppWorker,
+  createInlineWorker,
+  Dispatcher,
+  hardwareConcurrency,
+  WorkerPool,
+} from '@neat-evolution/worker-runtime'
 
-const DEFAULT_EXECUTOR_MODULE_SPECIFIER = '@neat-evolution/executor'
-type SessionOperation = 'idle' | 'initializing' | 'evolving' | 'terminating'
+import {
+  type Champion,
+  loadGenome,
+  type SavedGenome,
+  saveGenome,
+} from './champion.js'
+import {
+  CHECKPOINT_VERSION,
+  type EvolutionCheckpoint,
+  type IgnoredCheckpoint,
+  readCheckpoint,
+  sealCheckpoint,
+} from './checkpoint.js'
+import { nextTask } from './nextTask.js'
+import { registerWorker, startWorker } from './startWorker.js'
 
+/** An algorithm that a session can run, such as `NEATAlgorithm`. */
+export type EvolutionAlgorithm<
+  Ctx extends AlgorithmContext = AlgorithmContext,
+> = Algorithm<Ctx> & PopulationCreator<Ctx>
+
+/** What `onGeneration` receives when a generation has been scored. */
+export interface Generation {
+  /** Counts from 1. */
+  number: number
+  /** The best network of this generation. */
+  champion: Champion
+  /** The best network of the whole run. */
+  best: Champion
+  /** How many species are alive. */
+  species: number
+  /** Time since `evolve()` was called. */
+  elapsedMs: number
+}
+
+export interface EvolutionSessionOptions<
+  Ctx extends AlgorithmContext = AlgorithmContext,
+> {
+  algorithm: EvolutionAlgorithm<Ctx>
+  /** The task. With `createWorker`, only its description and factory options are used here. */
+  environment: Environment
+  /**
+   * Starts one worker whose file calls `serveWorker`:
+   * `() => new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' })`.
+   * Without it, everything runs in this thread.
+   */
+  createWorker?: () => AppWorker
+  /** How many workers to use. One less than the machine has cores by default. */
+  threads?: number
+  /** Which genomes are scored together. Each one alone by default. */
+  schedule?: EvaluationSchedule
+  /** Settings for mutation. The algorithm has defaults. */
+  config?: ConfigDataOf<Ctx>
+  /** Settings for genomes and networks, merged over the algorithm's defaults. */
+  genomeOptions?: Partial<GenomeOptionsOf<Ctx>>
+  /** Settings for the population, merged over `defaultPopulationOptions`. */
+  population?: Partial<PopulationOptions>
+  /** How often the first population is mutated before it is scored. 100 by default. */
+  initialMutations?: number
+  /** Runs with the same seed and settings give the same networks. */
+  seed?: string
+  /** Receives the metrics that the environment and the schedule record. */
+  telemetry?: MetricSink
+  /**
+   * What `session.checkpoint` returned earlier, or anything else that was in storage. Its settings
+   * and seed replace the ones given here. When it cannot be used, the run starts fresh and
+   * `ignoredCheckpoint` says why.
+   */
+  checkpoint?: unknown
+  /** Called after each generation. The next one starts when it is done. */
+  onGeneration?: (generation: Generation) => void | Promise<void>
+}
+
+/** Limits for one call of `evolve()`. It stops at the first one it reaches. */
+export interface EvolveLimits {
+  /** How many more generations to run. */
+  generations?: number
+  /** Start no new generation after this many seconds. */
+  secondsLimit?: number
+  /** Stop when the best network is this many generations old. */
+  patience?: number
+}
+
+/** Why `evolve()` came to its end. */
+export type StopReason = 'finished' | 'stopped' | 'time' | 'patience'
+
+type FinishedGeneration = Omit<EvolutionCheckpoint, 'checksum'>
+
+/** One run of an evolution, from the first population to a champion. */
 export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
-  private readonly algorithm: Algorithm<Ctx> & PopulationCreator<Ctx>
-  private readonly task: EnvironmentConfig
-  private readonly taskModuleSpecifier: string
-  private readonly schedule: EvaluationSchedule
-  private readonly evolutionOptions: EvolutionOptions
-  private readonly populationOptions: PopulationOptions
-  private readonly configData: ConfigDataOf<Ctx> | undefined
-  private readonly genomeOptions: GenomeOptionsOf<Ctx>
-  private readonly populationFactoryOptions:
-    | PopulationFactoryOptions<
-        ConfigDataOf<Ctx>,
-        StateDataOf<Ctx>,
-        NodeHiddenDataOf<Ctx>,
-        LinkDataOf<Ctx>,
-        GenomeFactoryOptionsOf<Ctx>,
-        GenomeOptionsOf<Ctx>
-      >
-    | undefined
-  private readonly backend: WorkerEvaluationBackendConfig
-  private readonly rng: RNG
-  private readonly telemetry: MetricSink | undefined
-  private readonly signal: AbortSignal | undefined
-  private readonly initialEvolutionIteration: number
-  private readonly initialPopulationInitialized: boolean
+  /** Why the given checkpoint was not used. `undefined` when it was, or when there was none. */
+  public readonly ignoredCheckpoint: IgnoredCheckpoint | undefined
 
-  private readonly terminables = new Set<Terminable>()
-  private population: Population<Ctx> | undefined
-  private initialized = false
-  private populationInitialized: boolean
-  private checkpointSafe: boolean
-  private nextEvolutionIteration: number
-  private activeOperation: SessionOperation = 'idle'
+  private readonly options: EvolutionSessionOptions<Ctx>
+  private readonly seed: string
+  private readonly firstSchedule: unknown
+  private last: FinishedGeneration | undefined
+  private sealed: EvolutionCheckpoint | undefined
+  private live: Population<Ctx> | undefined
+  private running: Promise<StopReason> | undefined
+  private stopping = false
+  /** `onGeneration` is running. */
+  private reporting = false
+  private workers: Dispatcher | undefined
 
-  constructor(config: EvolutionSessionOptions<Ctx>) {
-    const resolvedConfig = createEvolutionSessionConfig(config)
-    if (resolvedConfig.algorithm == null) {
-      throw new Error('EvolutionSession requires an algorithm')
+  constructor(options: EvolutionSessionOptions<Ctx>) {
+    const { algorithm, environment, schedule } = options
+    this.options = options
+    const read = readCheckpoint(
+      options.checkpoint,
+      algorithm.id,
+      environment.description
+    )
+    if (read != null && 'reason' in read) {
+      this.ignoredCheckpoint = read
+      if (read.reason === 'algorithm') {
+        // Old saves are normal. This one is more likely a mistake in the app.
+        console.warn(`EvolutionSession starts fresh. ${read.message}`)
+      }
+    } else if (read != null) {
+      this.last = read
+      this.sealed = read
     }
-    if (resolvedConfig.task == null) {
-      throw new Error('EvolutionSession requires a task')
-    }
-
-    this.algorithm = resolvedConfig.algorithm
-    this.task = resolvedConfig.task
-    this.taskModuleSpecifier = resolvedConfig.taskModuleSpecifier
-    this.schedule = resolvedConfig.schedule
-    this.evolutionOptions = {
-      ...defaultEvolutionOptions,
-      ...resolvedConfig.evolutionOptions,
-    }
-    this.populationOptions = {
-      ...defaultPopulationOptions,
-      ...resolvedConfig.populationOptions,
-    }
-    this.configData = resolvedConfig.configData
-    this.genomeOptions =
-      resolvedConfig.genomeOptions ??
-      ({ ...resolvedConfig.algorithm.defaultOptions } as GenomeOptionsOf<Ctx>)
-    this.populationFactoryOptions = resolvedConfig.populationFactoryOptions
-    this.backend = resolvedConfig.backend
-    this.rng = resolvedConfig.rng ?? createRNG()
-    this.telemetry = resolvedConfig.telemetry
-    this.signal = resolvedConfig.signal
-    this.initialEvolutionIteration =
-      resolvedConfig.restoredNextEvolutionIteration ?? 0
-    this.nextEvolutionIteration = this.initialEvolutionIteration
-    this.initialPopulationInitialized =
-      resolvedConfig.restoredPopulationInitialized === true
-    this.populationInitialized = this.initialPopulationInitialized
-    this.checkpointSafe = this.initialPopulationInitialized
+    this.seed = this.last?.seed ?? options.seed ?? createRNG().toSeed()
+    this.firstSchedule = this.saveSchedule(schedule)
   }
 
-  /** Create evaluator, reproducer, population. Idempotent. */
-  async init(): Promise<void> {
-    if (this.initialized) return
-    await this.runExclusive('initializing', () => this.initInternal())
+  /**
+   * The last finished generation, as plain data to store anywhere. `undefined` before the first
+   * one. It can also be read while the next generation runs.
+   */
+  get checkpoint(): EvolutionCheckpoint | undefined {
+    if (this.last != null) this.sealed ??= sealCheckpoint(this.last)
+    return this.sealed
   }
 
-  private async initInternal(): Promise<void> {
-    if (this.initialized) {
+  /** The living population while `evolve()` runs, for tools that look inside. */
+  get population(): Population<Ctx> | undefined {
+    return this.live
+  }
+
+  /**
+   * Run more generations, from the last finished one. Without a limit it runs until `stop()`.
+   * Workers live only while this runs. When something fails they are closed, this rejects with the
+   * first error, and the checkpoint still has the last finished generation.
+   */
+  async evolve(limits: EvolveLimits = {}): Promise<StopReason> {
+    if (this.running != null) {
+      throw new Error('This session is already evolving')
+    }
+    this.stopping = false
+    this.running = this.run(limits)
+    try {
+      return await this.running
+    } finally {
+      this.running = undefined
+    }
+  }
+
+  /**
+   * Stop now. The unfinished generation is dropped without a call of `onGeneration`, and `evolve()`
+   * can go on from the one before. Resolves when all workers are closed.
+   */
+  async stop(): Promise<void> {
+    this.stopping = true
+    const closed = this.workers?.terminate().catch(() => undefined)
+    // `evolve()` waits for `onGeneration`. When that calls this, waiting for `evolve()` as well
+    // would never end.
+    await (this.reporting ? closed : this.running?.catch(() => undefined))
+  }
+
+  private async run(limits: EvolveLimits): Promise<StopReason> {
+    const { generations = Infinity, secondsLimit = Infinity } = limits
+    const startedAt = performance.now()
+    const elapsedMs = (): number => performance.now() - startedAt
+    const dispatcher = this.startWorkers()
+    try {
+      const population = await this.createPopulation(dispatcher)
+      this.live = population
+      for (let done = 0; done < generations; done++) {
+        const number = (this.last?.generation ?? 0) + 1
+        await this.runGeneration(population, number)
+        if (this.stopping) return 'stopped'
+        const { champion, best } = this.finishGeneration(population, number)
+        this.reporting = true
+        await this.options.onGeneration?.({
+          number,
+          champion,
+          best,
+          species: population.species.size,
+          elapsedMs: elapsedMs(),
+        })
+        this.reporting = false
+        if (this.stopping) return 'stopped'
+        if (number - best.generation >= (limits.patience ?? Infinity)) {
+          return 'patience'
+        }
+        if (elapsedMs() >= secondsLimit * 1000) return 'time'
+      }
+      return 'finished'
+    } catch (error) {
+      // Closing the workers makes their calls fail. An error of `onGeneration` is a real one.
+      if (this.stopping && !this.reporting) return 'stopped'
+      throw error
+    } finally {
+      this.reporting = false
+      this.live = undefined
+      this.workers = undefined
+      await dispatcher.terminate()
+    }
+  }
+
+  private startWorkers(): Dispatcher {
+    const { algorithm, environment, createWorker, population } = this.options
+    const populationSize =
+      this.last?.population.populationOptions.populationSize ??
+      population?.populationSize ??
+      defaultPopulationOptions.populationSize
+    const threads = this.options.threads ?? Math.max(1, hardwareConcurrency - 1)
+    const pool =
+      createWorker != null
+        ? new WorkerPool({
+            createWorker,
+            threadCount: Math.min(threads, populationSize),
+          })
+        : new WorkerPool({
+            createWorker: () =>
+              createInlineWorker((handler) => {
+                registerWorker(handler, [algorithm], () => environment)
+                handler.ready()
+              }),
+            threadCount: 1,
+          })
+    this.workers = new Dispatcher(pool)
+    return this.workers
+  }
+
+  /** The population of the last finished generation, or a new one. */
+  private async createPopulation(
+    dispatcher: Dispatcher
+  ): Promise<Population<Ctx>> {
+    const { algorithm, environment, schedule, telemetry } = this.options
+    const saved = structuredClone(this.last?.population)
+    const population = algorithm.createPopulation(
+      (created) => new WorkerReproducer(created, { dispatcher }),
+      new WorkerEvaluator(environment, {
+        dispatcher,
+        ...(schedule != null ? { schedule } : {}),
+        ...(telemetry != null ? { telemetry } : {}),
+      }),
+      (saved?.config as ConfigDataOf<Ctx> | undefined) ?? this.options.config,
+      saved?.populationOptions ?? {
+        ...defaultPopulationOptions,
+        ...this.options.population,
+      },
+      (saved?.genomeOptions as GenomeOptionsOf<Ctx> | undefined) ??
+        structuredClone({
+          ...algorithm.defaultOptions,
+          ...this.options.genomeOptions,
+        }),
+      saved?.factoryOptions as Parameters<typeof algorithm.createPopulation>[5]
+    )
+    this.restoreSchedule(schedule)
+    await dispatcher.broadcast(
+      startWorker({
+        algorithm: algorithm.id,
+        environment: environment.toFactoryOptions(),
+        config: population.configProvider.toJSON(),
+        genomeOptions: population.genomeOptions,
+        initConfig: population.initConfig,
+        ...(telemetry != null ? { metrics: telemetry.toJSON() } : {}),
+      })
+    )
+    return population
+  }
+
+  /** The labels decide the random numbers. Another label changes every seeded run. */
+  private async runGeneration(
+    population: Population<Ctx>,
+    number: number
+  ): Promise<void> {
+    const rng = createRNG(this.seed)
+    if (number > 1) {
+      const generation = rng.derive(`generation:${number - 2}`)
+      await population.evolve(generation.derive('reproduction'))
+      await population.evaluate(generation.derive('evaluation'))
       return
     }
+    const mutations = rng.derive('initial-mutations')
+    const rounds = this.options.initialMutations ?? 100
+    for (let round = 0; round < rounds; round++) {
+      await population.mutate(mutations.derive(`round:${round}`))
+      await nextTask() // This part runs in the page, so let it draw.
+      if (this.stopping) throw new Error('Stopped')
+    }
+    await population.evaluate(rng.derive('initial-evaluation'))
+  }
 
-    const result = this.createWorkerFactories()
+  private finishGeneration(
+    population: Population<Ctx>,
+    number: number
+  ): FinishedGeneration {
+    const { algorithm, environment, schedule } = this.options
+    const organism = population.best()
+    if (organism?.fitness == null) {
+      throw new Error(`Generation ${number} has no scored network`)
+    }
+    const champion: Champion = {
+      algorithm: algorithm.id,
+      generation: number,
+      fitness: organism.fitness,
+      genome: saveGenome(organism.genome),
+    }
+    const previous = this.last?.best
+    const scheduleState = this.saveSchedule(schedule)
+    this.last = {
+      version: CHECKPOINT_VERSION,
+      algorithm: algorithm.id,
+      environment: { ...environment.description },
+      seed: this.seed,
+      generation: number,
+      champion,
+      best:
+        previous != null && previous.fitness >= champion.fitness
+          ? previous
+          : champion,
+      population: structuredClone(
+        population.toJSON()
+      ) as FinishedGeneration['population'],
+      ...(scheduleState !== undefined ? { schedule: scheduleState } : {}),
+    }
+    this.sealed = undefined
+    return this.last
+  }
 
-    const evaluator: Evaluator = result.evaluator
-    const createReproducer: (population: Population<Ctx>) => Reproducer =
-      result.createReproducer
+  private saveSchedule(schedule: EvaluationSchedule | undefined): unknown {
+    return structuredClone(schedule?.save?.(saveGenome))
+  }
 
-    this.population = this.algorithm.createPopulation(
-      createReproducer,
-      evaluator,
-      this.configData as ConfigDataOf<Ctx>,
-      this.populationOptions,
-      this.genomeOptions,
-      this.populationFactoryOptions
+  /** Also undoes what the schedule learned from a generation that was dropped. */
+  private restoreSchedule(schedule: EvaluationSchedule | undefined): void {
+    const saved = this.last?.schedule ?? this.firstSchedule
+    if (saved === undefined) return
+    schedule?.restore?.(
+      structuredClone(saved),
+      (genome) =>
+        loadGenome(
+          this.options.algorithm,
+          genome as SavedGenome
+        ) as unknown as AnyGenome
     )
-
-    this.initialized = true
-  }
-
-  /** Run initial mutations + first evaluation. Call after init(). */
-  async initializePopulation(): Promise<void> {
-    if (this.initialized && this.populationInitialized) return
-    await this.runExclusive('initializing', () =>
-      this.initializePopulationInternal()
-    )
-  }
-
-  private async initializePopulationInternal(): Promise<void> {
-    if (!this.initialized) {
-      await this.initInternal()
-    }
-    if (this.populationInitialized) return
-
-    const population = this.population
-    if (population == null) {
-      throw new Error('Population not created')
-    }
-
-    const initialMutations = this.evolutionOptions.initialMutations
-    if (initialMutations > 0) {
-      const initRng = this.rng.derive('initial-mutations')
-      for (let i = 0; i < initialMutations; i++) {
-        await population.mutate(initRng.derive(`round:${i}`))
-      }
-    }
-    const initEvalRng = this.rng.derive('initial-evaluation')
-    await population.evaluate(initEvalRng)
-
-    this.populationInitialized = true
-    this.checkpointSafe = true
-  }
-
-  /** Run the evolution loop. Calls init() + initializePopulation() if needed.
-   *  Can be called multiple times — population state persists between calls.
-   *  Returns the best organism found. */
-  async evolve(
-    options?: Partial<EvolutionOptions>
-  ): Promise<Organism<Ctx> | undefined> {
-    return this.runExclusive('evolving', () => this.evolveInternal(options))
-  }
-
-  private async evolveInternal(
-    options?: Partial<EvolutionOptions>
-  ): Promise<Organism<Ctx> | undefined> {
-    if (!this.initialized) {
-      await this.initInternal()
-    }
-    if (!this.populationInitialized) {
-      await this.initializePopulationInternal()
-    }
-
-    const population = this.population
-    if (population == null) {
-      throw new Error('Population not created')
-    }
-
-    const evolveOptions: EvolutionOptions = {
-      ...this.evolutionOptions,
-      ...options,
-      initialMutations: 0,
-      rng: this.rng,
-      iterationOffset: this.nextEvolutionIteration,
-    }
-    const onIterationStart = evolveOptions.onIterationStart
-    evolveOptions.onIterationStart = (currentPopulation, iteration) => {
-      this.checkpointSafe = false
-      onIterationStart?.(currentPopulation, iteration)
-    }
-    const onIterationComplete = evolveOptions.onIterationComplete
-    evolveOptions.onIterationComplete = (currentPopulation, iteration) => {
-      this.nextEvolutionIteration = iteration + 1
-      this.checkpointSafe = true
-      onIterationComplete?.(currentPopulation, iteration)
-    }
-    if (this.telemetry != null) {
-      evolveOptions.telemetry = this.telemetry
-    }
-    if (this.signal != null) {
-      evolveOptions.signal = this.signal
-    }
-
-    return evolve(population, evolveOptions)
-  }
-
-  /** Tear down workers and release resources. */
-  async terminate(): Promise<void> {
-    if (!this.initialized && this.terminables.size === 0) return
-    await this.runExclusive('terminating', () => this.terminateInternal())
-  }
-
-  private async terminateInternal(): Promise<void> {
-    for (const terminable of this.terminables) {
-      await terminable.terminate()
-    }
-    this.terminables.clear()
-    this.initialized = false
-    this.populationInitialized = this.initialPopulationInitialized
-    this.checkpointSafe = this.initialPopulationInitialized
-    this.nextEvolutionIteration = this.initialEvolutionIteration
-    this.population = undefined
-  }
-
-  /** Access the population after init/evolve. */
-  get currentPopulation(): Population<Ctx> | undefined {
-    return this.population
-  }
-
-  /** Capture a complete deterministic generation-boundary checkpoint. */
-  createCheckpoint(): EvolutionSessionCheckpoint<Ctx> {
-    if (this.activeOperation !== 'idle') {
-      throw new Error(
-        `Cannot checkpoint while EvolutionSession is ${this.activeOperation}`
-      )
-    }
-    const population = this.population
-    if (
-      !this.initialized ||
-      !this.populationInitialized ||
-      !this.checkpointSafe ||
-      population == null
-    ) {
-      throw new Error(
-        'EvolutionSession checkpoint requires an initialized, safe, fully evaluated generation boundary'
-      )
-    }
-    const checkpoint: EvolutionSessionCheckpoint<Ctx> = {
-      version: EVOLUTION_SESSION_CHECKPOINT_VERSION,
-      algorithmId: this.algorithm.id,
-      taskModuleSpecifier: this.taskModuleSpecifier,
-      rngSeed: this.rng.toSeed(),
-      nextEvolutionIteration: this.nextEvolutionIteration,
-      populationInitialized: true,
-      population: population.toJSON(),
-    }
-    return structuredClone(checkpoint)
-  }
-
-  /** Convert an organism to a sync executor for inference. */
-  organismToExecutor(organism: Organism<Ctx>): StaticExecutor {
-    return createExecutor(this.algorithm.createPhenotype(organism.genome))
-  }
-
-  /** Deserialize an organism from previously saved OrganismData.
-   *  Uses the algorithm's createGenome to reconstruct the genome.
-   *  Works independently of population state — does not require init(). */
-  createOrganism(
-    organismData: OrganismData<
-      ConfigDataOf<Ctx>,
-      StateDataOf<Ctx>,
-      NodeHiddenDataOf<Ctx>,
-      LinkDataOf<Ctx>,
-      GenomeFactoryOptionsOf<Ctx>,
-      GenomeOptionsOf<Ctx>
-    >
-  ): Organism<Ctx> {
-    const configProvider = this.algorithm.createConfig(
-      organismData.genome.config as ConfigFactoryOptionsOf<Ctx>
-    )
-    const stateProvider = this.algorithm.createState(organismData.genome.state)
-    const initConfig: InitConfig = this.task.description
-    const genome = this.algorithm.createGenome(
-      configProvider,
-      stateProvider,
-      organismData.genome.genomeOptions,
-      initConfig,
-      organismData.genome.factoryOptions
-    )
-    return new Organism<Ctx>(
-      genome,
-      organismData.organismState.generation,
-      organismData.organismState
-    )
-  }
-
-  /** Get the current population's serialized state for persistence.
-   *  Returns PopulationData which can be saved to IndexedDB, file, etc.
-   *  The `factoryOptions` field can be passed back as `population.factoryOptions`
-   *  in new EvolutionSessionOptions to restore the population. */
-  getPopulationData(): PopulationData<
-    ConfigDataOf<Ctx>,
-    StateDataOf<Ctx>,
-    NodeHiddenDataOf<Ctx>,
-    LinkDataOf<Ctx>,
-    GenomeFactoryOptionsOf<Ctx>,
-    GenomeOptionsOf<Ctx>
-  > {
-    const population = this.population
-    if (population == null) {
-      throw new Error('Population not initialized')
-    }
-    return population.toJSON()
-  }
-
-  /** Get the best organism's executor. Throws if no best found. */
-  getBestExecutor(): StaticExecutor {
-    const population = this.population
-    if (population == null) {
-      throw new Error('Population not initialized')
-    }
-    const best = population.best()
-    if (best == null) {
-      throw new Error('No best organism found')
-    }
-    return this.organismToExecutor(best)
-  }
-
-  private createWorkerFactories() {
-    const backend = this.backend
-    const algorithmModuleSpecifier =
-      backend.algorithmModuleSpecifier ?? this.algorithm.moduleSpecifier
-    const executorModuleSpecifier =
-      backend.executorModuleSpecifier ?? DEFAULT_EXECUTOR_MODULE_SPECIFIER
-    const threadCount =
-      backend.threadCount ?? Math.max(1, hardwareConcurrency - 1)
-    const taskCount = backend.taskCount ?? this.populationOptions.populationSize
-
-    const reproducerOptions: WorkerReproducerOptions = {
-      algorithmModuleSpecifier,
-      threadCount,
-      enableCustomState: this.algorithm.enableCustomState,
-    }
-    if (this.signal != null) reproducerOptions.signal = this.signal
-    if (backend.callTimeoutMs != null) {
-      reproducerOptions.callTimeoutMs = backend.callTimeoutMs
-    }
-    if (backend.startupTimeoutMs != null) {
-      reproducerOptions.startupTimeoutMs = backend.startupTimeoutMs
-    }
-    if (backend.shutdownTimeoutMs != null) {
-      reproducerOptions.shutdownTimeoutMs = backend.shutdownTimeoutMs
-    }
-    if (backend.reproducerWorkerScriptUrl != null) {
-      reproducerOptions.workerScriptUrl = backend.reproducerWorkerScriptUrl
-    }
-    if (backend.verbose != null) {
-      reproducerOptions.verbose = backend.verbose
-    }
-
-    const reproducerFactory = createWorkerReproducerFactory<Population<Ctx>>(
-      reproducerOptions,
-      this.terminables
-    )
-
-    const evaluatorOptions: WorkerEvaluatorOptions = {
-      algorithmModuleSpecifier,
-      taskModuleSpecifier: this.taskModuleSpecifier,
-      executorModuleSpecifier,
-      taskCount,
-      threadCount,
-      schedule: this.schedule,
-    }
-    if (this.signal != null) evaluatorOptions.signal = this.signal
-    if (backend.callTimeoutMs != null) {
-      evaluatorOptions.callTimeoutMs = backend.callTimeoutMs
-    }
-    if (backend.startupTimeoutMs != null) {
-      evaluatorOptions.startupTimeoutMs = backend.startupTimeoutMs
-    }
-    if (backend.shutdownTimeoutMs != null) {
-      evaluatorOptions.shutdownTimeoutMs = backend.shutdownTimeoutMs
-    }
-    if (backend.evaluatorWorkerScriptUrl != null) {
-      evaluatorOptions.workerScriptUrl = backend.evaluatorWorkerScriptUrl
-    }
-    if (backend.verbose != null) {
-      evaluatorOptions.verbose = backend.verbose
-    }
-    if (this.telemetry != null) {
-      evaluatorOptions.telemetry = this.telemetry
-    }
-    const algorithm = this.algorithm as unknown as AnyErasedAlgorithm
-    // WorkerEvaluator only uses toFactoryOptions() from the environment —
-    // safe to cast EnvironmentConfig to Environment for the constructor
-    const environment = this.task as Environment
-    const workerEvaluator: WorkerEvaluator = createWorkerEvaluator(
-      algorithm,
-      environment,
-      evaluatorOptions
-    )
-    this.terminables.add(workerEvaluator)
-
-    return {
-      evaluator: workerEvaluator as Evaluator,
-      createReproducer: reproducerFactory,
-    }
-  }
-
-  private async runExclusive<T>(
-    operation: Exclude<SessionOperation, 'idle'>,
-    callback: () => Promise<T>
-  ): Promise<T> {
-    if (this.activeOperation !== 'idle') {
-      throw new Error(
-        `EvolutionSession is already ${this.activeOperation}; cannot start ${operation}`
-      )
-    }
-    this.activeOperation = operation
-    try {
-      return await callback()
-    } finally {
-      this.activeOperation = 'idle'
-    }
   }
 }

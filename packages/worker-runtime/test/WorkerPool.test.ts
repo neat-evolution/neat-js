@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {
+  WORKER_READY,
   WorkerCallAbortedError,
   WorkerClosedError,
   WorkerFailedError,
   WorkerPool,
-  WorkerQueueFullError,
 } from '../src/index.js'
 import { FakeWorker } from './fakes.js'
 
@@ -15,11 +15,9 @@ function createPool(
 ) {
   return new WorkerPool({
     threadCount: workers.length,
-    taskCount: 4,
-    workerScriptUrl: 'fake.js',
     startupTimeoutMs: 100,
     shutdownTimeoutMs: 100,
-    workerFactory: () => {
+    createWorker: () => {
       const worker = workers.shift()
       if (worker == null) throw new Error('Missing fake worker')
       return worker
@@ -28,24 +26,24 @@ function createPool(
   })
 }
 
+/** Has the events of a worker in a browser. */
+class FakeWebWorker extends EventTarget {
+  terminated = false
+  postMessage(): void {}
+  terminate(): void {
+    this.terminated = true
+  }
+}
+
 describe('WorkerPool', () => {
-  it('rejects unusable concurrency and queue limits', () => {
+  it('rejects an unusable number of workers', () => {
     expect(
       () =>
         new WorkerPool({
+          createWorker: () => new FakeWorker(),
           threadCount: 0,
-          taskCount: 1,
-          workerScriptUrl: 'fake.js',
         })
     ).toThrow('threadCount must be a positive integer')
-    expect(
-      () =>
-        new WorkerPool({
-          threadCount: 1,
-          taskCount: 0,
-          workerScriptUrl: 'fake.js',
-        })
-    ).toThrow('taskCount must be a positive integer')
   })
 
   it('keeps busy workers in the authoritative set', async () => {
@@ -64,9 +62,9 @@ describe('WorkerPool', () => {
     await pool.terminate()
   })
 
-  it('serves queued acquisitions FIFO and enforces capacity', async () => {
+  it('serves queued acquisitions in order', async () => {
     const worker = new FakeWorker()
-    const pool = createPool([worker], { taskCount: 2 })
+    const pool = createPool([worker])
     const leased = await pool.acquire()
     const order: number[] = []
     const first = pool.acquire().then((value) => {
@@ -77,7 +75,6 @@ describe('WorkerPool', () => {
       order.push(2)
       return value
     })
-    await expect(pool.acquire()).rejects.toBeInstanceOf(WorkerQueueFullError)
 
     pool.release(leased)
     const firstWorker = await first
@@ -166,7 +163,9 @@ describe('WorkerPool', () => {
     const worker = new FakeWorker({ ready: false })
     const pool = createPool([worker], { startupTimeoutMs: 5 })
 
-    await expect(pool.ready()).rejects.toThrow('startup timed out')
+    await expect(pool.ready()).rejects.toThrow(
+      'did not report ready within 5 ms'
+    )
     expect(worker.terminateCount).toBe(1)
   })
 
@@ -181,9 +180,68 @@ describe('WorkerPool', () => {
       })
     })
 
-    await expect(pool.ready()).rejects.toBeInstanceOf(WorkerFailedError)
+    await expect(pool.ready()).rejects.toThrow('initialization failed')
     await pool.terminate()
     expect(worker.terminateCount).toBe(1)
+  })
+
+  it('names the file and the cause when a worker cannot start', async () => {
+    const worker = new FakeWorker({ ready: false })
+    const pool = new WorkerPool({
+      createWorker: () => {
+        new URL('./train.worker.ts', import.meta.url)
+        return worker
+      },
+      threadCount: 1,
+    })
+    const cause = new SyntaxError('Unexpected token')
+    worker.emit('error', cause)
+
+    const error: unknown = await pool.ready().catch((reason) => reason)
+    expect(error).toBeInstanceOf(WorkerFailedError)
+    expect(error).toMatchObject({
+      message: expect.stringMatching(/Unexpected token.*train\.worker\.ts/),
+      cause,
+    })
+  })
+
+  it('reports what createWorker throws', async () => {
+    const pool = new WorkerPool({
+      createWorker: () => {
+        throw new RangeError('no more workers')
+      },
+      threadCount: 1,
+    })
+    await expect(pool.ready()).rejects.toThrow('no more workers')
+  })
+
+  it('explains that createWorker returned something else', async () => {
+    const pool = new WorkerPool({
+      createWorker: () => ({ postMessage: () => {}, terminate: () => {} }),
+      threadCount: 1,
+    })
+    await expect(pool.ready()).rejects.toThrow(
+      'createWorker must return a Worker'
+    )
+  })
+
+  it('uses a browser worker as it is', async () => {
+    const worker = new FakeWebWorker()
+    const pool = new WorkerPool({ createWorker: () => worker, threadCount: 1 })
+    worker.dispatchEvent(
+      new MessageEvent('message', { data: { type: WORKER_READY } })
+    )
+    await pool.ready()
+    expect(pool.getWorkers()).toEqual([worker])
+    await pool.terminate()
+    expect(worker.terminated).toBe(true)
+  })
+
+  it('says that a browser gives no reason when a file does not load', async () => {
+    const worker = new FakeWebWorker()
+    const pool = new WorkerPool({ createWorker: () => worker, threadCount: 1 })
+    worker.dispatchEvent(new Event('error'))
+    await expect(pool.ready()).rejects.toThrow('its file did not load')
   })
 
   it('falls back from drain to cancellation at the shutdown deadline', async () => {

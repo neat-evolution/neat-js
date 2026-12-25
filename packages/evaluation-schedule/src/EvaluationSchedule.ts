@@ -23,4 +23,16 @@ export interface EvaluationSchedule<G extends AnyGenome = AnyGenome> {
     context: EvaluationSchedulerContext<G>,
     genomeEntries: GenomeEntries<G>
   ) => AsyncIterable<FitnessData>
+
+  /**
+   * State that has to outlive a stopped run, such as ratings. A session keeps it in the checkpoint,
+   * so it must be plain data. Use `saveGenome` for genomes.
+   */
+  save?: (saveGenome: (genome: AnyGenome) => unknown) => unknown
+
+  /** Take back what `save` returned. It replaces the current state. */
+  restore?: (
+    saved: unknown,
+    loadGenome: (savedGenome: unknown) => AnyGenome
+  ) => void
 }

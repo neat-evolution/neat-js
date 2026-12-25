@@ -1,0 +1,17 @@
+---
+import MajorityTrainer from '../features/majority/Trainer.tsx'
+import XorTrainer from '../features/xor/Trainer.tsx'
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Two evolutions on one page</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <XorTrainer client:only="solid-js" />
+    <MajorityTrainer client:only="solid-js" />
+  </body>
+</html>

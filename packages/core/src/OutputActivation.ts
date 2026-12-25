@@ -8,7 +8,7 @@ export type OutputActivationGroup = readonly [
 
 /**
  * Output activation specification.
- * - Single Activation: all outputs share the same activation (backward compat)
+ * - Single Activation: all outputs share the same activation
  * - Array of groups: consecutive output groups with different activations
  *   e.g., [[3, Activation.Softmax], [1, Activation.Linear]]
  */

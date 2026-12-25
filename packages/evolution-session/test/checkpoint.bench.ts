@@ -1,35 +1,28 @@
-import { createRNG } from '@neat-evolution/utils'
-import { afterAll, beforeAll, describe, test } from 'vite-plus/test'
-import { EvolutionSession } from '../src/EvolutionSession.js'
-import { createEnvironment } from '../src/xorTask.js'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+import { describe, test } from 'vite-plus/test'
 
-const session = new EvolutionSession({
-  algorithm: { name: 'NEAT' },
-  task: {
-    kind: 'module',
-    descriptor: createEnvironment(),
-    moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-  },
-  population: { options: { populationSize: 32 } },
-  evolution: { initialMutations: 1, quiet: true },
-  evaluation: {
-    backend: { kind: 'workers', threadCount: 1, taskCount: 32 },
-  },
-  rng: createRNG('checkpoint-benchmark'),
-})
+import { EvolutionSession } from '../src/index.js'
+import { createEnvironment } from './fixtures/xor.js'
 
-beforeAll(async () => {
-  await session.initializePopulation()
-})
-
-afterAll(async () => {
-  await session.terminate()
-})
-
-describe('evolution-session checkpoint fixed work (32 NEAT organisms)', () => {
-  test('create generation-boundary checkpoint', async ({ bench }) => {
-    await bench('create generation-boundary checkpoint', () => {
-      session.createCheckpoint()
+describe('checkpoint of 32 NEAT organisms', () => {
+  test('evolve one generation and read its checkpoint', async ({ bench }) => {
+    const session = new EvolutionSession({
+      algorithm: NEATAlgorithm,
+      environment: createEnvironment(),
+      population: { populationSize: 32 },
+      initialMutations: 1,
+      seed: 'checkpoint-benchmark',
+    })
+    await session.evolve({ generations: 1 })
+    const { checkpoint } = session
+    await bench('evolve one generation and read its checkpoint', async () => {
+      const next = new EvolutionSession({
+        algorithm: NEATAlgorithm,
+        environment: createEnvironment(),
+        checkpoint,
+      })
+      await next.evolve({ generations: 1 })
+      JSON.stringify(next.checkpoint)
     }).run({ iterations: 100 })
   })
 })

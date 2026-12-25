@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `CPPNAlgorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`.",
+  "packageName": "@neat-evolution/cppn",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

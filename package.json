@@ -28,6 +28,7 @@
     "clean:hard": "yarn clean && rm -rf node_modules packages/*/node_modules",
     "coverage": "yarn build && vp test --coverage",
     "demo": "yarn build && yarn workspace @neat-evolution/demo run start",
+    "example": "yarn build && node examples/start.ts",
     "fmt": "vp fmt && yarn build && vp check --fix",
     "fmt:check": "vp fmt --check",
     "format": "yarn fmt",
@@ -36,6 +37,7 @@
     "postinstall": "vp config --no-agent",
     "release": "beachball publish",
     "test": "yarn build && vp test",
+    "test:browser": "yarn build && vp test --config examples/test/vite.config.ts",
     "work-session": "node ../tone-studio/scripts/work-session/bin/index.js"
   },
   "packageManager": "yarn@4.18.1",
@@ -47,6 +49,7 @@
     "@types/node": "^24",
     "@vitest/coverage-v8": "5.1.2",
     "beachball": "^2.66.0",
+    "playwright-core": "^1.66.0",
     "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },

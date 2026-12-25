@@ -41,8 +41,7 @@ test stability of at least `0.900`, and a lead of at least `0.200` over every
 matched random-action control.
 
 Useful options: `--generations`, `--population`, `--initial-mutations`,
-`--episodes`, `--test-episodes`, `--steps`, `--fitness`, `--starts`, `--seed`,
-`--threads`, and `--tasks`.
+`--episodes`, `--test-episodes`, `--steps`, `--fitness`, `--starts`, `--seed`, and `--threads`.
 
 ## Iris
 
@@ -62,6 +61,11 @@ yarn workspace @neat-evolution/demo compare --iterations 100 --seconds 30
 # HyperNEAT, ES-HyperNEAT, and DES-HyperNEAT with and without substrate biases
 yarn workspace @neat-evolution/demo compare-hyperneat --iterations 100
 ```
+
+## How it starts its workers
+
+`src/dataset.worker.ts` and `src/cartpole.worker.ts` are the two worker files, one per environment.
+`src/workers.ts` starts them. [The session](../evolution-session/README.md) explains the pattern.
 
 ## Profiling
 

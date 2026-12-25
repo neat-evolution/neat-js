@@ -14,14 +14,9 @@ hard to read and to change. The largest in the published packages:
 | `packages/core/src/CoreGenome.ts` | 674 |
 | `packages/core/src/Connections.ts` | 574 |
 | `packages/evolution/src/Population.ts` | 570 |
-| `packages/worker-runtime/src/WorkerPool.ts` | 556 |
 | `packages/des-hyperneat/src/createPhenotype.ts` | 498 |
-| `packages/evolution-session/src/EvolutionSession.ts` | 470 |
 
-Others are profiling scripts in `packages/demo`. Some of those may be deleted instead, see
-[261225-algorithms-profiler-scripts](261225-algorithms-profiler-scripts.md). Do `evolution-session`
-together with [261225-session-simple-session](261225-session-simple-session.md), which changes the
-same files.
+Others are profiling scripts in `packages/demo`.
 
 Some of this code runs in tight loops. Run the benchmarks before and after.
 
@@ -34,3 +29,4 @@ Some of this code runs in tight loops. Run the benchmarks before and after.
 ## Log
 
 - 2026-12-25: filed with today's line counts.
+- 2026-12-25: `WorkerPool.ts` and `EvolutionSession.ts` are now shorter than 500 lines.

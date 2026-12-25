@@ -31,7 +31,6 @@ export interface CartPoleAcceptanceOptions {
   fitnessProfile?: CartPoleFitnessProfile
   startProfile?: CartPoleStartProfile
   threadCount?: number
-  taskCount?: number
 }
 
 export interface CartPoleAcceptanceSummary {
@@ -77,7 +76,6 @@ export async function runCartPoleAcceptance(
       ...(options.threadCount == null
         ? {}
         : { threadCount: options.threadCount }),
-      ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
     })
     const result = seedResults[0]
     if (result === undefined) {

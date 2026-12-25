@@ -132,27 +132,38 @@ weights evolve. Set the bias mutation probabilities to evolve biases too.
 
 ## Usage
 
-To run the NEAT algorithm, you typically call the `neat` function, providing it
-with the necessary factories and options.
+Give `NEATAlgorithm` to an [evolution session](../evolution-session/README.md), with an
+[environment](../environment/README.md) that scores a network. Every setting has a default.
 
-```typescript
-import { defaultNEATConfigOptions } from "@neat-evolution/core";
-import {
-  defaultNEATGenomeOptions,
-  neat,
-  NEATAlgorithm,
-} from "@neat-evolution/neat";
+```ts
+// main.ts
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
 
-// Pure NEAT (default) -- structural evolution only, no bias mutation
-const genomeOptions = { ...defaultNEATGenomeOptions };
+import { createEnvironment } from './environment.ts'
 
-// Evolve node biases as well
-const biasedGenomeOptions = {
-  ...defaultNEATGenomeOptions,
-  mutateHiddenBiasProbability: 0.3,
-  mutateOutputBiasProbability: 0.3,
-};
+const session = new EvolutionSession({
+  algorithm: NEATAlgorithm,
+  environment: createEnvironment(),
+  // By default only the structure and the weights evolve. This evolves biases too.
+  genomeOptions: {
+    mutateHiddenBiasProbability: 0.3,
+    mutateOutputBiasProbability: 0.3,
+  },
+})
+await session.evolve({ generations: 20 })
+
+const best = session.checkpoint?.best
+if (best != null) {
+  console.log(best.fitness, championExecutor(NEATAlgorithm, best).forward([1, 0]))
+}
 ```
+
+`championExecutor` runs the evolved network itself. This run uses one thread. For workers, add the small worker file that the
+session's README shows.
+
+`neat()` is the plain loop without a session. The
+[evolution README](../evolution/README.md) shows how to run one.
 
 ## License
 

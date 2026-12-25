@@ -1,15 +1,11 @@
-import {
-  type BuiltInEvolutionAlgorithmName,
-  SUPPORTED_EVOLUTION_ALGORITHMS,
-} from '@neat-evolution/evolution-session'
+import type { AlgorithmName } from '@neat-evolution/evolution-session/algorithms'
 
-export type DemoAlgorithm = BuiltInEvolutionAlgorithmName
 export type DemoTask = 'iris' | 'cartpole'
 
 export interface DemoMatrixArgs {
   task: DemoTask
   full: boolean
-  algorithms: DemoAlgorithm[]
+  algorithms: AlgorithmName[]
   seed: string
   strict: boolean
   fixedWork: boolean
@@ -20,7 +16,6 @@ export interface DemoMatrixArgs {
   testEpisodes?: number
   maxEpisodeSteps?: number
   threadCount?: number
-  taskCount?: number
   pageSize?: number
   algorithmProfile?: string
   reportPath?: string
@@ -41,7 +36,7 @@ export function parseDemoMatrixArgs(
   task: DemoTask,
   argv: readonly string[]
 ): DemoMatrixArgs {
-  let algorithms: DemoAlgorithm[] = [...SMOKE_ALGORITHMS]
+  let algorithms: AlgorithmName[] = [...SMOKE_ALGORITHMS]
   const args: DemoMatrixArgs = {
     task,
     full: false,
@@ -94,9 +89,6 @@ export function parseDemoMatrixArgs(
     } else if (arg === '--threads' && next) {
       args.threadCount = parsePositiveInteger(next, 'threads')
       index++
-    } else if (arg === '--tasks' && next) {
-      args.taskCount = parsePositiveInteger(next, 'tasks')
-      index++
     } else if (arg === '--page-size' && next) {
       args.pageSize = parsePositiveInteger(next, 'page size')
       index++
@@ -131,14 +123,13 @@ export function parseDemoMatrixArgs(
   return args
 }
 
-function parseAlgorithmSelection(value: string): DemoAlgorithm[] {
-  const selected = new Set<DemoAlgorithm>()
+function parseAlgorithmSelection(value: string): AlgorithmName[] {
+  const selected = new Set<AlgorithmName>()
   for (const token of splitSelection(value)) {
     const normalized = token.toLowerCase()
     if (normalized === 'all') {
-      for (const algorithm of SUPPORTED_EVOLUTION_ALGORITHMS) {
-        selected.add(algorithm)
-      }
+      for (const algorithm of STANDARD_ALGORITHMS) selected.add(algorithm)
+      for (const algorithm of INDIRECT_ALGORITHMS) selected.add(algorithm)
     } else if (normalized === 'smoke') {
       for (const algorithm of SMOKE_ALGORITHMS) selected.add(algorithm)
     } else if (normalized === 'standard' || normalized === 'direct') {
@@ -152,12 +143,12 @@ function parseAlgorithmSelection(value: string): DemoAlgorithm[] {
   return [...selected]
 }
 
-function parseAlgorithm(value: string): DemoAlgorithm {
+function parseAlgorithm(value: string): AlgorithmName {
   const normalized = value
     .toLowerCase()
     .replaceAll('_', '-')
     .replaceAll(' ', '')
-  const aliases: Record<string, DemoAlgorithm> = {
+  const aliases: Record<string, AlgorithmName> = {
     neat: 'NEAT',
     cppn: 'CPPN',
     hyperneat: 'HyperNEAT',
@@ -205,7 +196,7 @@ export function printDemoHelp(task: DemoTask): void {
   console.log('  --generations N --population N --initial-mutations N')
   console.log('  --episodes N --test-episodes N --steps N')
   console.log(
-    '  --seed VALUE --runs N --threads N --tasks N --page-size N --profile NAME --report PATH'
+    '  --seed VALUE --runs N --threads N --page-size N --profile NAME --report PATH'
   )
   console.log(
     '  --allow-failures                report failures without a nonzero exit'

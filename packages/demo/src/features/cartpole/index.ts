@@ -88,7 +88,6 @@ const preset = args.full
       startProfile: 'v1' as const,
       maxEpisodeSteps: 64,
       threadCount: 1,
-      taskCount: 8,
     }
 
 console.log(`CartPole demo matrix (${args.full ? 'full' : 'smoke'})`)
@@ -118,7 +117,6 @@ const results = await runCartPoleOracleMatrix({
   ...(fitnessProfile == null ? {} : { fitnessProfile }),
   ...(startProfile == null ? {} : { startProfile }),
   ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
-  ...(args.taskCount == null ? {} : { taskCount: args.taskCount }),
   stopOnTarget: args.full && !args.fixedWork,
 })
 for (const result of results) printResult(result)

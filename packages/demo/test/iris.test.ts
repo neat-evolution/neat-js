@@ -1,10 +1,13 @@
+import {
+  type AlgorithmName,
+  algorithms,
+} from '@neat-evolution/evolution-session/algorithms'
 import { describe, expect, test } from 'vite-plus/test'
-import { Methods } from '../src/demo.js'
 import {
   createIrisDESHyperNEATDevelopmentProfile,
   createIrisESHyperNEATSearchProfile,
   createIrisHyperNEATSubstrateProfile,
-} from '../src/features/iris/irisAlgorithmOptions.js'
+} from '../src/features/iris/irisGenomeOptions.js'
 import { runIrisOracleCase } from '../src/features/iris/irisOracle.js'
 
 describe('Iris demo', { concurrent: false }, () => {
@@ -65,7 +68,7 @@ describe('Iris demo', { concurrent: false }, () => {
     })
   })
 
-  test.each(Object.values(Methods))(
+  test.each(Object.keys(algorithms) as AlgorithmName[])(
     '%s completes a seeded evolution run',
     async (algorithm) => {
       const options = {
@@ -76,7 +79,6 @@ describe('Iris demo', { concurrent: false }, () => {
         populationSize: 4,
         initialMutations: 20,
         threadCount: 1,
-        taskCount: 4,
         stopOnTarget: false,
       }
       const first = await runIrisOracleCase(options)

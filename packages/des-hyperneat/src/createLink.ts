@@ -1,10 +1,7 @@
 import type { LinkFactory, NEATConfigOptions } from '@neat-evolution/core'
 
 import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import {
-  type DESHyperNEATGenomeOptions,
-  defaultDESHyperNEATGenomeOptions,
-} from './DESHyperNEATGenomeOptions.js'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
 import { DESHyperNEATLink } from './DESHyperNEATLink.js'
 import type { DESHyperNEATLinkFactoryOptions } from './DESHyperNEATLinkFactoryOptions.js'
 
@@ -25,8 +22,3 @@ export const createLinkFactory =
       createLinkFactory(options)
     )
   }
-
-/**
- * @deprecated Use `createLinkFactory` instead.
- */
-export const createLink = createLinkFactory(defaultDESHyperNEATGenomeOptions)

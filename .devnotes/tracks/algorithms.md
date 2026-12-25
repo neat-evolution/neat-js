@@ -28,12 +28,12 @@ Not here: running an evolution inside an app. That is [session](session.md).
   ([261225-algorithms-full-run-test](../tickets/open/261225-algorithms-full-run-test.md)) and a
   version in saved genomes
   ([261225-algorithms-genome-version](../tickets/open/261225-algorithms-genome-version.md)).
+- Decide on a range for the weights that a CPPN writes
+  ([261225-algorithms-huge-weights](../tickets/open/261225-algorithms-huge-weights.md)).
 - Make the demos run on a fresh clone
   ([261225-algorithms-iris-data](../tickets/open/261225-algorithms-iris-data.md)).
 - Show what the indirect algorithms are for
   ([261225-algorithms-geometry-task](../tickets/open/261225-algorithms-geometry-task.md)).
-- Repair the profiler
-  ([261225-algorithms-profiler-scripts](../tickets/open/261225-algorithms-profiler-scripts.md)).
 - Small ones: benchmarks in `core`
   ([261225-algorithms-core-benchmarks](../tickets/open/261225-algorithms-core-benchmarks.md)), a test
   that does not wait

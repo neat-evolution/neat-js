@@ -1,9 +1,8 @@
 import type {
+  AppWorker,
   ContextEventType,
   RuntimeListener,
-  RuntimeWorker,
   RuntimeWorkerContext,
-  Transferable,
   WorkerEventType,
   WorkerMessage,
 } from '../src/index.js'
@@ -11,7 +10,8 @@ import { WORKER_READY } from '../src/index.js'
 
 type PostHandler = (message: WorkerMessage, worker: FakeWorker) => void
 
-export class FakeWorker implements RuntimeWorker {
+/** Has the events of a worker from `node:worker_threads`. */
+export class FakeWorker implements AppWorker {
   private readonly listeners = new Map<WorkerEventType, Set<RuntimeListener>>()
   public readonly posted: WorkerMessage[] = []
   public terminateCount = 0
@@ -27,17 +27,17 @@ export class FakeWorker implements RuntimeWorker {
     }
   }
 
-  public addEventListener(type: WorkerEventType, listener: RuntimeListener) {
+  public on(type: WorkerEventType, listener: RuntimeListener) {
     const listeners = this.listeners.get(type) ?? new Set()
     listeners.add(listener)
     this.listeners.set(type, listeners)
   }
 
-  public removeEventListener(type: WorkerEventType, listener: RuntimeListener) {
+  public off(type: WorkerEventType, listener: RuntimeListener) {
     this.listeners.get(type)?.delete(listener)
   }
 
-  public postMessage(message: unknown, _transferList?: Transferable[]) {
+  public postMessage(message: unknown) {
     if (this.postError != null) throw this.postError
     const workerMessage = message as WorkerMessage
     this.posted.push(workerMessage)
@@ -65,7 +65,6 @@ export class FakeWorkerContext implements RuntimeWorkerContext {
     | ((message: WorkerMessage, context: FakeWorkerContext) => void)
     | undefined
   public postError: unknown
-  public closeCount = 0
 
   public addEventListener(type: ContextEventType, listener: RuntimeListener) {
     const listeners = this.listeners.get(type) ?? new Set()
@@ -80,15 +79,11 @@ export class FakeWorkerContext implements RuntimeWorkerContext {
     this.listeners.get(type)?.delete(listener)
   }
 
-  public postMessage(message: unknown, _transferList?: Transferable[]) {
+  public postMessage(message: unknown) {
     if (this.postError != null) throw this.postError
     const workerMessage = message as WorkerMessage
     this.posted.push(workerMessage)
     this.postHandler?.(workerMessage, this)
-  }
-
-  public close(): void {
-    this.closeCount++
   }
 
   public emit(type: ContextEventType, value: unknown): void {

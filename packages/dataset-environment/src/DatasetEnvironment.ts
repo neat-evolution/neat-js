@@ -60,33 +60,6 @@ export class DatasetEnvironment implements Environment<SharedArrayBuffer> {
     }
   }
 
-  async evaluateAsync(
-    executor: StaticExecutor,
-    context?: PartialEvaluationContext
-  ): Promise<number> {
-    return this.evaluate(executor, context)
-  }
-
-  evaluateBatch(
-    executors: StaticExecutor[],
-    contexts?: readonly PartialEvaluationContext[]
-  ): number[] {
-    return executors.map((executor, index) =>
-      this.evaluate(executor, contexts?.[index])
-    )
-  }
-
-  async evaluateBatchAsync(
-    executors: StaticExecutor[],
-    contexts?: readonly PartialEvaluationContext[]
-  ): Promise<number[]> {
-    const promises = executors.map(
-      async (executor, index) =>
-        await this.evaluateAsync(executor, contexts?.[index])
-    )
-    return await Promise.all(promises)
-  }
-
   computeFitness(
     targets: ReadonlyArray<number[] | Float64Array>,
     predictions: ReadonlyArray<number[] | Float64Array>

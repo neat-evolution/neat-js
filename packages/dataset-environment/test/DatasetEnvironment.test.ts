@@ -76,7 +76,6 @@ describe('DatasetEnvironment', () => {
   describe('batch evaluation', () => {
     let environment: DatasetEnvironment
     let executors: StaticExecutor[]
-    let asyncExecutors: StaticExecutor[]
 
     beforeEach(async () => {
       const mockDataset: Dataset = {
@@ -106,29 +105,13 @@ describe('DatasetEnvironment', () => {
         { forwardBatch: vi.fn().mockImplementation(() => predictions) },
         { forwardBatch: vi.fn().mockImplementation(() => predictions) },
       ] as unknown as StaticExecutor[]
-
-      asyncExecutors = [
-        {
-          forwardBatch: vi.fn().mockImplementation(() => predictions),
-        },
-        {
-          forwardBatch: vi.fn().mockImplementation(() => predictions),
-        },
-      ] as unknown as StaticExecutor[]
     })
 
-    test('evaluateBatch should return fitness for multiple executors', () => {
-      const fitnessScores = environment.evaluateBatch(executors)
-      expect(fitnessScores).toHaveLength(2)
-      expect(fitnessScores[0]).toBeCloseTo(0.98, 2)
-      expect(fitnessScores[1]).toBeCloseTo(0.98, 2)
-    })
-
-    test('evaluateBatchAsync should return fitness for multiple async executors', async () => {
-      const fitnessScores = await environment.evaluateBatchAsync(asyncExecutors)
-      expect(fitnessScores).toHaveLength(2)
-      expect(fitnessScores[0]).toBeCloseTo(0.98, 2)
-      expect(fitnessScores[1]).toBeCloseTo(0.98, 2)
+    test('evaluate scores each executor by its cross-entropy', () => {
+      const scores = executors.map((executor) => environment.evaluate(executor))
+      expect(scores).toHaveLength(2)
+      expect(scores[0]).toBeCloseTo(0.98, 2)
+      expect(scores[1]).toBeCloseTo(0.98, 2)
     })
   })
 })

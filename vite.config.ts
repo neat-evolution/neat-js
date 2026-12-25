@@ -20,7 +20,8 @@ export default defineConfig({
     sortImports: { newlinesBetween: false, partitionByNewline: true },
   },
   lint: {
-    ignorePatterns: ['.yarn/**'],
+    // The Astro example has its own dependencies. `yarn test:browser` installs them, and checks it.
+    ignorePatterns: ['.yarn/**', 'examples/astro/**/*.tsx'],
     plugins: ['typescript', 'unicorn', 'oxc', 'import'],
     options: { typeAware: true, typeCheck: true },
     rules: {

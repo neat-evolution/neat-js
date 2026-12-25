@@ -4,31 +4,18 @@ import type { StaticExecutor } from '@neat-evolution/executor'
 
 export type EnvironmentDescription = InitConfig
 
-/**
- * Minimal environment interface: just metadata and serialization.
- * Sufficient for worker-based evaluation where the main thread never
- * calls evaluate() — workers reconstruct the real environment from
- * toFactoryOptions().
- *
- * Browser apps can pass this instead of a full Environment when using workers.
- */
-export interface EnvironmentConfig<EFO = unknown> {
+/** A task that scores networks. */
+export interface Environment<EFO = unknown> {
   description: EnvironmentDescription
+  /** What an `EnvironmentFactory` needs to make this environment again in a worker. */
   toFactoryOptions: () => EFO
-}
-
-/**
- * Full environment interface with evaluation methods.
- * Required for local (non-worker) evaluation.
- */
-export interface Environment<EFO = unknown> extends EnvironmentConfig<EFO> {
-  /** Force async evaluation in the evaluator */
+  /** Use the async methods. `evaluateAsync` is then required. */
   isAsync: boolean
   evaluate: (
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ) => number
-  evaluateAsync: (
+  evaluateAsync?: (
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ) => Promise<number>
@@ -51,5 +38,3 @@ export interface Environment<EFO = unknown> extends EnvironmentConfig<EFO> {
     context?: PartialEvaluationContext
   ) => Promise<number[]>
 }
-
-export type StandardEnvironment<EFO = unknown> = Environment<EFO>

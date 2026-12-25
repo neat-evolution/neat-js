@@ -77,6 +77,47 @@ describe('createExecutor', () => {
     expect(output[7]).toBe(5)
   })
 
+  describe('when huge weights overflow', () => {
+    /** Input 0 reaches output 0 twice through a hidden node, and output 1 once, directly. */
+    const createHugePhenotype = (first: number, second: number): Phenotype => ({
+      length: 4,
+      inputs: [0],
+      outputs: [2, 3],
+      actions: [
+        [PhenotypeActionType.Link, 0, 1, 1e300],
+        [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
+        [PhenotypeActionType.Link, 1, 2, first],
+        [PhenotypeActionType.Link, 1, 2, second],
+        [PhenotypeActionType.Activation, 2, 0, Activation.Softmax],
+        [PhenotypeActionType.Link, 0, 3, Math.log(3)],
+        [PhenotypeActionType.Activation, 3, 0, Activation.Softmax],
+      ],
+    })
+
+    test('equal signals cancel out', () => {
+      const executor = createExecutor(createHugePhenotype(1e300, -1e300))
+      const [first, second] = executor.forward([1])
+
+      expect(first).toBeCloseTo(0.25)
+      expect(second).toBeCloseTo(0.75)
+    })
+
+    test('the strongest signal decides', () => {
+      const positive = createExecutor(createHugePhenotype(1e300, 1e300))
+      expect([...positive.forward([1])]).toEqual([1, 0])
+
+      const negative = createHugePhenotype(1e300, -1e300)
+      negative.actions.splice(4, 0, [PhenotypeActionType.Link, 0, 2, -1000])
+      expect([...createExecutor(negative).forward([1])]).toEqual([0, 1])
+    })
+
+    test('an input that is not a number still fails', () => {
+      const executor = createExecutor(createHugePhenotype(1e300, -1e300))
+
+      expect(() => executor.forward([Number.NaN])).toThrow('must not be NaN')
+    })
+  })
+
   test('can write into caller-owned output storage', () => {
     const executor = createExecutor(createGroupedSoftmaxPhenotype())
     const output = new Float64Array(8)

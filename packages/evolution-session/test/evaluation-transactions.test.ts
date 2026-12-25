@@ -1,3 +1,5 @@
+import { Worker } from 'node:worker_threads'
+
 import { Activation, toFitnessData } from '@neat-evolution/core'
 import {
   type EvaluationSchedule,
@@ -9,14 +11,13 @@ import {
   type Population,
 } from '@neat-evolution/evolution'
 import { createRNG } from '@neat-evolution/utils'
+import { WorkerEvaluator } from '@neat-evolution/worker-evaluator'
+import { Dispatcher, WorkerPool } from '@neat-evolution/worker-runtime'
 import { describe, expect, test } from 'vite-plus/test'
 
-import {
-  EvolutionSession,
-  getBuiltInEvolutionAlgorithmDefinition,
-  SUPPORTED_EVOLUTION_ALGORITHMS,
-} from '../src/index.js'
-import { createEnvironment } from '../src/xorTask.js'
+import { type AlgorithmName, algorithms } from '../src/algorithms.js'
+import { startWorker } from '../src/startWorker.js'
+import { createEnvironment } from './fixtures/xor.js'
 
 const groupSchedule: EvaluationSchedule = {
   async *evaluate(context, genomeEntries) {
@@ -77,13 +78,12 @@ async function evaluateOnce(
 }
 
 describe('five-family evaluation transaction matrix', () => {
-  test.each(SUPPORTED_EVOLUTION_ALGORITHMS)(
+  test.each(Object.keys(algorithms) as AlgorithmName[])(
     '%s scores the same across schedules and worker layouts',
     async (name) => {
-      const definition = getBuiltInEvolutionAlgorithmDefinition(name)
-      const configData = definition.createDefaultConfigData()
+      const algorithm = algorithms[name]
       const genomeOptions = {
-        ...(definition.createDefaultGenomeOptions() as object),
+        ...algorithm.defaultOptions,
         outputActivation: Activation.Linear,
         // Let small ES and DES genomes develop networks whose scores differ.
         initialResolution: 2,
@@ -93,13 +93,13 @@ describe('five-family evaluation transaction matrix', () => {
         divisionThreshold: 0.05,
         bandThreshold: 0.05,
       }
-      const seedPopulation = definition.algorithm.createPopulation(
-        createReproducer as never,
-        new LocalEvaluator(definition.algorithm, createEnvironment()),
-        configData as never,
+      const seedPopulation = algorithm.createPopulation(
+        createReproducer,
+        new LocalEvaluator(algorithm, createEnvironment()),
+        undefined,
         populationOptions,
-        genomeOptions as never
-      ) as Population
+        { ...genomeOptions }
+      )
       for (let round = 0; round < 100; round++) {
         await seedPopulation.mutate(createRNG(`layout:${name}:${round}`))
       }
@@ -108,19 +108,17 @@ describe('five-family evaluation transaction matrix', () => {
       const evaluateLocal = async (
         schedule: EvaluationSchedule
       ): Promise<number[]> => {
-        const evaluator = new LocalEvaluator(
-          definition.algorithm,
-          createEnvironment(),
-          { schedule }
-        )
-        const population = definition.algorithm.createPopulation(
-          createReproducer as never,
+        const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
+          schedule,
+        })
+        const population = algorithm.createPopulation(
+          createReproducer,
           evaluator,
-          configData as never,
+          undefined,
           populationOptions,
-          genomeOptions as never,
-          structuredClone(factoryOptions) as never
-        ) as Population
+          { ...genomeOptions },
+          structuredClone(factoryOptions)
+        )
         return evaluateOnce(population, evaluator)
       }
 
@@ -128,34 +126,41 @@ describe('five-family evaluation transaction matrix', () => {
         schedule: EvaluationSchedule,
         threadCount: number
       ): Promise<number[]> => {
-        const manager = new EvolutionSession({
-          algorithm: {
-            definition,
-            configData: configData as never,
-            genomeOptions: genomeOptions as never,
-          },
-          task: {
-            kind: 'module',
-            descriptor: createEnvironment(),
-            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-          },
-          evaluation: {
-            schedule: { kind: 'custom', schedule },
-            backend: { kind: 'workers', threadCount },
-          },
-          population: {
-            options: populationOptions,
-            factoryOptions: structuredClone(factoryOptions) as never,
-          },
-          evolution: { initialMutations: 0 },
-        })
+        const dispatcher = new Dispatcher(
+          new WorkerPool({
+            createWorker: () =>
+              new Worker(
+                new URL('./fixtures/train.worker.ts', import.meta.url)
+              ),
+            threadCount,
+          })
+        )
         try {
-          await manager.init()
-          const population = manager.currentPopulation
-          if (population == null) throw new Error('Population not initialized')
-          return await evaluateOnce(population, population.evaluator)
+          const environment = createEnvironment()
+          const evaluator = new WorkerEvaluator(environment, {
+            dispatcher,
+            schedule,
+          })
+          const population = algorithm.createPopulation(
+            createReproducer,
+            evaluator,
+            undefined,
+            populationOptions,
+            { ...genomeOptions },
+            structuredClone(factoryOptions)
+          )
+          await dispatcher.broadcast(
+            startWorker({
+              algorithm: algorithm.id,
+              environment: environment.toFactoryOptions(),
+              config: population.configProvider.toJSON(),
+              genomeOptions: population.genomeOptions,
+              initConfig: population.initConfig,
+            })
+          )
+          return await evaluateOnce(population, evaluator)
         } finally {
-          await manager.terminate()
+          await dispatcher.terminate()
         }
       }
 

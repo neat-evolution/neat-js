@@ -21,6 +21,12 @@ import {
 const LINK_ACTION = 0
 const ACTIVATION_ACTION = 1
 
+/** Far above any useful signal, but small enough that its square is still a finite number. */
+const SIGNAL_LIMIT = 1e100
+
+const limitSignal = (value: number): number =>
+  Math.max(-SIGNAL_LIMIT, Math.min(SIGNAL_LIMIT, value))
+
 export const createExecutor: ExecutorFactory = (
   phenotype: Phenotype
 ): StaticExecutor => {
@@ -77,7 +83,7 @@ export const createExecutor: ExecutorFactory = (
 
   const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
 
-  const forwardInto = (inputs: Inputs, output: Float64Array): Float64Array => {
+  const loadInputs = (inputs: Inputs): void => {
     values.fill(0)
 
     const inputsMap = phenotype.inputs
@@ -87,6 +93,37 @@ export const createExecutor: ExecutorFactory = (
         values[i] = inputs[inputIndex] ?? 0
       }
     }
+  }
+
+  /**
+   * Repeats a forward pass with a limit on every signal, and writes the inputs of the softmax
+   * groups. Huge weights can take one signal to Infinity and another to -Infinity, and their sum is
+   * not a number. With the limit, equal signals cancel out and the strongest still decide. NaN in
+   * the inputs stays NaN.
+   */
+  const recoverLogits = (inputs: Inputs, output: Float64Array): void => {
+    loadInputs(inputs)
+    for (let i = 0; i < actionCount; i++) {
+      const node = actionNodeOrFrom[i] as number
+      const signal = limitSignal(values[node] as number)
+      const value = limitSignal(actionValue[i] as number)
+      if (actionTypes[i] === LINK_ACTION) {
+        const to = actionTo[i] as number
+        values[to] = (values[to] as number) + limitSignal(signal * value)
+      } else {
+        const fn = activationFns[i] as ActivationFunction
+        values[node] = limitSignal(fn(limitSignal(signal + value)))
+      }
+    }
+    for (const { start, end } of softmaxGroups) {
+      for (let i = start; i < end; i++) {
+        output[i] = values[phenotypeOutputs[i] as number] as number
+      }
+    }
+  }
+
+  const forwardInto = (inputs: Inputs, output: Float64Array): Float64Array => {
+    loadInputs(inputs)
 
     // Forward pass — typed arrays guarantee numeric values for valid indices.
     // The phenotype builder ensures all indices are within bounds.
@@ -104,6 +141,7 @@ export const createExecutor: ExecutorFactory = (
       }
     }
 
+    let overflowed = false
     for (let i = 0; i < outputsCount; i++) {
       const o = phenotypeOutputs[i]
       if (o !== undefined) {
@@ -112,12 +150,14 @@ export const createExecutor: ExecutorFactory = (
           outputActivations[i] === Activation.Softmax || Number.isFinite(value)
             ? value
             : 0
+        if (Number.isNaN(output[i])) overflowed = true
       } else {
         output[i] = 0
       }
     }
 
     if (softmaxGroups.length > 0) {
+      if (overflowed) recoverLogits(inputs, output)
       normalizeSoftmaxGroups(output, softmaxGroups)
     }
 

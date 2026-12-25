@@ -15,9 +15,13 @@
     "registry": "https://npm.pkg.github.com"
   },
   "exports": {
-    "./cartpole-environment": {
-      "types": "./dist/esm/features/cartpole/createCartPoleEnvironment.d.ts",
-      "default": "./dist/esm/features/cartpole/createCartPoleEnvironment.js"
+    "./cartpole-worker": {
+      "types": "./dist/esm/cartpole.worker.d.ts",
+      "default": "./dist/esm/cartpole.worker.js"
+    },
+    "./dataset-worker": {
+      "types": "./dist/esm/dataset.worker.d.ts",
+      "default": "./dist/esm/dataset.worker.js"
     }
   },
   "files": [
@@ -44,13 +48,12 @@
     "start": "node ./dist/esm/features/iris/index.js",
     "profile": "node ./scripts/profile.js",
     "profile:worker": "node ./scripts/profile.js",
-    "profile:baseline:es-hyperneat": "node ./scripts/profile.js --name baseline-es-hyperneat-r10-i200-s30-t1-k100-ms500 --runs 10 --iterations 200 --secondsLimit 30 --threadCount 1 --taskCount 100 --memorySampleMs 500 --quiet-training",
-    "profile:compare:es-hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-es-hyperneat-r10-i200-s30-t1-k100-ms500 --iterations 200 --secondsLimit 30 --threadCount 1 --taskCount 100 --memorySampleMs 500 --quiet-training",
-    "profile:baseline:hyperneat": "node ./scripts/profile.js --name baseline-hyperneat-r10-i200-s30-t1-k100-ms500 --runs 10 --method HyperNEAT --iterations 200 --secondsLimit 30 --threadCount 1 --taskCount 100 --memorySampleMs 500 --quiet-training",
-    "profile:compare:hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-hyperneat-r10-i200-s30-t1-k100-ms500 --method HyperNEAT --iterations 200 --secondsLimit 30 --threadCount 1 --taskCount 100 --memorySampleMs 500 --quiet-training",
-    "profile:baseline:des-hyperneat": "node ./scripts/profile.js --name baseline-des-hyperneat-r10-i200-s60-t4-k100-ms500 --runs 10 --method DES-HyperNEAT --iterations 200 --secondsLimit 60 --threadCount 4 --taskCount 100 --memorySampleMs 500 --quiet-training",
-    "profile:compare:des-hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-des-hyperneat-r10-i200-s60-t4-k100-ms500 --method DES-HyperNEAT --iterations 200 --secondsLimit 60 --threadCount 4 --taskCount 100 --memorySampleMs 500 --quiet-training",
-    "profile:experiment:worker-pipeline": "node ./scripts/worker-pipeline-experiment.js --method DES-HyperNEAT --runs 3 --iterations 200 --secondsLimit 60 --threadCount 8 --taskCount 100 --quiet-training",
+    "profile:baseline:es-hyperneat": "node ./scripts/profile.js --name baseline-es-hyperneat-r10-i200-s30-t1-ms500 --runs 10 --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
+    "profile:compare:es-hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-es-hyperneat-r10-i200-s30-t1-ms500 --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
+    "profile:baseline:hyperneat": "node ./scripts/profile.js --name baseline-hyperneat-r10-i200-s30-t1-ms500 --runs 10 --method HyperNEAT --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
+    "profile:compare:hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-hyperneat-r10-i200-s30-t1-ms500 --method HyperNEAT --iterations 200 --secondsLimit 30 --threadCount 1 --memorySampleMs 500 --quiet-training",
+    "profile:baseline:des-hyperneat": "node ./scripts/profile.js --name baseline-des-hyperneat-r10-i200-s60-t4-ms500 --runs 10 --method DES-HyperNEAT --iterations 200 --secondsLimit 60 --threadCount 4 --memorySampleMs 500 --quiet-training",
+    "profile:compare:des-hyperneat": "node ./scripts/profile.js --runs 10 --baseline baseline-des-hyperneat-r10-i200-s60-t4-ms500 --method DES-HyperNEAT --iterations 200 --secondsLimit 60 --threadCount 4 --memorySampleMs 500 --quiet-training",
     "profile:compare:worktree": "node ./scripts/compare-worktree-performance.js"
   },
   "dependencies": {
@@ -61,7 +64,7 @@
     "@neat-evolution/environment": "workspace:^",
     "@neat-evolution/es-hyperneat": "workspace:^",
     "@neat-evolution/evaluation-runtime": "workspace:^",
-    "@neat-evolution/evaluator": "workspace:^",
+    "@neat-evolution/evaluation-schedule": "workspace:^",
     "@neat-evolution/evolution": "workspace:^",
     "@neat-evolution/evolution-session": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
@@ -71,8 +74,7 @@
     "@neat-evolution/worker-evaluator": "workspace:^"
   },
   "devDependencies": {
-    "@neat-evolution/evaluation-schedule": "workspace:^",
-    "@neat-evolution/worker-reproducer": "workspace:^",
+    "@neat-evolution/evaluator": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",
     "execa": "^10.2.1",
     "typescript": "~7.1.2",

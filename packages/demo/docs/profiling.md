@@ -2,13 +2,9 @@
 
 How to measure where the demo spends its time and memory, mostly in ES-HyperNEAT workers.
 
-**Only `profile:des` works at the moment.** `profile`, `profile:baseline:*`, `profile:compare:*` and
-`profile:experiment:worker-pipeline` stop with an error, because they still pass options in a form
-that `evolution-session` no longer accepts. The repair is on the
-[board](../../../.devnotes/board.md). The sections after `profile:des` describe how those commands work
-once they are repaired.
+`profile:des` is the quick one. The other commands repeat a run and compare it with an earlier one.
 
-## The profiler that works: `profile:des`
+## A quick profile: `profile:des`
 
 ```bash
 yarn build
@@ -20,13 +16,13 @@ It runs one method on Iris, then prints times and memory use and writes a `.cpup
 Chrome DevTools can open.
 
 - `--method <name>`: `HyperNEAT`, `ES-HyperNEAT` or `DES-HyperNEAT` (the default).
-- `--iterations <n>` and `--seconds <n>`: when to stop. The default is 50 iterations and no time limit.
+- `--iterations <n>` and `--seconds <n>`: when to stop. The default is 50 generations and no time limit.
 - `--seed <text>`: repeat the same run.
 - `--local`: evaluate in the main thread, without workers.
 - `--analyze`: print the slowest functions. `--n <count>` sets how many.
 - `--heap`: also record what allocates memory.
-- `--output <folder>`: where the files go. The default is `packages/.artifacts/cpuprofiles/`, which Git
-  ignores.
+- `--output <folder>`: where the files go. The default is `packages/demo/.artifacts/cpuprofiles/`, which
+  Git ignores.
 
 ## Goals
 
@@ -68,9 +64,9 @@ yarn workspace @neat-evolution/demo profile:compare:des-hyperneat
 ```
 
 Baseline folder used by these scripts:
-- `baseline-es-hyperneat-r10-i200-s30-t1-k100-ms500`
-- `baseline-hyperneat-r10-i200-s30-t1-k100-ms500`
-- `baseline-des-hyperneat-r10-i200-s60-t4-k100-ms500`
+- `baseline-es-hyperneat-r10-i200-s30-t1-ms500`
+- `baseline-hyperneat-r10-i200-s30-t1-ms500`
+- `baseline-des-hyperneat-r10-i200-s60-t4-ms500`
 
 The compare script always pins `--baseline` to that folder and keeps `runCount`/config aligned, so deltas remain meaningful.
 All of them run with `--quiet-training` to suppress noisy training logs.
@@ -127,7 +123,7 @@ For single-run (`--runs 1`):
 - `--target-timeout-ms <ms>`: timeout for profile collection phase.
 - `--analyze-timeout-ms <ms>`: timeout for profile analysis phase.
 
-All other args are passed through to the demo/profile target (for example `--method`, `--iterations`, `--secondsLimit`, `--threadCount`, `--taskCount`, `--pageSize`, `--initialMutations`, `--memorySampleMs`).
+All other args are passed through to the demo/profile target (for example `--method`, `--iterations`, `--secondsLimit`, `--threadCount`, `--pageSize`, `--initialMutations`, `--memorySampleMs`).
 
 ## Baseline comparison rules
 
@@ -147,7 +143,6 @@ A baseline is only valid when:
    - `initialMutations`
    - `secondsLimit`
    - `threadCount`
-   - `taskCount`
    - `pageSize`
    - `memorySampleMs`
 

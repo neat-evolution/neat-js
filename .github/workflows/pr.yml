@@ -45,3 +45,23 @@ jobs:
 
       - name: Check change files (beachball)
         run: yarn check:beachball
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable --refresh-lockfile
+
+      - name: Install Chromium
+        run: yarn playwright-core install --with-deps --only-shell chromium
+
+      - name: Run the examples in Chromium
+        run: yarn test:browser

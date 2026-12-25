@@ -190,7 +190,6 @@ describe('CartPole-v1 oracle environment', () => {
       testEpisodes: 2,
       maxEpisodeSteps: 16,
       threadCount: 1,
-      taskCount: 4,
       stopOnTarget: false,
     })
 

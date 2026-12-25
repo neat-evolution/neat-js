@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: an app writes its own worker file and calls `registerReproducer` in it. The `workerReproducerScript` entry, `createReproducer` and `createReproducerFactory` are gone. `WorkerReproducer` takes a `dispatcher`, so it can share its workers.",
+  "packageName": "@neat-evolution/worker-reproducer",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

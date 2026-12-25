@@ -12,6 +12,7 @@ change landed in the code.
 | [0005: Telemetry](0005-telemetry.md) | Metrics are sent to a sink. The library does not compute statistics. |
 | [0006: Lifetime learning removed](0006-lifetime-learning.md) | Networks used to train while they were being scored. It was tested and taken out. |
 | [0007: Manual releases](0007-manual-releases.md) | Merging to `main` publishes nothing. |
+| [0008: Sessions take objects](0008-sessions-take-objects.md) | An app passes objects and starts its own worker file. Nothing is loaded by name or path. |
 
 ## Adding one
 

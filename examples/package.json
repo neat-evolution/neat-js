@@ -1,0 +1,9 @@
+{
+  "name": "neat-evolution-examples",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "astro",
+    "vite"
+  ]
+}

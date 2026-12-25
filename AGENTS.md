@@ -41,7 +41,8 @@ Run from the repo root. Do not `cd` into a package: the working folder carries o
 | `yarn lint`                  | the linter alone                                                  |
 | `yarn check`                 | the gate: format, lint, types, ML vocabulary, workspaces          |
 | `yarn check:repo`            | `check` plus package exports and change files                     |
-| `yarn test`                  | every test                                                        |
+| `yarn test`                  | every test in `packages/`                                         |
+| `yarn test:browser`          | the examples in Chromium ([examples](examples/README.md))         |
 | `yarn coverage`, `yarn demo` | tests with coverage; the Iris demo (its README has a first step)  |
 
 `check`, `lint` and `test` build first, because packages import each other's `dist/`. While
@@ -100,7 +101,7 @@ what each one imports today, and the path of one generation through them.
 | `hyperneat`           | The HyperNEAT algorithm                                         | cppn, executor, and what those use                                 |
 | `es-hyperneat`        | The ES-HyperNEAT algorithm                                      | hyperneat, and what it uses                                        |
 | `des-hyperneat`       | The DES-HyperNEAT algorithm                                     | es-hyperneat, and what it uses                                     |
-| `evolution-session`   | One configured run: population, workers, seed, saving, shutdown | every package above except dataset-environment, logger and ml-core |
+| `evolution-session`   | One configured run: population, workers, seed, saving, shutdown | the algorithms, worker packages, and what those use                |
 | `demo` (private)      | Iris and CartPole runners, profiling                            | any package                                                        |
 
 ## Rules
@@ -110,15 +111,18 @@ what each one imports today, and the path of one generation through them.
 - **Imports:** relative imports end in `.js`. Tests import from `vite-plus/test`.
 - **Exports point at `dist/`** in ES modules (`dist/esm`) and CommonJS (`dist/cjs`), each with its
   own types. `yarn check:package-exports` checks them.
-- **Worker scripts are loaded by URL.** Keep `./workerEvaluatorScript` and
-  `./workerReproducerScript` as exports, next to the file that starts them. Browser apps import
-  them with Vite's `?worker&url`, so code that runs in a worker must not need Node.
+- **The library ships no worker files.** An app writes its own and starts it with
+  `new Worker(new URL('./x.worker.ts', import.meta.url))`. Bundlers find the file only when that is
+  written in the app. A worker receives its code as objects, never as a module path or a name
+  ([0008](docs/decisions/0008-sessions-take-objects.md)).
+- **Code that runs in a worker or a page must not need Node.**
 - **Runs repeat from a seed.** Take the RNG as an argument; do not call `Math.random()`.
 
 ## Layout
 
 ```text
 packages/      the library, one folder per package, and the private demo
+examples/      two browser apps and the test that runs them in Chromium; not workspaces
 scripts/       checks that `yarn check` and `yarn check:repo` run
 change/        change files that wait for the next release
 docs/          decisions and the package map; a guide to one package is in that package

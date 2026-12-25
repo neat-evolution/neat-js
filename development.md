@@ -52,6 +52,7 @@ Make your code changes in the appropriate packages. [AGENTS.md](AGENTS.md) lists
 | `vp run`        | runs builds in order, and caches   | the `pack` task in `pack.config.ts`            |
 | `vp check`      | format, lint and types             | `vite.config.ts`, `tsconfig.base.json`         |
 | `vp test`       | Vitest                             | `vite.config.ts`, `packages/*/vite.config.ts`  |
+| `yarn test:browser` | the [examples](examples/README.md) in Chromium | `examples/test/vite.config.ts`     |
 | `vp staged`     | formats and lints staged files     | `vite.config.ts`                               |
 | `vp hooks`      | the Git hooks                      | `.vite-hooks/`                                 |
 
@@ -95,7 +96,7 @@ Push your branch to GitHub and create a pull request against the `main` branch.
 git push -u origin my-feature-branch
 ```
 
-The pull request starts a GitHub Actions workflow that builds, checks and tests your changes, and checks that you included change files. `yarn check:repo && yarn test` runs the same checks locally.
+The pull request starts a GitHub Actions workflow that builds, checks and tests your changes, and checks that you included change files. `yarn check:repo && yarn test && yarn test:browser` runs the same checks locally.
 
 ## Release Process
 

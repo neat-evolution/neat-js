@@ -1,6 +1,5 @@
 /**
- * Comparison demo: evolves every built-in algorithm side by side on the Iris
- * dataset.
+ * Comparison demo: evolves every algorithm side by side on the Iris dataset.
  *
  * Every variant starts from the same seed and is selected on the training
  * split. The champions are then scored on the held-out test split.
@@ -16,20 +15,21 @@ import {
   oneHotAccuracy,
 } from '@neat-evolution/dataset-environment'
 import {
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
-import {
-  createModuleEvaluationTaskConfig,
+  championExecutor,
   EvolutionSession,
 } from '@neat-evolution/evolution-session'
-import { createRNG } from '@neat-evolution/utils'
-import { createDemoAlgorithmConfig, Methods } from '../../demo.js'
+import {
+  type AlgorithmName,
+  algorithms,
+} from '@neat-evolution/evolution-session/algorithms'
+
+import { createDemoGenomeOptions } from '../../demo.js'
+import { createDatasetWorker } from '../../workers.js'
 
 function parseArgs(argv: string[]) {
   const args = {
     iterations: 200,
-    seconds: 0, // no time limit by default — run all iterations
+    seconds: 0, // no time limit by default — run all generations
     seed: 'compare',
   }
 
@@ -54,7 +54,7 @@ function parseArgs(argv: string[]) {
 const args = parseArgs(process.argv.slice(2))
 
 console.log('=== Algorithm Comparison ===')
-console.log(`Evolution: ${args.iterations} iterations, seed=${args.seed}`)
+console.log(`Evolution: ${args.iterations} generations, seed=${args.seed}`)
 if (args.seconds > 0) {
   console.log(`Time limit: ${args.seconds}s per run`)
 }
@@ -82,52 +82,41 @@ interface RunResult {
   elapsedMs: number
 }
 
-async function runVariant(method: Methods): Promise<RunResult> {
+async function runVariant(method: AlgorithmName): Promise<RunResult> {
   const fitnessLog: number[] = []
+  const algorithm = algorithms[method]
   const session = new EvolutionSession({
-    ...createDemoAlgorithmConfig(method, dataset.dimensions.outputs),
-    task: createModuleEvaluationTaskConfig({
-      descriptor: environment,
-      moduleSpecifier: '@neat-evolution/dataset-environment',
-    }),
-    population: { options: { ...defaultPopulationOptions } },
-    evolution: {
-      ...defaultEvolutionOptions,
-      iterations: args.iterations,
-      secondsLimit: args.seconds,
-      quiet: true,
-      afterEvaluate: (population) => {
-        fitnessLog.push(population.best()?.fitness ?? 0)
-      },
-    },
-    rng: createRNG(args.seed),
+    algorithm,
+    environment,
+    createWorker: createDatasetWorker,
+    genomeOptions: createDemoGenomeOptions(method, dataset.dimensions.outputs),
+    seed: args.seed,
+    onGeneration: ({ champion }) => void fitnessLog.push(champion.fitness),
   })
 
   const start = performance.now()
-  try {
-    const best = await session.evolve()
-    const elapsedMs = performance.now() - start
-    if (best == null) {
-      throw new Error(`${method} evolution produced no champion`)
-    }
-    const predictions = session
-      .organismToExecutor(best)
-      .forwardBatch(dataset.testInputs)
-    return {
-      name: method,
-      fitnessLog,
-      bestFitness: best.fitness ?? 0,
-      testFitness: environment.computeFitness(dataset.testTargets, predictions),
-      testAccuracy: oneHotAccuracy(dataset.testTargets, predictions),
-      elapsedMs,
-    }
-  } finally {
-    await session.terminate()
+  await session.evolve({
+    generations: args.iterations,
+    ...(args.seconds > 0 ? { secondsLimit: args.seconds } : {}),
+  })
+  const elapsedMs = performance.now() - start
+  const best = session.checkpoint?.best
+  if (best == null) throw new Error(`${method} produced no champion`)
+  const predictions = championExecutor(algorithm, best).forwardBatch(
+    dataset.testInputs
+  )
+  return {
+    name: method,
+    fitnessLog,
+    bestFitness: best.fitness,
+    testFitness: environment.computeFitness(dataset.testTargets, predictions),
+    testAccuracy: oneHotAccuracy(dataset.testTargets, predictions),
+    elapsedMs,
   }
 }
 
 const results: RunResult[] = []
-for (const method of Object.values(Methods)) {
+for (const method of Object.keys(algorithms) as AlgorithmName[]) {
   console.log(`Running: ${method}...`)
   const result = await runVariant(method)
   console.log(
@@ -149,13 +138,13 @@ function printRow(
 console.log()
 console.log('=== Fitness by Generation (training split) ===')
 console.log()
-printRow('Iteration', (r) => r.name)
+printRow('Gen', (r) => r.name)
 console.log('-'.repeat(10 + results.length * colWidth))
 
 const maxIters = Math.max(...results.map((r) => r.fitnessLog.length))
 for (let i = 0; i < maxIters; i++) {
   if (i % 10 === 0 || i === maxIters - 1) {
-    printRow(String(i), (r) => r.fitnessLog[i]?.toFixed(6))
+    printRow(String(i + 1), (r) => r.fitnessLog[i]?.toFixed(6))
   }
 }
 

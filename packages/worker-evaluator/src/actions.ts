@@ -1,43 +1,9 @@
 import type {
-  ConfigData,
   EvaluationOutcome,
   GenomeFactoryOptions,
-  GenomeOptions,
-  InitConfig,
 } from '@neat-evolution/core'
-import type { MetricRecord, MetricSinkConfig } from '@neat-evolution/telemetry'
-import {
-  createMessage,
-  type WorkerMessage,
-} from '@neat-evolution/worker-runtime'
-
-export enum ActionType {
-  INIT_EVALUATOR = 'INIT_EVALUATOR',
-  INIT_GENOME_FACTORY = 'INIT_GENOME_FACTORY',
-  REQUEST_EVALUATE_GENOME = 'REQUEST_EVALUATE_GENOME',
-  REQUEST_EVALUATE_INDEPENDENT_BATCH = 'REQUEST_EVALUATE_INDEPENDENT_BATCH',
-  REQUEST_EVALUATE_GROUP = 'REQUEST_EVALUATE_GROUP',
-  RECORD_METRICS = 'RECORD_METRICS',
-  TERMINATE = 'TERMINATE',
-}
-
-export interface InitPayload {
-  algorithmModuleSpecifier: string
-  executorModuleSpecifier: string
-  taskModuleSpecifier: string
-  taskData: unknown
-  /** Serialized metric-sink config used for buffered worker delivery. */
-  metricSinkConfig?: MetricSinkConfig
-}
-
-export interface InitGenomeFactoryPayload<
-  CD extends ConfigData = ConfigData,
-  GO extends GenomeOptions = GenomeOptions,
-> {
-  configData: CD
-  genomeOptions: GO
-  initConfig: InitConfig
-}
+import type { MetricRecord } from '@neat-evolution/telemetry'
+import { createMessage } from '@neat-evolution/worker-runtime'
 
 export interface EvaluateGenomePayload {
   genomeOptions: GenomeFactoryOptions
@@ -67,7 +33,6 @@ export interface WorkerEvaluationPagePerformance {
   maximumLiveExecutors: number
   executorCreationMs: number
   evaluationMs: number
-  finalizationMs: number
   elapsedMs: number
   rssStartBytes: number
   rssEndBytes: number
@@ -80,48 +45,26 @@ export interface WorkerEvaluationPagePerformance {
 export interface EvaluateIndependentBatchResult extends EvaluateEntriesResult {
   performance: WorkerEvaluationPagePerformance
 }
-export type EvaluateGroupPayload = EvaluateEntriesPayload
-export type EvaluateGroupResult = EvaluateEntriesResult
-
-export type InitAction = WorkerMessage<InitPayload, undefined>
-
-export type InitSuccessAction = WorkerMessage<null, null>
-
-export type TerminateAction = WorkerMessage<null, null>
-
-// Action creators for worker-evaluator
-export const initEvaluator = createMessage<InitPayload, undefined>(
-  ActionType.INIT_EVALUATOR
-)
-
-export const initGenomeFactory = createMessage<InitGenomeFactoryPayload, null>(
-  ActionType.INIT_GENOME_FACTORY
-)
-
-export const requestEvaluateGenome = createMessage<
-  EvaluateGenomePayload,
-  EvaluateGenomeResult
->(ActionType.REQUEST_EVALUATE_GENOME)
-
-export const requestEvaluateIndependentBatch = createMessage<
-  EvaluateIndependentBatchPayload,
-  EvaluateIndependentBatchResult
->(ActionType.REQUEST_EVALUATE_INDEPENDENT_BATCH)
-
-export const requestEvaluateGroup = createMessage<
-  EvaluateGroupPayload,
-  EvaluateGroupResult
->(ActionType.REQUEST_EVALUATE_GROUP)
 
 export interface RecordMetricsPayload {
   records: MetricRecord[]
 }
 
-export const recordMetrics = createMessage<RecordMetricsPayload, void>(
-  ActionType.RECORD_METRICS
-)
+export const requestEvaluateGenome = createMessage<
+  EvaluateGenomePayload,
+  EvaluateGenomeResult
+>('REQUEST_EVALUATE_GENOME')
 
-export const terminate = createMessage<null, null>(
-  ActionType.TERMINATE,
-  () => null
+export const requestEvaluateIndependentBatch = createMessage<
+  EvaluateIndependentBatchPayload,
+  EvaluateIndependentBatchResult
+>('REQUEST_EVALUATE_INDEPENDENT_BATCH')
+
+export const requestEvaluateGroup = createMessage<
+  EvaluateEntriesPayload,
+  EvaluateEntriesResult
+>('REQUEST_EVALUATE_GROUP')
+
+export const recordMetrics = createMessage<RecordMetricsPayload, void>(
+  'RECORD_METRICS'
 )

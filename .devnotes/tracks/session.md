@@ -12,17 +12,17 @@ Not here: what the algorithms do to a genome. That is [algorithms](algorithms.md
 
 Read first: [the package map](../../docs/package-map.md), and the decisions on
 [worker runtime](../../docs/decisions/0003-worker-runtime.md),
-[evaluation schedules](../../docs/decisions/0004-evaluation-schedules.md) and
-[telemetry](../../docs/decisions/0005-telemetry.md).
+[evaluation schedules](../../docs/decisions/0004-evaluation-schedules.md),
+[telemetry](../../docs/decisions/0005-telemetry.md) and
+[sessions](../../docs/decisions/0008-sessions-take-objects.md).
 
 ## Now
 
-- Next, and before the next release: make `evolution-session` simple to use in an app
-  ([261225-session-simple-session](../tickets/open/261225-session-simple-session.md)).
+- Nothing in progress. `evolution-session` was rebuilt on 2026-12-25
+  ([261225-session-simple-session](../tickets/closed/261225-session-simple-session.md)), and goes out
+  with the next release.
 
 ## Backlog
 
-- Tests for `worker-reproducer`
-  ([261225-session-reproducer-tests](../tickets/open/261225-session-reproducer-tests.md)).
 - `evaluation-schedule` without `worker-runtime`
   ([261225-session-schedule-page-size](../tickets/open/261225-session-schedule-page-size.md)).

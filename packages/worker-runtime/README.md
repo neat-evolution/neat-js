@@ -1,59 +1,69 @@
 # `@neat-evolution/worker-runtime`
 
-The shared worker transport, bounded pool, typed message protocol, and
-bidirectional RPC runtime for neat-js. It has conditional Node/browser entry
-points and is the only package that owns worker mechanics.
-
-## Runtime model
-
-- `WorkerPool` owns every worker from construction through termination and
-  tracks `starting`, `idle`, `busy`, `failed`, `closing`, and `closed` states.
-- `Dispatcher` provides bounded parent-to-worker calls, sends, broadcasts, and
-  automatic worker-to-parent replies.
-- `Handler` registers worker operations and automatically replies with returned
-  values or serialized thrown errors.
-- `chooseWorkerPageSize` uses the submitted population/species size and worker
-  count to target two work-stealing rounds per worker, then caps page size at
-  16; `createWorkerPages` applies the chosen stable boundaries.
-- Startup, RPC, and shutdown have finite defaults. Calls also accept an
-  `AbortSignal`.
-- A timed-out, aborted, post-failed, or dead worker is quarantined; late replies
-  are ignored.
-- `terminate({ mode: 'drain' })` finishes admitted work up to its deadline.
-  Cancel shutdown rejects runtime-owned pending work immediately.
+Runs work in workers, in Node and in browsers: a pool, typed messages, and calls in both
+directions. It knows nothing about evolution. Most apps should use
+[`evolution-session`](../evolution-session/README.md), which is built on this package.
 
 ## Example
 
+The app starts its own workers. The usual `new Worker(new URL(…))` lets a bundler such as Vite find
+the worker file.
+
 ```ts
-import {
-  createMessage,
-  Dispatcher,
-  Handler,
-  WorkerPool,
-} from '@neat-evolution/worker-runtime'
+// double.ts
+import { createMessage } from '@neat-evolution/worker-runtime'
 
-const double = createMessage<number, number>('DOUBLE')
+export const double = createMessage<number, number>('DOUBLE')
+```
 
-// Parent
-const pool = new WorkerPool({
-  threadCount: 2,
-  taskCount: 32,
-  workerScriptUrl: new URL('./worker.js', import.meta.url),
-  workerOptions: { type: 'module' },
-})
-const dispatcher = new Dispatcher(pool, { callTimeoutMs: 10_000 })
-const value = await dispatcher.call(double(21))
-await dispatcher.terminate({ mode: 'drain' })
+```ts
+// double.worker.ts
+import { Handler } from '@neat-evolution/worker-runtime'
+import { double } from './double.ts'
 
-// worker.js
 const handler = new Handler()
 handler.register(double, (value) => value * 2)
 handler.ready()
 ```
 
-Call `ready()` only after all required worker handlers are registered. A
-broadcast requires every worker to be idle so it cannot overlap leased work.
+```ts
+// main.ts
+import { Worker } from 'node:worker_threads' // leave this line out in a browser
+import { Dispatcher, WorkerPool } from '@neat-evolution/worker-runtime'
+import { double } from './double.ts'
 
-The protocol uses neutral message/RPC terminology: `send` is one-way delivery,
-`call` is request/response, and `broadcast` is one-to-many. Evolutionary tasks
-are messages rather than Flux/Redux “actions.”
+const pool = new WorkerPool({
+  createWorker: () =>
+    new Worker(new URL('./double.worker.ts', import.meta.url)), // a browser needs { type: 'module' }
+  threadCount: 2,
+})
+const dispatcher = new Dispatcher(pool)
+console.log(await dispatcher.call(double(21))) // 42
+await dispatcher.terminate()
+```
+
+Call `ready()` after every handler is registered.
+
+## The parts
+
+- `WorkerPool` owns its workers from start to stop and lends each one out for one call at a time.
+  More calls than workers wait in line.
+- `Dispatcher` sends messages: `call` waits for an answer, `send` does not, and `broadcast` calls
+  every worker. A broadcast needs every worker to be free.
+- `Handler` runs in the worker. It answers with what a handler returns or throws, and its `call`
+  asks the main thread for something.
+- `chooseWorkerPageSize` and `createWorkerPages` split many small jobs into pages, so that messages
+  do not cost more than the work.
+
+## Limits and failures
+
+- A call has no time limit unless you set one with `callTimeoutMs`, or with `timeout` for one call.
+  Timers keep running while a laptop sleeps or a browser freezes a tab, so a limit would end good
+  work.
+- Workers have 30 seconds to report ready (`startupTimeoutMs`).
+- When one worker fails, the whole pool stops, and every waiting call gets the error. A worker that
+  could not start is reported with its cause and with the code that made it, which names the file.
+- `terminate()` stops at once. `terminate({ mode: 'drain' })` first finishes the work that was
+  already asked for.
+- Calls take an `AbortSignal`. Aborting a running call stops the pool, because a worker cannot be
+  interrupted in any other way.

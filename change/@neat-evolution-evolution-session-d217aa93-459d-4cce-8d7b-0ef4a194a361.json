@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "An app passes the algorithm and the environment as objects and writes one small worker file with `serveWorker()`. Scoring and breeding share one pool of workers, and a session also runs without workers. A checkpoint that cannot be used is ignored, and `ignoredCheckpoint` says why. All five algorithms by name are in the entry `evolution-session/algorithms`.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

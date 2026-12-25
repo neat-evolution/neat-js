@@ -1,6 +1,6 @@
 # 0003: One worker runtime
 
-- Status: decided
+- Status: decided. [0008](0008-sessions-take-objects.md) changed the time limit of calls and the script URLs
 - Date: 2026-07-16
 
 **Decision:** `@neat-evolution/worker-runtime` owns everything about running workers. It replaced

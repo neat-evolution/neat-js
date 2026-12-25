@@ -1,25 +1,35 @@
-// Runs a short evolution in worker threads with the built packages.
+// Runs a short evolution in a worker thread with the built packages. This file is also the worker.
 // Usage: node scripts/run-built-evolution.mjs <import | require>
 import { createRequire } from 'node:module'
+import { isMainThread, Worker } from 'node:worker_threads'
 
 const require = createRequire(import.meta.url)
+const condition = process.argv[2]
 const load =
-  process.argv[2] === 'require' ? require : (specifier) => import(specifier)
+  condition === 'require' ? require : (specifier) => import(specifier)
 
-const taskModule = '@neat-evolution/evolution-session/xor-task'
-const { EvolutionSession } = await load('@neat-evolution/evolution-session')
-const { createEnvironment } = await load(taskModule)
+const { EvolutionSession, serveWorker } = await load(
+  '@neat-evolution/evolution-session'
+)
+const { NEATAlgorithm } = await load('@neat-evolution/neat')
 
-const session = new EvolutionSession({
-  algorithm: { name: 'NEAT' },
-  task: {
-    kind: 'module',
-    descriptor: createEnvironment(),
-    moduleSpecifier: taskModule,
-  },
-  population: { options: { populationSize: 10 } },
-  evolution: { iterations: 1 },
-  evaluation: { backend: { kind: 'workers', threadCount: 1, taskCount: 4 } },
+const createEnvironment = () => ({
+  description: { inputs: 2, outputs: 1 },
+  isAsync: false,
+  toFactoryOptions: () => null,
+  evaluate: (executor) => executor.forward([1, 0])[0],
 })
-await session.evolve()
-await session.terminate()
+
+if (isMainThread) {
+  const session = new EvolutionSession({
+    algorithm: NEATAlgorithm,
+    environment: createEnvironment(),
+    createWorker: () =>
+      new Worker(new URL(import.meta.url), { argv: [condition] }),
+    threads: 1,
+    population: { populationSize: 10 },
+  })
+  await session.evolve({ generations: 2 })
+} else {
+  serveWorker({ algorithms: [NEATAlgorithm], createEnvironment })
+}
