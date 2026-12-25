@@ -15,8 +15,8 @@ const shared: PackConfig = {
   report: false,
   logLevel: 'warn',
   failOnWarn: true,
-  // Printed on every build with TypeScript 7.
-  suppressWarnings: 'TypeScript 7.0 does not yet have a stable API',
+  // Printed on every build: the TypeScript 7 declaration generator calls itself experimental.
+  suppressWarnings: 'TypeScript Go is experimental',
   outExtensions: () => ({ js: '.js', dts: '.d.ts' }),
 }
 
