@@ -27,7 +27,9 @@ export interface NEATConfigOptions {
   /** The chance that a mutation removes a hidden node with its links. */
   removeNodeProbability: number
 
+  /** Compare only the hidden nodes of two networks, and not their inputs and outputs. */
   onlyHiddenNodeDistance: boolean
+  /** What links count when two networks are compared. Nodes count the rest, up to 1. */
   linkDistanceWeight: number
 }
 

@@ -182,34 +182,6 @@ describe('WorkerReproducer', () => {
     expect(state.custom?.uniqueCPPNStates?.length).toBeGreaterThan(0)
   })
 
-  test('copies offspring as they are when they are not to be mutated', async () => {
-    const algorithm = algorithmNamed('neat')
-    const options: PopulationOptions = {
-      ...populationOptions,
-      populationSize: 8,
-      asexualReproductionProbability: 1,
-      interspeciesReproductionProbability: 0,
-      mutateOffspring: false,
-    }
-    const parents = await createParents(algorithm, options)
-    const genomesOf = (population: Population) =>
-      Array.from(population.organismValues(), ({ genome }) =>
-        JSON.stringify(genome.toFactoryOptions())
-      )
-    const before = new Set(
-      genomesOf(createPopulation(algorithm, createReproducer, parents, options))
-    )
-    const population = await createWorkerPopulation(
-      algorithm,
-      startInline(),
-      parents,
-      options
-    )
-    await population.evolve(createRNG('breed'))
-
-    expect(genomesOf(population).filter((g) => !before.has(g))).toEqual([])
-  })
-
   test('fails with the error of a worker that breaks', async () => {
     const algorithm = algorithmNamed('neat')
     const dispatcher = startThreads(2)

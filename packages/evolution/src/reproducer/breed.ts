@@ -7,8 +7,8 @@ import type { Species } from '../Species.ts'
 
 export interface Offspring<Ctx extends AlgorithmContext> {
   organism: Organism<Ctx>
-  /** Randomness for the mutation. There is none when offspring are not mutated. */
-  mutationRNG?: RNG
+  /** Randomness for the mutation. */
+  mutationRNG: RNG
 }
 
 /** Choose parents and cross them. The offspring still have to be mutated. */
@@ -25,7 +25,7 @@ export const breed = <Ctx extends AlgorithmContext>(
     for (let index = 0; index < reproductions; index++) {
       const father =
         rng.gen() < options.interspeciesReproductionProbability
-          ? population.tournamentSelect(options.interspeciesTournamentSize, rng)
+          ? population.tournamentSelect(options.tournamentSize, rng)
           : species.tournamentSelect(options.tournamentSize, rng)
       if (father == null) throw new Error('Unable to gather father organism')
 
@@ -37,14 +37,10 @@ export const breed = <Ctx extends AlgorithmContext>(
         if (mother == null) throw new Error('Unable to gather mother organism')
         organism = mother.crossover(father, rng)
       }
-      offspring.push(
-        options.mutateOffspring
-          ? {
-              organism,
-              mutationRNG: rng.derive(`offspring:${offspring.length}`),
-            }
-          : { organism }
-      )
+      offspring.push({
+        organism,
+        mutationRNG: rng.derive(`offspring:${offspring.length}`),
+      })
     }
   }
   return offspring

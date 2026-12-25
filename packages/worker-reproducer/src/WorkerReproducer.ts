@@ -69,7 +69,7 @@ export class WorkerReproducer<
       ({ organism, mutationRNG }): OffspringPayload => ({
         genome: organism.genome.toFactoryOptions(),
         organismState: organism.toFactoryOptions(),
-        ...(mutationRNG != null ? { mutationSeed: mutationRNG.toSeed() } : {}),
+        mutationSeed: mutationRNG.toSeed(),
       })
     )
     const pageSize =
