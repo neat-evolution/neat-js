@@ -26,26 +26,28 @@ each group has two parents. Good networks from different groups never meet.
 | --- | --- | --- |
 | Inputs | through a sigmoid | as they are |
 | Bias | none | each hidden node and output, in 20% of the mutations |
-| First networks | no links, then 100 mutations | every input linked to every output |
+| First networks of NEAT and CPPN | no links, then 100 mutations | every input linked to every output |
+| First networks of the three HyperNEATs | no links, then 100 mutations | all links, then 100 mutations |
 | Weights that a mutation moves | one | a tenth |
 | Hidden nodes of NEAT | sigmoid | tanh |
 | Hidden nodes of the three HyperNEATs | none, so they could only add up | GELU, or tanh in ES-HyperNEAT and DES-HyperNEAT |
 | Removing links and hidden nodes | in 8% and 0.6% of the mutations | off |
-| Species | 8 | 3 |
+| Species | 8 | 1 |
+| Copies of the best networks | three settings | one, `elites` |
 
 Median score on examples that the networks did not learn from, for NEAT, after 10,000 networks were
 scored in each run. 1 is perfect in each task.
 
-| Task | Inputs, outputs | Before, 24 runs | Now, 12 runs |
+| Task | Inputs, outputs | Before, 24 runs | Now, 12 runs or more |
 | --- | --- | --- | --- |
 | XOR | 2, 1 | 0.78, none solved | 1.00, all solved |
 | Iris | 4, 3 | 0.68 | 0.90 |
-| Pole on a cart | 8, 1 | 0.64 | 0.85 |
-| Small game with falling rocks | 42, 3 | 0.28 | 0.79 |
-| Which eighth of a ring sees the most | 48, 8 | 0.17 (chance is 0.125) | 0.46 |
+| Pole on a cart | 4, 2 | 0.64 | 0.85 |
+| Small game with falling rocks | 42, 3 | 0.28 | 0.87 |
+| Which eighth of a ring sees the most | 48, 8 | 0.17 (chance is 0.125) | 0.48 |
 
 The two columns come from different seeds. The ranges of single runs do not overlap in Iris and the last
-two tasks. The changes were chosen on seeds 1 to 12, and the column "Now" uses seeds 101 to 112. All
+two tasks. The changes were chosen on seeds 1 to 12, and the column "Now" uses later seeds. All
 numbers here and in the settings page come from one plain loop. A session names its random streams
 differently, so the same seed gives other networks there.
 
@@ -56,10 +58,15 @@ differently, so the same seed gives other networks there.
   three species, 24 of 100 XOR runs of 100 generations ended like that, and none of 100 with removal
   off. The puzzle with 6 inputs got a little better too. The game with 42 inputs lost 0.05 with three
   species and nothing with one. The others stayed the same.
-- **Growth was not too slow.** Adding nodes three or ten times as often made none of four tasks better.
-- **Species help little.** One species beat eight with 42 and with 48 inputs, in 12 of 12 seeds each.
-  On a puzzle with 6 inputs that needs hidden nodes, one species was worse than three in long runs
-  (40,000 networks). Three is the choice in between.
+- **Growth is not too slow for most tasks.** Adding nodes three times as often helped only on that puzzle
+  (0.82 to 0.88). It changed nothing with 42 and 48 inputs, and did harm on Iris (0.86 to 0.81), where
+  networks learned the 90 examples by heart.
+- **Species do not help.** One species beat three and eight with 42 and with 48 inputs, in every
+  comparison. With 2 to 6 inputs there was no difference on XOR, Iris and the pole. A puzzle with 6
+  inputs that needs hidden nodes was the only exception: 0.82 with one species and 0.87 with three (30
+  runs each). Adding hidden nodes more often gives the same gain without species.
+- **One species makes the rest simpler.** The size of the scores then does not matter, only their order,
+  and the settings that compare species do nothing.
 - **A larger population was no better** for the same number of scored networks.
 - **HyperNEAT and ES-HyperNEAT did worse than NEAT** on XOR and Iris.
 

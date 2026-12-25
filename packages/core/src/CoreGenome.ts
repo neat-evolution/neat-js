@@ -147,9 +147,8 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     if (node != null) node.bias += (rng.gen() - 0.5) * 2 * size
   }
 
+  /** How different two networks are. Links count for one half, and hidden nodes for the other. */
   distance(other: GenomeTypeOf<Ctx>): number {
-    const neatConfig = this.config.neat()
-
     let linkDifferences = 0
     let weightDistance = 0
     let linkMatchingCount = 0
@@ -177,10 +176,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     let nodeDifferences = 0
     let nodeDistance = 0
     let nodeMatchingCount = 0
-    let thisNodeCount = this.hiddenNodes.size
-    let otherNodeCount = other.hiddenNodes.size
+    const thisNodeCount = this.hiddenNodes.size
+    const otherNodeCount = other.hiddenNodes.size
 
-    // Always compare hidden nodes
     for (const [nodeKey, node] of this.hiddenNodes) {
       const node2 = other.hiddenNodes.get(nodeKey)
       if (node2 !== undefined) {
@@ -191,42 +189,13 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       }
     }
 
-    // Optionally compare input and output nodes
-    if (!neatConfig.onlyHiddenNodeDistance) {
-      thisNodeCount += this.inputs.size + this.outputs.size
-      otherNodeCount += other.inputs.size + other.outputs.size
-
-      for (const [nodeKey, node] of this.inputs) {
-        const node2 = other.inputs.get(nodeKey)
-        if (node2 !== undefined) {
-          nodeDistance += node.distance(node2)
-          nodeMatchingCount++
-        } else {
-          nodeDifferences++
-        }
-      }
-
-      for (const [nodeKey, node] of this.outputs) {
-        const node2 = other.outputs.get(nodeKey)
-        if (node2 !== undefined) {
-          nodeDistance += node.distance(node2)
-          nodeMatchingCount++
-        } else {
-          nodeDifferences++
-        }
-      }
-    }
-
     nodeDifferences += otherNodeCount - nodeMatchingCount
     const nodeUnionSize = thisNodeCount + otherNodeCount - nodeMatchingCount
 
     const nodeDist =
       nodeUnionSize === 0 ? 0 : (nodeDifferences + nodeDistance) / nodeUnionSize
 
-    return (
-      neatConfig.linkDistanceWeight * linkDist +
-      (1 - neatConfig.linkDistanceWeight) * nodeDist
-    )
+    return 0.5 * linkDist + 0.5 * nodeDist
   }
 
   crossover(

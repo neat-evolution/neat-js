@@ -14,6 +14,9 @@ import type { SpeciesData, SpeciesState } from './SpeciesData.ts'
 import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.ts'
 import type { SpeciesOptions } from './SpeciesOptions.ts'
 
+/** A species that no longer improves counts with this share of its fitness. */
+const STAGNANT_SHARE = 0.2
+
 /// Collection of similar organisms
 // The lock is used to add new organisms without affecting the reproduction of the previous generation.
 // It is unlocked after reproduction, which will remove the previous generation and keep the new.
@@ -146,8 +149,6 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
     const isStagnant =
       this.speciesState.currentAge - this.speciesState.lastImprovement >
       this.speciesOptions.dropoffAge
-    const isYoung =
-      this.speciesState.currentAge < this.speciesOptions.youngAgeLimit
     const size = this.organisms.length
 
     for (const organism of this.organisms.values()) {
@@ -156,14 +157,8 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
         throw new Error('Organism fitness is null')
       }
 
-      // Greatly penalize stagnant species
       if (isStagnant) {
-        adjustedFitness *= this.speciesOptions.stagnantSpeciesFitnessMultiplier
-      }
-
-      // Boost young species
-      if (isYoung) {
-        adjustedFitness *= this.speciesOptions.youngSpeciesFitnessMultiplier
+        adjustedFitness *= STAGNANT_SHARE
       }
 
       // Share fitness within species
@@ -251,8 +246,6 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
       }
       this.speciesState.offsprings += organism.adjustedFitness / avgFitness
     }
-
-    this.speciesState.elites = this.speciesOptions.guaranteedElites
   }
 
   tournamentSelect(k: number, rng: RNG): Organism<Ctx> | null {

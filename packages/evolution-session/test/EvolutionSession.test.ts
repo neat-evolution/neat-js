@@ -275,7 +275,7 @@ describe('EvolutionSession', () => {
     await createSession({
       createWorker,
       threads: 8,
-      population: { populationSize: 2, globalElites: 0 },
+      population: { populationSize: 2, elites: 0 },
     }).evolve({ generations: 2 })
     expect(started).toBe(2)
   })

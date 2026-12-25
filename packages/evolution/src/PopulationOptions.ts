@@ -12,19 +12,16 @@ export interface PopulationOptions extends SpeciesOptions {
   interspeciesReproductionProbability: number
   /** A parent is the best of this many random survivors. Higher is stricter. */
   tournamentSize: number
-  /** How many more copies the species with the best networks get. */
-  globalElites: number
-  /** How many of its best networks each species copies unchanged, out of its own share. */
-  elitesFromOffspring: number
+  /** How many of its best networks each species copies unchanged, out of its own children. */
+  elites: number
 }
 
 export const defaultPopulationOptions: PopulationOptions = {
   ...defaultSpeciesOptions,
   populationSize: 100,
-  speciesTarget: 3,
+  speciesTarget: 1,
   asexualReproductionProbability: 0.25,
   interspeciesReproductionProbability: 0.001,
   tournamentSize: 2,
-  globalElites: 1,
-  elitesFromOffspring: 1,
+  elites: 1,
 }

@@ -1,7 +1,8 @@
 # Settings
 
 Every setting has a default, and the same defaults work on all of our test tasks, from 2 to 48 inputs.
-So start without any. This page says which few to try after that, and then lists all of them.
+They are not the best for each task, but a good place to start. So begin without any setting. This page
+says which few to try after that, and then lists all of them.
 
 Name only what you change. The rest keeps its default:
 
@@ -11,8 +12,8 @@ const session = new EvolutionSession({
   environment,
   createWorker,
   genomeOptions: { outputActivation: Activation.Tanh },
-  population: { speciesTarget: 1 },
-  config: { neat: { mutateLinkWeightSize: 0.25 } },
+  population: { populationSize: 200 },
+  config: { neat: { addNodeProbability: 0.1 } },
 })
 ```
 
@@ -20,10 +21,10 @@ const session = new EvolutionSession({
 
 - **The score matters more than any setting.** A better network has to get a better score, also when
   both are still bad. When luck plays a part, let each network play more games.
-- **Let the worst score be about 0.** With more than one species, a species gets children in proportion
-  to its score. Scores from 1500 to 1900 look almost equal, and all scores of 0 or less count as the
-  same tiny number.
-- **Give inputs from -1 to 1, or from 0 to 1.** Networks read them as they are.
+- **Only the order of the scores counts,** not their size. A score may be negative or start at 1500. With
+  several species the size plays a part too, but in our runs it made no clear difference.
+- **Give inputs from -1 to 1, or from 0 to 1.** Networks read them as they are. When an input can become
+  much larger, such as a speed, send it through `Math.tanh` first.
 
 ## Try these first
 
@@ -35,13 +36,14 @@ const session = new EvolutionSession({
 2. **`generations`**, which you give to `session.evolve()`, is the plain way to a better result. With 48
    inputs, four times as many generations raised the share of right answers from 0.45 to 0.52. Let
    `patience` stop the run when the best score no longer moves.
-3. **`population.speciesTarget`**: with many inputs, about 20 or more, try `1`. In a small game with 42
-   inputs, networks then lasted for 87% of a game instead of 79%. With few inputs keep `3`: on a puzzle
-   that needs hidden nodes, `1` was worse in long runs. `8`, the default before, was worse with many
-   inputs.
-4. **`population.populationSize`**: a larger population needs more time for each generation. With the
-   same number of networks scored in total, 200 was no better than 100. Try it when runs with different
-   seeds end very differently.
+3. **`config.neat.addNodeProbability`**: try `0.1` when a task needs hidden nodes and the score stays
+   where it is. On a puzzle with 6 inputs that raised the score from 0.82 to 0.88. With few examples to
+   learn from it can do harm, because the networks learn them by heart: Iris fell from 0.86 to 0.81.
+4. **`population.populationSize`**: a larger population needs more time for each generation. Try 200 when
+   runs with different seeds end very differently. With half the generations it was better on Iris and
+   worse with 48 inputs.
+5. **`population.speciesTarget`**: with `3`, networks of different kinds live side by side. That is the
+   other thing to try on a puzzle. With 42 and 48 inputs it was worse than `1` in every comparison.
 
 To see whether a setting helps, run both with at least 12 seeds. The difference between two seeds is
 often larger than what a setting does. The demo package has [a command for
@@ -55,7 +57,7 @@ inputs have a place, such as the pixels of a picture, and none of our tasks test
 
 The last column says what changed when only this setting changed, in the runs of
 [decision 0010](decisions/0010-tested-defaults.md). "The same" means that 12 seeds showed no clear
-difference. Those runs used eight species, except the ones about species.
+difference. Each setting was tried with one, three or eight species.
 
 ### Mutation: `config`
 
@@ -73,33 +75,26 @@ probability goes from 0 (never) to 1 (always).
 | `mutateLinkWeightSize` | `0.5` | a weight moves by a random step, at most this big | 0.1 to 1 | 0.25 is slower on XOR, 1 is worse with 48 inputs |
 | `mutateBiasProbability` | `0.2` | the chance that a mutation moves the bias of one hidden node or output | 0 to 0.5 | with 0 no run solved XOR, 0.5 is the same |
 | `mutateBiasSize` | `0.5` | a bias moves by a random step, at most this big | 0.1 to 1 | 0.1 is the same |
-| `addLinkProbability` | `0.2` | the chance that a mutation adds a link | 0.1 to 0.5 | 0.05 is much slower on XOR, 0.5 is the same |
+| `addLinkProbability` | `0.2` | the chance that a mutation adds a link | 0.1 to 0.5 | 0.05 is slower on XOR and the puzzle with 6 inputs |
 | `removeLinkProbability` | `0` | the chance that a mutation removes a link. Use it to keep networks small | 0 to 0.05 | with 0.08, the default before, 24 of 100 XOR runs got stuck; with 0, none |
-| `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link | 0.03 to 0.3 | 0.1 and 0.3 make larger networks, not better ones |
+| `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link | 0.03 to 0.3 | 0.1 is better on the puzzle with 6 inputs, worse on Iris, and the same with 42 and 48 inputs |
 | `removeNodeProbability` | `0` | the chance that a mutation removes a hidden node with its links | 0 to 0.05 | 0.006, the default before, is the same |
-| `onlyHiddenNodeDistance` | `true` | compare only the hidden nodes of two networks when they are sorted into species, and not their inputs and outputs | leave it | not tested |
-| `linkDistanceWeight` | `0.5` | how much links count when two networks are compared; nodes count the rest | leave it | not tested |
 
 ### Population: `population`
 
 | Setting | Default | What it does | Sensible range | What our runs showed |
 | --- | --- | --- | --- | --- |
-| `populationSize` | `100` | how many networks a generation has | 50 to 500 | 200 with half the generations is worse with 48 inputs, and no better elsewhere |
-| `speciesTarget` | `3` | how many species the population is sorted into. A species is a group of similar networks that have children with each other | 1 to 10 | see above |
-| `survivalRatio` | `0.2` | the share of a species that may have children, at least 2 networks | 0.1 to 0.5 | 0.5 is the same |
-| `tournamentSize` | `2` | a parent is the best of this many random survivors, so higher is stricter | 1 to 5 | 1 is about the same |
-| `asexualReproductionProbability` | `0.25` | the chance that a child has one parent instead of two | 0 to 0.5 | 0 is the same, 0.75 is much worse in the game |
-| `interspeciesReproductionProbability` | `0.001` | the chance that one of the parents comes from any species | 0 to 0.1 | 0.05 is better with many inputs when there are eight species |
-| `elitesFromOffspring` | `1` | how many of its best networks each species copies unchanged, out of its own share | 0 to 3 | not tested |
-| `globalElites` | `1` | how many more copies the species with the best networks get | 0 to 5 | not tested |
-| `guaranteedElites` | `0` | how many extra copies every species gets | leave it | not tested |
-| `dropoffAge` | `20` | a species that did not improve for this many generations gets fewer children | 10 to 50 | not tested |
-| `stagnantSpeciesFitnessMultiplier` | `0.2` | it then counts with this share of its fitness | leave it | not tested |
-| `youngAgeLimit` | `20` | a species is young until this many generations | leave it | not tested |
-| `youngSpeciesFitnessMultiplier` | `1.01` | a young species counts with this many times its fitness. 1% is next to nothing | leave it | not tested |
+| `populationSize` | `100` | how many networks a generation has | 50 to 500 | 200 with half the generations is worse with 48 inputs and better on Iris; 50 is much worse on Iris |
+| `speciesTarget` | `1` | how many species the population is sorted into. A species is a group of similar networks that have children with each other, and each species gets its share of the next generation | 1 to 10 | 3 and 8 are worse with 42 and 48 inputs; 3 is better on the puzzle with 6 inputs |
+| `survivalRatio` | `0.2` | the share of a species that may have children, at least 2 networks | 0.1 to 0.5 | 0.1 and 0.4 make no clear difference |
+| `tournamentSize` | `2` | a parent is the best of this many random survivors, so higher is stricter | 1 to 5 | 1 and 4 make no clear difference |
+| `asexualReproductionProbability` | `0.25` | the chance that a child has one parent instead of two | 0 to 0.5 | 0 is the same, 0.75 is worse with 42 and 48 inputs |
+| `elites` | `1` | how many of its best networks each species copies unchanged. The best network of all always stays, unless this is 0 | 0 to 5 | 0, 3 and 5 are the same |
+| `interspeciesReproductionProbability` | `0.001` | with several species, the chance that one of the parents comes from any of them | 0 to 0.1 | 0.05 is better with 42 and 48 inputs when there are three or eight species |
+| `dropoffAge` | `20` | with several species, one that did not improve for this many generations gets a fifth of its children | 10 to 50 | 10 and never are the same |
 
-The library compares networks to sort them into species. It moves the limit for that by itself until
-there are `speciesTarget` species.
+The library compares networks to sort them into species: links count for one half, hidden nodes for the
+other. It moves the limit by itself until there are `speciesTarget` species.
 
 ### NEAT
 
@@ -194,10 +189,10 @@ A session has its own options for this, in
 | Add a link | 20% | 20% | 5%, or 30% in a large population | 50% | 2.5% |
 | Add a node | 3% | 3% | 3% | 20% | 1% |
 | Remove a link | never | 8% | never | 50% | 2.5% |
-| Species | 3 | 8 | as many as differ enough | as many as differ enough | 10 |
+| Species | 1 | 8 | as many as differ enough | as many as differ enough | 10 |
 | Share that has children | 20% | 20% | not stated | 20% | 20% |
 | Children of one parent | 25% | 25% | 25% | none | 50% |
-| Species stops after | 20 generations | 20 | 15 | 20 | never |
+| A species stops after | 20 generations | 20 | 15 | 20 | never |
 
 "Before" is what the Rust project [des-hyperneat](https://github.com/tenstad/des-hyperneat) uses, where
 these settings came from.
