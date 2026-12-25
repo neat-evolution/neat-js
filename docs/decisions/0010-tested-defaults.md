@@ -49,8 +49,11 @@ perfect in each task. Each number is the median of 24 runs, with the lowest and 
 | Which eighth of a ring sees the most | 48, 8 | 0.17 (0.11 to 0.23), chance is 0.125 | 0.50 (0.42 to 0.56) |
 
 Both columns use the same 24 seeds, which no earlier comparison had used. In 21 to 24 of the 24 seeds
-the new defaults did better. One Iris run ended at 0.36, below every run of the old defaults. All
-numbers here and in the settings page come from one plain loop. A session names its random streams
+the new defaults did better. Two Iris runs ended at 0.36 and 0.37, below every run of the old defaults.
+They had 0.81 after 4,000 networks, and then learned the 90 examples by heart: their score on those went
+to 1.00.
+
+All numbers here and in the settings page come from one plain loop. A session names its random streams
 differently, so the same seed gives other networks there.
 
 ## What we learned about the rest

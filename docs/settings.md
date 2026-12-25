@@ -36,7 +36,8 @@ const session = new EvolutionSession({
    CPPN chooses by itself, unless `standaloneOutputActivation` is set.
 2. **`generations`**, which you give to `session.evolve()`, is the plain way to a better result. With 48
    inputs, four times as many generations raised the share of right answers from 0.45 to 0.52. Let
-   `patience` stop the run when the best score no longer moves.
+   `patience` stop the run when the best score no longer moves. With few examples to learn from, more
+   generations can do harm: test the network on examples that it never saw, and stop when that gets worse.
 3. **`config.neat.addNodeProbability`**: try `0.1` when a task needs hidden nodes and the score stays
    where it is. On a puzzle with 6 inputs that raised the score from 0.82 to 0.88. With few examples to
    learn from it can do harm, because the networks learn them by heart: Iris fell from 0.86 to 0.81.
