@@ -31,8 +31,9 @@ const session = new EvolutionSession({
 1. **`genomeOptions.outputActivation`** has to fit what the task reads. `Sigmoid` gives each output a
    number from 0 to 1, `Tanh` one from -1 to 1, and `None` any number. `[[4, Activation.Softmax]]` makes
    four outputs that add up to 1, to choose one of four moves or classes. NEAT starts with `Sigmoid`,
-   and the three HyperNEATs with `Softmax`. A CPPN chooses by itself, unless
-   `standaloneOutputActivation` is set.
+   and the three HyperNEATs with `Softmax`. A softmax over one output is always
+   1, so with one output they stop with an error until you set another function, such as `Sigmoid`. A
+   CPPN chooses by itself, unless `standaloneOutputActivation` is set.
 2. **`generations`**, which you give to `session.evolve()`, is the plain way to a better result. With 48
    inputs, four times as many generations raised the share of right answers from 0.45 to 0.52. Let
    `patience` stop the run when the best score no longer moves.

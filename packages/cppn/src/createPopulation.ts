@@ -1,12 +1,12 @@
 import type { NEATConfigOptions } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 import type {
+  Population,
   PopulationFactory,
   PopulationFactoryOptions,
   PopulationOptions,
   ReproducerFactory,
 } from '@neat-evolution/evolution'
-import { Population } from '@neat-evolution/evolution'
 
 import { CPPNAlgorithm } from './CPPNAlgorithm.ts'
 import type { CPPNContext } from './CPPNContext.ts'
@@ -30,23 +30,12 @@ export const createPopulation: PopulationFactory<CPPNContext> = (
     CPPNContext['Genome']['FactoryOptions'],
     CPPNContext['Genome']['Options']
   >
-): CPPNPopulation => {
-  const configProvider = CPPNAlgorithm.createConfig({
-    neat: neatConfigOptions,
-  })
-
-  const initConfig = evaluator.environment.description
-
-  const population: CPPNPopulation = new Population<CPPNContext>(
+): CPPNPopulation =>
+  CPPNAlgorithm.createPopulation(
     createReproducer,
     evaluator,
-    CPPNAlgorithm,
-    configProvider,
+    { neat: neatConfigOptions },
     populationOptions,
     genomeOptions,
-    initConfig,
     populationFactoryOptions
   )
-
-  return population
-}

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 
+import { Activation } from '@neat-evolution/core'
 import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
 import { NEATAlgorithm } from '@neat-evolution/neat'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
@@ -108,6 +109,7 @@ describe('a stored checkpoint', () => {
     const other = new EvolutionSession({
       ...settings,
       algorithm: HyperNEATAlgorithm,
+      genomeOptions: { outputActivation: Activation.Sigmoid },
     })
     await other.evolve({ generations: 1 })
     const session = createSession(other.checkpoint)

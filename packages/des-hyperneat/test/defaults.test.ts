@@ -1,4 +1,4 @@
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
+import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
 import { LocalEvaluator } from '@neat-evolution/evaluator'
 import {
   createReproducer,
@@ -27,7 +27,11 @@ const createPopulation = (
     }),
     config,
     { ...defaultPopulationOptions, populationSize: 4 },
-    { ...DESHyperNEATAlgorithm.defaultOptions, ...genomeOptions }
+    {
+      ...DESHyperNEATAlgorithm.defaultOptions,
+      outputActivation: Activation.Sigmoid,
+      ...genomeOptions,
+    }
   )
 
 test('a population without settings uses the defaults', async () => {

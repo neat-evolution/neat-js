@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add `assertOutputActivation`, which throws when a softmax covers only one output.",
+  "packageName": "@neat-evolution/core",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

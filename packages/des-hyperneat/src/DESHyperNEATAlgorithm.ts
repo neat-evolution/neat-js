@@ -1,4 +1,4 @@
-import type { Algorithm } from '@neat-evolution/core'
+import { type Algorithm, assertOutputActivation } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import { createConfig } from './createConfig.ts'
@@ -28,8 +28,13 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
     genomeOptions,
     populationFactoryOptions
   ) {
-    const configProvider = DESHyperNEATAlgorithm.createConfig(config)
     const { description } = evaluator.environment
+    assertOutputActivation(
+      'outputActivation',
+      genomeOptions.outputActivation,
+      description.outputs
+    )
+    const configProvider = DESHyperNEATAlgorithm.createConfig(config)
     // `createPhenotype` needs the size of the task.
     const options = { ...genomeOptions, initConfig: description }
     return new Population<DESHyperNEATContext>(

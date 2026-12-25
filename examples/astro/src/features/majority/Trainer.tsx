@@ -10,6 +10,8 @@ export default function Trainer() {
   const session = new EvolutionSession({
     algorithm: HyperNEATAlgorithm,
     environment: createEnvironment(),
+    // HyperNEAT starts with a softmax, which needs two or more outputs.
+    genomeOptions: { outputActivation: 'Sigmoid' },
     createWorker: () =>
       new Worker(new URL('./train.worker.ts', import.meta.url), {
         type: 'module',

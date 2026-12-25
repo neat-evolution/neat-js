@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads'
 
+import { Activation } from '@neat-evolution/core'
 import {
   type EvaluationSchedule,
   IndependentEvaluationSchedule,
@@ -35,6 +36,8 @@ function createSession(options: Partial<EvolutionSessionOptions> = {}) {
   return new EvolutionSession({
     algorithm: algorithms.NEAT,
     environment: createEnvironment(),
+    // The HyperNEATs start with a softmax, which needs more than the one output of XOR.
+    genomeOptions: { outputActivation: Activation.Sigmoid },
     population: { populationSize: 20 },
     seed: 'test',
     ...options,

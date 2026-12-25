@@ -1,4 +1,4 @@
-import type { Algorithm } from '@neat-evolution/core'
+import { type Algorithm, assertOutputActivation } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import {
@@ -29,8 +29,15 @@ export const CPPNAlgorithm: Algorithm<CPPNContext> &
     genomeOptions,
     populationFactoryOptions
   ) {
-    const configProvider = CPPNAlgorithm.createConfig(config)
     const initConfig = evaluator.environment.description
+    if (genomeOptions.standaloneOutputActivation != null) {
+      assertOutputActivation(
+        'standaloneOutputActivation',
+        genomeOptions.standaloneOutputActivation,
+        initConfig.outputs
+      )
+    }
+    const configProvider = CPPNAlgorithm.createConfig(config)
     return new Population<CPPNContext>(
       createReproducer,
       evaluator,

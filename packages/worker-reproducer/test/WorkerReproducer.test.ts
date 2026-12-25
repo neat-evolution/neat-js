@@ -29,7 +29,7 @@ import {
 
 const evaluator: Evaluator = {
   environment: {
-    description: { inputs: 2, outputs: 1 },
+    description: { inputs: 2, outputs: 2 },
     isAsync: false,
     evaluate: () => 0,
     toFactoryOptions: () => null,
