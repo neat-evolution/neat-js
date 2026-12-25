@@ -27,31 +27,23 @@ The two multi-executor forms have different semantics:
 
 - `evaluateBatch` is a vectorized optimization of independent evaluations. Its
   optional `contexts` array is position-correlated and contains one isolated
-  lifecycle context per executor.
+  context per executor.
 - `evaluateGroup` is one semantic interaction among all participants. It
-  receives one shared context whose lifecycle registrations remain keyed by
-  executor.
+  receives one shared context whose telemetry remains keyed by executor.
 
 Do not use `evaluateBatch` for matches or tournaments. Doing so conflates a
-performance optimization with domain semantics and can misroute lifecycle
-state.
+performance optimization with domain semantics.
 
-## Lifecycle context
+## Evaluation context
 
-An environment can use its context to schedule Lamarckian writeback, register
-an asynchronous end-of-evaluation finalizer, observe final fitness, and record
-structured-cloneable telemetry. Each operation identifies its owning executor:
+The context carries the deterministic `rng` for the evaluation and can record
+structured-cloneable telemetry for an executor:
 
 ```typescript
-context.scheduleWriteback(executor)
-context.scheduleEvaluationFinalizer(executor, async () => finishEpisode())
-context.onFitness(executor, (fitness) => observeFitness(fitness))
-context.recordTelemetry(executor, 'episode.length', steps)
+context.recordTelemetry?.(executor, 'episode.length', steps)
 ```
 
-Finalizers run before writeback capture. Fitness callbacks run after capture.
-The returned enrichment remains staged until the parent generation transaction
-commits.
+Recorded values remain staged until the parent generation transaction commits.
 
 ## Example group environment
 

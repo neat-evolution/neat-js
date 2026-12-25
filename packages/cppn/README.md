@@ -19,7 +19,7 @@ The primary purpose of the `@neat-evolution/cppn` package is to:
   `@neat-evolution/neat` to include CPPN-specific properties and behaviors.
 - **Generate Complex Patterns:** Facilitate the use of CPPNs for tasks requiring
   the generation of intricate and structured outputs, such as image generation
-  or robotic control policies.
+  or robotic controllers.
 - **Support HyperNEAT:** Serve as a foundational component for HyperNEAT
   implementations, where CPPNs are used to evolve the connectivity patterns of
   larger neural networks.
@@ -91,8 +91,7 @@ The `cppn` package exposes several important classes, interfaces, and functions:
 
 - **`CPPNAlgorithm`**: An object conforming to the `Algorithm` interface,
   encapsulating the factory functions for creating CPPN-specific configurations,
-  genomes, phenotypes, and states. It also exposes `applyGenomeUpdate` for
-  atomic, revisioned Lamarckian parameter updates.
+  genomes, phenotypes, and states.
 
 - **`CPPNGenome<GO>`**: Extends `CoreGenome` to represent a CPPN. It overrides
   `mutate()` to add activation-function mutation for hidden and output nodes.
@@ -123,9 +122,7 @@ The `cppn` package exposes several important classes, interfaces, and functions:
 
 ## Genome Options
 
-`CPPNGenomeOptions` extends `GenomeOptions` and `CPPNNodeOptions`. The defaults
-are tuned for both pure neuroevolution and backprop/Lamarckian training -- no
-separate backprop-specific options are needed.
+`CPPNGenomeOptions` extends `GenomeOptions` and `CPPNNodeOptions`.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -136,7 +133,7 @@ separate backprop-specific options are needed.
 | `mutateOutputBiasSize` | `number` | `0.03` | Maximum perturbation size for output node bias mutation |
 | `mutateOutputActivationProbability` | `number` | `0.1` | Probability of reassigning an output node's activation function |
 | `padMissingOutputs` | `boolean` | `false` | Whether to pad missing output nodes during genome creation |
-| `hiddenActivations` | `Activation[]` | 21 differentiable functions | Pool of activation functions available for hidden nodes |
+| `hiddenActivations` | `Activation[]` | 21 scalar functions | Pool of activation functions available for hidden nodes |
 | `outputActivations` | `Activation[]` | Same 21 scalar functions as hidden nodes | Pool of activation functions available for independent output channels |
 
 Bias mutation probabilities default to `0.8`, meaning CPPN biases are actively
@@ -146,30 +143,15 @@ only adds activation-function mutation on top of the base behavior.
 
 ### Activation Pools
 
-Hidden activations include 21 differentiable functions safe for backpropagation:
+Hidden activations include 21 scalar functions:
 None, Linear, ReLU, LeakyReLU, ELU, Sigmoid, Swish, HardSigmoid, Tanh,
 HardTanh, Gaussian, OffsetGaussian, GELU, Sine, Cos, Square, Softsign, Exp,
-ClippedExp, Softplus, and Mish. Step and Abs are excluded because they are not
-differentiable. Softmax is excluded from hidden activations because it requires
-multi-output Jacobian handling that only applies to output groups.
+ClippedExp, Softplus, and Mish. Step and Abs are available but not in the default
+pool. Softmax is excluded because it only applies to output groups.
 
 Output activations use the same 21 scalar functions. Softmax is intentionally
 excluded because CPPN generator channels are independent and CPPN phenotypes do
 not define vector output groups.
-
-## Backprop and Lamarckian Training
-
-Hidden and output CPPN biases are trainable during Lamarckian evaluation.
-External input biases remain immutable, matching their fixed-zero evolutionary
-semantics. `CPPNAlgorithm.applyGenomeUpdate` validates stable link/node IDs, the
-complete trainable parameter set, structure, algorithm, and source revision
-before applying values. Because CPPN defaults already include differentiable
-activations, no special activation configuration is needed for backprop.
-
-The `trainableBiases` flag (from `Phenotype`) defaults to `true`, so biases are
-included in gradient updates during training. Combined with the evolutionary
-bias mutation, this gives CPPNs two complementary paths for bias optimization:
-gradient-based refinement and evolutionary exploration.
 
 ## Usage
 

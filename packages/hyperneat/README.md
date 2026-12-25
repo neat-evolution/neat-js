@@ -93,9 +93,7 @@ functions:
 
 - **`HyperNEATAlgorithm`**: An object conforming to the `Algorithm` interface,
   encapsulating the factory functions for creating HyperNEAT-specific
-  configurations, genomes (which are CPPN genomes), phenotypes, and states. It
-  also exposes `applyGenomeUpdate`, which atomically applies a root-CPPN update
-  to the expected genome revision.
+  configurations, genomes (which are CPPN genomes), phenotypes, and states.
 - **`hyperneat(...)` function**: The main entry point for running the HyperNEAT
   algorithm. It takes a `ReproducerFactory`, an `Evaluator`, `EvolutionOptions`,
   `NEATConfigOptions`, `PopulationOptions`, and `HyperNEATGenomeOptions` to set
@@ -103,8 +101,7 @@ functions:
   here is actually a CPPN genome.
 - **`HyperNEATGenomeOptions` and `defaultHyperNEATGenomeOptions`**: Define
   configurable parameters specific to HyperNEAT, such as the structure of the
-  substrate, how the CPPN maps to it, and the optional `cppnLearningRate` for
-  independent CPPN training rate tuning.
+  substrate and how the CPPN maps to it.
 - **`Substrate`**: Represents the fixed-topology neural network whose
   connections and biases are determined by the CPPN. It defines the input,
   hidden, and output layers, and how the CPPN is queried to establish
@@ -131,67 +128,11 @@ substrate-specific configuration.
 | `hiddenLayerSizes` | `number[]` | `[4, 4]` | Number of nodes per substrate hidden layer |
 | `hiddenLayers` | `Point[][] \| null` | `null` | Explicit hidden layer coordinates (overrides `hiddenLayerSizes`) |
 | `resolution` | `number` | `1048576` | Coordinate resolution for ES-HyperNEAT quadtree subdivision |
-| `cppnLearningRate` | `number \| undefined` | `undefined` | Multiplier applied to the optimizer/executor learning rate at the CPPN boundary |
 | `initConfig` | `InitConfig \| undefined` | `undefined` | Captured from environment description at population creation |
 
 All `CPPNGenomeOptions` fields (bias mutation probabilities, activation pools,
 etc.) are also available and use the same defaults. See the
 `@neat-evolution/cppn` README for details.
-
-## Lamarckian Training
-
-With `enableBackprop: true`, HyperNEAT phenotypes declare indirect parameter
-ownership and install a transactional root-CPPN adapter. Substrate gradients
-are reduced to stable root-CPPN parameter IDs. The developed topology and its
-coordinate-query map remain fixed for one learning lifetime; successful
-updates rematerialize only the existing substrate weights and biases.
-
-### How it works
-
-1. **Substrate forward pass.** The substrate executor runs a forward pass using
-   weights and biases produced by the CPPN. The substrate is a standard
-   feedforward network built from `PhenotypeAction` entries.
-
-2. **Substrate backward pass.** After computing loss, the substrate's
-   `TrainableExecutor` runs backpropagation, producing gradients for each
-   substrate weight and bias. These gradients are collected into a
-   `Float64Array` indexed by the phenotype action index.
-
-3. **Owned-gradient reduction.** The indirect adapter replays each coordinate
-   query through the CPPN. For every link coordinate
-   `(x0, y0, x1, y1)`, it runs a CPPN forward pass and then accumulates the
-   weight gradient into the CPPN's first output. For every node coordinate
-   `(x, y)`, it accumulates the bias gradient into the CPPN's second output.
-   Gradients are accumulated (not applied individually) so the CPPN receives
-   one coherent update across all coordinates.
-
-4. **Exact generator gradient.** Contributions from all generated weights and
-   biases are summed into the CPPN vector-Jacobian product. The runtime does
-   not divide by substrate coordinate count: the configured loss reduction
-   and optimizer learning rate define the update. `cppnLearningRate` is an
-   optional explicit multiplier.
-
-5. **Versioned numeric refresh.** Backpropagation optimizes the continuous
-   fixed-topology surrogate expressed at the start of the lifetime. An applied
-   CPPN update advances the generator version and refreshes the generated
-   numeric buffers once before their next use. It does not rerun structural
-   discovery or reject updates that cross a future expression threshold.
-
-6. **Final ordinary development.** Lamarckian finalization applies the learned
-   CPPN values to a detached candidate and performs one complete ordinary
-   development. That fresh phenotype receives canonical fitness and is the
-   candidate eligible for commit. A topology change is scored as-is and
-   reported; it is not hidden by backtracking. Baldwinian evaluation scores
-   the same learned candidate but discards its update.
-
-### `cppnLearningRate`
-
-By default, the adapter uses the optimizer/executor update unchanged. Setting
-`cppnLearningRate` multiplies that update.
-For example, `0.1` makes generator learning ten times smaller. A multiplier is
-used instead of an absolute override because optimizer-owned gradients already
-contain SGD/Adam learning-rate and moment transformations. This gives the field
-one consistent meaning on both direct `backward()` and optimizer paths.
 
 ## Usage
 

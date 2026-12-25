@@ -93,8 +93,7 @@ functions:
 
 - **`DESHyperNEATAlgorithm`**: An object conforming to the `Algorithm`
   interface, encapsulating the factory functions for creating DES-HyperNEAT
-  specific configurations, genomes, phenotypes, and states. Includes
-  `applyGenomeUpdate` for atomic, revisioned multi-owner Lamarckian updates.
+  specific configurations, genomes, phenotypes, and states.
 - **`deshyperneat(...)` function**: The main entry point for running the
   DES-HyperNEAT algorithm. It takes a `ReproducerFactory`, an `Evaluator`,
   `EvolutionOptions`, `TopologyConfigOptions`, `NEATConfigOptions` (for the
@@ -143,7 +142,6 @@ fields and their defaults:
 | `enableIdentityMapping` | `true` | Allow identity mapping in substrate connections |
 | `staticSubstrateDepth` | `-1` | Fixed substrate depth (-1 for dynamic) |
 | `useBias` | `false` | Enable substrate biases from CPPN bias output channel |
-| `cppnLearningRate` | `undefined` | Multiplier applied to the optimizer/executor learning rate during generator training |
 | `mutateHiddenBiasProbability` | `0` | Probability of mutating hidden node biases (overrides CPPN default of 0.8) |
 | `mutateOutputBiasProbability` | `0` | Probability of mutating output node biases (overrides CPPN default of 0.8) |
 
@@ -157,66 +155,8 @@ Bias mutation is disabled by default (`mutateHiddenBiasProbability: 0`,
 `mutateOutputBiasProbability: 0`), matching the original DES-HyperNEAT paper.
 This overrides the CPPN defaults of 0.8. When `useBias: true` is set, each
 sub-CPPN is queried for substrate node biases, and the genome node's `bias`
-value is added on top (additive composition).
-
-### Backprop preset
-
-For convenience, `defaultBackpropDESHyperNEATGenomeOptions` provides a preset
-with `useBias: true` enabled, ready for Lamarckian training:
-
-```typescript
-import { defaultBackpropDESHyperNEATGenomeOptions } from "@neat-evolution/des-hyperneat";
-
-const genomeOptions = {
-  ...defaultBackpropDESHyperNEATGenomeOptions,
-  cppnLearningRate: 0.1,
-};
-```
-
-## Lamarckian Training
-
-DES-HyperNEAT supports Lamarckian training across several nested owners. Link
-gradients use the product rule for the owning link CPPN and topology-link
-scalar. Node-bias gradients update the owning node CPPN and topology-node bias
-scalar. Every gradient and value uses stable topology and CPPN gene IDs; no
-traversal ordinal crosses the adapter boundary.
-
-The indirect adapter snapshots active generator parameters and applies one
-multi-owner update while keeping the developed topology and coordinate-query
-map fixed for the learning lifetime. It refreshes the existing numeric actions
-without rerunning structural discovery. Finalization applies all learned
-owners to a detached candidate, performs one complete ordinary DES
-development, and scores that fresh phenotype as-is even when it crosses a
-discovery boundary. `getGenomeUpdate()` returns all link CPPN, node CPPN,
-topology-link, and topology-node values for
-`DESHyperNEATAlgorithm.applyGenomeUpdate()`.
-
-### Enabling Lamarckian training
-
-Set `useBias: true` in genome options (or use
-`defaultBackpropDESHyperNEATGenomeOptions`). This enables substrate biases from
-the CPPN bias output channel and marks the phenotype as bias-trainable for
-backprop. Node bias deltas from training accumulate on genome nodes across
-generations.
-
-```typescript
-import {
-  defaultBackpropDESHyperNEATGenomeOptions,
-  DESHyperNEATAlgorithm,
-} from "@neat-evolution/des-hyperneat";
-
-const genomeOptions = {
-  ...defaultBackpropDESHyperNEATGenomeOptions,
-  cppnLearningRate: 0.1, // optional: one-tenth of the optimizer learning rate
-};
-```
-
-### `cppnLearningRate`
-
-By default, the adapter uses the optimizer/executor learning rate passed to it.
-Set `cppnLearningRate` to scale all sub-CPPN and topology-scalar training. This
-is useful when the substrate learning rate is tuned for the task but the CPPNs
-benefit from a smaller or larger rate.
+value is added on top (additive composition). To evolve the genome node biases,
+also set the two bias mutation probabilities above `0`.
 
 ## Usage
 

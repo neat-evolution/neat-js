@@ -4,9 +4,7 @@ The `@neat-evolution/neat` package provides the core implementation of the
 NeuroEvolution of Augmenting Topologies (NEAT) algorithm. It builds upon the
 foundational components defined in `@neat-evolution/core` to offer a complete,
 functional NEAT system capable of evolving neural network topologies, weights,
-and per-node biases to solve various problems. It supports both pure
-neuroevolution (default) and Lamarckian/backprop modes where trained weights and
-biases are written back into genomes between generations.
+and per-node biases to solve various problems.
 
 ## Purpose
 
@@ -19,9 +17,6 @@ The primary purpose of the `@neat-evolution/neat` package is to:
   Bias is included in crossover (averaged), genetic distance, and
   serialization. Bias mutation is controlled by genome options and disabled by
   default.
-- **Enable Lamarckian Inheritance:** `applyGenomeUpdate` atomically applies
-  stable link-weight and enabled node-bias values to the expected genome
-  revision.
 - **Extend Core Functionality:** Specialize the generic `CoreGenome`,
   `CoreConfig`, and `CoreState` from `@neat-evolution/core` to fit the specific
   requirements of NEAT.
@@ -44,9 +39,7 @@ utilizing and extending several other packages:
 - **`@neat-evolution/evaluator`**: Requires an `Evaluator` instance to assess
   the fitness of evolved NEAT genomes.
 
-- **`@neat-evolution/executor`**: Provides `createTrainableExecutor()` for
-  backprop-based lifetime learning. Phenotypes created by this package include
-  the `trainableBiases` flag to control whether biases are trainable.
+- **`@neat-evolution/executor`**: Runs the phenotypes created by this package.
 
 - **`@neat-evolution/utils`**: Leverages utility functions for random number
   generation and other common tasks.
@@ -96,9 +89,7 @@ The `neat` package exposes several important classes, interfaces, and functions:
 
 - **`NEATAlgorithm`**: An object conforming to the `Algorithm` interface from
   `@neat-evolution/core`, encapsulating the factory functions for creating
-  NEAT-specific configurations, genomes, phenotypes, and states. Includes
-  `applyGenomeUpdate` for revisioned Lamarckian updates of link weights and
-  enabled node biases.
+  NEAT-specific configurations, genomes, phenotypes, and states.
 
 - **`NEATConfig`**: Extends `CoreConfig` to provide NEAT-specific configuration
   options. It primarily wraps the `NEATConfigOptions` from
@@ -115,8 +106,7 @@ The `neat` package exposes several important classes, interfaces, and functions:
   and execute the evolutionary process.
 
 - **`createPhenotype`**: Decodes a genome into a `Phenotype` for execution.
-  Reads each node's `bias` value. Sets `trainableBiases: false` unless
-  `useBias: true` in genome options.
+  Reads each node's `bias` value.
 
 - **Factory Functions (`createConfig`, `createGenome`, `createLink`,
   `createNode`, `createPopulation`, `createState`)**: These functions are
@@ -132,38 +122,13 @@ are initialized and mutated.
 | ------------------------------ | ---------------------- | ------------------ | -------------------------------------------------------- |
 | `hiddenActivation`             | `Activation`           | `Activation.Sigmoid` | Activation function for hidden nodes                   |
 | `outputActivation`             | `OutputActivationSpec` | `Activation.Sigmoid` | Activation function(s) for output nodes                |
-| `useBias`                      | `boolean`              | `false`            | Enable trainable biases in the phenotype                 |
 | `mutateHiddenBiasProbability`  | `number`               | `0`                | Probability of mutating a hidden node's bias per generation |
 | `mutateHiddenBiasSize`         | `number`               | `0.03`             | Gaussian std dev for hidden bias mutations               |
 | `mutateOutputBiasProbability`  | `number`               | `0`                | Probability of mutating an output node's bias per generation |
 | `mutateOutputBiasSize`         | `number`               | `0.03`             | Gaussian std dev for output bias mutations               |
 
-Two pre-built defaults are provided:
-
-- **`defaultNEATGenomeOptions`** -- Pure NEAT. Bias mutation disabled
-  (`mutateHiddenBiasProbability: 0`, `mutateOutputBiasProbability: 0`).
-  Structural evolution only.
-- **`defaultBackpropNEATGenomeOptions`** -- Lamarckian/backprop mode. Sets
-  `useBias: true` and both bias mutation probabilities to `0.3`.
-
-### Backprop / Lamarckian Mode
-
-In Lamarckian mode, networks are trained via backprop during their lifetime and
-the learned weights and biases are written back into the genome for inheritance.
-
-To enable this mode:
-
-1. Use `defaultBackpropNEATGenomeOptions` (or set `useBias: true` and bias
-   mutation probabilities manually).
-2. Create a `TrainableExecutor` via `createTrainableExecutor()` from
-   `@neat-evolution/executor`.
-3. After training, call `getGenomeUpdate()` on the executor.
-4. Pass the revisioned update to `NEATAlgorithm.applyGenomeUpdate()`. The
-   complete update is validated before links or biases are changed.
-
-When `useBias` is `false` (default), `createPhenotype` sets
-`trainableBiases: false` on the phenotype, so backprop skips bias updates even
-if a `TrainableExecutor` is used.
+`defaultNEATGenomeOptions` disables bias mutation: only structure and link
+weights evolve. Set the bias mutation probabilities to evolve biases too.
 
 ## Usage
 
@@ -174,7 +139,6 @@ with the necessary factories and options.
 import { defaultNEATConfigOptions } from "@neat-evolution/core";
 import {
   defaultNEATGenomeOptions,
-  defaultBackpropNEATGenomeOptions,
   neat,
   NEATAlgorithm,
 } from "@neat-evolution/neat";
@@ -182,8 +146,12 @@ import {
 // Pure NEAT (default) -- structural evolution only, no bias mutation
 const genomeOptions = { ...defaultNEATGenomeOptions };
 
-// Lamarckian / backprop mode -- trainable biases + bias mutation between generations
-const backpropGenomeOptions = { ...defaultBackpropNEATGenomeOptions };
+// Evolve node biases as well
+const biasedGenomeOptions = {
+  ...defaultNEATGenomeOptions,
+  mutateHiddenBiasProbability: 0.3,
+  mutateOutputBiasProbability: 0.3,
+};
 ```
 
 ## License

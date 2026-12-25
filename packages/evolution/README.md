@@ -19,9 +19,6 @@ The primary purpose of the `@neat-evolution/evolution` package is to:
 - **Orchestrate Evolution:** Provide the main loop (`evolve` function) that
   drives the entire evolutionary process, including evaluation, fitness
   adjustment, and population updates.
-- **Support Lamarckian Training:** Population evaluation stages one revisioned
-  `GenomeUpdate` per organism, preflights the whole generation on clones, and
-  applies updates in population order only after complete fitness validation.
 - **Provide Configurability:** Allow for fine-grained control over the
   evolutionary parameters through `EvolutionOptions` and `PopulationOptions`.
 

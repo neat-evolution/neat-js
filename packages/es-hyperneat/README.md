@@ -98,7 +98,6 @@ functions:
 - **`ESHyperNEATAlgorithm`**: An object conforming to the `Algorithm` interface,
   encapsulating the factory functions for creating ES-HyperNEAT specific
   configurations, genomes (which are CPPN genomes), phenotypes, and states.
-  Includes `applyGenomeUpdate` for atomic root-CPPN Lamarckian updates.
 - **`eshyperneat(...)` function**: The main entry point for running the
   ES-HyperNEAT algorithm. It takes a `ReproducerFactory`, an `Evaluator`,
   `EvolutionOptions`, `NEATConfigOptions`, `PopulationOptions`, and
@@ -108,9 +107,8 @@ functions:
 - **`ESHyperNEATGenomeOptions` and `defaultESHyperNEATGenomeOptions`**: Define
   configurable parameters specific to ES-HyperNEAT, including parameters for the
   search process (e.g., `varianceThreshold`, `divisionThreshold`,
-  `initialResolution`, `maxResolution`), input/output configurations, activation
-  functions for hidden and output layers of the substrate, and the
-  `cppnLearningRate` option for Lamarckian training.
+  `initialResolution`, `maxResolution`), input/output configurations, and activation
+  functions for hidden and output layers of the substrate.
 - **`exploreSubstrate`, `findConnections` (from `search` directory)**: These are
   core functions that implement the dynamic search process. `exploreSubstrate`
   recursively queries the CPPN, and `findConnections` identifies significant
@@ -142,53 +140,14 @@ settings. Key fields and their defaults:
 | `relativeVariance` | `false` | Scale variance relative to parent region |
 | `medianVariance` | `false` | Use median instead of mean for variance |
 | `onlyLeafVariance` | `true` | Only evaluate variance at leaf-level regions |
-| `cppnLearningRate` | `undefined` | Multiplier applied to the optimizer/executor learning rate during generator training |
 
 ES-HyperNEAT inherits the CPPN bias mutation defaults
 (`mutateHiddenBiasProbability: 0.8`, `mutateOutputBiasProbability: 0.8`), which
 means CPPN node biases are mutated during evolution by default.
 
-Use `defaultBackpropESHyperNEATGenomeOptions` when a generator will receive
-repeated gradients. It preserves the ordinary ES discovery defaults while
-using the complete backprop-safe CPPN activation palette. Vanilla and learned
-arms in one experiment should both use this profile; `enableBackprop` is the
-only mode-specific difference.
-
 `createESHyperNEATSearchProfile(inputs, outputs, options)` returns the explicit
 discovery limits, thresholds, layouts, and a stable hash. Experiment reports
-can use this manifest to prevent silent changes to the ES search policy.
-
-## Lamarckian Training
-
-ES-HyperNEAT supports Lamarckian training (backpropagation-driven weight
-updates that are written back to the evolved CPPN genome). This allows the
-substrate network to be trained with gradient descent while preserving learned
-weights across evolutionary generations.
-
-With `enableBackprop: true`, the phenotype declares indirect ownership. Its
-transactional adapter routes every expressed link and non-input node gradient
-through the recorded CPPN coordinate, exposing stable root-CPPN owned
-gradients. During one learning lifetime, ES discovery and the resulting query
-map remain fixed while generator changes rematerialize only the existing
-numeric weights and biases. Finalization applies the learned CPPN values to a
-detached candidate, performs one complete ordinary ES development, and scores
-that fresh phenotype as-is even when it crosses a discovery boundary.
-`getGenomeUpdate()` returns the aggregate root-CPPN values for
-`ESHyperNEATAlgorithm.applyGenomeUpdate()`.
-
-### `cppnLearningRate`
-
-By default, the adapter uses the optimizer/executor learning rate passed to it.
-Set `cppnLearningRate` on the genome options to scale that generator update.
-This is useful when the substrate learning rate is tuned for the task but the
-CPPN benefits from a smaller or larger rate.
-
-```typescript
-const genomeOptions = {
-  ...defaultESHyperNEATGenomeOptions,
-  cppnLearningRate: 0.1, // one-tenth of the optimizer/executor learning rate
-};
-```
+can use this manifest to prevent silent changes to the ES search settings.
 
 ## Usage
 

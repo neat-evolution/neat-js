@@ -5,8 +5,7 @@ entire `neat-js` monorepo. It defines the essential interfaces, classes, and
 utilities required to represent, manipulate, and evolve neural networks using
 the NeuroEvolution of Augmenting Topologies (NEAT) algorithm and its variants.
 This package establishes the core concepts of genomes, nodes, links,
-configurations, and the fundamental operations of mutation, crossover, and
-Lamarckian writeback.
+configurations, and the fundamental operations of mutation and crossover.
 
 ## Purpose
 
@@ -26,9 +25,6 @@ The primary purpose of the `@neat-evolution/core` package is to:
 - **Enable Extensibility:** Define generic interfaces (`Algorithm`, `Genome`,
   `Phenotype`, etc.) that allow for the implementation of various NEAT-based
   algorithms (e.g., CPPN, HyperNEAT) while reusing core functionalities.
-- **Define Trainable Ownership:** Provide stable `ParameterOwnerId` and
-  `ParameterId` identities, explicit phenotype trainability capabilities, and
-  revisioned `GenomeUpdate` transactions for inheritable training.
 - **Manage Network Topology:** Handle the dynamic creation and modification of
   neural network connections, including cycle detection and topological sorting.
 
@@ -48,8 +44,7 @@ implementations that other specialized NEAT algorithms build upon. For instance:
   crossover capabilities to drive the evolutionary process.
 - **`@neat-evolution/evaluator`**: Works with genomes defined in `core` to
   evaluate their fitness.
-- **`@neat-evolution/executor`**: Provides `createTrainableExecutor()` for
-  backprop, consuming the direct or indirect ownership contract defined here.
+- **`@neat-evolution/executor`**: Runs the phenotypes defined here.
 
 Essentially, `core` provides the "what" and "how" of NEAT's genetic
 representation and evolution, while other packages provide the "which algorithm"
@@ -98,7 +93,7 @@ The `core` package exposes several important components:
   `Sigmoid`, `ReLU`, `Tanh`) that can be applied to neural network nodes.
 - **`Algorithm<...>`**: A generic interface that outlines the structure for any
   NEAT-based algorithm, specifying how to create configurations, genomes,
-  phenotypes, and states. Trainable algorithms expose `applyGenomeUpdate`.
+  phenotypes, and states.
 - **`Connections<N, E>`**: A class for managing the graph of connections between
   nodes. It handles adding/removing connections, checking for cycles, and
   providing topological information.
@@ -117,19 +112,9 @@ The `core` package exposes several important components:
   set of these parameters.
 - **`NodeFactoryOptions`**: Includes `type`, `id`, and `bias?: number` for
   constructing nodes with an initial bias value.
-- **`Phenotype`**: The decoded network ready for execution. Key fields:
-  - `trainableBiases?: boolean` -- whether backprop should train biases
-    (default `true`; NEAT sets `false` unless `useBias` is enabled).
-  - `parameterOwnership` -- declares direct, indirect, or inference-only
-    parameter ownership. Indirect ownership includes the transactional adapter
-    used by generator-based algorithms.
-  - `coordinateMap?` -- substrate-to-CPPN coordinate metadata.
-- **`GenomeUpdate`**: Structured-cloneable, algorithm-scoped, revisioned owned
-  parameter values. Application validates the full parameter set, structural
-  signature, and exact source parameter-content fingerprint before mutating a
-  genome, so a same-topology sibling cannot accept another genome's update.
-- **`OwnedGradient`**: A gradient paired with stable owner and parameter IDs,
-  independent of action positions and worker scheduling.
+- **`Phenotype`**: The decoded network ready for execution: its node count, input
+  and output indexes, ordered link and activation actions, and optional
+  `outputActivationGroups`.
 
 ## Usage
 
@@ -144,8 +129,6 @@ import {
   Activation,
   CoreGenome,
   defaultNEATConfigOptions,
-  type GenomeUpdate,
-  type OwnedGradient,
   type Phenotype,
 } from "@neat-evolution/core";
 // ... other imports and setup for config, state, nodeFactory, linkFactory, genomeFactory
