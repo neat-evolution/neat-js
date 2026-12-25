@@ -20,7 +20,11 @@ export const CART_POLE_ACCEPTANCE_SEEDS = [
 
 export const CART_POLE_ACCEPTANCE_MINIMUM_SOLVE_RATE = 5 / 6
 export const CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN = 0.2
-/** CartPole is easy, so a broken setting shows in how long it takes and not in whether it works. */
+/**
+ * CartPole is easy, so a broken setting shows in how long a run takes and not in whether it gets there.
+ * With mutation of weights turned off, 31 of 32 runs still got there, but in generation 22 on average
+ * instead of 7. Without this limit the gate would not have noticed.
+ */
 export const CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION = 10
 
 export interface CartPoleAcceptanceOptions {
