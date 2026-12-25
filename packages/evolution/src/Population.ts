@@ -71,9 +71,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
 
     this.species = new Map<number, Species<Ctx>>()
 
-    this.extinctSpecies = new QuickLRU<number, Species<Ctx>>({
-      maxSize: 1000,
-    }) as unknown as Map<number, Species<Ctx>>
+    this.extinctSpecies = new QuickLRU({ maxSize: 1000 })
     this.nextId = populationFactoryOptions?.nextId ?? 0
 
     this.populationOptions = populationOptions
