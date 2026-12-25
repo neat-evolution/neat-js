@@ -1709,6 +1709,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"example-game@workspace:game":
+  version: 0.0.0-use.local
+  resolution: "example-game@workspace:game"
+  dependencies:
+    "@neat-evolution/core": "npm:*"
+    "@neat-evolution/environment": "npm:*"
+    "@neat-evolution/evolution-session": "npm:*"
+    "@neat-evolution/executor": "npm:*"
+    vite: "npm:^8.4.4"
+  languageName: unknown
+  linkType: soft
+
 "example-vite@workspace:vite":
   version: 0.0.0-use.local
   resolution: "example-vite@workspace:vite"

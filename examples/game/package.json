@@ -1,0 +1,19 @@
+{
+  "name": "example-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@neat-evolution/core": "*",
+    "@neat-evolution/environment": "*",
+    "@neat-evolution/evolution-session": "*",
+    "@neat-evolution/executor": "*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
