@@ -1,8 +1,18 @@
 # Change Log - @neat-evolution/environment
 
-<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 22:29:18 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.6.1
+
+Fri, 25 Dec 2026 22:29:18 GMT
+
+### Patches
+
+- Bump @neat-evolution/core to v0.7.0
+- Bump @neat-evolution/evaluation-runtime to v0.2.1
+- Bump @neat-evolution/executor to v0.4.1
 
 ## 0.6.0
 

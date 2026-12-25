@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: a task with one output is an error until `outputActivation` is set, for example to `Sigmoid`. The default is a softmax, and over one output that is always 1, so nothing was learned before.",
-  "packageName": "@neat-evolution/es-hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

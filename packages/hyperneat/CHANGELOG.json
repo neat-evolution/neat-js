@@ -2,6 +2,77 @@
   "name": "@neat-evolution/hyperneat",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 22:29:18 GMT",
+      "version": "0.8.0",
+      "tag": "@neat-evolution/hyperneat_v0.8.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: remove `resolution` and `layered`. Add `createConfig`, which starts networks with 100 mutations."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: a task with one output is an error until `outputActivation` is set, for example to `Sigmoid`. The default is a softmax, and over one output that is always 1, so nothing was learned before."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: hidden nodes use GELU by default, and there is one hidden layer of eight nodes instead of two of four. Before, hidden nodes only added up, so no run solved XOR."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.8.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.4.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.8.0",
+            "commit": "not available"
+          }
+        ],
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "Creating a population no longer writes the size of the task into the given options."
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:36 GMT",
       "version": "0.7.0",
       "tag": "@neat-evolution/hyperneat_v0.7.0",

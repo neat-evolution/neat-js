@@ -1,8 +1,19 @@
 # Change Log - @neat-evolution/core
 
-<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 22:29:18 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.0
+
+Fri, 25 Dec 2026 22:29:18 GMT
+
+### Minor changes
+
+- BREAKING: a new network has a link from every input to every output (`initialLinkProbability` is 1), and a mutation moves a tenth of the weights: `mutateLinkWeightShare` replaces `mutateOnlyOneLink`. The bias of nodes evolves in every algorithm: add `mutateBiasProbability` (0.2) and `mutateBiasSize` (0.5). Add `initialMutations` (0), which was an option of the run before. (not-known)
+- BREAKING: remove `onlyHiddenNodeDistance` and `linkDistanceWeight`. Links and hidden nodes count for one half each when two networks are compared, as before. (not-known)
+- BREAKING: `removeLinkProbability` and `removeNodeProbability` are 0 by default, because small networks got stuck without links. They were 0.08 and 0.006. (not-known)
+- Add `assertOutputActivation`, which throws when a softmax covers only one output. (not-known)
 
 ## 0.6.0
 

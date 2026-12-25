@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: hidden nodes use tanh by default. Remove `mutateHiddenBiasProbability`, `mutateHiddenBiasSize`, `mutateOutputBiasProbability` and `mutateOutputBiasSize`: `mutateBiasProbability` and `mutateBiasSize` in the `neat` settings take their place.",
-  "packageName": "@neat-evolution/neat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

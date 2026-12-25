@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: `initialResolution` is `initialSearchDepth` and `maxResolution` is `maxSearchDepth`. Remove `iterationLevel` and `singleCPPNState`, which had no effect, and `resolution`, `maxVariance`, `relativeVariance`, `medianVariance`, `onlyLeafVariance` and `createDESHyperNEATDevelopmentProfile`.",
-  "packageName": "@neat-evolution/des-hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

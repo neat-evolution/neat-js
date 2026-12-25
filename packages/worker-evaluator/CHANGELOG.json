@@ -2,6 +2,53 @@
   "name": "@neat-evolution/worker-evaluator",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 22:29:18 GMT",
+      "version": "0.10.1",
+      "tag": "@neat-evolution/worker-evaluator_v0.10.1",
+      "comments": {
+        "none": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/worker-evaluator",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "Update the example in the README."
+          }
+        ],
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/core to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/environment to v0.6.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/evaluation-schedule to v0.2.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/executor to v0.4.1",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:37 GMT",
       "version": "0.10.0",
       "tag": "@neat-evolution/worker-evaluator_v0.10.0",

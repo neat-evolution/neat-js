@@ -1,8 +1,22 @@
 # Change Log - @neat-evolution/cppn
 
-<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 22:29:18 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.8.0
+
+Fri, 25 Dec 2026 22:29:18 GMT
+
+### Minor changes
+
+- BREAKING: remove `mutateHiddenBiasProbability`, `mutateHiddenBiasSize`, `mutateOutputBiasProbability` and `mutateOutputBiasSize`: `mutateBiasProbability` and `mutateBiasSize` in the `neat` settings take their place. Remove `padMissingOutputs`, which had no effect. The outputs start with random activations. (not-known)
+- BREAKING: a softmax over one output is an error when a population is created, because that output is always 1. The message names the option, `standaloneOutputActivation`. (not-known)
+- Bump @neat-evolution/core to v0.7.0
+- Bump @neat-evolution/evaluator to v0.6.1
+- Bump @neat-evolution/evolution to v0.9.0
+- Bump @neat-evolution/neat to v0.8.0
+- Bump @neat-evolution/executor to v0.4.1
 
 ## 0.7.0
 

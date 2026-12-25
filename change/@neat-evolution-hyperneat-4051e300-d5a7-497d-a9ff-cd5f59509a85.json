@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: remove `resolution` and `layered`. Add `createConfig`, which starts networks with 100 mutations.",
-  "packageName": "@neat-evolution/hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

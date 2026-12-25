@@ -2,6 +2,83 @@
   "name": "@neat-evolution/es-hyperneat",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 22:29:18 GMT",
+      "version": "0.8.0",
+      "tag": "@neat-evolution/es-hyperneat_v0.8.0",
+      "comments": {
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "Creating a population no longer writes the size of the task into the given options."
+          }
+        ],
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: networks read their inputs unchanged, and hidden nodes use tanh by default. A network that was saved by an older version gives other answers now and has to be trained again."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: `initialResolution` is `initialSearchDepth` and `maxResolution` is `maxSearchDepth`. Remove `resolution`, `maxVariance`, `relativeVariance`, `medianVariance`, `onlyLeafVariance` and `createESHyperNEATSearchProfile`. Add `SearchOptions`."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: a task with one output is an error until `outputActivation` is set, for example to `Sigmoid`. The default is a softmax, and over one output that is always 1, so nothing was learned before."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.8.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.4.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/hyperneat to v0.8.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.8.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:36 GMT",
       "version": "0.7.0",
       "tag": "@neat-evolution/es-hyperneat_v0.7.0",

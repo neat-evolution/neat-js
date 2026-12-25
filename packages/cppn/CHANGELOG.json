@@ -2,6 +2,57 @@
   "name": "@neat-evolution/cppn",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 22:29:18 GMT",
+      "version": "0.8.0",
+      "tag": "@neat-evolution/cppn_v0.8.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/cppn",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: remove `mutateHiddenBiasProbability`, `mutateHiddenBiasSize`, `mutateOutputBiasProbability` and `mutateOutputBiasSize`: `mutateBiasProbability` and `mutateBiasSize` in the `neat` settings take their place. Remove `padMissingOutputs`, which had no effect. The outputs start with random activations."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/cppn",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: a softmax over one output is an error when a population is created, because that output is always 1. The message names the option, `standaloneOutputActivation`."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/core to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evolution to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/neat to v0.8.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/executor to v0.4.1",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:36 GMT",
       "version": "0.7.0",
       "tag": "@neat-evolution/cppn_v0.7.0",

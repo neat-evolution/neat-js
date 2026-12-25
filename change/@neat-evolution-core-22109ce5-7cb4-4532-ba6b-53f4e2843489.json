@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: a new network has a link from every input to every output (`initialLinkProbability` is 1), and a mutation moves a tenth of the weights: `mutateLinkWeightShare` replaces `mutateOnlyOneLink`. The bias of nodes evolves in every algorithm: add `mutateBiasProbability` (0.2) and `mutateBiasSize` (0.5). Add `initialMutations` (0), which was an option of the run before.",
-  "packageName": "@neat-evolution/core",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

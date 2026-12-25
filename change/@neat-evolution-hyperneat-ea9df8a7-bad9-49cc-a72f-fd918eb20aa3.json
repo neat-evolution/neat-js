@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: hidden nodes use GELU by default, and there is one hidden layer of eight nodes instead of two of four. Before, hidden nodes only added up, so no run solved XOR.",
-  "packageName": "@neat-evolution/hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

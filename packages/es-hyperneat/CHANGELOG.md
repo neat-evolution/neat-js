@@ -1,8 +1,29 @@
 # Change Log - @neat-evolution/es-hyperneat
 
-<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 22:29:18 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.8.0
+
+Fri, 25 Dec 2026 22:29:18 GMT
+
+### Minor changes
+
+- BREAKING: networks read their inputs unchanged, and hidden nodes use tanh by default. A network that was saved by an older version gives other answers now and has to be trained again. (not-known)
+- BREAKING: `initialResolution` is `initialSearchDepth` and `maxResolution` is `maxSearchDepth`. Remove `resolution`, `maxVariance`, `relativeVariance`, `medianVariance`, `onlyLeafVariance` and `createESHyperNEATSearchProfile`. Add `SearchOptions`. (not-known)
+- BREAKING: a task with one output is an error until `outputActivation` is set, for example to `Sigmoid`. The default is a softmax, and over one output that is always 1, so nothing was learned before. (not-known)
+- Bump @neat-evolution/core to v0.7.0
+- Bump @neat-evolution/cppn to v0.8.0
+- Bump @neat-evolution/evaluator to v0.6.1
+- Bump @neat-evolution/evolution to v0.9.0
+- Bump @neat-evolution/executor to v0.4.1
+- Bump @neat-evolution/hyperneat to v0.8.0
+- Bump @neat-evolution/neat to v0.8.0
+
+### Patches
+
+- Creating a population no longer writes the size of the task into the given options. (not-known)
 
 ## 0.7.0
 

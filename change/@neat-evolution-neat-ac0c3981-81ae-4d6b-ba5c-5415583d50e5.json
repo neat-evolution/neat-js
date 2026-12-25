@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: a softmax over one output is an error when a population is created, because that output is always 1. The message names the option, `outputActivation`.",
-  "packageName": "@neat-evolution/neat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

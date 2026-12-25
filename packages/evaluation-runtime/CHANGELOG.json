@@ -2,6 +2,21 @@
   "name": "@neat-evolution/evaluation-runtime",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 22:29:18 GMT",
+      "version": "0.2.1",
+      "tag": "@neat-evolution/evaluation-runtime_v0.2.1",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluation-runtime",
+            "comment": "Bump @neat-evolution/executor to v0.4.1",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:36 GMT",
       "version": "0.2.0",
       "tag": "@neat-evolution/evaluation-runtime_v0.2.0",

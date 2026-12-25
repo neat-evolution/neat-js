@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: remove `TopologyConfigOptions` and `defaultTopologyConfigOptions`, a copy of `NEATConfigOptions` and its defaults. `config.neat` sets how the bias of the nodes changes, and `config.cppn` that of the small networks.",
-  "packageName": "@neat-evolution/des-hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

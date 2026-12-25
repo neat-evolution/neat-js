@@ -2,6 +2,39 @@
   "name": "@neat-evolution/core",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 22:29:18 GMT",
+      "version": "0.7.0",
+      "tag": "@neat-evolution/core_v0.7.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/core",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: a new network has a link from every input to every output (`initialLinkProbability` is 1), and a mutation moves a tenth of the weights: `mutateLinkWeightShare` replaces `mutateOnlyOneLink`. The bias of nodes evolves in every algorithm: add `mutateBiasProbability` (0.2) and `mutateBiasSize` (0.5). Add `initialMutations` (0), which was an option of the run before."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/core",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: remove `onlyHiddenNodeDistance` and `linkDistanceWeight`. Links and hidden nodes count for one half each when two networks are compared, as before."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/core",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "BREAKING: `removeLinkProbability` and `removeNodeProbability` are 0 by default, because small networks got stuck without links. They were 0.08 and 0.006."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/core",
+            "commit": "ab9a364b31944526fa9e17ef69e02d25f5fcf2bc",
+            "comment": "Add `assertOutputActivation`, which throws when a softmax covers only one output."
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:36 GMT",
       "version": "0.6.0",
       "tag": "@neat-evolution/core_v0.6.0",

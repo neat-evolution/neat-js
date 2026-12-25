@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: checkpoints have version 3. A stored run of an older version starts again.",
-  "packageName": "@neat-evolution/evolution-session",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}
