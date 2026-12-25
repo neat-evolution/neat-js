@@ -14,8 +14,7 @@ skill, `AGENTS.md`, `development.md`, `docs/` and these notes.
 
 ## Now
 
-- The next release waits for the simple session
-  ([261225-repo-next-release](../tickets/parked/261225-repo-next-release.md)).
+- The next release ([261225-repo-next-release](../tickets/open/261225-repo-next-release.md)).
 
 ## Backlog
 

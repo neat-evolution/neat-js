@@ -53,7 +53,7 @@ All five import `core`, `evaluator` and `evolution`. The last column lists the r
 | --- | --- | --- |
 | `worker-evaluator` | evaluates genomes in workers | `core`, `environment`, `evaluation-schedule`, `evaluator`, `executor`, `telemetry`, `utils`, `worker-runtime` |
 | `worker-reproducer` | mutates offspring in workers | `core`, `evolution`, `utils`, `worker-runtime` |
-| `evolution-session` | owns a run: population, workers, checkpoints, shutdown | everything except `logger`, `ml-core` and `dataset-environment` |
+| `evolution-session` | runs an evolution: population, one pool of workers, checkpoints, shutdown | the algorithms, `core`, `environment`, `evaluation-schedule`, `evolution`, `executor`, `telemetry`, `utils`, `worker-evaluator`, `worker-reproducer`, `worker-runtime` |
 | `demo` | private examples, acceptance checks and profiling | most of the above |
 
 ## One generation
@@ -68,7 +68,8 @@ All five import `core`, `evaluator` and `evolution`. The last column lists the r
 
 ## Where to start
 
-- **Whole run in Node:** `evolution-session`.
-- **No workers:** an algorithm package, `LocalEvaluator` from `evaluator`, and `createReproducer`
+- **Whole run, in Node or a browser, with or without workers:** `evolution-session`. The main entry
+  imports no algorithm. The entry `evolution-session/algorithms` imports all five.
+- **The plain loop:** an algorithm package, `LocalEvaluator` from `evaluator`, and `createReproducer`
   from `evolution`.
 - **Using a finished network:** the algorithm package's `createPhenotype` and `executor`.

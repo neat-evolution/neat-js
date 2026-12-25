@@ -66,44 +66,87 @@ Create a `.npmrc` file in your project root:
 
 ### Quick Start
 
-To quickly set up a basic NEAT environment, install the following core packages:
-
 ```sh
-npm install @neat-evolution/core @neat-evolution/dataset-environment @neat-evolution/neat @neat-evolution/worker-evaluator @neat-evolution/executor @neat-evolution/worker-reproducer
+yarn add @neat-evolution/environment @neat-evolution/evolution-session @neat-evolution/neat
 ```
 
-Or, if you're using Yarn:
+First the task. It scores one network at a time, and here it teaches them XOR:
 
-```sh
-yarn add @neat-evolution/core @neat-evolution/dataset-environment @neat-evolution/neat @neat-evolution/worker-evaluator @neat-evolution/executor @neat-evolution/worker-reproducer
+```ts
+// environment.ts
+import type { Environment } from '@neat-evolution/environment'
+
+/** The third input is always on, because the networks have no bias by default. */
+const cases = [
+  { input: [0, 0, 1], expected: 0 },
+  { input: [0, 1, 1], expected: 1 },
+  { input: [1, 0, 1], expected: 1 },
+  { input: [1, 1, 1], expected: 0 },
+]
+
+export function createEnvironment(): Environment<null> {
+  return {
+    description: { inputs: 3, outputs: 1 },
+    isAsync: false,
+    toFactoryOptions: () => null,
+    evaluate: (executor) => {
+      let error = 0
+      for (const { input, expected } of cases) {
+        error += ((executor.forward(input)[0] ?? 0) - expected) ** 2
+      }
+      return 1 - error / cases.length
+    },
+  }
+}
 ```
 
-These packages provide the necessary components to begin creating and evolving
-neural networks:
+Then the worker file, which is always this small:
 
-- `@neat-evolution/core`: The fundamental neural network structures.
-- `@neat-evolution/dataset-environment`: A default environment to train your
-  networks.
-- `@neat-evolution/neat`: The primary NEAT algorithm implementation.
-- `@neat-evolution/worker-evaluator`: A parallelized evaluation system using web
-  workers.
-- `@neat-evolution/executor`: Executes neural networks and produces results.
-- `@neat-evolution/worker-reproducer`: A web worker-based system for
-  parallelized genetic operations.
+```ts
+// train.worker.ts
+import { serveWorker } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+
+import { createEnvironment } from './environment.ts'
+
+serveWorker({ algorithms: [NEATAlgorithm], createEnvironment })
+```
+
+And the run. Start it with `node main.ts`:
+
+```ts
+// main.ts
+import { Worker } from 'node:worker_threads'
+
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+
+import { createEnvironment } from './environment.ts'
+
+const session = new EvolutionSession({
+  algorithm: NEATAlgorithm,
+  environment: createEnvironment(),
+  createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
+})
+await session.evolve({ generations: 500 })
+
+const best = session.checkpoint?.best
+if (best != null) {
+  const network = championExecutor(NEATAlgorithm, best)
+  console.log(best.fitness, network.forward([1, 0, 1]), network.forward([1, 1, 1]))
+}
+```
+
+In a browser only the line with the worker differs, and Vite and Astro need no settings for it. The
+[evolution-session README](packages/evolution-session/README.md) has the browser setup, progress,
+stopping, and saving a run to go on later. [examples/vite](examples/vite/) is a whole browser app.
 
 ### Customization Options
 
-`@neat-evolution` offers a variety of packages for those who wish to tailor the
-library to their needs. You can choose different algorithms, executors,
-evaluators, or even build your own environment for a custom solution.
-
-#### Implementing Custom Environments
-
-To use a custom environment, install it alongside the core packages:
-
-```sh
-npm install @your-custom-environment
-```
+A task can also play networks against each other, or load a dataset. See the READMEs of
+[environment](packages/environment/README.md),
+[evaluation-schedule](packages/evaluation-schedule/README.md) and
+[dataset-environment](packages/dataset-environment/README.md).
 
 #### Choosing Alternative Algorithms
 
@@ -118,13 +161,10 @@ npm install @neat-evolution/es-hyperneat   # Evolvable Substrate HyperNEAT
 npm install @neat-evolution/des-hyperneat  # Deep Evolvable Substrate HyperNEAT
 ```
 
-## Getting Started with a Demo
+## Demo
 
-For a complete, runnable example of how to set up and run a NEAT evolution
-experiment, please refer to the
-[`@neat-evolution/demo`](./packages/demo/README.md) package. The demo showcases
-how to integrate various `@neat-evolution` packages to evolve a neural network
-within a dataset environment, utilizing worker pools for parallel execution.
+The private [`demo`](./packages/demo/README.md) package trains all five algorithms on the Iris dataset
+and on CartPole, and has the profiling tools.
 
 ## Packages Overview
 
@@ -189,8 +229,8 @@ categorized them according to their primary function within the NEAT framework:
 - **`@neat-evolution/evaluation-schedule`**: Provides pluggable schedules for
   independent, paged, and semantic-group evaluation without exposing worker
   transport.
-- **`@neat-evolution/evolution-session`**: Owns a persistent evolutionary run,
-  including population, task, schedule, backend, checkpoints, and shutdown.
+- **`@neat-evolution/evolution-session`**: Runs an evolution in an app: the
+  population, one pool of workers, progress, stopping, and checkpoints. Start here.
 
 ### Worker-Based Parallel Processing
 

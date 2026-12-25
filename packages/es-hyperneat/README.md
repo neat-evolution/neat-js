@@ -151,70 +151,39 @@ can use this manifest to prevent silent changes to the ES search settings.
 
 ## Usage
 
-To run the ES-HyperNEAT algorithm, you typically call the `eshyperneat`
-function, providing it with the necessary factories and options. This function
-will then manage the evolutionary process of CPPN genomes, which are used to
-dynamically construct the substrate networks.
+Give `ESHyperNEATAlgorithm` to an [evolution session](../evolution-session/README.md), with an
+[environment](../environment/README.md) that scores a network. Every setting has a default.
 
-```typescript
-import { defaultNEATConfigOptions } from "@neat-evolution/core";
-import {
-  DatasetEnvironment,
-  defaultDatasetOptions,
-  loadDataset,
-} from "@neat-evolution/dataset-environment";
-import { createEvaluator } from "@neat-evolution/evaluator";
-import {
-  createReproducer,
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from "@neat-evolution/evolution";
+```ts
+// main.ts
+import { Activation } from '@neat-evolution/core'
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
+import { ESHyperNEATAlgorithm } from '@neat-evolution/es-hyperneat'
 
-import {
-  defaultESHyperNEATGenomeOptions,
-  eshyperneat,
-  ESHyperNEATAlgorithm,
-} from "@neat-evolution/es-hyperneat";
+import { createEnvironment } from './environment.ts'
 
-async function runESHyperNEATExample() {
-  // 1. Setup the environment
-  const datasetOptions = {
-    ...defaultDatasetOptions,
-    dataset: "./path/to/your/dataset.txt",
-  };
-  const dataset = await loadDataset(datasetOptions);
-  const environment = new DatasetEnvironment(dataset);
+const session = new EvolutionSession({
+  algorithm: ESHyperNEATAlgorithm,
+  environment: createEnvironment(),
+  // Search for hidden nodes in fewer steps than the default.
+  genomeOptions: {
+    iterationLevel: 1,
+    outputActivation: Activation.Sigmoid,
+  },
+})
+await session.evolve({ generations: 20 })
 
-  // 2. Create an evaluator
-  const evaluator = createEvaluator(ESHyperNEATAlgorithm, environment, null);
-
-  // 3. Define evolution options
-  const evolutionOptions = { ...defaultEvolutionOptions, iterations: 100 };
-
-  // 4. Define NEAT-specific configuration (used by ES-HyperNEAT as well)
-  const neatConfigOptions = { ...defaultNEATConfigOptions };
-
-  // 5. Define population options
-  const populationOptions = { ...defaultPopulationOptions };
-
-  // 6. Define ES-HyperNEAT genome options
-  const esHyperNEATGenomeOptions = { ...defaultESHyperNEATGenomeOptions };
-
-  // 7. Run the ES-HyperNEAT algorithm
-  const bestCPPNGenome = await eshyperneat(
-    createReproducer,
-    evaluator,
-    evolutionOptions,
-    neatConfigOptions,
-    populationOptions,
-    esHyperNEATGenomeOptions,
-  );
-
-  console.log("Best CPPN genome found for ES-HyperNEAT:", bestCPPNGenome);
+const best = session.checkpoint?.best
+if (best != null) {
+  console.log(best.fitness, championExecutor(ESHyperNEATAlgorithm, best).forward([1, 0]))
 }
-
-runESHyperNEATExample();
 ```
+
+`championExecutor` runs the substrate network that the evolved CPPN describes. This run uses one thread. For workers, add the small worker file that the
+session's README shows.
+
+`eshyperneat()` is the plain loop without a session. The
+[evolution README](../evolution/README.md) shows how to run one.
 
 ## License
 

@@ -160,74 +160,39 @@ also set the two bias mutation probabilities above `0`.
 
 ## Usage
 
-To run the DES-HyperNEAT algorithm, you typically call the `deshyperneat`
-function, providing it with the necessary factories and options. This function
-will then manage the evolutionary process of the complex DES-HyperNEAT genomes.
+Give `DESHyperNEATAlgorithm` to an [evolution session](../evolution-session/README.md), with an
+[environment](../environment/README.md) that scores a network. Every setting has a default.
 
-```typescript
-import { defaultNEATConfigOptions } from "@neat-evolution/core";
-import {
-  DatasetEnvironment,
-  defaultDatasetOptions,
-  loadDataset,
-} from "@neat-evolution/dataset-environment";
-import { createEvaluator } from "@neat-evolution/evaluator";
-import {
-  createReproducer,
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from "@neat-evolution/evolution";
+```ts
+// main.ts
+import { Activation } from '@neat-evolution/core'
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
+import { DESHyperNEATAlgorithm } from '@neat-evolution/des-hyperneat'
 
-import {
-  defaultDESHyperNEATGenomeOptions,
-  defaultTopologyConfigOptions,
-  deshyperneat,
-  DESHyperNEATAlgorithm,
-} from "@neat-evolution/des-hyperneat";
+import { createEnvironment } from './environment.ts'
 
-async function runDESHyperNEATExample() {
-  // 1. Setup the environment
-  const datasetOptions = {
-    ...defaultDatasetOptions,
-    dataset: "./path/to/your/dataset.txt",
-  };
-  const dataset = await loadDataset(datasetOptions);
-  const environment = new DatasetEnvironment(dataset);
+const session = new EvolutionSession({
+  algorithm: DESHyperNEATAlgorithm,
+  environment: createEnvironment(),
+  // Give the nodes of the substrate a bias, which is off by default.
+  genomeOptions: {
+    useBias: true,
+    outputActivation: Activation.Sigmoid,
+  },
+})
+await session.evolve({ generations: 20 })
 
-  // 2. Create an evaluator
-  const evaluator = createEvaluator(DESHyperNEATAlgorithm, environment, null);
-
-  // 3. Define evolution options
-  const evolutionOptions = { ...defaultEvolutionOptions, iterations: 100 };
-
-  // 4. Define topology configuration options
-  const topologyConfigOptions = { ...defaultTopologyConfigOptions };
-
-  // 5. Define CPPN configuration options (used by the CPPNs within DES-HyperNEAT)
-  const cppnConfigOptions = { ...defaultNEATConfigOptions };
-
-  // 6. Define population options
-  const populationOptions = { ...defaultPopulationOptions };
-
-  // 7. Define DES-HyperNEAT genome options
-  const desHyperNEATGenomeOptions = { ...defaultDESHyperNEATGenomeOptions };
-
-  // 8. Run the DES-HyperNEAT algorithm
-  const bestDESHyperNEATGenome = await deshyperneat(
-    createReproducer,
-    evaluator,
-    evolutionOptions,
-    topologyConfigOptions,
-    cppnConfigOptions,
-    populationOptions,
-    desHyperNEATGenomeOptions,
-  );
-
-  console.log("Best DES-HyperNEAT genome found:", bestDESHyperNEATGenome);
+const best = session.checkpoint?.best
+if (best != null) {
+  console.log(best.fitness, championExecutor(DESHyperNEATAlgorithm, best).forward([1, 0]))
 }
-
-runDESHyperNEATExample();
 ```
+
+`championExecutor` runs the substrate network that the evolved genome describes. This run uses one thread. For workers, add the small worker file that the
+session's README shows.
+
+`deshyperneat()` is the plain loop without a session. The
+[evolution README](../evolution/README.md) shows how to run one.
 
 ## License
 

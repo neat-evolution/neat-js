@@ -39,8 +39,8 @@ packages to perform neuroevolution:
 - **`@neat-evolution/evaluator`**: The `Population` class uses an `Evaluator` to
   determine the fitness of each organism's genome.
 
-- **`@neat-evolution/utils`**: Utilizes `threadRNG` for random selections during
-  reproduction and population management.
+- **`@neat-evolution/utils`**: Provides the seeded random numbers. A generator is
+  passed in, so a run can be repeated.
 
 - **`@neat-evolution/worker-reproducer`**: Provides a worker-based
   implementation of the `Reproducer` interface, allowing for parallel
@@ -91,10 +91,8 @@ functions:
   generation. It provides methods for `crossover`, `mutate`, and `distance`.
 
 - **`Population<...>`**: The central class that manages the collection of
-  `Organism`s and `Species`. It handles the overall evolutionary cycle:
-  evaluate, transactionally inherit optional lifetime training, reproduce, and
-  speciate. It
-  also provides methods for selecting organisms (e.g., `tournamentSelect`).
+  `Organism`s and `Species`. It evaluates, reproduces and speciates. It also
+  provides methods for selecting organisms (e.g., `tournamentSelect`).
 
 - **`Species<...>`**: Groups similar `Organism`s together. It helps in
   preserving genetic diversity and protecting novel innovations. It manages its
@@ -121,73 +119,40 @@ functions:
 
 ## Usage
 
-To run an evolutionary simulation, you typically create a `Population` instance
-with a specific `Algorithm`, `Evaluator`, and various options, then pass it to
-the `evolve` function.
+An app should use an [evolution session](../evolution-session/README.md). It adds workers, stopping
+and saving. This is the plain loop that is left without it:
 
-```typescript
-
-
-import { defaultNEATConfigOptions } from "@neat-evolution/core";
-import {
-  DatasetEnvironment,
-  defaultDatasetOptions,
-  loadDataset,
-} from "@neat-evolution/dataset-environment";
-import { createEvaluator } from "@neat-evolution/evaluator";
-import { defaultNEATGenomeOptions, NEATAlgorithm } from "@neat-evolution/neat";
-
+```ts
+// main.ts
+import { defaultNEATConfigOptions } from '@neat-evolution/core'
+import { LocalEvaluator } from '@neat-evolution/evaluator'
 import {
   createReproducer,
   defaultEvolutionOptions,
   defaultPopulationOptions,
-  evolve,
-} from "@neat-evolution/evolution";
+} from '@neat-evolution/evolution'
+import {
+  defaultNEATGenomeOptions,
+  neat,
+  NEATAlgorithm,
+} from '@neat-evolution/neat'
+import { createRNG } from '@neat-evolution/utils'
 
-async function runEvolutionExample() {
-  // 1. Setup the environment
+import { createEnvironment } from './environment.ts'
 
-  const datasetOptions = {
-    ...defaultDatasetOptions,
-    dataset: "./path/to/your/dataset.txt",
-  };
-
-  const dataset = await loadDataset(datasetOptions);
-
-  const environment = new DatasetEnvironment(dataset);
-
-  // 2. Create an evaluator
-
-  const evaluator = createEvaluator(NEATAlgorithm, environment, null);
-
-  // 3. Create a NEAT config (from core)
-
-  const neatConfig = defaultNEATConfigOptions;
-
-  // 4. Create a population
-
-  const population = NEATAlgorithm.createPopulation(
-    createReproducer,
-    evaluator,
-    neatConfig,
-    defaultPopulationOptions,
-    defaultNEATGenomeOptions,
-    environment.description, // Initial network structure
-  );
-
-  // 5. Define evolution options
-
-  const evolutionOptions = { ...defaultEvolutionOptions, iterations: 100 };
-
-  // 6. Run the evolution
-
-  const bestOrganism = await evolve(population, evolutionOptions);
-
-  console.log("Evolution finished. Best organism:", bestOrganism);
-}
-
-runEvolutionExample();
+const best = await neat(
+  createReproducer,
+  new LocalEvaluator(NEATAlgorithm, createEnvironment()),
+  { ...defaultEvolutionOptions, iterations: 20, rng: createRNG('my seed') },
+  defaultNEATConfigOptions,
+  { ...defaultPopulationOptions, populationSize: 50 },
+  defaultNEATGenomeOptions
+)
+console.log(best?.fitness)
 ```
+
+With the same seed it gives the same networks each time. `neat()` creates a `Population` and gives it to
+`evolve()`. The other algorithms have such a function too.
 
 ## License
 

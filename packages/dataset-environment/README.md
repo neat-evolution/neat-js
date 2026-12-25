@@ -112,42 +112,64 @@ npm install @neat-evolution/dataset-environment
 
 ## Usage
 
-To use the `dataset-environment` package, you typically start by defining your
-`DatasetOptions` and then loading your dataset. You can then create a
-`DatasetEnvironment` instance to evaluate your NEAT genomes.
+A dataset is a text file. The first line says whether this is classification, the second whether the
+targets are one-hot, and the third is empty. Then come the inputs, an empty line, and the targets:
 
-```typescript
-import { createExecutor } from "@neat-evolution/executor"; // Assuming an executor is available
+```text
+false
+false
+
+0,0
+0,1
+1,0
+1,1
+
+0
+1
+1
+0
+```
+
+Load it in Node and give the environment to an
+[evolution session](../evolution-session/README.md):
+
+```ts
+// main.ts
+import { Worker } from 'node:worker_threads'
 
 import {
   DatasetEnvironment,
   defaultDatasetOptions,
   loadDataset,
-} from "@neat-evolution/dataset-environment";
+} from '@neat-evolution/dataset-environment'
+import { EvolutionSession } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
 
-async function runDatasetDemo() {
-  // Configure dataset options
-  const datasetOptions = { ...defaultDatasetOptions };
-  datasetOptions.dataset = "./path/to/your/dataset.txt"; // Specify your dataset file
-  datasetOptions.validationFraction = 0.1;
-  datasetOptions.testFraction = 0.1;
+const dataset = await loadDataset({
+  ...defaultDatasetOptions,
+  dataset: new URL('./xor.txt', import.meta.url).pathname,
+  validationFraction: 0,
+  testFraction: 0,
+})
+const session = new EvolutionSession({
+  algorithm: NEATAlgorithm,
+  environment: new DatasetEnvironment(dataset),
+  createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
+})
+await session.evolve({ generations: 50 })
+console.log(session.checkpoint?.best.fitness)
+```
 
-  // Load the dataset
-  const dataset = await loadDataset(datasetOptions);
+`createEnvironment` makes the environment again in the worker. The data goes there in shared memory,
+without a copy for each worker:
 
-  // Create a DatasetEnvironment
-  const environment = new DatasetEnvironment(dataset);
+```ts
+// train.worker.ts
+import { createEnvironment } from '@neat-evolution/dataset-environment'
+import { serveWorker } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
 
-  // Example: Evaluate a dummy executor (in a real scenario, this would be a NEAT genome's phenotype)
-  const dummyExecutor = createExecutor(); // Replace with your actual executor
-  const fitness = environment.evaluate(dummyExecutor);
-  console.log(`Evaluated fitness: ${fitness}`);
-
-  // For worker threads, you would pass environment.toFactoryOptions() (a SharedArrayBuffer)
-  // to the worker, and the worker would use createEnvironment to reconstruct it.
-}
-
-runDatasetDemo();
+serveWorker({ algorithms: [NEATAlgorithm], createEnvironment })
 ```
 
 ## License

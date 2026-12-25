@@ -22,17 +22,27 @@ complete, finite, duplicate-free set of fitness results before committing the
 transaction and assigning organism fitness. Direct evaluator callers must make
 the same explicit commit/abort decision.
 
-```typescript
-const transaction = evaluator.evaluate(genomeEntries, rng)
-const fitness = []
+```ts
+// scoreAll.ts
+import type { FitnessData, GenomeEntries } from '@neat-evolution/core'
+import type { Evaluator } from '@neat-evolution/evaluator'
+import type { RNG } from '@neat-evolution/utils'
 
-try {
-  for await (const result of transaction) fitness.push(result)
-  validateCompleteGeneration(fitness)
-  transaction.commit()
-} catch (error) {
-  if (transaction.state !== 'committed') transaction.abort()
-  throw error
+export async function scoreAll(
+  evaluator: Evaluator,
+  entries: GenomeEntries,
+  rng: RNG
+): Promise<FitnessData[]> {
+  const transaction = evaluator.evaluate(entries, rng)
+  const results: FitnessData[] = []
+  try {
+    for await (const result of transaction) results.push(result)
+    transaction.commit()
+  } catch (error) {
+    if (transaction.state !== 'committed') transaction.abort()
+    throw error
+  }
+  return results
 }
 ```
 
@@ -59,11 +69,19 @@ fitness.
 `LocalEvaluator` scores a population in the current thread. It uses the same
 schedules, transactions and telemetry as `WorkerEvaluator`.
 
-```typescript
+```ts
+// local.ts
 import { LocalEvaluator } from '@neat-evolution/evaluator'
+import { NEATAlgorithm } from '@neat-evolution/neat'
 
-const evaluator = new LocalEvaluator(algorithm, environment, { schedule })
+import { createEnvironment } from './environment.ts'
+
+const evaluator = new LocalEvaluator(NEATAlgorithm, createEnvironment())
+console.log(evaluator.environment.description)
 ```
+
+The third argument takes a `schedule`. The [evolution README](../evolution/README.md) shows a whole
+run with this evaluator.
 
 Pass `createExecutor` to run networks with something other than
 `@neat-evolution/executor`.

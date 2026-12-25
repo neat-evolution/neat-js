@@ -101,7 +101,7 @@ what each one imports today, and the path of one generation through them.
 | `hyperneat`           | The HyperNEAT algorithm                                         | cppn, executor, and what those use                                 |
 | `es-hyperneat`        | The ES-HyperNEAT algorithm                                      | hyperneat, and what it uses                                        |
 | `des-hyperneat`       | The DES-HyperNEAT algorithm                                     | es-hyperneat, and what it uses                                     |
-| `evolution-session`   | One configured run: population, workers, seed, saving, shutdown | every package above except dataset-environment, logger and ml-core |
+| `evolution-session`   | One configured run: population, workers, seed, saving, shutdown | the algorithms, worker packages, and what those use                |
 | `demo` (private)      | Iris and CartPole runners, profiling                            | any package                                                        |
 
 ## Rules
@@ -113,7 +113,8 @@ what each one imports today, and the path of one generation through them.
   own types. `yarn check:package-exports` checks them.
 - **The library ships no worker files.** An app writes its own and starts it with
   `new Worker(new URL('./x.worker.ts', import.meta.url))`. Bundlers find the file only when that is
-  written in the app. A worker receives its code as objects, never as a module path.
+  written in the app. A worker receives its code as objects, never as a module path or a name
+  ([0008](docs/decisions/0008-sessions-take-objects.md)).
 - **Code that runs in a worker or a page must not need Node.**
 - **Runs repeat from a seed.** Take the RNG as an argument; do not call `Math.random()`.
 

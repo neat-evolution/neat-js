@@ -1,6 +1,6 @@
 ---
 title: Make `evolution-session` simple to use in an app
-status: open
+status: closed
 track: session
 created: 2026-12-25
 updated: 2026-12-25
@@ -27,14 +27,17 @@ server was not tried.
 
 ## Done when
 
-- [ ] A small browser example runs one algorithm, shows progress, stops, and resumes from a saved
+- [x] A small browser example runs one algorithm, shows progress, stops, and resumes from a saved
       checkpoint.
-- [ ] A test runs that example in a real browser.
-- [ ] A session runs without workers, with a task object passed in directly.
-- [ ] An app that uses one algorithm does not import the other four.
-- [ ] The `evolution-session` README shows the browser setup, and the quick start in the root README
+- [x] A test runs that example in a real browser.
+- [x] A session runs without workers, with a task object passed in directly.
+- [x] An app that uses one algorithm does not import the other four.
+- [x] The `evolution-session` README shows the browser setup, and the quick start in the root README
       uses `evolution-session`.
 
 ## Log
 
 - 2026-12-25: filed from the old board, where it was the first item.
+- 2026-12-25: completed. An app passes objects and one worker file
+  ([decision 0008](../../../docs/decisions/0008-sessions-take-objects.md)), and `yarn test:browser`
+  runs two examples in Chromium. The CI job for it has not run yet.
