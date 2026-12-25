@@ -1,5 +1,4 @@
 import type { InitConfig, NEATConfigOptions } from '@neat-evolution/core'
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 import type {
   PopulationFactory,
@@ -20,7 +19,7 @@ export type HyperNEATReproducerFactory = ReproducerFactory<HyperNEATPopulation>
 export const createPopulation: PopulationFactory<HyperNEATContext> = (
   createReproducer: HyperNEATReproducerFactory,
   evaluator: Evaluator,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: HyperNEATGenomeOptions,
   populationFactoryOptions?: PopulationFactoryOptions<
@@ -33,7 +32,7 @@ export const createPopulation: PopulationFactory<HyperNEATContext> = (
   >
 ): HyperNEATPopulation => {
   const configProvider = HyperNEATAlgorithm.createConfig({
-    neat: neatConfigOptions ?? defaultNEATConfigOptions,
+    neat: neatConfigOptions,
   })
 
   // capture the real initConfig for createPhenotype later

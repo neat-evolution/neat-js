@@ -2,7 +2,7 @@ import type {
   Algorithm,
   AlgorithmContext,
   AnyGenome,
-  ConfigDataOf,
+  ConfigFactoryOptionsOf,
   GenomeOptionsOf,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
@@ -76,8 +76,8 @@ export interface EvolutionSessionOptions<
   threads?: number
   /** Which genomes are scored together. Each one alone by default. */
   schedule?: EvaluationSchedule
-  /** Settings for mutation. The algorithm has defaults. */
-  config?: ConfigDataOf<Ctx>
+  /** Settings for mutation, merged over the algorithm's defaults: `{ neat: { … } }`. */
+  config?: ConfigFactoryOptionsOf<Ctx>
   /** Settings for genomes and networks, merged over the algorithm's defaults. */
   genomeOptions?: Partial<GenomeOptionsOf<Ctx>>
   /** Settings for the population, merged over `defaultPopulationOptions`. */
@@ -275,7 +275,8 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         ...(schedule != null ? { schedule } : {}),
         ...(telemetry != null ? { telemetry } : {}),
       }),
-      (saved?.config as ConfigDataOf<Ctx> | undefined) ?? this.options.config,
+      (saved?.config as ConfigFactoryOptionsOf<Ctx> | undefined) ??
+        this.options.config,
       saved?.populationOptions ?? {
         ...defaultPopulationOptions,
         ...this.options.population,

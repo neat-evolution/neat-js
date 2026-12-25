@@ -1,4 +1,7 @@
-import type { NEATConfigOptions } from '../NEATConfigOptions.ts'
+import {
+  defaultNEATConfigOptions,
+  type NEATConfigOptions,
+} from '../NEATConfigOptions.ts'
 
 import type { ConfigData } from './ConfigData.ts'
 import type { ConfigFactoryOptions } from './ConfigFactoryOptions.ts'
@@ -13,8 +16,8 @@ export class CoreConfig<
 > implements ConfigProvider<NCO, LCO, CD> {
   public readonly neatConfig: NEATConfigOptions
 
-  constructor(factoryOptions: CFO) {
-    this.neatConfig = factoryOptions.neat
+  constructor(factoryOptions?: CFO) {
+    this.neatConfig = { ...defaultNEATConfigOptions, ...factoryOptions?.neat }
   }
 
   neat() {

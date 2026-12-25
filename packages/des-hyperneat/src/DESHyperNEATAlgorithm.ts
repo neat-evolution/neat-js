@@ -1,4 +1,4 @@
-import { type Algorithm, defaultNEATConfigOptions } from '@neat-evolution/core'
+import type { Algorithm } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import { createConfig } from './createConfig.ts'
@@ -8,7 +8,6 @@ import { createState } from './createState.ts'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
 import { defaultDESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
 import { topologyInitConfig } from './topology/topologyInitConfig.ts'
-import { defaultTopologyConfigOptions } from './TopologyConfigOptions.ts'
 
 export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   PopulationCreator<DESHyperNEATContext> = {
@@ -24,17 +23,12 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   createPopulation(
     createReproducer,
     evaluator,
-    configData,
+    config,
     populationOptions,
     genomeOptions,
     populationFactoryOptions
   ) {
-    const configProvider = DESHyperNEATAlgorithm.createConfig(
-      configData ?? {
-        neat: defaultTopologyConfigOptions,
-        cppn: defaultNEATConfigOptions,
-      }
-    )
+    const configProvider = DESHyperNEATAlgorithm.createConfig(config)
     // capture the real initConfig for createPhenotype later
     genomeOptions.initConfig = evaluator.environment.description
     // choose initConfig based on topology config options

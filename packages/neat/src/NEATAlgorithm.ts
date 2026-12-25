@@ -1,5 +1,4 @@
 import type { Algorithm } from '@neat-evolution/core'
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import { createConfig } from './createConfig.ts'
@@ -23,14 +22,12 @@ export const NEATAlgorithm: Algorithm<NEATContext> &
   createPopulation(
     createReproducer,
     evaluator,
-    configData,
+    config,
     populationOptions,
     genomeOptions,
     populationFactoryOptions
   ) {
-    const configProvider = NEATAlgorithm.createConfig(
-      configData ?? { neat: defaultNEATConfigOptions }
-    )
+    const configProvider = NEATAlgorithm.createConfig(config)
     const initConfig = evaluator.environment.description
     return new Population<NEATContext>(
       createReproducer,

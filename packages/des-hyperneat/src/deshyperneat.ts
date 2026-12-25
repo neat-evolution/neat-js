@@ -11,22 +11,20 @@ import {
   type DESHyperNEATReproducerFactory,
 } from './createPopulation.ts'
 import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
-import type { TopologyConfigOptions } from './TopologyConfigOptions.ts'
 
 export const deshyperneat = async (
   createReproducer: DESHyperNEATReproducerFactory,
   evaluator: Evaluator,
   evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
-  // FIXME: should be TopologyConfigOptions & Partial<NeatConfigOptions>
-  topologyConfigOptions: TopologyConfigOptions,
-  cppnConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
+  cppnConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: DESHyperNEATGenomeOptions
 ) => {
   const population = createPopulation(
     createReproducer,
     evaluator,
-    topologyConfigOptions,
+    neatConfigOptions,
     cppnConfigOptions,
     populationOptions,
     genomeOptions

@@ -5,5 +5,5 @@ import type {
 } from '../contexts/helpers.ts'
 
 export type ConfigFactory<Ctx extends AlgorithmContext = AlgorithmContext> = (
-  factoryOptions: ConfigFactoryOptionsOf<Ctx>
+  factoryOptions?: ConfigFactoryOptionsOf<Ctx>
 ) => ConfigTypeOf<Ctx>

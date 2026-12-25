@@ -16,7 +16,7 @@ export const cppn = async (
   createReproducer: CPPNReproducerFactory,
   evaluator: Evaluator,
   evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: CPPNGenomeOptions
 ) => {

@@ -16,7 +16,7 @@ export const hyperneat = async (
   createReproducer: HyperNEATReproducerFactory,
   evaluator: Evaluator,
   evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: HyperNEATGenomeOptions
 ) => {

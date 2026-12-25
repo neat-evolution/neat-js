@@ -16,7 +16,7 @@ export const neat = async (
   createReproducer: NEATReproducerFactory,
   evaluator: Evaluator,
   evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: NEATGenomeOptions
 ) => {

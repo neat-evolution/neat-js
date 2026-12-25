@@ -1,5 +1,4 @@
 import type { Algorithm, InitConfig } from '@neat-evolution/core'
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import {
@@ -26,14 +25,12 @@ export const ESHyperNEATAlgorithm: Algorithm<ESHyperNEATContext> &
   createPopulation(
     createReproducer,
     evaluator,
-    configData,
+    config,
     populationOptions,
     genomeOptions,
     populationFactoryOptions
   ) {
-    const configProvider = ESHyperNEATAlgorithm.createConfig(
-      configData ?? { neat: defaultNEATConfigOptions }
-    )
+    const configProvider = ESHyperNEATAlgorithm.createConfig(config)
     // capture the real initConfig for createPhenotype later
     genomeOptions.initConfig = evaluator.environment.description
     // CPPN coordinate inputs: 4 inputs (x1, y1, x2, y2), 2 outputs (weight, bias)

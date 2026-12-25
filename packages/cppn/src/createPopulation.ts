@@ -1,5 +1,4 @@
 import type { NEATConfigOptions } from '@neat-evolution/core'
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 import type {
   PopulationFactory,
@@ -20,7 +19,7 @@ export type CPPNReproducerFactory = ReproducerFactory<CPPNPopulation>
 export const createPopulation: PopulationFactory<CPPNContext> = (
   createReproducer: CPPNReproducerFactory,
   evaluator: Evaluator,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: CPPNGenomeOptions,
   populationFactoryOptions?: PopulationFactoryOptions<
@@ -33,7 +32,7 @@ export const createPopulation: PopulationFactory<CPPNContext> = (
   >
 ): CPPNPopulation => {
   const configProvider = CPPNAlgorithm.createConfig({
-    neat: neatConfigOptions ?? defaultNEATConfigOptions,
+    neat: neatConfigOptions,
   })
 
   const initConfig = evaluator.environment.description

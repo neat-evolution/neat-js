@@ -4,7 +4,7 @@ import type { DESHyperNEATConfigFactoryOptions } from './DESHyperNEATConfigFacto
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
 
 export const createConfig: ConfigFactory<DESHyperNEATContext> = (
-  factoryOptions: DESHyperNEATConfigFactoryOptions
+  factoryOptions?: DESHyperNEATConfigFactoryOptions
 ) => {
   return new DESHyperNEATConfig(factoryOptions)
 }

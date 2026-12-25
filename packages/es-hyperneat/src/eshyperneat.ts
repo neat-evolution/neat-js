@@ -16,7 +16,7 @@ export const eshyperneat = async (
   createReproducer: ESHyperNEATReproducerFactory,
   evaluator: Evaluator,
   evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: ESHyperNEATGenomeOptions
 ) => {

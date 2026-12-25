@@ -7,10 +7,7 @@ import {
 import { createRNG } from '@neat-evolution/utils'
 import { expect, test } from 'vite-plus/test'
 
-import {
-  DESHyperNEATAlgorithm,
-  defaultTopologyConfigOptions,
-} from '../src/index.ts'
+import { DESHyperNEATAlgorithm } from '../src/index.ts'
 
 test('a population without settings uses the defaults', async () => {
   const evaluator = new LocalEvaluator(DESHyperNEATAlgorithm, {
@@ -28,7 +25,7 @@ test('a population without settings uses the defaults', async () => {
   )
 
   expect(population.configProvider.toJSON()).toEqual({
-    neat: defaultTopologyConfigOptions,
+    neat: defaultNEATConfigOptions,
     cppn: defaultNEATConfigOptions,
   })
   await population.mutate(createRNG('defaults:mutate'))
