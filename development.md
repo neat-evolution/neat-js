@@ -42,14 +42,7 @@ git checkout -b my-feature-branch
 
 ### 2. Make Changes
 
-Make your code changes in the appropriate packages. These commands build, test and check your changes:
-
-*   `yarn build`: Build the packages that changed.
-*   `yarn test`: Run all tests. `yarn test packages/neat` runs one package.
-*   `yarn fmt`: Fix formatting and lint.
-*   `yarn check`: Check formatting, lint, types and workspaces.
-
-[AGENTS.md](AGENTS.md) lists the rest, and what each package owns.
+Make your code changes in the appropriate packages. [AGENTS.md](AGENTS.md) lists the commands that build, test and check them, and what each package owns. Open work is on the [board](.devnotes/board.md).
 
 [Vite+](https://viteplus.dev) runs all of them. It is a dev dependency, so `yarn` is all you need:
 
