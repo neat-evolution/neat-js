@@ -44,7 +44,7 @@ export function readSpeciesGenerationTelemetry<Ctx extends AlgorithmContext>(
     extinctSpecies: population.extinctSpecies.size,
     effectiveSpecies: concentration === 0 ? 0 : 1 / concentration,
     largestSpeciesShare,
-    speciationThreshold: population.populationOptions.speciationThreshold,
+    speciationThreshold: population.speciationThreshold,
   }
 }
 

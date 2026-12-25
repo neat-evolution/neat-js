@@ -3,7 +3,6 @@ import { defaultSpeciesOptions, type SpeciesOptions } from './SpeciesOptions.ts'
 export interface PopulationOptions extends SpeciesOptions {
   populationSize: number
   speciesTarget: number
-  speciationThresholdMoveAmount: number
   asexualReproductionProbability: number
   interspeciesReproductionProbability: number
   tournamentSize: number
@@ -18,7 +17,6 @@ export const defaultPopulationOptions: PopulationOptions = {
   ...defaultSpeciesOptions,
   populationSize: 100,
   speciesTarget: 8,
-  speciationThresholdMoveAmount: 0.05,
   asexualReproductionProbability: 0.25,
   interspeciesReproductionProbability: 0.001,
   tournamentSize: 2,

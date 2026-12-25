@@ -1,5 +1,4 @@
 export interface SpeciesOptions {
-  speciationThreshold: number
   dropoffAge: number
   youngSpeciesFitnessMultiplier: number
   youngAgeLimit: number
@@ -9,7 +8,6 @@ export interface SpeciesOptions {
 }
 
 export const defaultSpeciesOptions: SpeciesOptions = {
-  speciationThreshold: 0.8,
   dropoffAge: 20,
   youngSpeciesFitnessMultiplier: 1.01,
   youngAgeLimit: 20,

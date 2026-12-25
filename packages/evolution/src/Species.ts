@@ -35,7 +35,7 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.speciesState = {
       currentAge: speciesState?.currentAge ?? 0,
       bestFitness: speciesState?.bestFitness ?? 0,
-      lifetimeBestFitness: speciesState?.lifetimeBestFitness ?? 0,
+      lifetimeBestFitness: speciesState?.lifetimeBestFitness ?? null,
       lastImprovement: speciesState?.lastImprovement ?? 0,
       offsprings: speciesState?.offsprings ?? 0,
       elites: speciesState?.elites ?? 0,
@@ -75,10 +75,10 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
   }
 
   /// Determine wether a new organism is compatible
-  isCompatible(other: Organism<Ctx>): boolean {
+  isCompatible(other: Organism<Ctx>, threshold: number): boolean {
     const organism = this.organisms[0]
     if (organism != null) {
-      return organism.distance(other) < this.speciesOptions.speciationThreshold
+      return organism.distance(other) < threshold
     }
     return true // All organisms are compatible if the species is empty
   }
@@ -177,17 +177,15 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
       organism.adjustedFitness = adjustedFitness
     }
 
-    // Sort organisms descendingly by adjusted fitness (best first)
-    this.organisms.sort((a, b) => {
-      const aValue = a.adjustedFitness ?? -Infinity
-      const bValue = b.adjustedFitness ?? -Infinity
-      const compare = aValue < bValue ? 1 : aValue > bValue ? -1 : 0
-      return compare
-    })
+    // Best first
+    this.organisms.sort((a, b) => (b.fitness ?? 0) - (a.fitness ?? 0))
 
     // Update best fitness and last improvement if currently best in lifetime
     this.speciesState.bestFitness = this.organisms[0]?.fitness ?? 0.0
-    if (this.speciesState.bestFitness > this.speciesState.lifetimeBestFitness) {
+    if (
+      this.speciesState.lifetimeBestFitness == null ||
+      this.speciesState.bestFitness > this.speciesState.lifetimeBestFitness
+    ) {
       this.speciesState.lifetimeBestFitness = this.speciesState.bestFitness
       this.speciesState.lastImprovement = this.speciesState.currentAge
     }

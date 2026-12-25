@@ -30,6 +30,9 @@ import type { ReproducerFactory } from './reproducer/ReproducerFactory.ts'
 import { Species } from './Species.ts'
 import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.ts'
 
+const FIRST_SPECIATION_THRESHOLD = 0.8
+const SPECIATION_THRESHOLD_STEP = 0.05
+
 export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly evaluator: Evaluator
   public readonly reproducer: Reproducer
@@ -43,7 +46,9 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   private nextId: number
 
-  public readonly populationOptions: PopulationOptions
+  public readonly populationOptions: Readonly<PopulationOptions>
+  /** Genomes that differ by less than this share a species. It moves towards `speciesTarget`. */
+  public speciationThreshold: number
   public readonly genomeOptions: GenomeOptionsOf<Ctx>
   public readonly initConfig: InitConfig
 
@@ -74,7 +79,10 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.extinctSpecies = new QuickLRU({ maxSize: 1000 })
     this.nextId = populationFactoryOptions?.nextId ?? 0
 
-    this.populationOptions = populationOptions
+    this.populationOptions = { ...populationOptions }
+    this.speciationThreshold =
+      populationFactoryOptions?.speciationThreshold ??
+      FIRST_SPECIATION_THRESHOLD
     this.genomeOptions = genomeOptions
     this.initConfig = initConfig
 
@@ -170,7 +178,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   /// Find first species compatible with organism
   compatibleSpecies(organism: Organism<Ctx>): Species<Ctx> | null {
     for (const species of this.species.values()) {
-      if (species.isCompatible(organism)) {
+      if (species.isCompatible(organism, this.speciationThreshold)) {
         return species
       }
     }
@@ -323,19 +331,15 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       )
     }
 
-    if (this.populationOptions.speciesTarget > 0) {
-      if (this.species.size < this.populationOptions.speciesTarget) {
-        this.populationOptions.speciationThreshold -=
-          this.populationOptions.speciationThresholdMoveAmount
-      } else if (this.species.size > this.populationOptions.speciesTarget) {
-        this.populationOptions.speciationThreshold +=
-          this.populationOptions.speciationThresholdMoveAmount
-      }
-      this.populationOptions.speciationThreshold = Math.max(
-        this.populationOptions.speciationThreshold,
-        0
-      )
-    }
+    this.moveSpeciationThreshold()
+  }
+
+  private moveSpeciationThreshold(): void {
+    const missing = this.populationOptions.speciesTarget - this.species.size
+    this.speciationThreshold = Math.max(
+      this.speciationThreshold - Math.sign(missing) * SPECIATION_THRESHOLD_STEP,
+      0
+    )
   }
 
   async mutate(rng: RNG) {
@@ -555,6 +559,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       species: speciesData,
       extinctSpecies: extinctSpeciesData,
       nextId: this.nextId,
+      speciationThreshold: this.speciationThreshold,
     }
   }
 }

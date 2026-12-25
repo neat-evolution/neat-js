@@ -18,7 +18,7 @@ import type { ReproducerFactory } from './reproducer/ReproducerFactory.ts'
 export type PopulationFactory<Ctx extends AlgorithmContext> = (
   createReproducer: ReproducerFactory<Population<Ctx>>,
   evaluator: Evaluator,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: GenomeOptionsOf<Ctx>,
   populationFactoryOptions?: PopulationFactoryOptions<

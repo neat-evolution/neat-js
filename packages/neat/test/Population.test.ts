@@ -97,7 +97,7 @@ describe('Population class', () => {
     expect(population.algorithm.createGenome).toBe(createGenome)
     expect(population.algorithm.createState).toBe(createState)
     expect(population.evaluator).toBe(evaluator)
-    expect(population.populationOptions).toBe(populationOptions)
+    expect(population.populationOptions).toEqual(populationOptions)
     expect(population.configProvider).toBe(configProvider)
     expect(population.genomeOptions).toEqual({
       ...genomeOptions,
@@ -292,23 +292,36 @@ describe('Population class', () => {
       expect(offspringsChanges).toBe(true)
     })
 
-    test('should adjust speciation threshold if speciesTarget is defined', async () => {
-      const options = population.populationOptions
-      const threshold = options.speciationThreshold
-      await population.evolve(createRNG('test'))
-      const newThreshold = options.speciationThreshold
-
-      let expectedThreshold = threshold
-      if (options.speciesTarget > 0) {
-        if (population.species.size < options.speciesTarget) {
-          expectedThreshold -= options.speciationThresholdMoveAmount
-        } else if (population.species.size > options.speciesTarget) {
-          expectedThreshold += options.speciationThresholdMoveAmount
-        }
-        expectedThreshold = Math.max(options.speciationThreshold, 0)
+    test.each([
+      ['falls', 'few', 50, -1],
+      ['rises', 'many', 0, 1],
+    ])(
+      'the species threshold %s when there are too %s species',
+      async (_moves, _count, speciesTarget, direction) => {
+        const before = population.speciationThreshold
+        Object.assign(population.populationOptions, { speciesTarget })
+        await population.evolve(createRNG('test'))
+        expect(Math.sign(population.speciationThreshold - before)).toBe(
+          direction
+        )
       }
+    )
 
-      expect(newThreshold).toBe(expectedThreshold)
+    test('leaves the given settings alone', async () => {
+      const given = { ...defaultPopulationOptions }
+      const own = new Population(
+        neatCreateReproducer,
+        evaluator,
+        NEATAlgorithm,
+        configProvider,
+        given,
+        genomeOptions,
+        initConfig
+      )
+      await own.mutate(createRNG('test'))
+      await own.evaluate(createRNG('test'))
+      await own.evolve(createRNG('test'))
+      expect(given).toEqual(defaultPopulationOptions)
     })
   })
 })

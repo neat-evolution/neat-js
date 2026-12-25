@@ -1,6 +1,7 @@
 import type {
   AlgorithmContext,
   ConfigDataOf,
+  ConfigFactoryOptionsOf,
   GenomeFactoryOptionsOf,
   GenomeOptionsOf,
   LinkDataOf,
@@ -16,7 +17,6 @@ import type { ReproducerFactory } from './reproducer/ReproducerFactory.ts'
 
 /**
  * Interface for algorithms that can create populations directly.
- * Takes configData in the already-wrapped form (same type as Algorithm.createConfig).
  *
  * This is separate from the core Algorithm interface because it depends on
  * Population, Evaluator, and other types that would create circular dependencies
@@ -26,8 +26,8 @@ export interface PopulationCreator<Ctx extends AlgorithmContext> {
   createPopulation: (
     createReproducer: ReproducerFactory<Population<Ctx>>,
     evaluator: Evaluator,
-    /** The algorithm's default settings when left out. */
-    configData: ConfigDataOf<Ctx> | undefined,
+    /** Merged over the algorithm's defaults. */
+    config: ConfigFactoryOptionsOf<Ctx> | undefined,
     populationOptions: PopulationOptions,
     genomeOptions: GenomeOptionsOf<Ctx>,
     populationFactoryOptions?: PopulationFactoryOptions<
