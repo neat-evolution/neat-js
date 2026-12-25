@@ -20,8 +20,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
 
 ## Now
 
-- What the settings do, and better defaults
-  ([261225-algorithms-settings](../tickets/open/261225-algorithms-settings.md)).
+- Nothing. The settings are done
+  ([261225-algorithms-settings](../tickets/closed/261225-algorithms-settings.md)).
 
 ## Backlog
 
