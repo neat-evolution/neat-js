@@ -14,9 +14,9 @@ import {
   createPhenotype,
   createState,
   defaultCPPNGenomeOptions,
-} from '../src/index.js'
+} from '../src/index.ts'
 
-import { type TestCase, testCases } from './fixtures/cppn_phenotype/index.js'
+import { type TestCase, testCases } from './fixtures/cppn_phenotype/index.ts'
 
 const inputs = [
   [983040, -458752, 983040, -327680],

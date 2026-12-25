@@ -1,4 +1,4 @@
-import type { IOConfig } from '../DESHyperNEATGenomeOptions.js'
+import type { IOConfig } from '../DESHyperNEATGenomeOptions.ts'
 
 export const parseNumSubstrates = (conf: IOConfig, num: number): number => {
   switch (conf) {

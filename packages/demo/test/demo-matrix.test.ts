@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test'
-import { parseDemoMatrixArgs } from '../src/features/harness/demoMatrix.js'
+import { parseDemoMatrixArgs } from '../src/features/harness/demoMatrix.ts'
 
 describe('demo matrix CLI', () => {
   test('uses NEAT and HyperNEAT for the smoke matrix', () => {

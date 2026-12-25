@@ -1,4 +1,4 @@
-import type { NodeKey } from '../node/nodeRefToKey.js'
+import type { NodeKey } from '../node/nodeRefToKey.ts'
 
 export type InnovationKey = number
 

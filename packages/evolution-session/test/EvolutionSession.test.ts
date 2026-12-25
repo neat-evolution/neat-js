@@ -9,14 +9,14 @@ import { NEATAlgorithm } from '@neat-evolution/neat'
 import { createMemoryMetricSink } from '@neat-evolution/telemetry'
 import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { type AlgorithmName, algorithms } from '../src/algorithms.js'
+import { type AlgorithmName, algorithms } from '../src/algorithms.ts'
 import {
   championExecutor,
   EvolutionSession,
   type EvolutionSessionOptions,
   type Generation,
-} from '../src/index.js'
-import { createEnvironment } from './fixtures/xor.js'
+} from '../src/index.ts'
+import { createEnvironment } from './fixtures/xor.ts'
 
 let started = 0
 let live = 0

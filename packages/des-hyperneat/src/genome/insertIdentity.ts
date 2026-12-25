@@ -8,8 +8,8 @@ import {
 import type { CPPNGenome, CPPNGenomeOptions } from '@neat-evolution/cppn'
 import type { RNG } from '@neat-evolution/utils'
 
-import { insertLink } from './insertLink.js'
-import { splitLink } from './splitLink.js'
+import { insertLink } from './insertLink.ts'
+import { splitLink } from './splitLink.ts'
 
 export const insertIdentity = async (
   genome: CPPNGenome<CPPNGenomeOptions>,

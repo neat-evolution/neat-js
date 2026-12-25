@@ -6,7 +6,7 @@ import type {
 } from '@neat-evolution/core'
 import { describe, test } from 'vite-plus/test'
 
-import { EvaluationAccumulator } from '../src/EvaluationAccumulator.js'
+import { EvaluationAccumulator } from '../src/EvaluationAccumulator.ts'
 
 const POPULATION_SIZE = 256
 

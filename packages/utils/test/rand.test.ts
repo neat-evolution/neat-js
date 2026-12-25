@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { createRNG } from '../src/rand.js'
+import { createRNG } from '../src/rand.ts'
 
 describe('createRNG', () => {
   it('produces deterministic sequences from the same seed', () => {

@@ -17,8 +17,8 @@ import {
   type OffspringPayload,
   requestMutate,
   requestSetCPPNStateRedirect,
-} from './actions.js'
-import type { CloneCPPNState } from './WorkerCustomState.js'
+} from './actions.ts'
+import type { CloneCPPNState } from './WorkerCustomState.ts'
 
 export interface WorkerReproducerOptions {
   /** Workers that called `registerReproducer`. Whoever made the dispatcher also closes it. */

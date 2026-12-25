@@ -1,6 +1,6 @@
 import type { InitConfig } from '@neat-evolution/core'
 
-import type { Matrix } from './types.js'
+import type { Matrix } from './types.ts'
 
 export type Dimensions = InitConfig
 

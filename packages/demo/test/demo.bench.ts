@@ -1,5 +1,5 @@
 import { describe, test } from 'vite-plus/test'
-import { demo } from '../src/demo.js'
+import { demo } from '../src/demo.ts'
 
 describe('demo benchmark', () => {
   test('DES-HyperNEAT demo', async ({ bench }) => {

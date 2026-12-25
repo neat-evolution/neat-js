@@ -2,12 +2,12 @@ import type { Algorithm } from '@neat-evolution/core'
 import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-import { createConfig } from './createConfig.js'
-import { createGenome } from './createGenome.js'
-import { createPhenotype } from './createPhenotype.js'
-import { createState } from './createState.js'
-import type { NEATContext } from './NEATContext.js'
-import { defaultNEATGenomeOptions } from './NEATGenomeOptions.js'
+import { createConfig } from './createConfig.ts'
+import { createGenome } from './createGenome.ts'
+import { createPhenotype } from './createPhenotype.ts'
+import { createState } from './createState.ts'
+import type { NEATContext } from './NEATContext.ts'
+import { defaultNEATGenomeOptions } from './NEATGenomeOptions.ts'
 
 export const NEATAlgorithm: Algorithm<NEATContext> &
   PopulationCreator<NEATContext> = {

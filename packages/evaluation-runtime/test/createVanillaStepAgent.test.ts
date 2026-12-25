@@ -1,6 +1,6 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { describe, expect, test } from 'vite-plus/test'
-import { createVanillaStepAgent } from '../src/index.js'
+import { createVanillaStepAgent } from '../src/index.ts'
 
 function executorReturning(output: ArrayLike<number>): StaticExecutor {
   return {

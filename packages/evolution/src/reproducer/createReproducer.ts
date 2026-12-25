@@ -1,12 +1,12 @@
 import type { AlgorithmContext } from '@neat-evolution/core'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { Organism } from '../Organism.js'
-import type { Population } from '../Population.js'
+import type { Organism } from '../Organism.ts'
+import type { Population } from '../Population.ts'
 
-import { breed } from './breed.js'
-import { copyElites } from './copyElites.js'
-import type { Reproducer } from './Reproducer.js'
+import { breed } from './breed.ts'
+import { copyElites } from './copyElites.ts'
+import type { Reproducer } from './Reproducer.ts'
 
 /** Breeds a population in this thread. */
 export const createReproducer = <Ctx extends AlgorithmContext>(

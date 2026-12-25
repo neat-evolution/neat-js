@@ -13,21 +13,21 @@ import type {
   CPPNNode,
 } from '@neat-evolution/cppn'
 import type { RNG } from '@neat-evolution/utils'
-import type { DESHyperNEATGenomeFactory } from './createGenome.js'
-import { createLinkFactory } from './createLink.js'
-import { createNodeFactory } from './createNode.js'
-import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import type { DESHyperNEATGenomeData } from './DESHyperNEATGenomeData.js'
+import type { DESHyperNEATGenomeFactory } from './createGenome.ts'
+import { createLinkFactory } from './createLink.ts'
+import { createNodeFactory } from './createNode.ts'
+import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
+import type { DESHyperNEATGenomeData } from './DESHyperNEATGenomeData.ts'
 import type {
   DESHyperNEATGenomeFactoryOptions,
   DESHyperNEATLinkData,
   DESHyperNEATNodeData,
-} from './DESHyperNEATGenomeFactoryOptions.js'
-import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
-import type { DESHyperNEATLink } from './DESHyperNEATLink.js'
-import type { DESHyperNEATLinkFactoryOptions } from './DESHyperNEATLinkFactoryOptions.js'
-import type { DESHyperNEATNode } from './DESHyperNEATNode.js'
-import { insertIdentity } from './genome/insertIdentity.js'
+} from './DESHyperNEATGenomeFactoryOptions.ts'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
+import type { DESHyperNEATLink } from './DESHyperNEATLink.ts'
+import type { DESHyperNEATLinkFactoryOptions } from './DESHyperNEATLinkFactoryOptions.ts'
+import type { DESHyperNEATNode } from './DESHyperNEATNode.ts'
+import { insertIdentity } from './genome/insertIdentity.ts'
 
 export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
   constructor(

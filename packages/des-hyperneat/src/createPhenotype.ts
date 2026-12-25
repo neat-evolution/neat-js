@@ -26,10 +26,10 @@ import {
 } from '@neat-evolution/es-hyperneat'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
-import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import type { DESHyperNEATGenome } from './DESHyperNEATGenome.js'
-import type { DESHyperNEATLink } from './DESHyperNEATLink.js'
-import { parseNodes } from './developer/parseNodes.js'
+import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
+import type { DESHyperNEATGenome } from './DESHyperNEATGenome.ts'
+import type { DESHyperNEATLink } from './DESHyperNEATLink.ts'
+import { parseNodes } from './developer/parseNodes.ts'
 
 /** type NodePoint = [type: NodeType, id: number, x: number, y: number] */
 type NodePointId = number

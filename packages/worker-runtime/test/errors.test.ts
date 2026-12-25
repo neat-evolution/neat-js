@@ -4,7 +4,7 @@ import {
   deserializeError,
   errorFromEvent,
   serializeError,
-} from '../src/errors.js'
+} from '../src/errors.ts'
 
 describe('worker error serialization', () => {
   it('preserves standard fields and nested causes', () => {

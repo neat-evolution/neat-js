@@ -1,5 +1,5 @@
-import type { OutputActivationGroup } from '../OutputActivation.js'
-import type { PhenotypeAction } from './PhenotypeAction.js'
+import type { OutputActivationGroup } from '../OutputActivation.ts'
+import type { PhenotypeAction } from './PhenotypeAction.ts'
 
 export interface Phenotype {
   length: number

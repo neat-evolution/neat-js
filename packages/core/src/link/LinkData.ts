@@ -1,6 +1,6 @@
-import type { ConfigOptions } from '../config/ConfigOptions.js'
+import type { ConfigOptions } from '../config/ConfigOptions.ts'
 
-import type { LinkFactoryOptions } from './LinkFactoryOptions.js'
+import type { LinkFactoryOptions } from './LinkFactoryOptions.ts'
 
 export interface LinkData<
   LFO extends LinkFactoryOptions,

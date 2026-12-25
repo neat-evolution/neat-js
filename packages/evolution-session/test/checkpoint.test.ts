@@ -4,8 +4,8 @@ import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
 import { NEATAlgorithm } from '@neat-evolution/neat'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
-import { type EvolutionCheckpoint, EvolutionSession } from '../src/index.js'
-import { createEnvironment } from './fixtures/xor.js'
+import { type EvolutionCheckpoint, EvolutionSession } from '../src/index.ts'
+import { createEnvironment } from './fixtures/xor.ts'
 
 const settings = {
   environment: createEnvironment(),

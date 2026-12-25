@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
@@ -35,7 +35,6 @@ function parseArgs(argv) {
     memorySampleMs: 250,
     progressLogMs: 15000,
     quietTraining: true,
-    skipBuild: false,
   }
 
   for (let i = 0; i < args.length; i++) {
@@ -77,8 +76,6 @@ function parseArgs(argv) {
       options.quietTraining = true
     } else if (arg === '--verbose-training') {
       options.quietTraining = false
-    } else if (arg === '--skip-build') {
-      options.skipBuild = true
     }
   }
 
@@ -539,21 +536,8 @@ function writeIndexReport(indexState) {
   )
 }
 
-async function ensurePrepared(repoRootToUse, skipBuild) {
+async function ensurePrepared(repoRootToUse) {
   await run('node', ['packages/demo/scripts/iris.js'], repoRootToUse)
-  if (!skipBuild) {
-    await run(
-      'yarn',
-      ['workspace', '@neat-evolution/demo', 'build'],
-      repoRootToUse
-    )
-  } else if (
-    !existsSync(resolve(repoRootToUse, 'packages/demo/dist/demo.js'))
-  ) {
-    throw new Error(
-      `Build output missing in ${repoRootToUse}; rerun without --skip-build`
-    )
-  }
 }
 
 async function runTarget(repoRootToUse, runLabel, options, outputPath) {
@@ -627,8 +611,8 @@ async function main() {
 
   writeIndexReport(indexState)
 
-  await ensurePrepared(options.currentRepo, options.skipBuild)
-  await ensurePrepared(options.baselineRepo, options.skipBuild)
+  await ensurePrepared(options.currentRepo)
+  await ensurePrepared(options.baselineRepo)
 
   for (const methodState of indexState.methods) {
     mkdirSync(resolve(methodState.outputDir, 'runs/current'), {

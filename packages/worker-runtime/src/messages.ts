@@ -1,4 +1,4 @@
-import type { MessageCreator, WorkerMessage } from './types.js'
+import type { MessageCreator, WorkerMessage } from './types.ts'
 
 const identityPayloadCreator = <P>(payload: P) => payload
 

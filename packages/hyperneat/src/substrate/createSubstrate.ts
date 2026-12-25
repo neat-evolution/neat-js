@@ -1,11 +1,11 @@
 import { type Connections, isActionEdge } from '@neat-evolution/core'
 
-import type { Point } from '../Point.js'
-import type { Substrate } from '../Substrate.js'
+import type { Point } from '../Point.ts'
+import type { Substrate } from '../Substrate.ts'
 import {
   type SubstrateAction,
   SubstrateActionType,
-} from '../SubstrateAction.js'
+} from '../SubstrateAction.ts'
 
 const createPointIndex = () => {
   const pointIdByX = new Map<number, Map<number, number>>()

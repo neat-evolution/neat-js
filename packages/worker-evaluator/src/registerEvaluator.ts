@@ -29,8 +29,8 @@ import {
   requestEvaluateGenome,
   requestEvaluateGroup,
   requestEvaluateIndependentBatch,
-} from './actions.js'
-import { readMemoryUsage } from './readMemoryUsage.js'
+} from './actions.ts'
+import { readMemoryUsage } from './readMemoryUsage.ts'
 
 export interface EvaluatorParts {
   algorithm: AnyErasedAlgorithm

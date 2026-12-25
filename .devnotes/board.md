@@ -32,7 +32,6 @@ Open work, one row per ticket, in rough order within each track. Finished work l
 | --- | --- |
 | [261225-repo-next-release](tickets/open/261225-repo-next-release.md) | Release the packages |
 | [261225-repo-breaking-change-type](tickets/open/261225-repo-breaking-change-type.md) | The change file script marks breaking changes as major |
-| [261225-repo-source-imports](tickets/open/261225-repo-source-imports.md) | Let packages import each other's source |
 | [261225-repo-large-files](tickets/open/261225-repo-large-files.md) | Split the largest source files |
 | [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md) | Remove a root script and a secret that nothing uses |
 

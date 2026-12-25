@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { createLogger } from '../src/createLogger.js'
-import { setEngine } from '../src/engine.js'
+import { createLogger } from '../src/createLogger.ts'
+import { setEngine } from '../src/engine.ts'
 import {
   muteAll,
   muteChannel,
   unmuteAll,
   unmuteChannel,
-} from '../src/muting.js'
-import type { LogEngine } from '../src/types.js'
+} from '../src/muting.ts'
+import type { LogEngine } from '../src/types.ts'
 
 describe('createLogger', () => {
   let engine: LogEngine

@@ -3,7 +3,7 @@ import {
   binaryAccuracy,
   oneHotAccuracy,
   roundedAccuracy,
-} from '../src/accuracy.js'
+} from '../src/accuracy.ts'
 
 describe('dataset accuracy', () => {
   test('averages shared categorical accuracy across rows', () => {

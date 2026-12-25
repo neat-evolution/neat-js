@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('../src/createPopulation.js', () => ({
+vi.mock('../src/createPopulation.ts', () => ({
   createPopulation: mocks.createPopulation,
 }))
 
@@ -24,7 +24,7 @@ vi.mock('@neat-evolution/evolution', async (importOriginal) => ({
   evolve: mocks.evolve,
 }))
 
-import { neat } from '../src/neat.js'
+import { neat } from '../src/neat.ts'
 
 describe('neat', () => {
   beforeEach(() => {

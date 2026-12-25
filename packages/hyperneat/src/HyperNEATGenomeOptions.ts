@@ -10,7 +10,7 @@ import {
   defaultCPPNGenomeOptions,
 } from '@neat-evolution/cppn'
 
-import type { Point } from './Point.js'
+import type { Point } from './Point.ts'
 
 export type IOConfig = 'line' | Point[]
 

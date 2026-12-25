@@ -16,16 +16,16 @@ import {
 } from '@neat-evolution/neat'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { CPPNContext } from './CPPNContext.js'
-import type { CPPNGenomeData } from './CPPNGenomeData.js'
+import type { CPPNContext } from './CPPNContext.ts'
+import type { CPPNGenomeData } from './CPPNGenomeData.ts'
 import type {
   CPPNGenomeFactoryOptions,
   CPPNNodeData,
-} from './CPPNGenomeFactoryOptions.js'
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
-import type { CPPNNode } from './CPPNNode.js'
-import type { CPPNGenomeFactory } from './createGenome.js'
-import { createNodeFactory } from './createNode.js'
+} from './CPPNGenomeFactoryOptions.ts'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
+import type { CPPNNode } from './CPPNNode.ts'
+import type { CPPNGenomeFactory } from './createGenome.ts'
+import { createNodeFactory } from './createNode.ts'
 
 export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
   CPPNContext<GO>

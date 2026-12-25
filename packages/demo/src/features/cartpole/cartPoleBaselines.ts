@@ -6,7 +6,7 @@ import {
   type CartPoleStartProfile,
   cartPoleExpertAction,
   cartPoleFitnessReward,
-} from './CartPole.js'
+} from './CartPole.ts'
 
 export interface CartPoleBaselineOptions {
   episodes?: number

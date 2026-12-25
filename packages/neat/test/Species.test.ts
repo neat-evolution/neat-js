@@ -8,16 +8,16 @@ import {
 import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { createConfig } from '../src/createConfig.js'
-import { createGenome } from '../src/createGenome.js'
-import { createState } from '../src/createState.js'
-import type { NEATContext } from '../src/NEATContext.js'
-import type { NEATGenome } from '../src/NEATGenome.js'
+import { createConfig } from '../src/createConfig.ts'
+import { createGenome } from '../src/createGenome.ts'
+import { createState } from '../src/createState.ts'
+import type { NEATContext } from '../src/NEATContext.ts'
+import type { NEATGenome } from '../src/NEATGenome.ts'
 import {
   defaultNEATGenomeOptions,
   type NEATGenomeOptions,
-} from '../src/NEATGenomeOptions.js'
-import type { NEATState } from '../src/NEATState.js'
+} from '../src/NEATGenomeOptions.ts'
+import type { NEATState } from '../src/NEATState.ts'
 
 describe('Species class', () => {
   let options: NEATGenomeOptions

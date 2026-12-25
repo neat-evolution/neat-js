@@ -13,12 +13,12 @@ import {
 } from '@neat-evolution/cppn'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
+import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
 import {
   type DESHyperNEATNodeFactoryOptions,
   isCPPNGenome,
-} from './DESHyperNEATNodeFactoryOptions.js'
+} from './DESHyperNEATNodeFactoryOptions.ts'
 
 export class DESHyperNEATNode extends CoreNode<DESHyperNEATContext> {
   options: DESHyperNEATGenomeOptions

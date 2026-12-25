@@ -17,17 +17,17 @@ import {
 } from '@neat-evolution/executor'
 import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
-import { EvaluationAccumulator } from './EvaluationAccumulator.js'
-import { createEvaluationTransaction } from './EvaluationTransaction.js'
-import type { Evaluator } from './Evaluator.js'
-import type { GenomeEntries, GenomeEntry } from './GenomeEntries.js'
-import type { LocalEvaluatorOptions } from './LocalEvaluatorOptions.js'
+import { EvaluationAccumulator } from './EvaluationAccumulator.ts'
+import { createEvaluationTransaction } from './EvaluationTransaction.ts'
+import type { Evaluator } from './Evaluator.ts'
+import type { GenomeEntries, GenomeEntry } from './GenomeEntries.ts'
+import type { LocalEvaluatorOptions } from './LocalEvaluatorOptions.ts'
 import {
   scoreGroup,
   scoreIndependent,
   scoreIndependentBatch,
-} from './scoreExecutors.js'
-import type { AnyErasedAlgorithm } from './types.js'
+} from './scoreExecutors.ts'
+import type { AnyErasedAlgorithm } from './types.ts'
 
 /** Scores a population in this thread, with the same transactions as workers. */
 export class LocalEvaluator<EFO> implements Evaluator<EFO> {

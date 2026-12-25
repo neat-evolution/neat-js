@@ -6,14 +6,14 @@ import {
 } from '@neat-evolution/core'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { CPPNContext } from './CPPNContext.js'
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
-import { CPPNNode, pickActivation } from './CPPNNode.js'
-import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.js'
+import type { CPPNContext } from './CPPNContext.ts'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
+import { CPPNNode, pickActivation } from './CPPNNode.ts'
+import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.ts'
 import {
   type CPPNNodeOptions,
   defaultCPPNNodeOptions,
-} from './CPPNNodeOptions.js'
+} from './CPPNNodeOptions.ts'
 
 function resolveActivation(
   factoryOptions: CPPNNodeFactoryOptions,

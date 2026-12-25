@@ -1,6 +1,6 @@
-import type { CoreNode } from './CoreNode.js'
-import type { NodeFactoryOptions } from './NodeFactoryOptions.js'
-import type { NodeRef, NodeRefTuple } from './NodeRef.js'
+import type { CoreNode } from './CoreNode.ts'
+import type { NodeFactoryOptions } from './NodeFactoryOptions.ts'
+import type { NodeRef, NodeRefTuple } from './NodeRef.ts'
 
 export const isNode = <N extends CoreNode>(node: N | NodeRef): node is N => {
   return (node as N).toFactoryOptions != null

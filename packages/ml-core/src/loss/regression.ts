@@ -1,4 +1,4 @@
-import type { NumericVector } from './types.js'
+import type { NumericVector } from './types.ts'
 
 export function meanSquaredError(
   predicted: NumericVector,

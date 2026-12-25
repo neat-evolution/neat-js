@@ -11,8 +11,8 @@ import {
   type OrganismPayload,
   requestMutate,
   requestSetCPPNStateRedirect,
-} from './actions.js'
-import { WorkerState } from './WorkerState.js'
+} from './actions.ts'
+import { WorkerState } from './WorkerState.ts'
 
 export interface ReproducerParts {
   algorithm: AnyErasedAlgorithm

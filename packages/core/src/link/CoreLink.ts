@@ -1,20 +1,20 @@
 import type { RNG } from '@neat-evolution/utils'
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigLinkOptionsOf,
   LinkFactoryOptionsOf,
   LinkTypeOf,
   StateLinkDataOf,
   StateLinkOf,
-} from '../contexts/helpers.js'
-import type { NodeKey } from '../node/nodeRefToKey.js'
-import type { InnovationKey } from '../state/hashInnovationKey.js'
+} from '../contexts/helpers.ts'
+import type { NodeKey } from '../node/nodeRefToKey.ts'
+import type { InnovationKey } from '../state/hashInnovationKey.ts'
 
-import type { Link } from './Link.js'
-import type { LinkData } from './LinkData.js'
-import type { LinkFactory } from './LinkFactory.js'
-import type { LinkFactoryOptions } from './LinkFactoryOptions.js'
-import { toLinkKey } from './linkRefToKey.js'
+import type { Link } from './Link.ts'
+import type { LinkData } from './LinkData.ts'
+import type { LinkFactory } from './LinkFactory.ts'
+import type { LinkFactoryOptions } from './LinkFactoryOptions.ts'
+import { toLinkKey } from './linkRefToKey.ts'
 
 export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
   // LinkRef — writable to support object pooling

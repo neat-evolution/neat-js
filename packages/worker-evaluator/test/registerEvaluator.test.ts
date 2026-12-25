@@ -14,7 +14,7 @@ import {
   requestEvaluateGenome,
   requestEvaluateGroup,
   requestEvaluateIndependentBatch,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const genome = { hiddenNodes: [], links: [] }
 const dispatchers: Dispatcher[] = []

@@ -1,14 +1,14 @@
 import { type Algorithm, defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-import { createConfig } from './createConfig.js'
-import { createGenome } from './createGenome.js'
-import { createPhenotype } from './createPhenotype.js'
-import { createState } from './createState.js'
-import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import { defaultDESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
-import { topologyInitConfig } from './topology/topologyInitConfig.js'
-import { defaultTopologyConfigOptions } from './TopologyConfigOptions.js'
+import { createConfig } from './createConfig.ts'
+import { createGenome } from './createGenome.ts'
+import { createPhenotype } from './createPhenotype.ts'
+import { createState } from './createState.ts'
+import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
+import { defaultDESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
+import { topologyInitConfig } from './topology/topologyInitConfig.ts'
+import { defaultTopologyConfigOptions } from './TopologyConfigOptions.ts'
 
 export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   PopulationCreator<DESHyperNEATContext> = {

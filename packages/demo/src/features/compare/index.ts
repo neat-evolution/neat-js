@@ -23,8 +23,8 @@ import {
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
 
-import { createDemoGenomeOptions } from '../../demo.js'
-import { createDatasetWorker } from '../../workers.js'
+import { createDemoGenomeOptions } from '../../demo.ts'
+import { createDatasetWorker } from '../../workers.ts'
 
 function parseArgs(argv: string[]) {
   const args = {

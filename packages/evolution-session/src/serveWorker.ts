@@ -2,7 +2,7 @@ import type { AnyErasedAlgorithm } from '@neat-evolution/core'
 import type { EnvironmentFactory } from '@neat-evolution/environment'
 import { Handler } from '@neat-evolution/worker-runtime'
 
-import { registerWorker } from './startWorker.js'
+import { registerWorker } from './startWorker.ts'
 
 export interface WorkerParts<EFO> {
   /** The algorithms that sessions may use with this worker file. */

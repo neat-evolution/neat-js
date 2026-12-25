@@ -1,2 +1,2 @@
-export * from './Environment.js'
-export * from './EnvironmentFactory.js'
+export * from './Environment.ts'
+export * from './EnvironmentFactory.ts'

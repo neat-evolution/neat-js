@@ -5,8 +5,8 @@ import type {
   StateData,
 } from '@neat-evolution/core'
 
-import type { PopulationFactoryOptions } from './PopulationFactoryOptions.js'
-import type { PopulationOptions } from './PopulationOptions.js'
+import type { PopulationFactoryOptions } from './PopulationFactoryOptions.ts'
+import type { PopulationOptions } from './PopulationOptions.ts'
 
 export interface PopulationData<
   CD extends ConfigData,

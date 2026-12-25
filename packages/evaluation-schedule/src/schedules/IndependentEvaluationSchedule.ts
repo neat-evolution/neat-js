@@ -10,8 +10,8 @@ import {
   chooseWorkerPageSize,
   createWorkerPages,
 } from '@neat-evolution/worker-runtime'
-import type { EvaluationSchedule } from '../EvaluationSchedule.js'
-import type { EvaluationSchedulerContext } from '../EvaluationSchedulerContext.js'
+import type { EvaluationSchedule } from '../EvaluationSchedule.ts'
+import type { EvaluationSchedulerContext } from '../EvaluationSchedulerContext.ts'
 
 export interface IndependentEvaluationScheduleOptions {
   /** Optional override for the automatically selected transport page size. */

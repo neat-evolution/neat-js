@@ -4,7 +4,7 @@ import {
   chooseWorkerPageSize,
   createWorkerPages,
   DEFAULT_MAX_WORKER_PAGE_SIZE,
-} from '../src/index.js'
+} from '../src/node.ts'
 
 describe('worker pages', () => {
   it('sizes for two scheduling rounds and caps worker-side memory', () => {

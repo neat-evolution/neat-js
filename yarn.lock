@@ -365,7 +365,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@neat-evolution/core@workspace:*, @neat-evolution/core@workspace:^, @neat-evolution/core@workspace:packages/core":
+"@neat-evolution/core@workspace:^, @neat-evolution/core@workspace:packages/core":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/core@workspace:packages/core"
   dependencies:
@@ -375,7 +375,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/cppn@workspace:*, @neat-evolution/cppn@workspace:^, @neat-evolution/cppn@workspace:packages/cppn":
+"@neat-evolution/cppn@workspace:^, @neat-evolution/cppn@workspace:packages/cppn":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/cppn@workspace:packages/cppn"
   dependencies:
@@ -432,7 +432,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/des-hyperneat@workspace:*, @neat-evolution/des-hyperneat@workspace:^, @neat-evolution/des-hyperneat@workspace:packages/des-hyperneat":
+"@neat-evolution/des-hyperneat@workspace:^, @neat-evolution/des-hyperneat@workspace:packages/des-hyperneat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/des-hyperneat@workspace:packages/des-hyperneat"
   dependencies:
@@ -450,7 +450,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/environment@workspace:*, @neat-evolution/environment@workspace:^, @neat-evolution/environment@workspace:packages/environment":
+"@neat-evolution/environment@workspace:^, @neat-evolution/environment@workspace:packages/environment":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/environment@workspace:packages/environment"
   dependencies:
@@ -462,7 +462,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/es-hyperneat@workspace:*, @neat-evolution/es-hyperneat@workspace:^, @neat-evolution/es-hyperneat@workspace:packages/es-hyperneat":
+"@neat-evolution/es-hyperneat@workspace:^, @neat-evolution/es-hyperneat@workspace:packages/es-hyperneat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/es-hyperneat@workspace:packages/es-hyperneat"
   dependencies:
@@ -483,9 +483,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime"
   dependencies:
-    "@neat-evolution/executor": "workspace:*"
-    "@neat-evolution/telemetry": "workspace:*"
-    "@neat-evolution/utils": "workspace:*"
+    "@neat-evolution/executor": "workspace:^"
+    "@neat-evolution/telemetry": "workspace:^"
+    "@neat-evolution/utils": "workspace:^"
     typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
@@ -524,28 +524,28 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evolution-session@workspace:packages/evolution-session"
   dependencies:
-    "@neat-evolution/core": "workspace:*"
-    "@neat-evolution/cppn": "workspace:*"
-    "@neat-evolution/des-hyperneat": "workspace:*"
-    "@neat-evolution/environment": "workspace:*"
-    "@neat-evolution/es-hyperneat": "workspace:*"
+    "@neat-evolution/core": "workspace:^"
+    "@neat-evolution/cppn": "workspace:^"
+    "@neat-evolution/des-hyperneat": "workspace:^"
+    "@neat-evolution/environment": "workspace:^"
+    "@neat-evolution/es-hyperneat": "workspace:^"
     "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
-    "@neat-evolution/evolution": "workspace:*"
-    "@neat-evolution/executor": "workspace:*"
-    "@neat-evolution/hyperneat": "workspace:*"
-    "@neat-evolution/neat": "workspace:*"
-    "@neat-evolution/telemetry": "workspace:*"
-    "@neat-evolution/utils": "workspace:*"
-    "@neat-evolution/worker-evaluator": "workspace:*"
-    "@neat-evolution/worker-reproducer": "workspace:*"
-    "@neat-evolution/worker-runtime": "workspace:*"
+    "@neat-evolution/evolution": "workspace:^"
+    "@neat-evolution/executor": "workspace:^"
+    "@neat-evolution/hyperneat": "workspace:^"
+    "@neat-evolution/neat": "workspace:^"
+    "@neat-evolution/telemetry": "workspace:^"
+    "@neat-evolution/utils": "workspace:^"
+    "@neat-evolution/worker-evaluator": "workspace:^"
+    "@neat-evolution/worker-reproducer": "workspace:^"
+    "@neat-evolution/worker-runtime": "workspace:^"
     typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evolution@workspace:*, @neat-evolution/evolution@workspace:^, @neat-evolution/evolution@workspace:packages/evolution":
+"@neat-evolution/evolution@workspace:^, @neat-evolution/evolution@workspace:packages/evolution":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evolution@workspace:packages/evolution"
   dependencies:
@@ -560,7 +560,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/executor@workspace:*, @neat-evolution/executor@workspace:^, @neat-evolution/executor@workspace:packages/executor":
+"@neat-evolution/executor@workspace:^, @neat-evolution/executor@workspace:packages/executor":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/executor@workspace:packages/executor"
   dependencies:
@@ -571,7 +571,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/hyperneat@workspace:*, @neat-evolution/hyperneat@workspace:^, @neat-evolution/hyperneat@workspace:packages/hyperneat":
+"@neat-evolution/hyperneat@workspace:^, @neat-evolution/hyperneat@workspace:packages/hyperneat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/hyperneat@workspace:packages/hyperneat"
   dependencies:
@@ -616,7 +616,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/neat@workspace:*, @neat-evolution/neat@workspace:^, @neat-evolution/neat@workspace:packages/neat":
+"@neat-evolution/neat@workspace:^, @neat-evolution/neat@workspace:packages/neat":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/neat@workspace:packages/neat"
   dependencies:
@@ -631,7 +631,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/telemetry@workspace:*, @neat-evolution/telemetry@workspace:^, @neat-evolution/telemetry@workspace:packages/telemetry":
+"@neat-evolution/telemetry@workspace:^, @neat-evolution/telemetry@workspace:packages/telemetry":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/telemetry@workspace:packages/telemetry"
   dependencies:
@@ -640,7 +640,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/utils@workspace:*, @neat-evolution/utils@workspace:^, @neat-evolution/utils@workspace:packages/utils":
+"@neat-evolution/utils@workspace:^, @neat-evolution/utils@workspace:packages/utils":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/utils@workspace:packages/utils"
   dependencies:
@@ -650,7 +650,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-evaluator@workspace:*, @neat-evolution/worker-evaluator@workspace:^, @neat-evolution/worker-evaluator@workspace:packages/worker-evaluator":
+"@neat-evolution/worker-evaluator@workspace:^, @neat-evolution/worker-evaluator@workspace:packages/worker-evaluator":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-evaluator@workspace:packages/worker-evaluator"
   dependencies:
@@ -667,7 +667,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-reproducer@workspace:*, @neat-evolution/worker-reproducer@workspace:packages/worker-reproducer":
+"@neat-evolution/worker-reproducer@workspace:^, @neat-evolution/worker-reproducer@workspace:packages/worker-reproducer":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-reproducer@workspace:packages/worker-reproducer"
   dependencies:
@@ -686,7 +686,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-runtime@workspace:*, @neat-evolution/worker-runtime@workspace:^, @neat-evolution/worker-runtime@workspace:packages/worker-runtime":
+"@neat-evolution/worker-runtime@workspace:^, @neat-evolution/worker-runtime@workspace:packages/worker-runtime":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-runtime@workspace:packages/worker-runtime"
   dependencies:

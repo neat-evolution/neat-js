@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { createInlineWorker, Dispatcher, WorkerPool } from '../src/node.js'
+import { createInlineWorker, Dispatcher, WorkerPool } from '../src/node.ts'
 
 describe('createInlineWorker', () => {
   it('answers calls in this thread, with copies of the messages', async () => {

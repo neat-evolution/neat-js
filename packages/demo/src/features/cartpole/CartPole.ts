@@ -30,6 +30,7 @@ export interface CartPoleStepResult {
  * control. Rendering and Gymnasium's wrapper API are intentionally omitted.
  */
 export class CartPole {
+  public readonly maxEpisodeSteps: number
   private static readonly gravity = 9.8
   private static readonly massPole = 0.1
   private static readonly totalMass = 1.1
@@ -50,9 +51,8 @@ export class CartPole {
   private elapsedSteps = 0
   private done = true
 
-  constructor(
-    public readonly maxEpisodeSteps = CART_POLE_V1_MAX_EPISODE_STEPS
-  ) {
+  constructor(maxEpisodeSteps = CART_POLE_V1_MAX_EPISODE_STEPS) {
+    this.maxEpisodeSteps = maxEpisodeSteps
     if (!Number.isInteger(maxEpisodeSteps) || maxEpisodeSteps <= 0) {
       throw new Error('CartPole max episode steps must be a positive integer')
     }

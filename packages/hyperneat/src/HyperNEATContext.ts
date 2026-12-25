@@ -20,7 +20,7 @@ import type {
   NEATState,
 } from '@neat-evolution/neat'
 
-import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.js'
+import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.ts'
 
 export interface HyperNEATContext extends AlgorithmContext {
   Config: {

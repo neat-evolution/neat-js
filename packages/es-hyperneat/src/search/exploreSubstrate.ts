@@ -2,9 +2,9 @@ import type { Connection } from '@neat-evolution/core'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.js'
+import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
 
-import { findConnectionsPoints } from './findConnections.js'
+import { findConnectionsPoints } from './findConnections.ts'
 
 /// Iteratively explore substrate by calling find_connections on discovered nodes
 export function exploreSubstrate<K extends number>(

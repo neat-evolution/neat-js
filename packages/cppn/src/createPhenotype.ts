@@ -12,10 +12,10 @@ import {
   resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
-import type { CPPNContext } from './CPPNContext.js'
-import type { CPPNGenome } from './CPPNGenome.js'
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
-import type { CPPNNode } from './CPPNNode.js'
+import type { CPPNContext } from './CPPNContext.ts'
+import type { CPPNGenome } from './CPPNGenome.ts'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
+import type { CPPNNode } from './CPPNNode.ts'
 
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<CPPNGenomeOptions>,

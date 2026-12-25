@@ -2,7 +2,7 @@ import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { createBoundContext } from '../src/createBoundContext.js'
+import { createBoundContext } from '../src/createBoundContext.ts'
 
 function createExecutor(): StaticExecutor {
   return {

@@ -2,12 +2,12 @@ import {
   CART_POLE_STABILITY_TEST_FITNESS,
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
-} from './CartPole.js'
+} from './CartPole.ts'
 import {
   type CartPoleOracleCompletedResult,
   type CartPoleOracleResult,
   runCartPoleOracleMatrix,
-} from './cartPoleOracle.js'
+} from './cartPoleOracle.ts'
 
 export const CART_POLE_ACCEPTANCE_SEEDS = [
   'project-11-cartpole-0',

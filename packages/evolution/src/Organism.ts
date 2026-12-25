@@ -10,8 +10,8 @@ import type {
 } from '@neat-evolution/core'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { OrganismData } from './OrganismData.js'
-import type { OrganismFactoryOptions } from './OrganismFactoryOptions.js'
+import type { OrganismData } from './OrganismData.ts'
+import type { OrganismFactoryOptions } from './OrganismFactoryOptions.ts'
 
 export class Organism<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly genome: GenomeTypeOf<Ctx>

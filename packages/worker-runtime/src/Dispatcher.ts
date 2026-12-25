@@ -1,4 +1,4 @@
-import { CallManager } from './CallManager.js'
+import { CallManager } from './CallManager.ts'
 import {
   WorkerCallAbortedError,
   WorkerCallTimeoutError,
@@ -6,10 +6,10 @@ import {
   WorkerFailedError,
   WorkerPostMessageError,
   WorkerProtocolError,
-} from './errors.js'
-import { listenToWorker } from './listenToWorker.js'
-import { isWorkerMessage } from './messages.js'
-import { postErrorReply } from './postErrorReply.js'
+} from './errors.ts'
+import { listenToWorker } from './listenToWorker.ts'
+import { isWorkerMessage } from './messages.ts'
+import { postErrorReply } from './postErrorReply.ts'
 import type {
   AppWorker,
   CallOptions,
@@ -17,8 +17,8 @@ import type {
   DispatcherHandlerFn,
   MessageCreator,
   WorkerMessage,
-} from './types.js'
-import type { WorkerPool } from './WorkerPool.js'
+} from './types.ts'
+import type { WorkerPool } from './WorkerPool.ts'
 
 export interface DispatcherOptions {
   /** Fail a call after this many milliseconds. There is no limit when left out. */
@@ -27,6 +27,7 @@ export interface DispatcherOptions {
 }
 
 export class Dispatcher {
+  private readonly pool: WorkerPool
   private readonly callManager: CallManager
   private readonly eventListeners = new Map<
     string,
@@ -37,10 +38,8 @@ export class Dispatcher {
   private readonly onUnhandledError: (error: unknown) => void
   private closed = false
 
-  constructor(
-    private readonly pool: WorkerPool,
-    options?: DispatcherOptions
-  ) {
+  constructor(pool: WorkerPool, options?: DispatcherOptions) {
+    this.pool = pool
     this.callManager = new CallManager(options?.callTimeoutMs)
     this.onUnhandledError = options?.onUnhandledError ?? (() => undefined)
     this.bindWorkerListeners()

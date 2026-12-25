@@ -30,7 +30,7 @@ import {
 import {
   defaultESHyperNEATGenomeOptions,
   type ESHyperNEATGenomeOptions,
-} from '../../../src/ESHyperNEATGenomeOptions.js'
+} from '../../../src/ESHyperNEATGenomeOptions.ts'
 
 async function readJSONFile(
   filePath: string

@@ -1,4 +1,4 @@
-import type { Point } from '../Point.js'
+import type { Point } from '../Point.ts'
 
 export const horizontalRow = (n: number, y: number, r: number): Point[] => {
   if (n === 1) {

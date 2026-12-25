@@ -18,7 +18,7 @@ import {
   createState,
   defaultDESHyperNEATGenomeOptions,
   topologyInitConfig,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const createReferenceCPPN = (): CPPNGenomeFactoryOptions => {
   const weightOutput = toNodeKey(NodeType.Output, 0)

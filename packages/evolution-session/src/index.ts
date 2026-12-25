@@ -2,7 +2,7 @@ export {
   type Champion,
   championExecutor,
   type SavedGenome,
-} from './champion.js'
-export type { EvolutionCheckpoint, IgnoredCheckpoint } from './checkpoint.js'
-export * from './EvolutionSession.js'
-export * from './serveWorker.js'
+} from './champion.ts'
+export type { EvolutionCheckpoint, IgnoredCheckpoint } from './checkpoint.ts'
+export * from './EvolutionSession.ts'
+export * from './serveWorker.ts'

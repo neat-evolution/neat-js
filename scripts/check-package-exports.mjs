@@ -30,6 +30,18 @@ function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
+/** The exports for use inside the repo that belong to the published ones. */
+function sourceExports(published = {}) {
+  const source = {}
+  for (const [path, { types: _, ...targets }] of Object.entries(published)) {
+    for (const [condition, file] of Object.entries(targets)) {
+      targets[condition] = file.replace(/^\.\/dist\/(.*)\.js$/, './src/$1.ts')
+    }
+    source[path] = Object.keys(targets).length > 1 ? targets : targets.default
+  }
+  return source
+}
+
 function checkManifest(directory, manifest) {
   const expected = {
     name: `@neat-evolution/${directory}`,
@@ -49,6 +61,10 @@ function checkManifest(directory, manifest) {
   const { access, registry } = manifest.publishConfig ?? {}
   if (access !== 'public' || registry !== 'https://npm.pkg.github.com') {
     failures.push(`${directory}: publishConfig has the wrong registry`)
+  }
+  const source = sourceExports(manifest.publishConfig?.exports)
+  if (JSON.stringify(manifest.exports) !== JSON.stringify(source)) {
+    failures.push(`${directory}: exports and publishConfig.exports differ`)
   }
 }
 

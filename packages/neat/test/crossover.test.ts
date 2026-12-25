@@ -1,10 +1,10 @@
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
-import type { NEATGenome } from '../src/NEATGenome.js'
-import type { NEATLinkData } from '../src/NEATGenomeFactoryOptions.js'
+import type { NEATGenome } from '../src/NEATGenome.ts'
+import type { NEATLinkData } from '../src/NEATGenomeFactoryOptions.ts'
 
-import { testCases } from './fixtures/crossover/testCases.js'
+import { testCases } from './fixtures/crossover/testCases.ts'
 
 const formattedTestCases = testCases.map(
   ({ name, fitness1, fitness2, genome1, genome2, result }) => [

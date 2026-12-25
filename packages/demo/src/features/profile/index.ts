@@ -21,7 +21,7 @@ import { reportCacheStats } from '@neat-evolution/es-hyperneat'
 import { EvolutionSession } from '@neat-evolution/evolution-session'
 import { algorithms } from '@neat-evolution/evolution-session/algorithms'
 
-import { createDatasetWorker } from '../../workers.js'
+import { createDatasetWorker } from '../../workers.ts'
 
 // --- Constants ---
 
@@ -341,14 +341,13 @@ interface BottleneckRecord {
   children: Array<{ function: string; totalMs: number; pct: number }>
 }
 
-/** Map dist paths back to source .ts files and make repo-relative. */
+/** Makes a path relative to the repo. */
 function normalizeFilePath(url: string): string {
   if (!url) return ''
   let p = url
   if (p.startsWith('file://')) {
     p = p.slice(7)
   }
-  // Make repo-relative
   const packagesIndex = p.indexOf('packages/')
   if (packagesIndex >= 0) {
     p = p.slice(packagesIndex)
@@ -359,9 +358,6 @@ function normalizeFilePath(url: string): string {
       // keep as-is
     }
   }
-  // Map dist/*.js back to src/*.ts
-  p = p.replace(/\/dist\//, '/src/')
-  p = p.replace(/\.js$/, '.ts')
   return p
 }
 

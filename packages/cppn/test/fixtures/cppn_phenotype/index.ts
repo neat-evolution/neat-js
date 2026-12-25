@@ -24,7 +24,7 @@ import {
   type CPPNNodeData,
   createGenome,
   defaultCPPNGenomeOptions,
-} from '../../../src/index.js'
+} from '../../../src/index.ts'
 
 async function readJSONFile(
   filePath: string

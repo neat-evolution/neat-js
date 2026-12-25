@@ -6,10 +6,10 @@ import {
 } from '@neat-evolution/core'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { CPPNContext } from './CPPNContext.js'
-import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.js'
-import type { CPPNNodeOptions } from './CPPNNodeOptions.js'
-import { createNode } from './createNode.js'
+import type { CPPNContext } from './CPPNContext.ts'
+import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.ts'
+import type { CPPNNodeOptions } from './CPPNNodeOptions.ts'
+import { createNode } from './createNode.ts'
 
 /**
  * Pick a random activation for a CPPN node based on its type.

@@ -1,8 +1,8 @@
 import type { StateFactory } from '@neat-evolution/core'
 
-import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import { DESHyperNEATState } from './DESHyperNEATState.js'
-import type { DESHyperNEATStateData } from './DESHyperNEATStateData.js'
+import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
+import { DESHyperNEATState } from './DESHyperNEATState.ts'
+import type { DESHyperNEATStateData } from './DESHyperNEATStateData.ts'
 
 export const createState: StateFactory<DESHyperNEATContext> = (
   stateFactoryOptions?: DESHyperNEATStateData

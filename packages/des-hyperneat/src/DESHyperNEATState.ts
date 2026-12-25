@@ -1,8 +1,8 @@
 import { CoreState } from '@neat-evolution/core'
 
-import { CustomState } from './CustomState.js'
-import type { CustomStateData } from './CustomStateData.js'
-import type { DESHyperNEATStateData } from './DESHyperNEATStateData.js'
+import { CustomState } from './CustomState.ts'
+import type { CustomStateData } from './CustomStateData.ts'
+import type { DESHyperNEATStateData } from './DESHyperNEATStateData.ts'
 
 export class DESHyperNEATState extends CoreState<
   CustomStateData,

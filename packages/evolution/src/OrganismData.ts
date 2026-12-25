@@ -6,7 +6,7 @@ import type {
   StateData,
 } from '@neat-evolution/core'
 
-import type { OrganismFactoryOptions } from './OrganismFactoryOptions.js'
+import type { OrganismFactoryOptions } from './OrganismFactoryOptions.ts'
 
 export interface OrganismData<
   CD extends ConfigData,

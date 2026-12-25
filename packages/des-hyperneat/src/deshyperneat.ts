@@ -9,9 +9,9 @@ import { evolve } from '@neat-evolution/evolution'
 import {
   createPopulation,
   type DESHyperNEATReproducerFactory,
-} from './createPopulation.js'
-import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
-import type { TopologyConfigOptions } from './TopologyConfigOptions.js'
+} from './createPopulation.ts'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
+import type { TopologyConfigOptions } from './TopologyConfigOptions.ts'
 
 export const deshyperneat = async (
   createReproducer: DESHyperNEATReproducerFactory,

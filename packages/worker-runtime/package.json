@@ -11,35 +11,40 @@
   },
   "publishConfig": {
     "access": "public",
-    "registry": "https://npm.pkg.github.com"
+    "registry": "https://npm.pkg.github.com",
+    "exports": {
+      ".": {
+        "types": "./dist/node.d.ts",
+        "browser": "./dist/browser.js",
+        "default": "./dist/node.js"
+      },
+      "./browser": {
+        "types": "./dist/browser.d.ts",
+        "default": "./dist/browser.js"
+      },
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
+      }
+    }
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "browser": "./dist/browser.js",
-      "default": "./dist/node.js"
+      "browser": "./src/browser.ts",
+      "default": "./src/node.ts"
     },
-    "./browser": {
-      "types": "./dist/browser.d.ts",
-      "default": "./dist/browser.js"
-    },
-    "./node": {
-      "types": "./dist/node.d.ts",
-      "default": "./dist/node.js"
-    }
+    "./browser": "./src/browser.ts",
+    "./node": "./src/node.ts"
   },
   "files": [
-    "dist/**/*",
-    "src/**/*"
+    "dist"
   ],
   "scripts": {
-    "build": "vp run pack",
-    "dev": "vp pack --watch",
-    "check": "yarn build && vp check",
-    "format": "yarn build && vp check --fix",
-    "lint": "yarn build && vp lint",
-    "test": "yarn build && vp test",
-    "test:built": "node test/built-artifacts.mjs"
+    "build": "vp pack",
+    "check": "vp check",
+    "format": "vp check --fix",
+    "lint": "vp lint",
+    "test": "vp test"
   },
   "devDependencies": {
     "typescript": "~7.1.2",

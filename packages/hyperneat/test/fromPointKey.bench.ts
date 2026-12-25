@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { fromPointKey, type Point, toPointKey } from '../src/Point.js'
+import { fromPointKey, type Point, toPointKey } from '../src/Point.ts'
 
 const fromPointKeySplit = (key: string): Point => {
   const [x, y] = key.split(',') as [string, string]

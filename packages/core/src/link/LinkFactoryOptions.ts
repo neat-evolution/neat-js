@@ -1,5 +1,5 @@
-import type { NodeKey } from '../node/nodeRefToKey.js'
-import type { InnovationKey } from '../state/hashInnovationKey.js'
+import type { NodeKey } from '../node/nodeRefToKey.ts'
+import type { InnovationKey } from '../state/hashInnovationKey.ts'
 
 export interface LinkFactoryOptions {
   from: NodeKey

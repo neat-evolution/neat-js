@@ -1,8 +1,8 @@
-import type { HyperNEATGenomeOptions } from '../HyperNEATGenomeOptions.js'
-import type { Substrate } from '../Substrate.js'
+import type { HyperNEATGenomeOptions } from '../HyperNEATGenomeOptions.ts'
+import type { Substrate } from '../Substrate.ts'
 
-import { createLayeredSubstrateFromLayers } from './createSubstrate.js'
-import { horizontalRows } from './horizontalRows.js'
+import { createLayeredSubstrateFromLayers } from './createSubstrate.ts'
+import { horizontalRows } from './horizontalRows.ts'
 
 export const layered = (
   layerSizes: number[],

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
-import type { IrisOracleResult } from '../src/features/iris/irisOracle.js'
-import { createIrisReadinessSummary } from '../src/features/iris/irisReadinessSummary.js'
+import type { IrisOracleResult } from '../src/features/iris/irisOracle.ts'
+import { createIrisReadinessSummary } from '../src/features/iris/irisReadinessSummary.ts'
 
 type CompletedIrisResult = Extract<IrisOracleResult, { status: 'completed' }>
 

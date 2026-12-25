@@ -1,5 +1,5 @@
-import type { NodeId } from './NodeRef.js'
-import type { NodeType } from './NodeType.js'
+import type { NodeId } from './NodeRef.ts'
+import type { NodeType } from './NodeType.ts'
 
 // FIXME: use a tuple instead of an object
 export interface NodeFactoryOptions {

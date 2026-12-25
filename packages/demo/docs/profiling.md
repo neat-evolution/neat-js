@@ -7,7 +7,6 @@ How to measure where the demo spends its time and memory, mostly in ES-HyperNEAT
 ## A quick profile: `profile:des`
 
 ```bash
-yarn build
 node packages/demo/scripts/iris.js   # makes the dataset, needed once
 yarn workspace @neat-evolution/demo profile:des --method DES-HyperNEAT --iterations 50 --analyze
 ```
@@ -31,9 +30,6 @@ Chrome DevTools can open.
 3. Compare against a valid baseline with matching run configuration.
 
 ## Main Command
-
-Run `yarn build` first. The script builds only when there is no build at all, so without it you measure
-the old code.
 
 ```bash
 yarn workspace @neat-evolution/demo profile -- \
@@ -77,7 +73,7 @@ To compare this checkout with another one, such as a worktree of `main`:
 yarn workspace @neat-evolution/demo profile:compare:worktree --baseline-repo <absolute folder> --method NEAT
 ```
 
-It builds both, runs them in turn with the same seeds, and writes a report to
+It runs them in turn with the same seeds, and writes a report to
 `packages/demo/.artifacts/performance-comparison/current-vs-main/`. Each checkout uses its own copy of
 the script. Without `--baseline-repo` it looks in `.worktrees/main`.
 
@@ -184,6 +180,6 @@ yarn workspace @neat-evolution/core benchmark test/crossover.bench.ts
 
 1. Run compare command and identify the top actionable hotspot function.
 2. Investigate path with profile summary plus focused microbench (if available).
-3. Implement change, and run `yarn build`.
+3. Implement change.
 4. Re-run compare command.
 5. Keep change only if direction is favorable in hotspot + aggregate metrics.

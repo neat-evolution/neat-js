@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { type TestCase, testCases } from './fixtures/expand_leaf/index.js'
+import { type TestCase, testCases } from './fixtures/expand_leaf/index.ts'
 
 describe('QuadPoint.expand', () => {
   test.each([...testCases.entries()])(

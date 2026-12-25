@@ -6,18 +6,18 @@ import {
   toNodeKey,
 } from '@neat-evolution/core'
 
-import { createGenome } from './createGenome.js'
-import { createLink } from './createLink.js'
-import { createNode } from './createNode.js'
-import type { NEATContext } from './NEATContext.js'
-import type { NEATGenomeData } from './NEATGenomeData.js'
+import { createGenome } from './createGenome.ts'
+import { createLink } from './createLink.ts'
+import { createNode } from './createNode.ts'
+import type { NEATContext } from './NEATContext.ts'
+import type { NEATGenomeData } from './NEATGenomeData.ts'
 import type {
   NEATGenomeFactoryOptions,
   NEATHiddenNodeData,
   NEATLinkData,
   NEATOutputNodeData,
-} from './NEATGenomeFactoryOptions.js'
-import type { NEATGenomeOptions } from './NEATGenomeOptions.js'
+} from './NEATGenomeFactoryOptions.ts'
+import type { NEATGenomeOptions } from './NEATGenomeOptions.ts'
 
 export class NEATGenome extends CoreGenome<NEATContext> {
   constructor(

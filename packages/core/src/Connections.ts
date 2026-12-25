@@ -2,7 +2,7 @@ import {
   type LinkKey,
   type LinkNodeKey,
   toLinkKey,
-} from './link/linkRefToKey.js'
+} from './link/linkRefToKey.ts'
 
 /** weight for phenotype, null for substrate */
 export type Edge = number | null

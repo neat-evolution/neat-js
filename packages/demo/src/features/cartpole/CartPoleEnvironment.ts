@@ -17,7 +17,7 @@ import {
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
   cartPoleFitnessReward,
-} from './CartPole.js'
+} from './CartPole.ts'
 
 export interface CartPoleFactoryOptions {
   episodes?: number

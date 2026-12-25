@@ -1,7 +1,7 @@
 import type {
   DESHyperNEATGenomeOptions,
   IOConfig,
-} from './DESHyperNEATGenomeOptions.js'
+} from './DESHyperNEATGenomeOptions.ts'
 
 export interface DESHyperNEATDevelopmentProfile {
   inputCount: number

@@ -1,9 +1,9 @@
-import type { HyperNEATGenomeOptions } from '../HyperNEATGenomeOptions.js'
-import type { Substrate } from '../Substrate.js'
+import type { HyperNEATGenomeOptions } from '../HyperNEATGenomeOptions.ts'
+import type { Substrate } from '../Substrate.ts'
 
-import { layeredFromLayers } from './layeredFromLayers.js'
-import { parseHiddenNodes } from './parseHiddenNodes.js'
-import { parseNodes } from './parseNodes.js'
+import { layeredFromLayers } from './layeredFromLayers.ts'
+import { parseHiddenNodes } from './parseHiddenNodes.ts'
+import { parseNodes } from './parseNodes.ts'
 
 export const load = (
   inputs: number,

@@ -11,23 +11,23 @@ import {
 import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { createConfig } from '../src/createConfig.js'
-import { createGenome } from '../src/createGenome.js'
-import { createState } from '../src/createState.js'
-import type { NEATConfig } from '../src/NEATConfig.js'
-import type { NEATGenome } from '../src/NEATGenome.js'
-import type { NEATGenomeData } from '../src/NEATGenomeData.js'
+import { createConfig } from '../src/createConfig.ts'
+import { createGenome } from '../src/createGenome.ts'
+import { createState } from '../src/createState.ts'
+import type { NEATConfig } from '../src/NEATConfig.ts'
+import type { NEATGenome } from '../src/NEATGenome.ts'
+import type { NEATGenomeData } from '../src/NEATGenomeData.ts'
 import type {
   NEATHiddenNodeData,
   NEATLinkData,
-} from '../src/NEATGenomeFactoryOptions.js'
+} from '../src/NEATGenomeFactoryOptions.ts'
 import {
   defaultNEATGenomeOptions,
   type NEATGenomeOptions,
-} from '../src/NEATGenomeOptions.js'
-import type { NEATLink } from '../src/NEATLink.js'
-import type { NEATNode } from '../src/NEATNode.js'
-import type { NEATState } from '../src/NEATState.js'
+} from '../src/NEATGenomeOptions.ts'
+import type { NEATLink } from '../src/NEATLink.ts'
+import type { NEATNode } from '../src/NEATNode.ts'
+import type { NEATState } from '../src/NEATState.ts'
 
 describe('NEATGenome class', () => {
   let configProvider: NEATConfig

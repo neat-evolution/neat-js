@@ -1,7 +1,7 @@
-import type { NodeRef } from '../node/NodeRef.js'
-import { type NodeKey, nodeRefToKey } from '../node/nodeRefToKey.js'
+import type { NodeRef } from '../node/NodeRef.ts'
+import { type NodeKey, nodeRefToKey } from '../node/nodeRefToKey.ts'
 
-import type { LinkRef } from './LinkRef.js'
+import type { LinkRef } from './LinkRef.ts'
 
 export type LinkKey = number
 export type LinkNodeKey = NodeKey

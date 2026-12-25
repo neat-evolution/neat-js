@@ -1,6 +1,6 @@
-import type { HyperNEATGenomeOptions } from '../HyperNEATGenomeOptions.js'
-import { isSubstrateLinkAction } from '../SubstrateAction.js'
-import { load } from './load.js'
+import type { HyperNEATGenomeOptions } from '../HyperNEATGenomeOptions.ts'
+import { isSubstrateLinkAction } from '../SubstrateAction.ts'
+import { load } from './load.ts'
 
 export interface SubstrateCoordinateProfile {
   inputCount: number

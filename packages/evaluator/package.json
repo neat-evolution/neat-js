@@ -11,26 +11,27 @@
   },
   "publishConfig": {
     "access": "public",
-    "registry": "https://npm.pkg.github.com"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+    "registry": "https://npm.pkg.github.com",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
   },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "files": [
-    "dist/**/*",
-    "src/**/*"
+    "dist"
   ],
   "scripts": {
-    "build": "vp run pack",
-    "dev": "vp pack --watch",
-    "check": "yarn build && vp check",
-    "format": "yarn build && vp check --fix",
-    "lint": "yarn build && vp lint",
-    "test": "yarn build && vp test",
-    "benchmark": "yarn build && vp test bench"
+    "build": "vp pack",
+    "check": "vp check",
+    "format": "vp check --fix",
+    "lint": "vp lint",
+    "test": "vp test",
+    "benchmark": "vp test bench"
   },
   "dependencies": {
     "@neat-evolution/core": "workspace:^",

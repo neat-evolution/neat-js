@@ -1,8 +1,8 @@
 import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { Organism } from './Organism.js'
-import type { Population } from './Population.js'
+import type { Organism } from './Organism.ts'
+import type { Population } from './Population.ts'
 
 export interface EvolutionOptions<
   P extends Population<any> = Population<any>,

@@ -1,18 +1,18 @@
 import type { RNG } from '@neat-evolution/utils'
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigLinkOptionsOf,
   LinkFactoryOptionsOf,
   LinkTypeOf,
   StateLinkDataOf,
   StateLinkOf,
-} from '../contexts/helpers.js'
-import type { InnovationKey } from '../state/hashInnovationKey.js'
+} from '../contexts/helpers.ts'
+import type { InnovationKey } from '../state/hashInnovationKey.ts'
 
-import type { LinkData } from './LinkData.js'
-import type { LinkFactory } from './LinkFactory.js'
-import type { LinkFactoryOptions } from './LinkFactoryOptions.js'
-import type { LinkRef } from './LinkRef.js'
+import type { LinkData } from './LinkData.ts'
+import type { LinkFactory } from './LinkFactory.ts'
+import type { LinkFactoryOptions } from './LinkFactoryOptions.ts'
+import type { LinkRef } from './LinkRef.ts'
 
 export interface Link<Ctx extends AlgorithmContext> extends LinkRef {
   // Link

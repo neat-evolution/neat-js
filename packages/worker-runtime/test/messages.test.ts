@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { createMessage, isWorkerMessage } from '../src/index.js'
+import { createMessage, isWorkerMessage } from '../src/node.ts'
 
 describe('typed messages', () => {
   it('creates payload and metadata from typed arguments', () => {

@@ -1,7 +1,7 @@
 import { describe, test } from 'vite-plus/test'
 
-import { createPhenotype } from '../src/index.js'
-import { testCases } from './fixtures/genotype_actions/index.js'
+import { createPhenotype } from '../src/index.ts'
+import { testCases } from './fixtures/genotype_actions/index.ts'
 
 const testCase = testCases[0]
 if (testCase == null) {

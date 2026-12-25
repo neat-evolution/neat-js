@@ -3,9 +3,9 @@ import { createPhenotype } from '@neat-evolution/cppn'
 import type { Point } from '@neat-evolution/hyperneat'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { exploreSubstrate } from '../src/index.js'
+import { exploreSubstrate } from '../src/index.ts'
 
-import { type TestCase, testCases } from './fixtures/explore_substrate/index.js'
+import { type TestCase, testCases } from './fixtures/explore_substrate/index.ts'
 
 const sortLayers = (layers: Point[][]): Point[][] => {
   return layers.map((layer) => {

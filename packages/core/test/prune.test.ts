@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { Connections } from '../src/Connections.js'
+import { Connections } from '../src/Connections.ts'
 
 describe('Connections.prune', () => {
   // @ts-expect-error number

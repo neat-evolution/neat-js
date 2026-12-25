@@ -12,8 +12,6 @@ import { execa } from 'execa'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootDir = resolve(__dirname, '..')
-const distDir = resolve(rootDir, 'dist')
-const demoJs = join(distDir, 'demo.js')
 
 const PERF_MATCH_KEYS = [
   'method',
@@ -158,14 +156,6 @@ async function waitWithHeartbeat(label, phase, promise, heartbeatMs = 15000) {
   } finally {
     clearInterval(timer)
   }
-}
-
-async function ensureBuild() {
-  if (existsSync(demoJs)) {
-    return
-  }
-  console.log('Build missing, running build...')
-  await run('yarn', ['build'])
 }
 
 async function ensureDataset() {
@@ -857,7 +847,6 @@ async function main() {
   const targetScript = resolve(rootDir, 'scripts/profile-target.js')
   const analyzeScript = resolve(rootDir, 'scripts/analyze-profile.js')
 
-  await ensureBuild()
   await ensureDataset()
   mkdirSync(runDir, { recursive: true })
 

@@ -9,8 +9,8 @@ import {
   createPhenotype,
   createState,
   defaultESHyperNEATGenomeOptions,
-} from '../src/index.js'
-import { testCases } from './fixtures/find_connections/index.js'
+} from '../src/index.ts'
+import { testCases } from './fixtures/find_connections/index.ts'
 
 const outputActivation = [
   [2, Activation.Softmax],

@@ -2,8 +2,8 @@ import { NodeType } from '@neat-evolution/core'
 import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { createNode } from '../src/createNode.js'
-import type { NEATNode } from '../src/NEATNode.js'
+import { createNode } from '../src/createNode.ts'
+import type { NEATNode } from '../src/NEATNode.ts'
 
 describe('NEATNode class', () => {
   describe('NEATNode methods', () => {

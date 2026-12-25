@@ -4,8 +4,8 @@ import {
   HandlerBase,
   WORKER_READY,
   WorkerCallTimeoutError,
-} from '../src/index.js'
-import { FakeWorkerContext, responseTo } from './fakes.js'
+} from '../src/node.ts'
+import { FakeWorkerContext, responseTo } from './fakes.ts'
 
 describe('HandlerBase', () => {
   it('requires explicit readiness and sends it once', () => {

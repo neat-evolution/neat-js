@@ -8,7 +8,7 @@ import {
   mseSingle,
   normalize,
   type Vector,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 describe('error', () => {
   describe('normalize', () => {

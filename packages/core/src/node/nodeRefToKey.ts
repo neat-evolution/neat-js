@@ -1,5 +1,5 @@
-import type { NodeId, NodeRef, NodeRefTuple } from './NodeRef.js'
-import type { NodeType } from './NodeType.js'
+import type { NodeId, NodeRef, NodeRefTuple } from './NodeRef.ts'
+import type { NodeType } from './NodeType.ts'
 
 const NODE_KEY_SHIFT = 0x100000000
 

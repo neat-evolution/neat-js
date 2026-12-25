@@ -6,8 +6,8 @@ import type {
   StateData,
 } from '@neat-evolution/core'
 
-import type { Species } from './Species.js'
-import type { SpeciesData, SpeciesDataOrganism } from './SpeciesData.js'
+import type { Species } from './Species.ts'
+import type { SpeciesData, SpeciesDataOrganism } from './SpeciesData.ts'
 
 export type PopulationDataSpecies<
   CD extends ConfigData,

@@ -1,9 +1,9 @@
-import { HandlerBase } from './Handler.js'
+import { HandlerBase } from './Handler.ts'
 import type {
   AppWorker,
   RuntimeListener,
   RuntimeWorkerContext,
-} from './types.js'
+} from './types.ts'
 
 /**
  * A worker that runs in this thread, for when there are no real ones. Messages are copied and

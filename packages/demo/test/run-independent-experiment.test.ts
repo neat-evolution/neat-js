@@ -4,8 +4,8 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   CartPoleEnvironment,
   type CartPoleFactoryOptions,
-} from '../src/features/cartpole/CartPoleEnvironment.js'
-import { runIndependentExperiment } from '../src/features/harness/runIndependentExperiment.js'
+} from '../src/features/cartpole/CartPoleEnvironment.ts'
+import { runIndependentExperiment } from '../src/features/harness/runIndependentExperiment.ts'
 
 const environmentOptions: CartPoleFactoryOptions = {
   episodes: 1,

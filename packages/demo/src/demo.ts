@@ -17,7 +17,7 @@ import {
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
 
-import { createDatasetWorker } from './workers.js'
+import { createDatasetWorker } from './workers.ts'
 
 /** Only a plain CPPN needs settings here: it does not know that the outputs are classes. */
 export function createDemoGenomeOptions(

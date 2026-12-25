@@ -9,10 +9,10 @@ import type {
 } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 
-import type { Population } from './Population.js'
-import type { PopulationFactoryOptions } from './PopulationFactoryOptions.js'
-import type { PopulationOptions } from './PopulationOptions.js'
-import type { ReproducerFactory } from './reproducer/ReproducerFactory.js'
+import type { Population } from './Population.ts'
+import type { PopulationFactoryOptions } from './PopulationFactoryOptions.ts'
+import type { PopulationOptions } from './PopulationOptions.ts'
+import type { ReproducerFactory } from './reproducer/ReproducerFactory.ts'
 
 /**
  * Interface for algorithms that can create populations directly.

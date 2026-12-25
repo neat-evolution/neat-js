@@ -1,8 +1,8 @@
 import { NEATAlgorithm } from '@neat-evolution/neat'
 import { describe, test } from 'vite-plus/test'
 
-import { EvolutionSession } from '../src/index.js'
-import { createEnvironment } from './fixtures/xor.js'
+import { EvolutionSession } from '../src/index.ts'
+import { createEnvironment } from './fixtures/xor.ts'
 
 describe('checkpoint of 32 NEAT organisms', () => {
   test('evolve one generation and read its checkpoint', async ({ bench }) => {

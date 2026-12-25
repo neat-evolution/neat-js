@@ -4,7 +4,7 @@ import {
   type StateData,
 } from '@neat-evolution/core'
 
-import { type CloneCPPNState, WorkerCustomState } from './WorkerCustomState.js'
+import { type CloneCPPNState, WorkerCustomState } from './WorkerCustomState.ts'
 
 /** The state of an algorithm inside a worker. The main thread has the real one. */
 export class WorkerState<

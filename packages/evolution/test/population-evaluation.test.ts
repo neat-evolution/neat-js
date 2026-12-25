@@ -5,7 +5,7 @@ import {
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { Population } from '../src/Population.js'
+import { Population } from '../src/Population.ts'
 
 function createEvaluationHarness(results: readonly FitnessData[]) {
   const transactionEvents = { commits: 0, aborts: 0 }

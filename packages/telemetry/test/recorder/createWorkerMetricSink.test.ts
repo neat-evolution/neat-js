@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { createWorkerMetricSink } from '../../src/recorder/createWorkerMetricSink.js'
+import { createWorkerMetricSink } from '../../src/recorder/createWorkerMetricSink.ts'
 import {
   DEFAULT_METRIC_BUFFER_CAPACITY,
   normalizeMetricBufferCapacity,
-} from '../../src/recorder/MetricSink.js'
+} from '../../src/recorder/MetricSink.ts'
 
 describe('createWorkerMetricSink', () => {
   it('wants() returns true for listed metrics', () => {

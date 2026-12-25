@@ -6,10 +6,10 @@ import {
 import { createExecutor } from '@neat-evolution/executor'
 import { beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
-import { createPhenotype } from '../src/createPhenotype.js'
-import type { NEATGenome } from '../src/NEATGenome.js'
+import { createPhenotype } from '../src/createPhenotype.ts'
+import type { NEATGenome } from '../src/NEATGenome.ts'
 
-import { testCases } from './fixtures/fitness/testCases.js'
+import { testCases } from './fixtures/fitness/testCases.ts'
 
 vi.mock('@neat-evolution/utils', async () => {
   const actual = await vi.importActual<typeof import('@neat-evolution/utils')>(

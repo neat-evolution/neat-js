@@ -7,13 +7,12 @@ export interface SerializedError {
 }
 
 export class WorkerRuntimeError extends Error {
-  constructor(
-    message: string,
-    public readonly code: string,
-    options?: ErrorOptions
-  ) {
+  public readonly code: string
+
+  constructor(message: string, code: string, options?: ErrorOptions) {
     super(message, options)
     this.name = 'WorkerRuntimeError'
+    this.code = code
   }
 }
 

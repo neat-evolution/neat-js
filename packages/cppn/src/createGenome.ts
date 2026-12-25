@@ -1,9 +1,9 @@
 import type { GenomeFactory, InitConfig } from '@neat-evolution/core'
 
-import type { CPPNContext } from './CPPNContext.js'
-import { CPPNGenome } from './CPPNGenome.js'
-import type { CPPNGenomeFactoryOptions } from './CPPNGenomeFactoryOptions.js'
-import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
+import type { CPPNContext } from './CPPNContext.ts'
+import { CPPNGenome } from './CPPNGenome.ts'
+import type { CPPNGenomeFactoryOptions } from './CPPNGenomeFactoryOptions.ts'
+import type { CPPNGenomeOptions } from './CPPNGenomeOptions.ts'
 
 export type CPPNGenomeFactory<GO extends CPPNGenomeOptions> = GenomeFactory<
   CPPNContext<GO>

@@ -49,7 +49,7 @@ Make your code changes in the appropriate packages. [AGENTS.md](AGENTS.md) lists
 | Part            | Does                               | Set up in                                      |
 | --------------- | ---------------------------------- | ---------------------------------------------- |
 | `vp pack`       | builds `dist` of each package      | `pack.config.ts`, `packages/*/vite.config.ts`  |
-| `vp run`        | runs builds in order, and caches   | the `pack` task in `pack.config.ts`            |
+| `vp run`        | builds all packages                | `build` in `package.json`                      |
 | `vp check`      | format, lint and types             | `vite.config.ts`, `tsconfig.base.json`         |
 | `vp test`       | Vitest                             | `vite.config.ts`, `packages/*/vite.config.ts`  |
 | `yarn test:browser` | the [examples](examples/README.md) in Chromium | `examples/test/vite.config.ts`     |

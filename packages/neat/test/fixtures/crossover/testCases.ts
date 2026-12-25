@@ -8,7 +8,7 @@ import {
   toNodeKey,
 } from '@neat-evolution/core'
 
-import { createConfig, createGenome, createState } from '../../../src/index.js'
+import { createConfig, createGenome, createState } from '../../../src/index.ts'
 
 async function readJSONFile<T>(filePath: string): Promise<T> {
   const data = await fs.readFile(filePath, 'utf-8')

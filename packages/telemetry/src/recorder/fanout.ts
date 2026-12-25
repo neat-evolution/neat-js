@@ -1,4 +1,4 @@
-import type { MetricName, MetricSink } from './MetricSink.js'
+import type { MetricName, MetricSink } from './MetricSink.ts'
 
 export const createFanoutMetricSink = <
   TMetrics extends object = Record<string, unknown>,

@@ -1,9 +1,9 @@
 import type { GenomeFactory, InitConfig } from '@neat-evolution/core'
 
-import type { NEATContext } from './NEATContext.js'
-import { NEATGenome } from './NEATGenome.js'
-import type { NEATGenomeFactoryOptions } from './NEATGenomeFactoryOptions.js'
-import type { NEATGenomeOptions } from './NEATGenomeOptions.js'
+import type { NEATContext } from './NEATContext.ts'
+import { NEATGenome } from './NEATGenome.ts'
+import type { NEATGenomeFactoryOptions } from './NEATGenomeFactoryOptions.ts'
+import type { NEATGenomeOptions } from './NEATGenomeOptions.ts'
 
 export const createGenome: GenomeFactory<NEATContext> = (
   configProvider: NEATContext['Config']['Type'],

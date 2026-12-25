@@ -25,7 +25,7 @@ import {
   square,
   step,
   tanh,
-} from '../../src/activation/index.js'
+} from '../../src/activation/index.ts'
 
 describe('scalar activations', () => {
   test.each([

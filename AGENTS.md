@@ -36,7 +36,7 @@ Run from the repo root. Do not `cd` into a package: the working folder carries o
 | Command                      | What it does                                                      |
 | ---------------------------- | ----------------------------------------------------------------- |
 | `yarn`                       | install, and set up the Git hooks                                 |
-| `yarn build`                 | build every package that changed, dependencies first              |
+| `yarn build`                 | build what a release publishes, in `packages/*/dist`              |
 | `yarn fmt` (`yarn format`)   | fix formatting and lint; `yarn fmt:check` only checks the format  |
 | `yarn lint`                  | the linter alone                                                  |
 | `yarn check`                 | the gate: format, lint, types, ML vocabulary, workspaces          |
@@ -45,8 +45,8 @@ Run from the repo root. Do not `cd` into a package: the working folder carries o
 | `yarn test:browser`          | the examples in Chromium ([examples](examples/README.md))         |
 | `yarn coverage`, `yarn demo` | tests with coverage; the Iris demo (its README has a first step)  |
 
-`check`, `lint` and `test` build first, because packages import each other's `dist/`. While
-editing, run the test you are working on:
+Nothing needs a build first. Packages import each other's TypeScript source, which Node 24 can run.
+While editing, run the test you are working on:
 
 ```sh
 yarn test packages/neat/test/crossover.test.ts -t "name"   # one file, one test
@@ -54,24 +54,12 @@ yarn test packages/neat                                    # one package
 yarn test --changed                                        # what your edits reach
 ```
 
-One package, with the dependencies it needs (`build`, `check`, `format`, `lint`, `test`, and
-`benchmark` where there are benchmarks):
+One package (`check`, `format`, `lint`, `test`, `build`, and `benchmark` where there are benchmarks):
 
 ```sh
 yarn workspace @neat-evolution/neat test
 yarn workspace @neat-evolution/neat add some-lib
 ```
-
-For a set of packages, call the task runner. Its build task is named `pack`:
-
-```sh
-yarn vp run --filter '@neat-evolution/neat...' pack   # neat and what it depends on
-yarn vp run --filter '...@neat-evolution/core' pack   # core and what depends on it
-yarn vp run --last-details                            # why each task was cached or not
-```
-
-Builds are cached and tests never are. The build's inputs are listed in `pack.config.ts`; a build
-that starts to read another file must list it there.
 
 ## Packages
 
@@ -108,9 +96,12 @@ what each one imports today, and the path of one generation through them.
 
 - **No `!`** (non-null assertion). Narrow with a check and an early return, `continue` or throw.
 - **No `any`.** Use `unknown` and narrow it. The linter warns; do not add new warnings.
-- **Imports:** relative imports end in `.js`. Tests import from `vite-plus/test`.
-- **ES modules only, for Node 24** ([0009](docs/decisions/0009-es-modules-node-24.md)). Exports point
-  at `dist/`. `yarn check:package-exports` packs the packages, then installs and runs them.
+- **Imports:** relative imports end in `.ts`, as Node needs. Tests import from `vite-plus/test`.
+- **Only types that Node can remove** (`erasableSyntaxOnly`): no `enum`, and no `public` or `private`
+  in the parameters of a constructor. Use a constant object, and write the fields out.
+- **ES modules only, for Node 24** ([0009](docs/decisions/0009-es-modules-node-24.md)). In a manifest,
+  `exports` points at `src/`, and `publishConfig.exports` at the same files in `dist/`. Change both.
+  `yarn check:package-exports` packs the packages, then installs and runs them.
 - **The library ships no worker files.** An app writes its own and starts it with
   `new Worker(new URL('./x.worker.ts', import.meta.url))`. Bundlers find the file only when that is
   written in the app. A worker receives its code as objects, never as a module path or a name

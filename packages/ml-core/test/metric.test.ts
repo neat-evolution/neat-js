@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { binaryAccuracy, categoricalAccuracy } from '../src/metric/index.js'
+import { binaryAccuracy, categoricalAccuracy } from '../src/metric/index.ts'
 
 describe('accuracy metrics', () => {
   test('scores binary predictions at a threshold', () => {

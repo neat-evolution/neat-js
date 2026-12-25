@@ -1,17 +1,20 @@
-export enum SubstrateActionType {
-  Activation = 'Activation',
-  Link = 'Link',
-}
+export const SubstrateActionType = {
+  Activation: 'Activation',
+  Link: 'Link',
+} as const
+
+export type SubstrateActionType =
+  (typeof SubstrateActionType)[keyof typeof SubstrateActionType]
 
 export interface SubstrateActivationAction {
-  type: SubstrateActionType.Activation
+  type: typeof SubstrateActionType.Activation
   node: number
   x: number
   y: number
 }
 
 export interface SubstrateLinkAction {
-  type: SubstrateActionType.Link
+  type: typeof SubstrateActionType.Link
   from: number
   to: number
   x0: number

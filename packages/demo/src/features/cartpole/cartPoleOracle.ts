@@ -4,13 +4,13 @@ import {
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
 import { createRNG } from '@neat-evolution/utils'
-import { createCartPoleWorker } from '../../workers.js'
-import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
+import { createCartPoleWorker } from '../../workers.ts'
+import { runExperimentMatrix } from '../harness/runExperimentMatrix.ts'
 import {
   type IndependentExperimentGeneration,
   type IndependentExperimentSummary,
   runIndependentExperiment,
-} from '../harness/runIndependentExperiment.js'
+} from '../harness/runIndependentExperiment.ts'
 import {
   CART_POLE_STABILITY_TEST_FITNESS,
   CART_POLE_STABILITY_TRAINING_FITNESS,
@@ -18,13 +18,13 @@ import {
   CART_POLE_V1_MAX_EPISODE_STEPS,
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
-} from './CartPole.js'
-import { runCartPoleBaselines } from './cartPoleBaselines.js'
+} from './CartPole.ts'
+import { runCartPoleBaselines } from './cartPoleBaselines.ts'
 import {
   CartPoleEnvironment,
   type CartPoleFactoryOptions,
-} from './CartPoleEnvironment.js'
-import { createCartPoleGenomeOptions } from './cartPoleGenomeOptions.js'
+} from './CartPoleEnvironment.ts'
+import { createCartPoleGenomeOptions } from './cartPoleGenomeOptions.ts'
 
 export interface CartPoleOracleRunOptions {
   algorithm: AlgorithmName

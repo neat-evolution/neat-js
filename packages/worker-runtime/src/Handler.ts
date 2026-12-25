@@ -1,13 +1,13 @@
-import { CallManager } from './CallManager.js'
+import { CallManager } from './CallManager.ts'
 import {
   errorFromEvent,
   serializeError,
   WorkerClosedError,
   WorkerPostMessageError,
   WorkerProtocolError,
-} from './errors.js'
-import { isWorkerMessage } from './messages.js'
-import { postErrorReply } from './postErrorReply.js'
+} from './errors.ts'
+import { isWorkerMessage } from './messages.ts'
+import { postErrorReply } from './postErrorReply.ts'
 import type {
   CallOptions,
   MessageCreator,
@@ -16,8 +16,8 @@ import type {
   WorkerContext,
   WorkerHandlerFn,
   WorkerMessage,
-} from './types.js'
-import { WORKER_ERROR, WORKER_READY } from './WorkerPool.js'
+} from './types.ts'
+import { WORKER_ERROR, WORKER_READY } from './WorkerPool.ts'
 
 export interface HandlerOptions {
   callTimeoutMs?: number
@@ -25,6 +25,7 @@ export interface HandlerOptions {
 }
 
 export class HandlerBase {
+  private readonly scope: RuntimeWorkerContext
   private readonly handlers = new Map<
     string,
     WorkerHandlerFn<unknown, unknown>
@@ -36,10 +37,8 @@ export class HandlerBase {
   private isReady = false
   private closed = false
 
-  constructor(
-    private readonly scope: RuntimeWorkerContext,
-    options?: HandlerOptions
-  ) {
+  constructor(scope: RuntimeWorkerContext, options?: HandlerOptions) {
+    this.scope = scope
     this.callManager = new CallManager(options?.callTimeoutMs)
     this.onUnhandledError = options?.onUnhandledError ?? (() => undefined)
     this.messageListener = (event) => {

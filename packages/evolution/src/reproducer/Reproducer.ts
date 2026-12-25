@@ -1,7 +1,7 @@
 import type { Genome } from '@neat-evolution/core'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { Organism } from '../Organism.js'
+import type { Organism } from '../Organism.ts'
 
 export interface Reproducer {
   copyElites: (

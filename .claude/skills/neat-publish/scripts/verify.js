@@ -3,7 +3,7 @@
 /**
  * Verify workspace tasks in parallel and return a JSON report.
  *
- * Defaults to running `check`, `format`, `build`, and `test`
+ * Defaults to running `check`, `format`, and `test`
  * for workspaces with uncommitted changes.
  *
  * Usage:
@@ -19,7 +19,7 @@ import os from 'node:os'
 
 import { execa } from 'execa'
 
-const DEFAULT_TASKS = ['check', 'format', 'build', 'test']
+const DEFAULT_TASKS = ['check', 'format', 'test']
 
 /**
  * @typedef {{name: string, location: string}} Workspace
@@ -590,10 +590,6 @@ async function main() {
     )
     return
   }
-
-  // Every package script builds what it needs. Built once here, those builds are cached and do
-  // not write to the same folders at the same time. A failure shows up again below.
-  await execa('yarn', ['build'], { reject: false })
 
   /** @type {PackageResult[]} */
   const results = await runWithConcurrency(

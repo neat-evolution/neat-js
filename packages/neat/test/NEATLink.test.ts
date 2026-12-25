@@ -9,8 +9,8 @@ import {
 import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { createLink } from '../src/createLink.js'
-import type { NEATLink } from '../src/NEATLink.js'
+import { createLink } from '../src/createLink.ts'
+import type { NEATLink } from '../src/NEATLink.ts'
 
 describe('NEATLink class', () => {
   describe('NEATLink methods', () => {

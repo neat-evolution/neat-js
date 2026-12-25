@@ -15,20 +15,20 @@ import type { Evaluator, GenomeEntry } from '@neat-evolution/evaluator'
 import type { RNG } from '@neat-evolution/utils'
 import QuickLRU from 'quick-lru'
 
-import { Organism } from './Organism.js'
-import type { OrganismFactoryOptions } from './OrganismFactoryOptions.js'
-import type { PopulationData } from './PopulationData.js'
+import { Organism } from './Organism.ts'
+import type { OrganismFactoryOptions } from './OrganismFactoryOptions.ts'
+import type { PopulationData } from './PopulationData.ts'
 import {
   type PopulationDataSpecies,
   type PopulationDataSpeciesEntry,
   type PopulationFactoryOptions,
   toPopulationDataSpecies,
-} from './PopulationFactoryOptions.js'
-import type { PopulationOptions } from './PopulationOptions.js'
-import type { Reproducer } from './reproducer/Reproducer.js'
-import type { ReproducerFactory } from './reproducer/ReproducerFactory.js'
-import { Species } from './Species.js'
-import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.js'
+} from './PopulationFactoryOptions.ts'
+import type { PopulationOptions } from './PopulationOptions.ts'
+import type { Reproducer } from './reproducer/Reproducer.ts'
+import type { ReproducerFactory } from './reproducer/ReproducerFactory.ts'
+import { Species } from './Species.ts'
+import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.ts'
 
 export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly evaluator: Evaluator

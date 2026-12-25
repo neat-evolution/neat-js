@@ -4,14 +4,14 @@ import { Organism } from '@neat-evolution/evolution'
 import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { createConfig } from '../src/createConfig.js'
-import { createGenome } from '../src/createGenome.js'
-import { createState } from '../src/createState.js'
-import type { NEATGenome } from '../src/NEATGenome.js'
+import { createConfig } from '../src/createConfig.ts'
+import { createGenome } from '../src/createGenome.ts'
+import { createState } from '../src/createState.ts'
+import type { NEATGenome } from '../src/NEATGenome.ts'
 import {
   defaultNEATGenomeOptions,
   type NEATGenomeOptions,
-} from '../src/NEATGenomeOptions.js'
+} from '../src/NEATGenomeOptions.ts'
 
 describe('Organism class', () => {
   let state: NEATGenome['state']

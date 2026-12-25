@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { fromPointKey, toPointKey } from '../src/Point.js'
+import { fromPointKey, toPointKey } from '../src/Point.ts'
 
 describe('fromPointKey', () => {
   test('fromPointKey 1, 2', () => {

@@ -8,11 +8,11 @@ import type {
 } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 
-import { DESHyperNEATAlgorithm } from './DESHyperNEATAlgorithm.js'
-import type { DESHyperNEATContext } from './DESHyperNEATContext.js'
-import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
-import { topologyInitConfig } from './topology/topologyInitConfig.js'
-import type { TopologyConfigOptions } from './TopologyConfigOptions.js'
+import { DESHyperNEATAlgorithm } from './DESHyperNEATAlgorithm.ts'
+import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
+import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
+import { topologyInitConfig } from './topology/topologyInitConfig.ts'
+import type { TopologyConfigOptions } from './TopologyConfigOptions.ts'
 
 export type DESHyperNEATPopulation = Population<DESHyperNEATContext>
 

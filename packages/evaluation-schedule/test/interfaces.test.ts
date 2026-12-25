@@ -4,7 +4,7 @@ import { describe, expectTypeOf, test } from 'vite-plus/test'
 import type {
   EvaluationSchedule,
   EvaluationSchedulerContext,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 describe('EvaluationSchedulerContext', () => {
   test('should have correct type structure', () => {

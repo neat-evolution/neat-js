@@ -6,7 +6,7 @@ import {
   muteChannel,
   unmuteAll,
   unmuteChannel,
-} from '../src/muting.js'
+} from '../src/muting.ts'
 
 describe('muting', () => {
   beforeEach(() => {

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
-import { datasetFromSharedBuffer } from '../src/datasetFromSharedBuffer.js'
-import { datasetToSharedBuffer } from '../src/datasetToSharedBuffer.js'
+import { datasetFromSharedBuffer } from '../src/datasetFromSharedBuffer.ts'
+import { datasetToSharedBuffer } from '../src/datasetToSharedBuffer.ts'
 import {
   type Dataset,
   defaultDatasetOptions,
   loadDataset,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const options = {
   ...defaultDatasetOptions,

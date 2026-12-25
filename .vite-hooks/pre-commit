@@ -5,6 +5,6 @@ if [ "$(git branch --show-current)" = "main" ]; then
   exit 1
 fi
 
-# Types come from the built packages. Then format and lint the staged files (the `staged` block in
-# vite.config.ts), and type-check the whole repo: a change here can break a package that uses it.
-yarn build && yarn vp staged && yarn vp check --no-fmt --quiet
+# Format and lint the staged files (the `staged` block in vite.config.ts), and type-check the whole
+# repo: a change here can break a package that uses it.
+yarn vp staged && yarn vp check --no-fmt --quiet

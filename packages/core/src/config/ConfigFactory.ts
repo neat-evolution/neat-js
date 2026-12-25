@@ -1,8 +1,8 @@
-import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
+import type { AlgorithmContext } from '../contexts/AlgorithmContext.ts'
 import type {
   ConfigFactoryOptionsOf,
   ConfigTypeOf,
-} from '../contexts/helpers.js'
+} from '../contexts/helpers.ts'
 
 export type ConfigFactory<Ctx extends AlgorithmContext = AlgorithmContext> = (
   factoryOptions: ConfigFactoryOptionsOf<Ctx>

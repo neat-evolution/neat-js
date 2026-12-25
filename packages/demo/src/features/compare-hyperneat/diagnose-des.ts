@@ -27,7 +27,7 @@ import {
 } from '@neat-evolution/des-hyperneat'
 import { EvolutionSession } from '@neat-evolution/evolution-session'
 
-import { createDatasetWorker } from '../../workers.js'
+import { createDatasetWorker } from '../../workers.ts'
 
 // --- Args ---
 

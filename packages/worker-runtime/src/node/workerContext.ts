@@ -4,7 +4,7 @@ import type {
   ContextEventType,
   RuntimeListener,
   RuntimeWorkerContext,
-} from '../types.js'
+} from '../types.ts'
 
 export const nodeWorkerContext: RuntimeWorkerContext = {
   postMessage(message: unknown) {

@@ -17,7 +17,7 @@ import {
   createPhenotype,
   createState,
   defaultCPPNGenomeOptions,
-} from '../src/index.js'
+} from '../src/index.ts'
 
 const input = toNodeKey(NodeType.Input, 0)
 const hidden = toNodeKey(NodeType.Hidden, 0)

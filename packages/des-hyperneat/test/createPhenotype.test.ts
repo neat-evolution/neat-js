@@ -22,9 +22,9 @@ import {
   type DESHyperNEATGenomeOptions,
   defaultDESHyperNEATGenomeOptions,
   topologyInitConfig,
-} from '../src/index.js'
+} from '../src/index.ts'
 
-import { type TestCase, testCases } from './fixtures/genotype_actions/index.js'
+import { type TestCase, testCases } from './fixtures/genotype_actions/index.ts'
 
 const createTestGenome = (
   factoryOptions: DESHyperNEATGenomeFactoryOptions,

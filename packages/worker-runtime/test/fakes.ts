@@ -5,8 +5,8 @@ import type {
   RuntimeWorkerContext,
   WorkerEventType,
   WorkerMessage,
-} from '../src/index.js'
-import { WORKER_READY } from '../src/index.js'
+} from '../src/node.ts'
+import { WORKER_READY } from '../src/node.ts'
 
 type PostHandler = (message: WorkerMessage, worker: FakeWorker) => void
 
