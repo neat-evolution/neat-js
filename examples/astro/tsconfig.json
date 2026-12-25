@@ -6,7 +6,7 @@
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "jsx": "preserve",
-    "jsxImportSource": "solid-js",
+    "jsxImportSource": "@solidjs/web",
     "noEmit": true,
     "skipLibCheck": true,
     "strict": true,
