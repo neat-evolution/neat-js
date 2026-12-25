@@ -1,0 +1,73 @@
+# 0010: Defaults are tested, not copied
+
+- Status: decided
+- Date: 2026-12-25
+
+**Decision:** a default setting is one that did well in our own runs. A setting stays only when someone
+could have a reason to change it. [Settings](../settings.md) lists them all.
+
+## What was wrong
+
+The defaults came from the Rust project that this library started from, and nobody had tested them here.
+With them, no run of 24 solved XOR. Four things held every network back:
+
+- **Inputs were bent before use.** Each input went through a sigmoid, so 0 became 0.5 and 1 became 0.73.
+- **No bias.** A hidden node or output could not shift its result, unless the task added a constant input.
+- **Networks started almost without links.** With 48 inputs and 8 outputs, the best networks ended with
+  about 26 links, so many inputs were never read.
+- **A mutation moved one weight.** That is too slow for a network with hundreds.
+
+A fifth one matters with many inputs. Eight species in a population of 100 are groups of about 12, and
+each group has two parents. Good networks from different groups never meet.
+
+## What changed
+
+| | Before | Now |
+| --- | --- | --- |
+| Inputs | through a sigmoid | as they are |
+| Bias | none | each hidden node and output, in 20% of the mutations |
+| First networks | no links, then 100 mutations | every input linked to every output |
+| Weights that a mutation moves | one | a tenth |
+| Hidden nodes of NEAT | sigmoid | tanh |
+| Hidden nodes of the three HyperNEATs | none, so they could only add up | GELU, or tanh in ES-HyperNEAT and DES-HyperNEAT |
+| Species | 8 | 3 |
+
+Median score on examples that the networks did not learn from, for NEAT, after 10,000 networks were
+scored in each run. 1 is perfect in each task.
+
+| Task | Inputs, outputs | Before, 24 runs | Now, 12 runs |
+| --- | --- | --- | --- |
+| XOR | 2, 1 | 0.78, none solved | 1.00, 11 solved |
+| Iris | 4, 3 | 0.68 | 0.90 |
+| Pole on a cart | 8, 1 | 0.64 | 0.85 |
+| Small game with falling rocks | 42, 3 | 0.28 | 0.79 |
+| Which eighth of a ring sees the most | 48, 8 | 0.17 (chance is 0.125) | 0.46 |
+
+The two columns come from different seeds. The ranges of single runs do not overlap in Iris and the last
+two tasks. The changes were chosen on seeds 1 to 12, and the column "Now" uses seeds 101 to 112. All
+numbers here and in the settings page come from one plain loop. A session names its random streams
+differently, so the same seed gives other networks there.
+
+## What we learned about the rest
+
+- **Growth was not too slow.** Adding nodes three or ten times as often made none of four tasks better.
+- **Species help little.** One species beat eight with 42 and with 48 inputs, in 12 of 12 seeds each.
+  On a puzzle with 6 inputs that needs hidden nodes, one species was worse than three in long runs
+  (40,000 networks). Three is the choice in between.
+- **A larger population was no better** for the same number of scored networks.
+- **HyperNEAT and ES-HyperNEAT did worse than NEAT** on XOR and Iris.
+
+## What it costs
+
+- A network that was saved before this change gives other answers now, because its inputs are no longer
+  bent. Train it again.
+- A first network with many inputs and outputs is large. With 48 inputs and 8 outputs it has 384 links.
+
+## What this does not show
+
+- The runs were short. A setting that made no difference may still make one after millions of networks.
+- Most settings were tried one at a time, so pairs that only work together were missed.
+- No task had places for its inputs, which is what the three HyperNEATs are made for. Their own search
+  settings were not tested, and DES-HyperNEAT was hardly tested.
+- The tasks here are not the tasks of an app. `compare-settings` in the
+  [demo package](../../packages/demo/README.md#does-a-setting-help) repeats the comparison on four of them.

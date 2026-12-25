@@ -65,7 +65,7 @@ await dispatcher.broadcast(
   })
 )
 const rng = createRNG('my-seed')
-await population.mutate(rng.derive('mutate'))
+await population.start(rng.derive('start'))
 await population.evaluate(rng.derive('evaluate'))
 await population.evolve(rng.derive('evolve'))
 console.log(population.size) // 20

@@ -95,9 +95,7 @@ The `cppn` package exposes several important classes, interfaces, and functions:
 
 - **`CPPNGenome<GO>`**: Extends `CoreGenome` to represent a CPPN. It overrides
   `mutate()` to add activation-function mutation for hidden and output nodes.
-  Bias mutation is handled by `CoreGenome.mutateNodeBias()`, which is called
-  automatically at the end of the base `mutate()` method. `CPPNGenome` provides
-  a `mutateNodeActivation()` method that randomly reassigns a node's activation
+  `CPPNGenome` provides a `mutateNodeActivation()` method that randomly reassigns a node's activation
   from the configured activation pool.
 
 - **`CPPNNode`**: Extends `CoreNode` to add an `activation` function per node.
@@ -111,8 +109,8 @@ The `cppn` package exposes several important classes, interfaces, and functions:
   `CPPNGenomeOptions` to set up and execute the evolutionary process.
 
 - **`CPPNGenomeOptions` and `defaultCPPNGenomeOptions`**: Define configurable
-  parameters specific to CPPN genomes, such as probabilities for mutating node
-  biases and activation functions, and the available activation functions for
+  parameters specific to CPPN genomes, such as probabilities for mutating
+  activation functions, and the available activation functions for
   hidden and output nodes.
 
 - **Factory Functions (`createGenome`, `createNode`, `createPhenotype`,
@@ -120,26 +118,10 @@ The `cppn` package exposes several important classes, interfaces, and functions:
   various components of the CPPN algorithm with their specific CPPN
   implementations.
 
-## Genome Options
+## Settings
 
-`CPPNGenomeOptions` extends `GenomeOptions` and `CPPNNodeOptions`.
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `mutateHiddenBiasProbability` | `number` | `0.8` | Probability of mutating a hidden node's bias during mutation |
-| `mutateHiddenBiasSize` | `number` | `0.03` | Maximum perturbation size for hidden node bias mutation |
-| `mutateHiddenActivationProbability` | `number` | `0.1` | Probability of reassigning a hidden node's activation function |
-| `mutateOutputBiasProbability` | `number` | `0.8` | Probability of mutating an output node's bias during mutation |
-| `mutateOutputBiasSize` | `number` | `0.03` | Maximum perturbation size for output node bias mutation |
-| `mutateOutputActivationProbability` | `number` | `0.1` | Probability of reassigning an output node's activation function |
-| `padMissingOutputs` | `boolean` | `false` | Whether to pad missing output nodes during genome creation |
-| `hiddenActivations` | `Activation[]` | 21 scalar functions | Pool of activation functions available for hidden nodes |
-| `outputActivations` | `Activation[]` | Same 21 scalar functions as hidden nodes | Pool of activation functions available for independent output channels |
-
-Bias mutation probabilities default to `0.8`, meaning CPPN biases are actively
-evolved. The bias mutation itself is performed by `CoreGenome.mutateNodeBias()`,
-which runs at the end of every `mutate()` call. The CPPN override of `mutate()`
-only adds activation-function mutation on top of the base behavior.
+A CPPN also chooses a function for each node. [Settings](../../docs/settings.md#cppn) explains the options for that,
+lists the others, and says which to try first.
 
 ### Activation Pools
 

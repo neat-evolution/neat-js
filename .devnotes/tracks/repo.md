@@ -14,7 +14,8 @@ skill, `AGENTS.md`, `development.md`, `docs/` and these notes.
 
 ## Now
 
-- The next release ([261225-repo-next-release](../tickets/open/261225-repo-next-release.md)).
+- Nothing. The last release was on 2026-12-25
+  ([261225-repo-next-release](../tickets/closed/261225-repo-next-release.md)).
 
 ## Backlog
 

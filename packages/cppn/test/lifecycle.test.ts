@@ -42,6 +42,29 @@ const createLifecycleGenome = (
   )
 
 describe('CPPN genome lifecycle', () => {
+  test.each([
+    ['random functions', undefined],
+    ['the ones it was given', Activation.Softmax],
+  ])('the outputs of a new genome use %s', async (_, fixed) => {
+    const genome = createGenome(
+      createConfig(),
+      createState(),
+      {
+        ...defaultCPPNGenomeOptions,
+        ...(fixed && { standaloneOutputActivation: [[30, fixed]] }),
+      },
+      { inputs: 2, outputs: 30 }
+    )
+    await genome.connect(createRNG('connect'))
+
+    const used = new Set(
+      Array.from(genome.outputs.values(), ({ activation }) => activation)
+    )
+    expect(genome.links.size).toBe(60)
+    if (fixed == null) expect(used.size).toBeGreaterThan(10)
+    else expect(used).toEqual(new Set([fixed]))
+  })
+
   test('preserves node activations and biases through factory serialization and clone', () => {
     const genome = createLifecycleGenome(0.25, -0.75)
     const factoryOptions = genome.toFactoryOptions()

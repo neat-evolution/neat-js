@@ -102,15 +102,14 @@ functions:
 - **`evolve<P, O>(population: P, options: O)`**: The main asynchronous function
   that drives the evolutionary process. It iteratively evaluates the population,
   applies evolutionary steps (reproduction, speciation), and logs progress until
-  a termination condition (iterations, time limit, or early stop) is met.
+  a limit is reached: `generations`, `secondsLimit` or `patience`.
 
-- **`EvolutionOptions` and `defaultEvolutionOptions`**: Define parameters for
-  the overall evolutionary run, such as the number of iterations, time limits,
-  logging intervals, and early stopping criteria.
+- **`EvolutionOptions` and `defaultEvolutionOptions`**: When the plain loop stops,
+  and what it reports.
 
-- **`PopulationOptions` and `defaultPopulationOptions`**: Define parameters for
-  managing the population, including population size, speciation thresholds,
-  fitness sharing, and elite preservation.
+- **`PopulationOptions` and `defaultPopulationOptions`**: How many networks a
+  population has, how they are sorted into species and who has children.
+  [Settings](../../docs/settings.md) explains them.
 
 - **`Reproducer` and `ReproducerFactory`**: Interfaces and types for creating
   new organisms (offspring) through crossover and mutation. The
@@ -124,11 +123,9 @@ and saving. This is the plain loop that is left without it:
 
 ```ts
 // main.ts
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import { LocalEvaluator } from '@neat-evolution/evaluator'
 import {
   createReproducer,
-  defaultEvolutionOptions,
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
@@ -143,8 +140,8 @@ import { createEnvironment } from './environment.ts'
 const best = await neat(
   createReproducer,
   new LocalEvaluator(NEATAlgorithm, createEnvironment()),
-  { ...defaultEvolutionOptions, iterations: 20, rng: createRNG('my seed') },
-  defaultNEATConfigOptions,
+  { generations: 20, rng: createRNG('my seed') },
+  {}, // the default mutation settings
   { ...defaultPopulationOptions, populationSize: 50 },
   defaultNEATGenomeOptions
 )

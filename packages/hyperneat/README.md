@@ -111,27 +111,10 @@ functions:
   such as activating a node or creating a link, along with their spatial
   coordinates.
 
-## Genome Options
+## Settings
 
-`HyperNEATGenomeOptions` extends both `GenomeOptions` and `CPPNGenomeOptions`,
-inheriting all CPPN bias/activation mutation settings plus adding
-substrate-specific configuration.
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `weightThreshold` | `number` | `0.1` | Minimum absolute CPPN output weight to create a substrate link |
-| `hiddenActivation` | `Activation` | `None` | Activation function for substrate hidden nodes |
-| `outputActivation` | `OutputActivationSpec` | `Softmax` | Activation function (or spec) for substrate output nodes |
-| `inputConfig` | `IOConfig` | `'line'` | Layout of substrate input nodes (`'line'` or `Point[]`) |
-| `outputConfig` | `IOConfig` | `'line'` | Layout of substrate output nodes (`'line'` or `Point[]`) |
-| `hiddenLayerSizes` | `number[]` | `[4, 4]` | Number of nodes per substrate hidden layer |
-| `hiddenLayers` | `Point[][] \| null` | `null` | Explicit hidden layer coordinates (overrides `hiddenLayerSizes`) |
-| `resolution` | `number` | `1048576` | Coordinate resolution for ES-HyperNEAT quadtree subdivision |
-| `initConfig` | `InitConfig \| undefined` | `undefined` | Captured from environment description at population creation |
-
-All `CPPNGenomeOptions` fields (bias mutation probabilities, activation pools,
-etc.) are also available and use the same defaults. See the
-`@neat-evolution/cppn` README for details.
+HyperNEAT has settings for the places of the inputs and outputs, the hidden layers and their functions.
+[Settings](../../docs/settings.md#hyperneat) explains them, lists the others, and says which to try first.
 
 ## Usage
 
@@ -149,7 +132,7 @@ import { createEnvironment } from './environment.ts'
 const session = new EvolutionSession({
   algorithm: HyperNEATAlgorithm,
   environment: createEnvironment(),
-  // One hidden layer with three nodes. The default is two layers with four.
+  // One hidden layer with three nodes. The default has eight.
   genomeOptions: {
     hiddenLayerSizes: [3],
     outputActivation: Activation.Sigmoid,

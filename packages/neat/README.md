@@ -15,8 +15,8 @@ The primary purpose of the `@neat-evolution/neat` package is to:
   crossover, and mutation.
 - **Support Per-Node Biases:** Every node stores a `bias` value (on `CoreNode`).
   Bias is included in crossover (averaged), genetic distance, and
-  serialization. Bias mutation is controlled by genome options and disabled by
-  default.
+  serialization. `mutateBiasProbability` and `mutateBiasSize` control how it
+  changes.
 - **Extend Core Functionality:** Specialize the generic `CoreGenome`,
   `CoreConfig`, and `CoreState` from `@neat-evolution/core` to fit the specific
   requirements of NEAT.
@@ -97,8 +97,7 @@ The `neat` package exposes several important classes, interfaces, and functions:
 
 - **`NEATGenome`**: Extends `CoreGenome` to represent a NEAT neural network. It
   includes methods for initializing the genome, handling hidden nodes and links,
-  and converting to/from factory options and JSON. Supports per-node bias
-  mutation via `mutateNodeBias()`.
+  and converting to/from factory options and JSON.
 
 - **`neat(...)` function**: The main entry point for running the NEAT algorithm.
   It takes a `ReproducerFactory`, an `Evaluator`, `EvolutionOptions`,
@@ -113,22 +112,10 @@ The `neat` package exposes several important classes, interfaces, and functions:
   responsible for instantiating the various components of the NEAT algorithm
   with their specific NEAT implementations.
 
-## Genome Options
+## Settings
 
-`NEATGenomeOptions` extends `GenomeOptions` from core and controls how genomes
-are initialized and mutated.
-
-| Option                         | Type                   | Default            | Description                                              |
-| ------------------------------ | ---------------------- | ------------------ | -------------------------------------------------------- |
-| `hiddenActivation`             | `Activation`           | `Activation.Sigmoid` | Activation function for hidden nodes                   |
-| `outputActivation`             | `OutputActivationSpec` | `Activation.Sigmoid` | Activation function(s) for output nodes                |
-| `mutateHiddenBiasProbability`  | `number`               | `0`                | Probability of mutating a hidden node's bias per generation |
-| `mutateHiddenBiasSize`         | `number`               | `0.03`             | Gaussian std dev for hidden bias mutations               |
-| `mutateOutputBiasProbability`  | `number`               | `0`                | Probability of mutating an output node's bias per generation |
-| `mutateOutputBiasSize`         | `number`               | `0.03`             | Gaussian std dev for output bias mutations               |
-
-`defaultNEATGenomeOptions` disables bias mutation: only structure and link
-weights evolve. Set the bias mutation probabilities to evolve biases too.
+NEAT has two settings of its own: the function of the hidden nodes and that of the outputs.
+[Settings](../../docs/settings.md#neat) explains them, lists the others, and says which to try first.
 
 ## Usage
 
@@ -145,11 +132,9 @@ import { createEnvironment } from './environment.ts'
 const session = new EvolutionSession({
   algorithm: NEATAlgorithm,
   environment: createEnvironment(),
-  // By default only the structure and the weights evolve. This evolves biases too.
-  genomeOptions: {
-    mutateHiddenBiasProbability: 0.3,
-    mutateOutputBiasProbability: 0.3,
-  },
+  // Name only what you change. The rest keeps its default.
+  config: { neat: { addNodeProbability: 0.1 } },
+  population: { populationSize: 200 },
 })
 await session.evolve({ generations: 20 })
 
