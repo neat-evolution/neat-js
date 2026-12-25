@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: `threadRNG`, `setThreadRNGSeed` and `resetThreadRNG` are gone. Create a generator with `createRNG()` and pass it on. `hashString` is exported.",
-  "packageName": "@neat-evolution/utils",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

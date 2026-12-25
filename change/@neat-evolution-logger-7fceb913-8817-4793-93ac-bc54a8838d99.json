@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "First release. Logging by channel, with muting and replaceable output.",
-  "packageName": "@neat-evolution/logger",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

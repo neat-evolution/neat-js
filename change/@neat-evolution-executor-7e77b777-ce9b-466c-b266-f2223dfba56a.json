@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "A network whose huge weights overflow no longer ends a run with \"must not be NaN\" when its outputs use softmax.",
-  "packageName": "@neat-evolution/executor",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

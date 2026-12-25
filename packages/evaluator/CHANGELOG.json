@@ -2,6 +2,83 @@
   "name": "@neat-evolution/evaluator",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 17:14:36 GMT",
+      "version": "0.6.0",
+      "tag": "@neat-evolution/evaluator_v0.6.0",
+      "comments": {
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ],
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: `evaluate` needs an RNG and returns a transaction that is committed as a whole, instead of a stream of scores. `LocalEvaluator` replaces `TestEvaluator`. `evaluateIndependent`, `evaluateIndependentBatch` and `evaluateGroup` replace `evaluateSingle` and `evaluateBatch`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: `LocalEvaluator` takes `createExecutor` instead of the name of a module. `createEvaluator`, `RuntimeConfig`, `EvaluatorFactory`, `EvaluatorFactoryOptions`, `EvaluationContext` and `initGenomeFactory` are gone. Add `scoreIndependent`, `scoreIndependentBatch` and `scoreGroup`."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluator",
+            "comment": "Bump @neat-evolution/core to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluator",
+            "comment": "Bump @neat-evolution/environment to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluator",
+            "comment": "Bump @neat-evolution/evaluation-runtime to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluator",
+            "comment": "Bump @neat-evolution/evaluation-schedule to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluator",
+            "comment": "Bump @neat-evolution/executor to v0.4.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluator",
+            "comment": "Bump @neat-evolution/telemetry to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluator",
+            "comment": "Bump @neat-evolution/utils to v0.7.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 05 Nov 2026 01:13:16 GMT",
       "version": "0.5.8",
       "tag": "@neat-evolution/evaluator_v0.5.8",

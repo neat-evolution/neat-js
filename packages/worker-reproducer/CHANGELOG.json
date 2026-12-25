@@ -2,6 +2,101 @@
   "name": "@neat-evolution/worker-reproducer",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 17:14:37 GMT",
+      "version": "0.10.0",
+      "tag": "@neat-evolution/worker-reproducer_v0.10.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-reproducer",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-reproducer",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: an app writes its own worker file and calls `registerReproducer` in it. The `workerReproducerScript` entry, `createReproducer` and `createReproducerFactory` are gone. `WorkerReproducer` takes a `dispatcher`, so it can share its workers."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-reproducer",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: workers receive complete parents and return new organisms, so the requests back to the main thread (`requestEliteOrganism`, `requestBreedOrganism`, `requestPopulationSnapshot` and the tournament requests) are gone. Results repeat from a seed for any number of threads."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/core to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/evolution to v0.8.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/utils to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/worker-runtime to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/cppn to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/des-hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/es-hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/neat to v0.7.0",
+            "commit": "not available"
+          }
+        ],
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-reproducer",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 05 Nov 2026 01:13:16 GMT",
       "version": "0.9.0",
       "tag": "@neat-evolution/worker-reproducer_v0.9.0",

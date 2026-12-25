@@ -1,0 +1,40 @@
+{
+  "name": "@neat-evolution/worker-runtime",
+  "entries": [
+    {
+      "date": "Fri, 25 Dec 2026 17:14:37 GMT",
+      "version": "0.2.0",
+      "tag": "@neat-evolution/worker-runtime_v0.2.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-runtime",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "A pool takes `createWorker`, a function that starts the worker file of the app. Calls have no time limit unless one is set. A worker that cannot start reports its cause. `createInlineWorker` runs the handlers in the calling thread."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-runtime",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "First release. Starts and pools workers in Node and in browsers, with typed messages, calls in both directions, limits and timeouts. Replaces worker-actions, worker-pool and worker-threads."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-runtime",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          }
+        ],
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-runtime",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,8 +1,21 @@
 # Change Log - @neat-evolution/environment
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.6.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- BREAKING: `evaluate` and its variants take a `StaticExecutor` and an evaluation context instead of an RNG. Add `evaluateGroup` for organisms that are scored together. (github@heygrady.net)
+- BREAKING: `EnvironmentConfig` and `StandardEnvironment` are gone, use `Environment`. `evaluateAsync` is needed only when `isAsync` is true. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/evaluation-runtime to v0.2.0
+- Bump @neat-evolution/executor to v0.4.0
 
 ## 0.5.8
 

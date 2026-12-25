@@ -1,8 +1,27 @@
 # Change Log - @neat-evolution/des-hyperneat
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: `createNode` and `createLink` are gone, use `createNodeFactory` and `createLinkFactory`. `DESHyperNEATAlgorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. A population can be created without settings. (github@heygrady.net)
+- BREAKING: genome operations take an RNG. Add substrate node biases (`useBias`), `createDESHyperNEATDevelopmentProfile` and `PopulationCreator`. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/cppn to v0.7.0
+- Bump @neat-evolution/es-hyperneat to v0.7.0
+- Bump @neat-evolution/evaluator to v0.6.0
+- Bump @neat-evolution/evolution to v0.8.0
+- Bump @neat-evolution/executor to v0.4.0
+- Bump @neat-evolution/hyperneat to v0.7.0
+- Bump @neat-evolution/neat to v0.7.0
+- Bump @neat-evolution/utils to v0.7.0
 
 ## 0.6.8
 

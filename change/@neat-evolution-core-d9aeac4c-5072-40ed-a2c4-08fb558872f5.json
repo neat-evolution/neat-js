@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: an `Algorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. Workers receive algorithms as objects.",
-  "packageName": "@neat-evolution/core",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

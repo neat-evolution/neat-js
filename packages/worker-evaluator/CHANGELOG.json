@@ -2,6 +2,89 @@
   "name": "@neat-evolution/worker-evaluator",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 17:14:37 GMT",
+      "version": "0.10.0",
+      "tag": "@neat-evolution/worker-evaluator_v0.10.0",
+      "comments": {
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ],
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: evaluation returns a transaction, and `requestEvaluateIndependentBatch` and `requestEvaluateGroup` replace `requestEvaluateBatch`. Workers run on worker-runtime, in Node and in browsers, with limited page sizes, performance reports and metrics sent back to the main thread."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-evaluator",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: an app writes its own worker file and calls `registerEvaluator` in it. The `workerEvaluatorScript` entry, `createEvaluator` and module paths are gone. `WorkerEvaluator` takes a `dispatcher`, so it can share its workers."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/core to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/environment to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/evaluation-schedule to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/executor to v0.4.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/telemetry to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/utils to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-evaluator",
+            "comment": "Bump @neat-evolution/worker-runtime to v0.2.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 05 Nov 2026 01:13:16 GMT",
       "version": "0.9.0",
       "tag": "@neat-evolution/worker-evaluator_v0.9.0",

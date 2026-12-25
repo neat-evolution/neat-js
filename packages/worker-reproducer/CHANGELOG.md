@@ -1,8 +1,28 @@
 # Change Log - @neat-evolution/worker-reproducer
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:37 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.0
+
+Fri, 25 Dec 2026 17:14:37 GMT
+
+### Minor changes
+
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- BREAKING: an app writes its own worker file and calls `registerReproducer` in it. The `workerReproducerScript` entry, `createReproducer` and `createReproducerFactory` are gone. `WorkerReproducer` takes a `dispatcher`, so it can share its workers. (github@heygrady.net)
+- BREAKING: workers receive complete parents and return new organisms, so the requests back to the main thread (`requestEliteOrganism`, `requestBreedOrganism`, `requestPopulationSnapshot` and the tournament requests) are gone. Results repeat from a seed for any number of threads. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/evolution to v0.8.0
+- Bump @neat-evolution/utils to v0.7.0
+- Bump @neat-evolution/worker-runtime to v0.2.0
+- Bump @neat-evolution/cppn to v0.7.0
+- Bump @neat-evolution/des-hyperneat to v0.7.0
+- Bump @neat-evolution/es-hyperneat to v0.7.0
+- Bump @neat-evolution/evaluator to v0.6.0
+- Bump @neat-evolution/hyperneat to v0.7.0
+- Bump @neat-evolution/neat to v0.7.0
 
 ## 0.9.0
 

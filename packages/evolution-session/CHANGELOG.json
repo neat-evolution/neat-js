@@ -1,0 +1,136 @@
+{
+  "name": "@neat-evolution/evolution-session",
+  "entries": [
+    {
+      "date": "Fri, 25 Dec 2026 17:14:36 GMT",
+      "version": "0.2.0",
+      "tag": "@neat-evolution/evolution-session_v0.2.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "First release. Runs a whole evolution from one configuration: population, workers, seed, saving, resuming and shutdown."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "An app passes the algorithm and the environment as objects and writes one small worker file with `serveWorker()`. Scoring and breeding share one pool of workers, and a session also runs without workers. A checkpoint that cannot be used is ignored, and `ignoredCheckpoint` says why. All five algorithms by name are in the entry `evolution-session/algorithms`."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/core to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/cppn to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/des-hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/environment to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/es-hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evaluation-schedule to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evolution to v0.8.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/executor to v0.4.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/neat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/telemetry to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/utils to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-evaluator to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-reproducer to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-runtime to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.0",
+            "commit": "not available"
+          }
+        ],
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ]
+      }
+    }
+  ]
+}

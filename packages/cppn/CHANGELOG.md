@@ -1,8 +1,24 @@
 # Change Log - @neat-evolution/cppn
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: `CPPNAlgorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. (github@heygrady.net)
+- BREAKING: creating, mutating and crossing genomes takes an RNG, so genomes and node activations repeat from a seed. Add `pickActivation`, `defaultHiddenActivations` and `PopulationCreator`. Creating links and nodes is faster. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/evaluator to v0.6.0
+- Bump @neat-evolution/evolution to v0.8.0
+- Bump @neat-evolution/neat to v0.7.0
+- Bump @neat-evolution/utils to v0.7.0
+- Bump @neat-evolution/executor to v0.4.0
 
 ## 0.6.8
 

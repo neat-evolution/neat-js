@@ -1,8 +1,25 @@
 # Change Log - @neat-evolution/evaluator
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.6.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- BREAKING: `evaluate` needs an RNG and returns a transaction that is committed as a whole, instead of a stream of scores. `LocalEvaluator` replaces `TestEvaluator`. `evaluateIndependent`, `evaluateIndependentBatch` and `evaluateGroup` replace `evaluateSingle` and `evaluateBatch`. (github@heygrady.net)
+- BREAKING: `LocalEvaluator` takes `createExecutor` instead of the name of a module. `createEvaluator`, `RuntimeConfig`, `EvaluatorFactory`, `EvaluatorFactoryOptions`, `EvaluationContext` and `initGenomeFactory` are gone. Add `scoreIndependent`, `scoreIndependentBatch` and `scoreGroup`. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/environment to v0.6.0
+- Bump @neat-evolution/evaluation-runtime to v0.2.0
+- Bump @neat-evolution/evaluation-schedule to v0.2.0
+- Bump @neat-evolution/executor to v0.4.0
+- Bump @neat-evolution/telemetry to v0.2.0
+- Bump @neat-evolution/utils to v0.7.0
 
 ## 0.5.8
 

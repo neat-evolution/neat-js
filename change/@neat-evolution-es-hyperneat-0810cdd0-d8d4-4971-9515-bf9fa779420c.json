@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: genome operations take an RNG. Large connection searches reuse earlier CPPN results. Add `createESHyperNEATSearchProfile`, `reportCacheStats` and `PopulationCreator`.",
-  "packageName": "@neat-evolution/es-hyperneat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "First release. Decides which genomes are evaluated alone, in pages or together in a group. Replaces evaluation-strategy.",
-  "packageName": "@neat-evolution/evaluation-schedule",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

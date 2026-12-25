@@ -1,8 +1,24 @@
 # Change Log - @neat-evolution/neat
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: `NEATAlgorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. (github@heygrady.net)
+- BREAKING: creating, mutating and crossing genomes takes an RNG. Nodes can have a bias, which saved genomes include when it is not zero. Add `PopulationCreator`. Creating links and nodes is faster. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/evaluator to v0.6.0
+- Bump @neat-evolution/evolution to v0.8.0
+- Bump @neat-evolution/dataset-environment to v0.6.0
+- Bump @neat-evolution/executor to v0.4.0
+- Bump @neat-evolution/utils to v0.7.0
 
 ## 0.6.8
 

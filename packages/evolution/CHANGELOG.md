@@ -1,8 +1,28 @@
 # Change Log - @neat-evolution/evolution
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.8.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: `EvolutionOptions` no longer has `threadCount`, `iterationOffset`, `onIterationStart` and `onIterationComplete`. `ErasedAlgorithmDefinition` and `Population.evaluatorReady` are gone. Add `breed` and `copyElites`. (github@heygrady.net)
+- BREAKING: evolution and reproduction pass one seeded RNG through every step, and reproducers return their organisms in a fixed order. Fitness is applied only from a complete evaluation. Add `PopulationCreator`, run records and structured logging. (github@heygrady.net)
+- BREAKING: remove the type `AnyOrganism`, which was the same as `Organism`. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/evaluator to v0.6.0
+- Bump @neat-evolution/logger to v0.2.0
+- Bump @neat-evolution/telemetry to v0.2.0
+- Bump @neat-evolution/utils to v0.7.0
+
+### Patches
+
+- Use quick-lru 8. (github@heygrady.net)
 
 ## 0.7.0
 

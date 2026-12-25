@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: `LocalEvaluator` takes `createExecutor` instead of the name of a module. `createEvaluator`, `RuntimeConfig`, `EvaluatorFactory`, `EvaluatorFactoryOptions`, `EvaluationContext` and `initGenomeFactory` are gone. Add `scoreIndependent`, `scoreIndependentBatch` and `scoreGroup`.",
-  "packageName": "@neat-evolution/evaluator",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

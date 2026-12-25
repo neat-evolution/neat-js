@@ -2,6 +2,59 @@
   "name": "@neat-evolution/core",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 17:14:36 GMT",
+      "version": "0.6.0",
+      "tag": "@neat-evolution/core_v0.6.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/core",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: `Activation`, `NodeType` and `PhenotypeActionType` are constant objects instead of enums. The values are the same. To use one member as a type, write `typeof Activation.ReLU`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/core",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: mutation and crossover take the random number generator as an argument, so a seeded run repeats exactly. Add evaluation result and telemetry types and output activation groups. Mutation and genome distance do less work."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/core",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: an `Algorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. Workers receive algorithms as objects."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/core",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: remove what nothing uses: `isNode`, `toNodeRef`, `toNodeRefTuple`, `nodeKeyToRefTuple`, `nodeTupleToKey`, `nodeRefsToLinkKey`, `NodeRefTuple`, `NEATStateData`, and the link methods `release` and `_resetData`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/core",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/core",
+            "comment": "Bump @neat-evolution/utils to v0.7.0",
+            "commit": "not available"
+          }
+        ],
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/core",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 05 Nov 2026 01:13:16 GMT",
       "version": "0.5.0",
       "tag": "@neat-evolution/core_v0.5.0",

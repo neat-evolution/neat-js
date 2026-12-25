@@ -2,6 +2,47 @@
   "name": "@neat-evolution/utils",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 17:14:36 GMT",
+      "version": "0.7.0",
+      "tag": "@neat-evolution/utils_v0.7.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/utils",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: remove `binarySearchFirst`, which nothing uses."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/utils",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: `threadRNG`, `setThreadRNGSeed` and `resetThreadRNG` are gone. Create a generator with `createRNG()` and pass it on. `hashString` is exported."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/utils",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: `genRange` is now `genIntRange`, and seeds give different numbers than before (xoroshiro128+ replaces mulberry32). Add `genGaussian`, `derive`, `deriveInt` and `toSeed`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/utils",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          }
+        ],
+        "patch": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/utils",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Require `pure-rand` ^8.4.2."
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 05 Nov 2026 01:13:16 GMT",
       "version": "0.6.0",
       "tag": "@neat-evolution/utils_v0.6.0",

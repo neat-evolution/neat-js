@@ -1,0 +1,34 @@
+{
+  "name": "@neat-evolution/logger",
+  "entries": [
+    {
+      "date": "Fri, 25 Dec 2026 17:14:36 GMT",
+      "version": "0.2.0",
+      "tag": "@neat-evolution/logger_v0.2.0",
+      "comments": {
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/logger",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ],
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/logger",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "First release. Logging by channel, with muting and replaceable output."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/logger",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: `Activation`, `NodeType` and `PhenotypeActionType` are constant objects instead of enums. The values are the same. To use one member as a type, write `typeof Activation.ReLU`.",
-  "packageName": "@neat-evolution/core",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

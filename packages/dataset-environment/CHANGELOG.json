@@ -2,6 +2,79 @@
   "name": "@neat-evolution/dataset-environment",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 17:14:36 GMT",
+      "version": "0.6.0",
+      "tag": "@neat-evolution/dataset-environment_v0.6.0",
+      "comments": {
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/dataset-environment",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ],
+        "patch": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/dataset-environment",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "`DatasetEnvironment` no longer has async methods that only called the sync ones."
+          }
+        ],
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/dataset-environment",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: evaluation takes a `StaticExecutor` and an evaluation context, and `argmax` is no longer exported. Add repeatable training, validation and test splits with stratified sampling and standardized inputs. Losses come from ml-core."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/dataset-environment",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/dataset-environment",
+            "comment": "Bump @neat-evolution/core to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/dataset-environment",
+            "comment": "Bump @neat-evolution/environment to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/dataset-environment",
+            "comment": "Bump @neat-evolution/evaluation-runtime to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/dataset-environment",
+            "comment": "Bump @neat-evolution/executor to v0.4.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/dataset-environment",
+            "comment": "Bump @neat-evolution/ml-core to v0.2.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/dataset-environment",
+            "comment": "Bump @neat-evolution/utils to v0.7.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 05 Nov 2026 01:13:16 GMT",
       "version": "0.5.8",
       "tag": "@neat-evolution/dataset-environment_v0.5.8",

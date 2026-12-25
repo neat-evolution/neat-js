@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: creating, mutating and crossing genomes takes an RNG. Nodes can have a bias, which saved genomes include when it is not zero. Add `PopulationCreator`. Creating links and nodes is faster.",
-  "packageName": "@neat-evolution/neat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

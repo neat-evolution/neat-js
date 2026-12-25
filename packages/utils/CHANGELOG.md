@@ -1,8 +1,23 @@
 # Change Log - @neat-evolution/utils
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: remove `binarySearchFirst`, which nothing uses. (github@heygrady.net)
+- BREAKING: `threadRNG`, `setThreadRNGSeed` and `resetThreadRNG` are gone. Create a generator with `createRNG()` and pass it on. `hashString` is exported. (github@heygrady.net)
+- BREAKING: `genRange` is now `genIntRange`, and seeds give different numbers than before (xoroshiro128+ replaces mulberry32). Add `genGaussian`, `derive`, `deriveInt` and `toSeed`. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+
+### Patches
+
+- Require `pure-rand` ^8.4.2. (github@heygrady.net)
 
 ## 0.6.0
 

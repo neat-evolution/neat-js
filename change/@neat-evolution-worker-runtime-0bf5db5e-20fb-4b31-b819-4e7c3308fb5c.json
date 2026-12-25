@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "A pool takes `createWorker`, a function that starts the worker file of the app. Calls have no time limit unless one is set. A worker that cannot start reports its cause. `createInlineWorker` runs the handlers in the calling thread.",
-  "packageName": "@neat-evolution/worker-runtime",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

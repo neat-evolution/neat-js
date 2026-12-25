@@ -2,6 +2,95 @@
   "name": "@neat-evolution/des-hyperneat",
   "entries": [
     {
+      "date": "Fri, 25 Dec 2026 17:14:36 GMT",
+      "version": "0.7.0",
+      "tag": "@neat-evolution/des-hyperneat_v0.7.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/des-hyperneat",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: `createNode` and `createLink` are gone, use `createNodeFactory` and `createLinkFactory`. `DESHyperNEATAlgorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. A population can be created without settings."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/des-hyperneat",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: genome operations take an RNG. Add substrate node biases (`useBias`), `createDESHyperNEATDevelopmentProfile` and `PopulationCreator`."
+          },
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/des-hyperneat",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/es-hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.8.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.4.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/hyperneat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/des-hyperneat",
+            "comment": "Bump @neat-evolution/utils to v0.7.0",
+            "commit": "not available"
+          }
+        ],
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/des-hyperneat",
+            "commit": "a3bf7983dfad9f0e1044b333c9645dee8470eb7a",
+            "comment": "Upgrade development dependencies."
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 05 Nov 2026 01:13:16 GMT",
       "version": "0.6.8",
       "tag": "@neat-evolution/des-hyperneat_v0.6.8",

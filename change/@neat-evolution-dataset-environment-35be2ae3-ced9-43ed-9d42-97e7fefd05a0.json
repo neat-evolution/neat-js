@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "`DatasetEnvironment` no longer has async methods that only called the sync ones.",
-  "packageName": "@neat-evolution/dataset-environment",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

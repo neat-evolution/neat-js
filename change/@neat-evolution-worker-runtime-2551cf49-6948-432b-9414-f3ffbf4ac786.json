@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "First release. Starts and pools workers in Node and in browsers, with typed messages, calls in both directions, limits and timeouts. Replaces worker-actions, worker-pool and worker-threads.",
-  "packageName": "@neat-evolution/worker-runtime",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

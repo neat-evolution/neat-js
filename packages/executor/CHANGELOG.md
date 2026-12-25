@@ -1,8 +1,23 @@
 # Change Log - @neat-evolution/executor
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.4.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: one `StaticExecutor` replaces the sync and async executors, their factories and `isSyncExecutor`/`isAsyncExecutor`. Add `forwardInto` for caller-owned outputs and softmax over groups of outputs. Activation functions come from ml-core. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.6.0
+- Bump @neat-evolution/ml-core to v0.2.0
+
+### Patches
+
+- A network whose huge weights overflow no longer ends a run with "must not be NaN" when its outputs use softmax. (github@heygrady.net)
 
 ## 0.3.13
 

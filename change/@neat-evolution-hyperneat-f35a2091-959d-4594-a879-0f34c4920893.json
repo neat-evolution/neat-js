@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: `SubstrateActionType` is a constant object instead of an enum. The values are the same. To use one member as a type, write `typeof SubstrateActionType.Link`.",
-  "packageName": "@neat-evolution/hyperneat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

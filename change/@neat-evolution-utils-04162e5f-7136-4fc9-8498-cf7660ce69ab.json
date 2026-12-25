@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: remove `binarySearchFirst`, which nothing uses.",
-  "packageName": "@neat-evolution/utils",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

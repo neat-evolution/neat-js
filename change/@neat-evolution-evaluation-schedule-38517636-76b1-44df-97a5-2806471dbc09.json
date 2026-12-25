@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "A schedule can keep state, such as ratings, in a checkpoint with `save()` and `restore()`.",
-  "packageName": "@neat-evolution/evaluation-schedule",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

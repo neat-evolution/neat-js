@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Upgrade development dependencies.",
-  "packageName": "@neat-evolution/cppn",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "none"
-}

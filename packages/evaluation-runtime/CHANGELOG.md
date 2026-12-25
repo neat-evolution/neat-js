@@ -1,0 +1,17 @@
+# Change Log - @neat-evolution/evaluation-runtime
+
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
+
+<!-- Start content -->
+
+## 0.2.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- First release. The context that every evaluation receives: its seeded RNG and its metric recorder, the same locally and in a worker. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- Bump @neat-evolution/executor to v0.4.0
+- Bump @neat-evolution/telemetry to v0.2.0
+- Bump @neat-evolution/utils to v0.7.0

@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Upgrade development dependencies.",
-  "packageName": "@neat-evolution/core",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "none"
-}

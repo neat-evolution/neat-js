@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: workers receive complete parents and return new organisms, so the requests back to the main thread (`requestEliteOrganism`, `requestBreedOrganism`, `requestPopulationSnapshot` and the tournament requests) are gone. Results repeat from a seed for any number of threads.",
-  "packageName": "@neat-evolution/worker-reproducer",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

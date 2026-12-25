@@ -1,8 +1,21 @@
 # Change Log - @neat-evolution/core
 
-<!-- This log was last generated on Tue, 10 Mar 2026 23:01:45 GMT and should not be manually modified. -->
+<!-- This log was last generated on Fri, 25 Dec 2026 17:14:36 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.6.0
+
+Fri, 25 Dec 2026 17:14:36 GMT
+
+### Minor changes
+
+- BREAKING: `Activation`, `NodeType` and `PhenotypeActionType` are constant objects instead of enums. The values are the same. To use one member as a type, write `typeof Activation.ReLU`. (github@heygrady.net)
+- BREAKING: mutation and crossover take the random number generator as an argument, so a seeded run repeats exactly. Add evaluation result and telemetry types and output activation groups. Mutation and genome distance do less work. (github@heygrady.net)
+- BREAKING: an `Algorithm` no longer has `moduleSpecifier` and `usesCPPNActivations`. Workers receive algorithms as objects. (github@heygrady.net)
+- BREAKING: remove what nothing uses: `isNode`, `toNodeRef`, `toNodeRefTuple`, `nodeKeyToRefTuple`, `nodeTupleToKey`, `nodeRefsToLinkKey`, `NodeRefTuple`, `NEATStateData`, and the link methods `release` and `_resetData`. (github@heygrady.net)
+- BREAKING: ES modules only, for Node 24 or newer. The CommonJS build and the copy of `src` are gone, and files moved from `dist/esm` to `dist`. (github@heygrady.net)
+- Bump @neat-evolution/utils to v0.7.0
 
 ## 0.5.0
 
