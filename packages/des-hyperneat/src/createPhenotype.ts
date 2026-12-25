@@ -137,9 +137,6 @@ export const createPhenotype: PhenotypeFactory<
     outputNodesHash.push(pointIds)
   }
 
-  // Let the genome prepare to provide cppns and depth
-  // deprecated genome.initDESGenome()
-
   // Init assembled network
   const assembledConnections = new Connections<NodePointId, number>()
 

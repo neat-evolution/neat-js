@@ -87,7 +87,6 @@ The Release workflow (`.github/workflows/release.yml`) runs only when it is star
 - Builds all packages
 - Runs `beachball publish` with `--message "chore: publish [skip ci]"`
 - Publishes to GitHub Package Registry (`npm.pkg.github.com`)
-- Updates `yarn.lock` if needed
 
 ## Beachball Config
 
