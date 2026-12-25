@@ -141,4 +141,4 @@ Key hexagonoids packages:
 
 This is a neuroevolution library implementing NEAT and its variants (HyperNEAT, ES-HyperNEAT, DES-HyperNEAT).
 
-**Monorepo**: Yarn 4.12.0 + Turbo. **Toolchain**: SWC (transpilation), tsgo (type checking), Vitest (testing), Biome (formatting + linting), Volta (Node 24.11.1). **Releases**: Beachball + conventional commits.
+**Monorepo**: Yarn 4.12.0 + Turbo. **Toolchain**: SWC (transpilation), tsgo (type checking), Vitest (testing), Biome (formatting + linting), Vite+ (Node pinned by `.node-version`, Yarn by `packageManager`). **Releases**: Beachball + conventional commits.
