@@ -1,19 +1,11 @@
 /**
- * HyperNEAT family comparison demo: runs all three HyperNEAT variants on the
- * Iris dataset in three training modes (Darwinian, Baldwinian, Lamarckian).
- *
- * - Darwinian: pure evolution, no backprop — fitness on training split
- * - Baldwinian: backprop trains the phenotype but weights are NOT written back
- *   to the genome. The genome's fitness reflects learned performance but the
- *   next generation starts from the unmodified genome. Fitness on validation.
- * - Lamarckian: backprop trains the phenotype AND writes weights back to the
- *   genome via a revisioned GenomeUpdate. Learned weights persist across generations.
- *   Fitness on validation.
+ * HyperNEAT family comparison demo: evolves all three HyperNEAT variants on
+ * the Iris training split from the same seed.
  *
  * DES-HyperNEAT is run twice: with useBias=false (default) and useBias=true.
  *
  * Usage:
- *   yarn workspace @neat-evolution/demo compare-hyperneat [--epochs N] [--lr N] [--iterations N] [--seconds N]
+ *   yarn workspace @neat-evolution/demo compare-hyperneat [--iterations N] [--seconds N] [--seed VALUE]
  */
 
 import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
@@ -33,7 +25,6 @@ import {
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
-  createModuleLearnerConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
 } from '@neat-evolution/evolution-session'
@@ -44,8 +35,6 @@ import { createRNG } from '@neat-evolution/utils'
 
 function parseArgs(argv: string[]) {
   const args = {
-    trainingEpochs: 5,
-    learningRate: 0.01,
     iterations: 50,
     seconds: 0,
     seed: 'compare-hyperneat',
@@ -54,13 +43,7 @@ function parseArgs(argv: string[]) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     const next = argv[i + 1]
-    if (arg === '--epochs' && next) {
-      args.trainingEpochs = Number(next)
-      i++
-    } else if (arg === '--lr' && next) {
-      args.learningRate = Number(next)
-      i++
-    } else if (arg === '--iterations' && next) {
+    if (arg === '--iterations' && next) {
       args.iterations = Number(next)
       i++
     } else if (arg === '--seconds' && next) {
@@ -78,7 +61,6 @@ function parseArgs(argv: string[]) {
 const args = parseArgs(process.argv.slice(2))
 
 console.log('=== HyperNEAT Family Comparison ===')
-console.log(`Backprop: ${args.trainingEpochs} epochs, lr=${args.learningRate}`)
 console.log(`Evolution: ${args.iterations} iterations`)
 console.log(`Seed: ${args.seed}`)
 if (args.seconds > 0) {
@@ -100,9 +82,7 @@ const dataset = await loadDataset(datasetOptions)
 console.log(
   `Dataset: iris (${dataset.trainingCount} train, ${dataset.validationCount} val, ${dataset.testCount} test)`
 )
-console.log(
-  'Darwinian fitness: training split | Backprop fitness: validation split'
-)
+console.log('Fitness: training split')
 console.log()
 
 const environment = new DatasetEnvironment(dataset)
@@ -110,7 +90,6 @@ const environment = new DatasetEnvironment(dataset)
 // --- Types ---
 
 type AlgorithmName = 'HyperNEAT' | 'ES-HyperNEAT' | 'DES-HyperNEAT'
-type Mode = 'darwinian' | 'baldwinian' | 'lamarckian'
 
 interface RunResult {
   name: string
@@ -120,23 +99,6 @@ interface RunResult {
 }
 
 const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
-
-// --- Backprop config ---
-
-function backpropConfig(
-  inheritance: 'baldwinian' | 'lamarckian',
-  trainerOptions: Record<string, unknown>
-): {
-  learner: NonNullable<EvolutionSessionOptions['learner']>
-} {
-  return {
-    learner: createModuleLearnerConfig({
-      moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
-      inheritance,
-      options: trainerOptions,
-    }),
-  }
-}
 
 // --- Per-algorithm genome options ---
 
@@ -183,7 +145,6 @@ const desConfigData = {
 async function runVariant(
   name: string,
   algorithmName: AlgorithmName,
-  mode: Mode,
   genomeOptionsOverrides?: EvolutionSessionOptions['algorithm']['genomeOptions'],
   configDataOverride?: EvolutionSessionOptions['algorithm']['configData']
 ): Promise<RunResult> {
@@ -192,14 +153,6 @@ async function runVariant(
   const rootRng = createRNG(args.seed)
 
   const fitnessLog: number[] = []
-
-  const trainerConfig =
-    mode === 'darwinian'
-      ? {}
-      : backpropConfig(mode, {
-          optimizer: { kind: 'sgd', learningRate: args.learningRate },
-          epochs: args.trainingEpochs,
-        })
 
   const sessionOptions: EvolutionSessionOptions = {
     algorithm: {
@@ -229,7 +182,6 @@ async function runVariant(
         fitnessLog.push(best?.fitness ?? 0)
       },
     },
-    ...trainerConfig,
     rng: rootRng,
   }
 
@@ -257,142 +209,52 @@ function logResult(result: RunResult) {
   )
 }
 
-// --- Run an algorithm group (darwinian, baldwinian, lamarckian) ---
+// --- Run all variants ---
 
-interface GroupResult {
-  label: string
-  darwinian: RunResult
-  baldwinian: RunResult
-  lamarckian: RunResult
+const results: RunResult[] = []
+for (const [name, algorithmName, genomeOptions, configData] of [
+  ['HyperNEAT', 'HyperNEAT', hnOptions, undefined],
+  ['ES-HyperNEAT', 'ES-HyperNEAT', esOptions, undefined],
+  ['DES-HyperNEAT', 'DES-HyperNEAT', desOptions, desConfigData],
+  ['DES+bias', 'DES-HyperNEAT', desOptionsBias, desConfigData],
+] as const) {
+  console.log(`Running: ${name}...`)
+  const result = await runVariant(
+    name,
+    algorithmName,
+    genomeOptions,
+    configData
+  )
+  logResult(result)
+  results.push(result)
 }
 
-async function runGroup(
-  label: string,
-  shortName: string,
-  algorithmName: AlgorithmName,
-  genomeOptions?: EvolutionSessionOptions['algorithm']['genomeOptions'],
-  configData?: EvolutionSessionOptions['algorithm']['configData']
-): Promise<GroupResult> {
-  console.log(`--- ${label} ---`)
+// --- Fitness table ---
 
-  console.log(`Running: Darwinian ${shortName} (no backprop)...`)
-  const darwinian = await runVariant(
-    `Darwin-${shortName}`,
-    algorithmName,
-    'darwinian',
-    genomeOptions,
-    configData
-  )
-  logResult(darwinian)
-
-  console.log(`Running: Baldwinian ${shortName} (backprop, no writeback)...`)
-  const baldwinian = await runVariant(
-    `Baldwin-${shortName}`,
-    algorithmName,
-    'baldwinian',
-    genomeOptions,
-    configData
-  )
-  logResult(baldwinian)
-
-  console.log(`Running: Lamarckian ${shortName} (backprop + writeback)...`)
-  const lamarckian = await runVariant(
-    `Lamarck-${shortName}`,
-    algorithmName,
-    'lamarckian',
-    genomeOptions,
-    configData
-  )
-  logResult(lamarckian)
-
-  console.log()
-  return { label, darwinian, baldwinian, lamarckian }
-}
-
-// --- Run all groups ---
-
-const hn = await runGroup('HyperNEAT', 'HN', 'HyperNEAT', hnOptions)
-
-const es = await runGroup('ES-HyperNEAT', 'ES', 'ES-HyperNEAT', esOptions)
-
-const des = await runGroup(
-  'DES-HyperNEAT (no bias)',
-  'DES',
-  'DES-HyperNEAT',
-  desOptions,
-  desConfigData
-)
-
-const desB = await runGroup(
-  'DES-HyperNEAT (useBias)',
-  'DES+b',
-  'DES-HyperNEAT',
-  desOptionsBias,
-  desConfigData
-)
-
-const groups = [hn, es, des, desB]
-
-// --- Fitness table per group ---
-
+console.log()
 console.log('=== Fitness by Generation ===')
 console.log()
 
-const colWidth = 14
-const modes: Array<{ key: keyof Omit<GroupResult, 'label'>; header: string }> =
-  [
-    { key: 'darwinian', header: 'Darwinian' },
-    { key: 'baldwinian', header: 'Baldwinian' },
-    { key: 'lamarckian', header: 'Lamarckian' },
-  ]
+const colWidth = 16
+console.log(
+  `${'Iter'.padEnd(6)}${results.map((r) => r.name.padStart(colWidth)).join('')}`
+)
+console.log('-'.repeat(6 + results.length * colWidth))
 
-for (const group of groups) {
-  console.log(`--- ${group.label} ---`)
-  console.log(
-    `${'Iter'.padEnd(6)}${modes.map((m) => m.header.padStart(colWidth)).join('')}`
-  )
-  console.log('-'.repeat(6 + modes.length * colWidth))
-
-  const results = modes.map((m) => group[m.key])
-  const maxIters = Math.max(...results.map((r) => r.fitnessLog.length))
-
-  for (let i = 0; i < maxIters; i++) {
-    if (i % 10 === 0 || i === maxIters - 1) {
-      const cols = results
-        .map((r) => {
-          const val = r.fitnessLog[i]
-          return val !== undefined
-            ? val.toFixed(6).padStart(colWidth)
-            : ''.padStart(colWidth)
-        })
-        .join('')
-      console.log(`${String(i).padEnd(6)}${cols}`)
-    }
-  }
-
-  console.log(
-    `${'Best'.padEnd(6)}${results.map((r) => r.bestFitness.toFixed(6).padStart(colWidth)).join('')}`
-  )
-  console.log(
-    `${'Time'.padEnd(6)}${results.map((r) => `${(r.elapsedMs / 1000).toFixed(1)}s`.padStart(colWidth)).join('')}`
-  )
-  console.log(
-    `${'ms/it'.padEnd(6)}${results.map((r) => `${(r.elapsedMs / r.fitnessLog.length).toFixed(1)}`.padStart(colWidth)).join('')}`
-  )
-  console.log()
+const maxIters = Math.max(...results.map((r) => r.fitnessLog.length))
+for (let i = 0; i < maxIters; i++) {
+  if (i % 10 !== 0 && i !== maxIters - 1) continue
+  const cols = results
+    .map((r) => (r.fitnessLog[i]?.toFixed(6) ?? '').padStart(colWidth))
+    .join('')
+  console.log(`${String(i).padEnd(6)}${cols}`)
 }
+console.log()
 
 // --- Summary table ---
 
 console.log('=== Summary ===')
 console.log()
-
-const allResults: RunResult[] = []
-for (const group of groups) {
-  for (const mode of modes) {
-    allResults.push(group[mode.key])
-  }
-}
 
 const nameWidth = 18
 console.log(
@@ -400,18 +262,10 @@ console.log(
 )
 console.log('-'.repeat(nameWidth + 32))
 
-for (const result of allResults) {
+for (const result of results) {
   const itersRun = result.fitnessLog.length
   const timePerIter = result.elapsedMs / itersRun
   console.log(
     `${result.name.padEnd(nameWidth)}${result.bestFitness.toFixed(6).padStart(12)}${`${(result.elapsedMs / 1000).toFixed(1)}s`.padStart(10)}${`${timePerIter.toFixed(0)}ms`.padStart(10)}`
   )
 }
-
-console.log()
-console.log('Darwinian:  pure evolution, no backprop')
-console.log('Baldwinian: backprop trains phenotype, weights discarded')
-console.log('Lamarckian: backprop + writeback to genome')
-console.log(
-  'DES+b:      DES-HyperNEAT with useBias=true (substrate node biases)'
-)

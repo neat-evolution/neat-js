@@ -161,8 +161,8 @@ export function cartPoleFitnessReward(
   )
 }
 
-/** Small deterministic expert used only by the supervised backprop baseline. */
-export function cartPoleTeacherAction(observation: Float64Array): number {
+/** Small deterministic controller used as the expert baseline. */
+export function cartPoleExpertAction(observation: Float64Array): number {
   const theta = observation[2] as number
   const thetaVelocity = observation[3] as number
   return theta + 0.5 * thetaVelocity > 0 ? 1 : 0

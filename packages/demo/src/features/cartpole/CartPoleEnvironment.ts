@@ -2,22 +2,12 @@ import type {
   Environment,
   EnvironmentDescription,
 } from '@neat-evolution/environment'
-import type {
-  EnvironmentRuntimeOptions,
-  PartialEvaluationContext,
-} from '@neat-evolution/evaluation-runtime'
-import { finalizeLearningEvaluation } from '@neat-evolution/evaluation-runtime'
 import {
-  isTrainableExecutor,
-  type StaticExecutor,
-} from '@neat-evolution/executor'
-import {
-  createFrozenStepAgent,
   createVanillaStepAgent,
+  type PartialEvaluationContext,
   type StepAgent,
-  type StepAgentFactory,
-  type StepAgentFactoryOptions,
-} from '@neat-evolution/rl-core'
+} from '@neat-evolution/evaluation-runtime'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import {
   CART_POLE_ACTION_COUNT,
@@ -27,52 +17,36 @@ import {
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
   cartPoleFitnessReward,
-  cartPoleTeacherAction,
 } from './CartPole.js'
 
 export interface CartPoleFactoryOptions {
-  outputCount?: number
   episodes?: number
   maxEpisodeSteps?: number
   seed?: string
-  teacherTargets?: boolean
   fitnessProfile?: CartPoleFitnessProfile
   startProfile?: CartPoleStartProfile
   startSource?: 'fixed' | 'evaluation'
   normalizeFitness?: boolean
-  /**
-   * Adapt with the configured learner, redevelop indirect encodings, then
-   * score the frozen candidate on a separate shared start minibatch. Required
-   * when fitness must describe the phenotype selected or written back rather
-   * than its learning trajectory.
-   */
-  scoreAfterLearning?: boolean
 }
 
 export interface CartPoleEnvironmentOptions {
-  outputCount: number
   episodes: number
   maxEpisodeSteps: number
   seed: string
-  teacherTargets: boolean
   fitnessProfile: CartPoleFitnessProfile
   startProfile: CartPoleStartProfile
   startSource: 'fixed' | 'evaluation'
   normalizeFitness: boolean
-  scoreAfterLearning: boolean
 }
 
 const DEFAULT_OPTIONS: CartPoleEnvironmentOptions = {
-  outputCount: CART_POLE_ACTION_COUNT,
   episodes: 8,
   maxEpisodeSteps: CART_POLE_V1_MAX_EPISODE_STEPS,
   seed: 'project-05a-cartpole-v1',
-  teacherTargets: false,
   fitnessProfile: 'v1',
   startProfile: 'v1',
   startSource: 'fixed',
   normalizeFitness: false,
-  scoreAfterLearning: false,
 }
 
 export class CartPoleEnvironment
@@ -81,38 +55,25 @@ export class CartPoleEnvironment
   public readonly description: EnvironmentDescription
   public readonly isAsync = false
   public readonly options: Readonly<CartPoleEnvironmentOptions>
-  private readonly runtimeOptions:
-    | EnvironmentRuntimeOptions<StepAgentFactory, StepAgentFactoryOptions>
-    | undefined
 
-  constructor(
-    options: CartPoleFactoryOptions = {},
-    runtimeOptions?: EnvironmentRuntimeOptions
-  ) {
+  constructor(options: CartPoleFactoryOptions = {}) {
     const resolved: CartPoleEnvironmentOptions = {
-      outputCount: options.outputCount ?? DEFAULT_OPTIONS.outputCount,
       episodes: options.episodes ?? DEFAULT_OPTIONS.episodes,
       maxEpisodeSteps:
         options.maxEpisodeSteps ?? DEFAULT_OPTIONS.maxEpisodeSteps,
       seed: options.seed ?? DEFAULT_OPTIONS.seed,
-      teacherTargets: options.teacherTargets ?? DEFAULT_OPTIONS.teacherTargets,
       fitnessProfile: options.fitnessProfile ?? DEFAULT_OPTIONS.fitnessProfile,
       startProfile: options.startProfile ?? DEFAULT_OPTIONS.startProfile,
       startSource: options.startSource ?? DEFAULT_OPTIONS.startSource,
       normalizeFitness:
         options.normalizeFitness ?? DEFAULT_OPTIONS.normalizeFitness,
-      scoreAfterLearning:
-        options.scoreAfterLearning ?? DEFAULT_OPTIONS.scoreAfterLearning,
     }
     validateOptions(resolved)
     this.options = resolved
     this.description = {
       inputs: CART_POLE_INPUT_COUNT,
-      outputs: resolved.outputCount,
+      outputs: CART_POLE_ACTION_COUNT,
     }
-    this.runtimeOptions = runtimeOptions as
-      | EnvironmentRuntimeOptions<StepAgentFactory, StepAgentFactoryOptions>
-      | undefined
   }
 
   toFactoryOptions(): CartPoleFactoryOptions {
@@ -123,11 +84,11 @@ export class CartPoleEnvironment
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ): number {
-    const factory = this.runtimeOptions?.createAgent ?? createVanillaStepAgent
-    const options = (this.runtimeOptions?.agentOptions ??
-      {}) as StepAgentFactoryOptions
-    const agent = factory(executor, options, context)
-    return this.evaluateStepAgent(agent, context, executor)
+    return this.evaluateStepAgent(
+      createVanillaStepAgent(executor),
+      context,
+      executor
+    )
   }
 
   async evaluateAsync(
@@ -142,50 +103,10 @@ export class CartPoleEnvironment
     context?: PartialEvaluationContext,
     executor?: StaticExecutor
   ): number {
-    const adaptation = this.runEpisodes(agent, context, 'adaptation', true)
-
-    let scored = adaptation
-    if (this.options.scoreAfterLearning) {
-      if (executor == null || !isTrainableExecutor(executor)) {
-        throw new Error(
-          'CartPole post-learning scoring requires a trainable executor'
-        )
-      }
-      const finalization = finalizeLearningEvaluation({
-        executor,
-        context,
-        onlineAdaptationScore: this.toFitness(adaptation),
-        finalizeAdaptation: () => agent.finalize(),
-        scoreCandidate: (candidateExecutor) => {
-          const frozenAgent = createFrozenStepAgent(agent, candidateExecutor)
-          const result = this.runEpisodes(frozenAgent, context, 'score', false)
-          frozenAgent.finalize()
-          return { score: this.toFitness(result), result }
-        },
-      })
-      scored = finalization.result
-    } else {
-      agent.finalize()
-    }
+    const scored = this.runEpisodes(agent, context)
+    agent.finalize()
 
     if (context != null && executor != null) {
-      if (this.options.scoreAfterLearning) {
-        context.recordTelemetry?.(
-          executor,
-          'cartpole.adaptationEpisodeReturns',
-          Array.from(adaptation.episodeReturns)
-        )
-        context.recordTelemetry?.(
-          executor,
-          'cartpole.adaptationMeanReturn',
-          adaptation.meanReturn
-        )
-        context.recordTelemetry?.(
-          executor,
-          'cartpole.adaptationSeedPack',
-          adaptation.episodeSeeds
-        )
-      }
       context.recordTelemetry?.(
         executor,
         'cartpole.episodeReturns',
@@ -218,9 +139,7 @@ export class CartPoleEnvironment
 
   private runEpisodes(
     agent: StepAgent,
-    context: PartialEvaluationContext | undefined,
-    phase: 'adaptation' | 'score',
-    includeTeacherTargets: boolean
+    context: PartialEvaluationContext | undefined
   ): CartPoleEpisodeBatch {
     const episodeReturns = new Float64Array(this.options.episodes)
     const simulator = new CartPole(this.options.maxEpisodeSteps)
@@ -233,22 +152,18 @@ export class CartPoleEnvironment
       episodeIndex < this.options.episodes;
       episodeIndex++
     ) {
-      const startRng = this.createStartRNG(context, phase, episodeIndex)
+      const startRng = this.createStartRNG(context, episodeIndex)
       episodeSeeds.push(startRng.toSeed())
       let observation = simulator.reset(startRng, this.options.startProfile)
       let episodeReturn = 0
       agent.startEpisode({
         episodeIndex,
         type: 'cartpole-v1',
-        phase: phase === 'adaptation' ? 'oracle' : 'evaluation',
+        phase: 'evaluation',
         metadata: { maxEpisodeSteps: this.options.maxEpisodeSteps },
       })
 
       for (let step = 0; step < this.options.maxEpisodeSteps; step++) {
-        const targetAction =
-          includeTeacherTargets && this.options.teacherTargets
-            ? cartPoleTeacherAction(observation)
-            : undefined
         const actionValues = agent.act(observation)
         let action: number
         try {
@@ -268,7 +183,6 @@ export class CartPoleEnvironment
           nextState: outcome.observation,
           terminated: outcome.terminated,
           truncated: outcome.truncated,
-          ...(targetAction === undefined ? {} : { info: { targetAction } }),
         })
         observation = outcome.observation
 
@@ -299,19 +213,13 @@ export class CartPoleEnvironment
 
   private createStartRNG(
     context: PartialEvaluationContext | undefined,
-    phase: 'adaptation' | 'score',
     episodeIndex: number
   ) {
-    const phasePrefix = phase === 'adaptation' ? 'cartpole' : 'cartpole-score'
     return this.options.startSource === 'evaluation'
       ? (context?.rng ?? createRNG(this.options.seed)).derive(
-          `${phasePrefix}-start:${episodeIndex}`
+          `cartpole-start:${episodeIndex}`
         )
-      : createRNG(
-          phase === 'adaptation'
-            ? `${this.options.seed}:episode:${episodeIndex}`
-            : `${this.options.seed}:score:episode:${episodeIndex}`
-        )
+      : createRNG(`${this.options.seed}:episode:${episodeIndex}`)
   }
 }
 
@@ -333,7 +241,7 @@ function releaseOutput(output: Float64Array): void {
 
 function argmax(values: Float64Array, count: number): number {
   if (values.length < count) {
-    throw new Error(`CartPole expected at least ${count} policy outputs`)
+    throw new Error(`CartPole expected at least ${count} outputs`)
   }
   let bestIndex = 0
   let bestValue = values[0] as number
@@ -348,9 +256,6 @@ function argmax(values: Float64Array, count: number): number {
 }
 
 function validateOptions(options: CartPoleEnvironmentOptions): void {
-  if (!Number.isInteger(options.outputCount) || options.outputCount < 2) {
-    throw new Error('CartPole output count must be an integer of at least 2')
-  }
   if (!Number.isInteger(options.episodes) || options.episodes <= 0) {
     throw new Error('CartPole episodes must be a positive integer')
   }

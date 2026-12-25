@@ -100,7 +100,6 @@ export interface DemoOptions {
   population?: EvolutionSessionOptions['population']
   evolution?: EvolutionSessionOptions['evolution']
   evaluation?: EvolutionSessionOptions['evaluation']
-  learner?: EvolutionSessionOptions['learner']
   rng?: RNG
   signal?: AbortSignal
 }
@@ -119,7 +118,6 @@ export const demo = async (
     population,
     evolution,
     evaluation,
-    learner,
     rng,
     signal,
   } = options
@@ -156,7 +154,6 @@ export const demo = async (
     },
     ...(population != null ? { population } : {}),
     ...(evaluation != null ? { evaluation } : {}),
-    ...(learner != null ? { learner } : {}),
     ...(rng != null ? { rng } : {}),
     ...(signal != null ? { signal } : {}),
   })

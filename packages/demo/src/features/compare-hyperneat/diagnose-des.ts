@@ -1,6 +1,6 @@
 /**
  * Diagnostic script: compares DES-HyperNEAT mutation strategies to understand
- * why Darwinian mode stalls. Runs three variants:
+ * why evolution stalls. Runs three variants:
  *
  * 1. Default:     mutateAllComponents=true, initialMutations=100
  * 2. Selective:   mutateAllComponents=false, initialMutations=100

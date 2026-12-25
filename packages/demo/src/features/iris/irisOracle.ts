@@ -26,7 +26,7 @@ import {
   type WorkerEvaluationPerformanceSummary,
 } from '@neat-evolution/worker-evaluator'
 import { createDemoAlgorithmConfig, type Methods } from '../../demo.js'
-import type { DemoAlgorithm, DemoMode } from '../harness/demoMatrix.js'
+import type { DemoAlgorithm } from '../harness/demoMatrix.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
   readSpeciesGenerationTelemetry,
@@ -34,28 +34,16 @@ import {
   summarizeSpeciesStability,
 } from '../harness/speciesTelemetry.js'
 import {
-  type LearningWorkSummary,
-  summarizeLearningWork,
-} from '../harness/summarizeLearningWork.js'
-import {
   createIrisAlgorithmOptions,
-  createIrisBackpropLearner,
-  IRIS_BACKPROP_CLIP_GLOBAL_NORM,
   type IrisAlgorithmProfileName,
-} from '../iris-backprop/irisBackpropDemo.js'
+} from './irisAlgorithmOptions.js'
 
 export interface IrisOracleRunOptions {
   algorithm: DemoAlgorithm
-  mode: Extract<
-    DemoMode,
-    'vanilla' | 'backprop-baldwinian' | 'backprop-lamarckian'
-  >
   seed?: string
   iterations?: number
   populationSize?: number
   initialMutations?: number
-  epochs?: number
-  learningRate?: number
   threadCount?: number
   taskCount?: number
   pageSize?: number
@@ -66,15 +54,13 @@ export interface IrisOracleRunOptions {
 export interface IrisOracleCompletedResult
   extends IndependentExperimentSummary {
   algorithm: DemoAlgorithm
-  mode: IrisOracleRunOptions['mode']
   status: 'completed'
-  inheritedTestFitness: number
-  inheritedTestAccuracy: number
+  heldOutFitness: number
+  heldOutAccuracy: number
   populationSize: number
   initialMutations: number
   profile: IrisAlgorithmProfileName
   selectionAccuracy: number
-  learningWork: LearningWorkSummary
   datasetManifest: IrisDatasetManifest
   speciesStability: IrisSpeciesStabilitySummary
   performance: IrisPerformanceSummary
@@ -119,7 +105,6 @@ export interface IrisDatasetManifest {
 
 export interface IrisOracleFailedResult {
   algorithm: DemoAlgorithm
-  mode: IrisOracleRunOptions['mode']
   status: 'failed'
   error: string
 }
@@ -130,7 +115,6 @@ export type IrisOracleResult =
 
 export const IRIS_TARGET_FITNESS = 0.9
 export const IRIS_TARGET_ACCURACY = 0.9
-export const IRIS_ES_SGD_LEARNING_RATE = 0.1
 
 export async function runIrisOracleCase(
   options: IrisOracleRunOptions
@@ -178,11 +162,7 @@ export async function runIrisOracleCase(
     targetAccuracy: IRIS_TARGET_ACCURACY,
     minimumTargetGeneration: 1,
   }
-  const learning = options.mode !== 'vanilla'
-  const algorithmOverride = createIrisAlgorithmOptions(method, {
-    enableBackprop: learning,
-    profile,
-  })
+  const algorithmOverride = createIrisAlgorithmOptions(method, profile)
   const baseAlgorithm = createDemoAlgorithmConfig(
     method,
     dataset.dimensions.outputs
@@ -210,29 +190,8 @@ export async function runIrisOracleCase(
       ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
       ...(options.pageSize == null ? {} : { pageSize: options.pageSize }),
     }),
-    ...(learning
-      ? {
-          learner: createIrisBackpropLearner({
-            inheritance: options.mode.endsWith('lamarckian')
-              ? 'lamarckian'
-              : 'baldwinian',
-            optimizer: {
-              kind: 'sgd',
-              learningRate:
-                options.learningRate ??
-                (options.algorithm === 'ES-HyperNEAT'
-                  ? IRIS_ES_SGD_LEARNING_RATE
-                  : 0.1),
-              reduction: 'mean',
-              clipGlobalNorm: IRIS_BACKPROP_CLIP_GLOBAL_NORM,
-            },
-            epochs: options.epochs ?? 5,
-          }),
-        }
-      : {}),
     rng: createRNG(`${seed}:evolution:${options.algorithm}`),
   })
-  let learningWork: LearningWorkSummary | undefined
 
   const experiment = await runIndependentEvolutionExperiment<
     AlgorithmContext,
@@ -271,10 +230,6 @@ export async function runIrisOracleCase(
       }
     },
     evaluateChampion: ({ champion, session: activeSession }) => {
-      learningWork = summarizeLearningWork(
-        activeSession.currentPopulation?.evaluator,
-        champion.genome
-      )
       const executor = activeSession.organismToExecutor(champion)
       const predictions = executor.forwardBatch(dataset.testInputs)
       return {
@@ -283,22 +238,16 @@ export async function runIrisOracleCase(
       }
     },
   })
-  if (learningWork == null) {
-    throw new Error('Iris experiment did not summarize champion work')
-  }
-
   return {
     algorithm: options.algorithm,
-    mode: options.mode,
     status: 'completed',
     ...experiment.summary,
-    inheritedTestFitness: experiment.heldOut.fitness,
-    inheritedTestAccuracy: experiment.heldOut.accuracy,
+    heldOutFitness: experiment.heldOut.fitness,
+    heldOutAccuracy: experiment.heldOut.accuracy,
     populationSize,
     initialMutations,
     profile,
     selectionAccuracy: experiment.championGeneration.validationAccuracy,
-    learningWork,
     datasetManifest,
     speciesStability: summarizeSpeciesStability(experiment.generations),
     performance: summarizePerformance(experiment.generations),
@@ -384,23 +333,15 @@ function isWorkerPerformanceReader(
 }
 
 export async function runIrisOracleMatrix(
-  options: Omit<IrisOracleRunOptions, 'algorithm' | 'mode'> & {
+  options: Omit<IrisOracleRunOptions, 'algorithm'> & {
     algorithms: readonly DemoAlgorithm[]
-    modes: readonly IrisOracleRunOptions['mode'][]
   }
 ): Promise<IrisOracleResult[]> {
-  return runExperimentMatrix<
-    DemoAlgorithm,
-    IrisOracleRunOptions['mode'],
-    IrisOracleResult
-  >({
+  return runExperimentMatrix<DemoAlgorithm, IrisOracleResult>({
     algorithms: options.algorithms,
-    modes: options.modes,
-    run: ({ algorithm, mode }) =>
-      runIrisOracleCase({ ...options, algorithm, mode }),
-    failure: ({ algorithm, mode }, error): IrisOracleFailedResult => ({
+    run: (algorithm) => runIrisOracleCase({ ...options, algorithm }),
+    failure: (algorithm, error): IrisOracleFailedResult => ({
       algorithm,
-      mode,
       status: 'failed',
       error,
     }),

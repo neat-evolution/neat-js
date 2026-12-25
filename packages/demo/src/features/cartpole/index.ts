@@ -6,7 +6,6 @@ import {
   type CartPoleStartProfile,
 } from './CartPole.js'
 import {
-  type CartPoleOracleMode,
   type CartPoleOracleResult,
   runCartPoleOracleMatrix,
 } from './cartPoleOracle.js'
@@ -30,13 +29,8 @@ function parseStartProfile(value?: string): CartPoleStartProfile | undefined {
 }
 
 function printResult(result: CartPoleOracleResult): void {
-  const label = `${result.algorithm}/${result.mode}`
-  if (result.status === 'unsupported') {
-    console.log(`  ${label.padEnd(38)} UNSUPPORTED ${result.reason}`)
-    return
-  }
   if (result.status === 'failed') {
-    console.log(`  ${label.padEnd(38)} FAILED ${result.error}`)
+    console.log(`  ${result.algorithm.padEnd(16)} FAILED ${result.error}`)
     return
   }
 
@@ -45,10 +39,10 @@ function printResult(result: CartPoleOracleResult): void {
       ? 'not solved'
       : `solved generation ${result.firstTargetGeneration}`
   console.log(
-    `\n${label} — ${solved}, ${(result.elapsedMs / 1000).toFixed(2)}s wall clock`
+    `\n${result.algorithm} — ${solved}, ${(result.elapsedMs / 1000).toFixed(2)}s wall clock`
   )
   console.log(
-    `  selection=${result.selectionFitness.toFixed(3)} inherited-test=${result.testFitness.toFixed(3)} v1=${result.testV1Return.toFixed(3)} generations=${result.evolvedGenerations}`
+    `  selection=${result.selectionFitness.toFixed(3)} test=${result.testFitness.toFixed(3)} v1=${result.testV1Return.toFixed(3)} generations=${result.evolvedGenerations}`
   )
   console.log(
     `  train=${result.trainingEpisodes} fresh shared starts/evaluation test=${result.testEpisodes} fixed unseen starts population=${result.populationSize} priming=${result.initialMutations}`
@@ -61,16 +55,12 @@ function printResult(result: CartPoleOracleResult): void {
     const isLast = index === result.generations.length - 1
     if (improved) best = generation.selectionFitness
     if (!improved && !isLast && !generation.targetReached) continue
-    const learning =
-      generation.learnerUpdates === 0
-        ? ''
-        : ` updates=${generation.learnerUpdates} samples=${generation.learnerSamples}`
     console.log(
-      `  gen ${generation.generation.toString().padStart(3)} fitness=${generation.selectionFitness.toFixed(3)}${learning} elapsed=${(generation.elapsedMs / 1000).toFixed(2)}s${generation.targetReached ? ' TARGET' : ''}`
+      `  gen ${generation.generation.toString().padStart(3)} fitness=${generation.selectionFitness.toFixed(3)} elapsed=${(generation.elapsedMs / 1000).toFixed(2)}s${generation.targetReached ? ' TARGET' : ''}`
     )
   }
   console.log(
-    `  controls random=${result.testRandomBaselineFitness.toFixed(3)} teacher=${result.testTeacherBaselineFitness.toFixed(3)}${result.testPolicySolved ? ' ROBUST SOLVED' : ''}`
+    `  controls random=${result.testRandomBaselineFitness.toFixed(3)} expert=${result.testExpertBaselineFitness.toFixed(3)}${result.testSolved ? ' ROBUST SOLVED' : ''}`
   )
 }
 
@@ -102,17 +92,9 @@ const preset = args.full
     }
 
 console.log(`CartPole demo matrix (${args.full ? 'full' : 'smoke'})`)
-console.log(
-  `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
-)
+console.log(`  methods=${args.algorithms.join(',')}`)
 console.log(
   '  generation 0 is the primed population; later generations follow reproduction'
-)
-console.log(
-  '  backprop uses teacher-assisted behavior cloning; PPO learns only from reward'
-)
-console.log(
-  '  learned selection fitness belongs to the frozen redeveloped candidate'
 )
 
 const fitnessProfile = parseFitnessProfile(args.fitnessProfile)
@@ -120,7 +102,6 @@ const startProfile = parseStartProfile(args.startProfile)
 const results = await runCartPoleOracleMatrix({
   ...preset,
   algorithms: args.algorithms,
-  modes: args.modes as CartPoleOracleMode[],
   seed: args.seed,
   ...(args.generations == null ? {} : { iterations: args.generations }),
   ...(args.populationSize == null
@@ -147,11 +128,6 @@ const hasStrictFailure = results.some(
     result.status === 'failed' ||
     (args.full &&
       result.status === 'completed' &&
-      (!result.meetsModeObjective ||
-        (!isBaldwinianMode(result.mode) && !result.testPolicySolved)))
+      !(result.reachedTarget && result.testSolved))
 )
 if (args.strict && hasStrictFailure) process.exitCode = 1
-
-function isBaldwinianMode(mode: CartPoleOracleMode): boolean {
-  return mode === 'backprop-baldwinian' || mode === 'ppo-baldwinian'
-}

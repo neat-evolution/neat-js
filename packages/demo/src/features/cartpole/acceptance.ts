@@ -10,12 +10,10 @@ if (json) {
   for (const result of summary.results) {
     if (result.status === 'completed') {
       console.log(
-        `${result.seed.padEnd(25)} generation=${String(result.firstTargetGeneration ?? '-').padStart(3)} solve-time=${((result.timeToTargetMs ?? result.elapsedMs) / 1000).toFixed(2).padStart(6)}s test=${result.testFitness.toFixed(3)} survival=${result.testSurvivalReturn.toFixed(3)} v1=${result.testV1Return.toFixed(3)} random=${result.testRandomBaselineFitness.toFixed(3)} ${result.meetsModeObjective && result.testPolicySolved ? 'PASS' : 'MISS'}`
+        `${result.seed.padEnd(25)} generation=${String(result.firstTargetGeneration ?? '-').padStart(3)} solve-time=${((result.timeToTargetMs ?? result.elapsedMs) / 1000).toFixed(2).padStart(6)}s test=${result.testFitness.toFixed(3)} survival=${result.testSurvivalReturn.toFixed(3)} v1=${result.testV1Return.toFixed(3)} random=${result.testRandomBaselineFitness.toFixed(3)} ${result.reachedTarget && result.testSolved ? 'PASS' : 'MISS'}`
       )
-    } else if (result.status === 'failed') {
-      console.log(`${result.seed} failed: ${result.error}`)
     } else {
-      console.log(`${result.seed} unsupported: ${result.reason}`)
+      console.log(`${result.seed} failed: ${result.error}`)
     }
   }
   console.log(

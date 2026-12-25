@@ -6,24 +6,15 @@ import {
   type BuiltInEvolutionAlgorithmName,
   createIndependentWorkerEvaluationConfig,
   createModuleEvaluationTaskConfig,
-  createModuleLearnerConfig,
   EvolutionSession,
-  type EvolutionSessionOptions,
   type IndependentExperimentGeneration,
   type IndependentExperimentSummary,
   runIndependentEvolutionExperiment,
   SUPPORTED_EVOLUTION_ALGORITHMS,
 } from '@neat-evolution/evolution-session'
-import type {
-  BehaviorCloningStepAgentConfig,
-  PPOStepAgentConfig,
-} from '@neat-evolution/rl-core'
 import { createRNG } from '@neat-evolution/utils'
-import { createPolicyAlgorithmOptions } from '../harness/createPolicyAlgorithmOptions.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
-import { summarizeLearningWork } from '../harness/summarizeLearningWork.js'
 import {
-  CART_POLE_ACTION_COUNT,
   CART_POLE_STABILITY_TEST_FITNESS,
   CART_POLE_STABILITY_TRAINING_FITNESS,
   CART_POLE_STRESS_SURVIVAL_FITNESS,
@@ -35,34 +26,16 @@ import {
   CartPoleEnvironment,
   type CartPoleFactoryOptions,
 } from './CartPoleEnvironment.js'
+import { createCartPoleAlgorithmOptions } from './cartPoleAlgorithmOptions.js'
 import { runCartPoleBaselines } from './cartPoleBaselines.js'
 
 export const CART_POLE_ORACLE_ALGORITHMS = [
   ...SUPPORTED_EVOLUTION_ALGORITHMS,
 ] as const
 
-export const CART_POLE_ORACLE_MODES = [
-  'vanilla',
-  'backprop-baldwinian',
-  'backprop-lamarckian',
-  'ppo-baldwinian',
-  'ppo-lamarckian',
-] as const
-
 export type CartPoleOracleAlgorithm = BuiltInEvolutionAlgorithmName
-export type CartPoleOracleMode = (typeof CART_POLE_ORACLE_MODES)[number]
-
-export interface CartPoleOracleCase {
+export interface CartPoleOracleRunOptions {
   algorithm: CartPoleOracleAlgorithm
-  mode: CartPoleOracleMode
-}
-
-export interface CartPoleOracleSupport {
-  supported: boolean
-  reason?: string
-}
-
-export interface CartPoleOracleRunOptions extends CartPoleOracleCase {
   seed?: string
   iterations?: number
   populationSize?: number
@@ -74,20 +47,12 @@ export interface CartPoleOracleRunOptions extends CartPoleOracleCase {
   maxEpisodeSteps?: number
   threadCount?: number
   taskCount?: number
-  behaviorCloningLearningRate?: number
-  ppoLearningRate?: number
   stopOnTarget?: boolean
 }
 
-export interface CartPoleOracleGenerationResult
-  extends IndependentExperimentGeneration {
-  learnerUpdates: number
-  learnerSamples: number
-}
-
 export interface CartPoleOracleCompletedResult
-  extends CartPoleOracleCase,
-    IndependentExperimentSummary {
+  extends IndependentExperimentSummary {
+  algorithm: CartPoleOracleAlgorithm
   seed: string
   status: 'completed'
   populationSize: number
@@ -98,28 +63,22 @@ export interface CartPoleOracleCompletedResult
   startProfile: CartPoleStartProfile
   maxEpisodeSteps: number
   maxGenerations: number
-  generations: CartPoleOracleGenerationResult[]
-  inheritedTestFitness: number
+  generations: IndependentExperimentGeneration[]
   testFitness: number
   testSurvivalReturn: number
   testV1Return: number
   testRandomBaselineFitness: number
   testSurvivalRandomBaselineReturn: number
   testV1RandomBaselineReturn: number
-  testTeacherBaselineFitness: number
-  testSurvivalTeacherBaselineReturn: number
-  testV1TeacherBaselineReturn: number
-  testPolicySolved: boolean
-  meetsModeObjective: boolean
+  testExpertBaselineFitness: number
+  testSurvivalExpertBaselineReturn: number
+  testV1ExpertBaselineReturn: number
+  testSolved: boolean
+  reachedTarget: boolean
 }
 
-export interface CartPoleOracleUnsupportedResult extends CartPoleOracleCase {
-  seed: string
-  status: 'unsupported'
-  reason: string
-}
-
-export interface CartPoleOracleFailedResult extends CartPoleOracleCase {
+export interface CartPoleOracleFailedResult {
+  algorithm: CartPoleOracleAlgorithm
   seed: string
   status: 'failed'
   error: string
@@ -127,42 +86,17 @@ export interface CartPoleOracleFailedResult extends CartPoleOracleCase {
 
 export type CartPoleOracleResult =
   | CartPoleOracleCompletedResult
-  | CartPoleOracleUnsupportedResult
   | CartPoleOracleFailedResult
 
 export interface CartPoleOracleMatrixOptions
-  extends Omit<CartPoleOracleRunOptions, 'algorithm' | 'mode'> {
+  extends Omit<CartPoleOracleRunOptions, 'algorithm'> {
   algorithms?: readonly CartPoleOracleAlgorithm[]
-  modes?: readonly CartPoleOracleMode[]
-}
-
-export function getCartPoleOracleSupport(
-  _oracleCase: CartPoleOracleCase
-): CartPoleOracleSupport {
-  return { supported: true }
-}
-
-export function listCartPoleOracleCases(): CartPoleOracleCase[] {
-  return CART_POLE_ORACLE_ALGORITHMS.flatMap((algorithm) =>
-    CART_POLE_ORACLE_MODES.map((mode) => ({ algorithm, mode }))
-  )
 }
 
 export async function runCartPoleOracleCase(
   options: CartPoleOracleRunOptions
-): Promise<CartPoleOracleCompletedResult | CartPoleOracleUnsupportedResult> {
+): Promise<CartPoleOracleCompletedResult> {
   const seed = options.seed ?? 'project-05a-cartpole-v1'
-  const support = getCartPoleOracleSupport(options)
-  if (!support.supported) {
-    return {
-      algorithm: options.algorithm,
-      mode: options.mode,
-      seed,
-      status: 'unsupported',
-      reason: support.reason ?? 'Unsupported CartPole oracle case',
-    }
-  }
-
   const episodes = options.episodes ?? 100
   const testEpisodes = options.testEpisodes ?? 1_000
   const maxEpisodeSteps =
@@ -179,24 +113,18 @@ export async function runCartPoleOracleCase(
   if (!Number.isInteger(maxGenerations) || maxGenerations < 0) {
     throw new Error('CartPole generations must be a non-negative integer')
   }
-  const outputCount = isPPOMode(options.mode)
-    ? CART_POLE_ACTION_COUNT + 1
-    : CART_POLE_ACTION_COUNT
   const environmentOptions: CartPoleFactoryOptions = {
     episodes,
     maxEpisodeSteps,
-    outputCount,
     seed,
-    teacherTargets: isBehaviorCloningMode(options.mode),
     fitnessProfile,
     startProfile,
     startSource: 'evaluation',
     normalizeFitness: true,
-    scoreAfterLearning: options.mode !== 'vanilla',
   }
   const environment = new CartPoleEnvironment(environmentOptions)
   const session = new EvolutionSession({
-    algorithm: createAlgorithmOptions(options.algorithm, options.mode),
+    algorithm: createCartPoleAlgorithmOptions(options.algorithm),
     task: createModuleEvaluationTaskConfig({
       descriptor: environment,
       moduleSpecifier: '@neat-evolution/demo/cartpole-environment',
@@ -220,10 +148,6 @@ export async function runCartPoleOracleCase(
         : { threadCount: options.threadCount }),
       ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
     }),
-    ...createLearnerOptions(options),
-    // Baldwinian and Lamarckian cases for one algorithm start from the same
-    // evolutionary seed. PPO has one additional output and is not structurally
-    // identical to the two-output policy modes.
     rng: createRNG(`${seed}:evolution:${options.algorithm}`),
   })
 
@@ -235,31 +159,18 @@ export async function runCartPoleOracleCase(
     targetFitness,
     stopOnTarget,
     label: 'CartPole',
-    createGeneration: (generation, best, activeSession) => {
-      const learner = summarizeLearningWork(
-        activeSession.currentPopulation?.evaluator,
-        best.genome
-      )
-      return {
-        ...generation,
-        learnerUpdates: learner.learnerUpdates,
-        learnerSamples: learner.learnerSamples,
-      }
-    },
     evaluateChampion: ({ champion, session: activeSession }) => {
       const testEnvironment = new CartPoleEnvironment({
         episodes: testEpisodes,
         maxEpisodeSteps,
-        outputCount,
         seed: `${seed}:test`,
-        teacherTargets: false,
         fitnessProfile,
         startProfile,
         normalizeFitness: true,
       })
       const championExecutor = activeSession.organismToExecutor(champion)
       const testFitness = testEnvironment.evaluate(championExecutor, {
-        rng: createRNG(`${seed}:test-policy`),
+        rng: createRNG(`${seed}:test-champion`),
       })
       const testSurvivalReturn =
         fitnessProfile === 'v1'
@@ -267,14 +178,12 @@ export async function runCartPoleOracleCase(
           : new CartPoleEnvironment({
               episodes: testEpisodes,
               maxEpisodeSteps,
-              outputCount,
               seed: `${seed}:test`,
-              teacherTargets: false,
               fitnessProfile: 'v1',
               startProfile,
               normalizeFitness: true,
             }).evaluate(championExecutor, {
-              rng: createRNG(`${seed}:test-survival-policy`),
+              rng: createRNG(`${seed}:test-survival-champion`),
             })
       const testV1Return =
         fitnessProfile === 'v1' && startProfile === 'v1'
@@ -282,14 +191,12 @@ export async function runCartPoleOracleCase(
           : new CartPoleEnvironment({
               episodes: testEpisodes,
               maxEpisodeSteps,
-              outputCount,
               seed: `${seed}:test`,
-              teacherTargets: false,
               fitnessProfile: 'v1',
               startProfile: 'v1',
               normalizeFitness: true,
             }).evaluate(championExecutor, {
-              rng: createRNG(`${seed}:test-v1-policy`),
+              rng: createRNG(`${seed}:test-v1-champion`),
             })
       const testBaselines = runCartPoleBaselines({
         episodes: testEpisodes,
@@ -318,7 +225,7 @@ export async function runCartPoleOracleCase(
               fitnessProfile: 'v1',
               startProfile,
             })
-      const testPolicySolved =
+      const testSolved =
         maxEpisodeSteps === CART_POLE_V1_MAX_EPISODE_STEPS &&
         testV1Return >= 1 &&
         testSurvivalReturn >= CART_POLE_STRESS_SURVIVAL_FITNESS &&
@@ -334,20 +241,19 @@ export async function runCartPoleOracleCase(
           testSurvivalBaselines.randomMeanReturn / maxEpisodeSteps,
         testV1RandomBaselineReturn:
           testV1Baselines.randomMeanReturn / maxEpisodeSteps,
-        testTeacherBaselineFitness:
-          testBaselines.teacherMeanReturn / maxEpisodeSteps,
-        testSurvivalTeacherBaselineReturn:
-          testSurvivalBaselines.teacherMeanReturn / maxEpisodeSteps,
-        testV1TeacherBaselineReturn:
-          testV1Baselines.teacherMeanReturn / maxEpisodeSteps,
-        testPolicySolved,
+        testExpertBaselineFitness:
+          testBaselines.expertMeanReturn / maxEpisodeSteps,
+        testSurvivalExpertBaselineReturn:
+          testSurvivalBaselines.expertMeanReturn / maxEpisodeSteps,
+        testV1ExpertBaselineReturn:
+          testV1Baselines.expertMeanReturn / maxEpisodeSteps,
+        testSolved,
       }
     },
   })
 
   return {
     algorithm: options.algorithm,
-    mode: options.mode,
     seed,
     status: 'completed',
     populationSize,
@@ -360,9 +266,8 @@ export async function runCartPoleOracleCase(
     maxGenerations,
     ...experiment.summary,
     generations: experiment.generations,
-    inheritedTestFitness: experiment.heldOut.testFitness,
     ...experiment.heldOut,
-    meetsModeObjective: experiment.summary.firstTargetGeneration !== null,
+    reachedTarget: experiment.summary.firstTargetGeneration !== null,
   }
 }
 
@@ -370,106 +275,14 @@ export async function runCartPoleOracleMatrix(
   options: CartPoleOracleMatrixOptions = {}
 ): Promise<CartPoleOracleResult[]> {
   const algorithms = options.algorithms ?? CART_POLE_ORACLE_ALGORITHMS
-  const modes = options.modes ?? CART_POLE_ORACLE_MODES
-  return runExperimentMatrix<
-    CartPoleOracleAlgorithm,
-    CartPoleOracleMode,
-    CartPoleOracleResult
-  >({
+  return runExperimentMatrix<CartPoleOracleAlgorithm, CartPoleOracleResult>({
     algorithms,
-    modes,
-    run: ({ algorithm, mode }) =>
-      runCartPoleOracleCase({ ...options, algorithm, mode }),
-    failure: ({ algorithm, mode }, error): CartPoleOracleFailedResult => ({
+    run: (algorithm) => runCartPoleOracleCase({ ...options, algorithm }),
+    failure: (algorithm, error): CartPoleOracleFailedResult => ({
       algorithm,
-      mode,
       seed: options.seed ?? 'project-05a-cartpole-v1',
       status: 'failed',
       error,
     }),
   })
-}
-
-function createAlgorithmOptions(
-  algorithm: CartPoleOracleAlgorithm,
-  mode: CartPoleOracleMode
-): EvolutionSessionOptions['algorithm'] {
-  return createPolicyAlgorithmOptions({
-    algorithm,
-    actionCount: CART_POLE_ACTION_COUNT,
-    valueHead: isPPOMode(mode),
-    trainable: mode !== 'vanilla',
-    hiddenLayerSizes: [4, 4],
-  })
-}
-
-function createLearnerOptions(
-  options: CartPoleOracleRunOptions
-): Pick<EvolutionSessionOptions, 'learner'> {
-  if (options.mode === 'vanilla') return {}
-
-  const inheritance =
-    options.mode === 'backprop-lamarckian' || options.mode === 'ppo-lamarckian'
-      ? 'lamarckian'
-      : 'baldwinian'
-  if (isPPOMode(options.mode)) {
-    const config: PPOStepAgentConfig = {
-      optimizer: {
-        kind: 'adam',
-        learningRate: options.ppoLearningRate ?? 0.0003,
-      },
-      policy: {
-        kind: 'categorical',
-        categories: CART_POLE_ACTION_COUNT,
-      },
-      discountFactor: 0.99,
-      clipRange: 0.2,
-      entropyCoefficient: 0.01,
-      valueLossCoefficient: 0.5,
-      valueClipRange: 0.2,
-      targetKL: 0.03,
-      gaeLambda: 0.95,
-      normalizeAdvantages: true,
-      normalization: {
-        observations: { clip: 10, epsilon: 1e-8 },
-      },
-      minibatchSize: 32,
-      epochs: 4,
-      trajectoryConfig: {
-        rolloutLength: 'episode',
-        batchTransitions: 128,
-      },
-    }
-    return {
-      learner: createModuleLearnerConfig({
-        moduleSpecifier: '@neat-evolution/rl-core/ppo',
-        inheritance,
-        options: { config },
-      }),
-    }
-  }
-
-  const config: BehaviorCloningStepAgentConfig = {
-    optimizer: {
-      kind: 'sgd',
-      learningRate: options.behaviorCloningLearningRate ?? 0.01,
-    },
-    actionCount: CART_POLE_ACTION_COUNT,
-    targetActionKey: 'targetAction',
-  }
-  return {
-    learner: createModuleLearnerConfig({
-      moduleSpecifier: '@neat-evolution/rl-core/behavior-cloning',
-      inheritance,
-      options: { config },
-    }),
-  }
-}
-
-function isPPOMode(mode: CartPoleOracleMode): boolean {
-  return mode === 'ppo-baldwinian' || mode === 'ppo-lamarckian'
-}
-
-function isBehaviorCloningMode(mode: CartPoleOracleMode): boolean {
-  return mode === 'backprop-baldwinian' || mode === 'backprop-lamarckian'
 }

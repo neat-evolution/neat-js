@@ -36,7 +36,6 @@ import {
   evolve,
 } from '@neat-evolution/evolution'
 import {
-  createModuleLearnerConfig,
   EvolutionSession,
   type EvolutionSessionOptions,
 } from '@neat-evolution/evolution-session'
@@ -62,7 +61,6 @@ function parseArgs(argv: string[]) {
     output: '',
     analyze: false,
     heap: false,
-    lamarckian: false,
     local: false,
     seed: '',
     analyzeDir: '',
@@ -98,8 +96,6 @@ function parseArgs(argv: string[]) {
       args.jsonl = true
     } else if (arg === '--heap') {
       args.heap = true
-    } else if (arg === '--lamarckian') {
-      args.lamarckian = true
     } else if (arg === '--analyze-dir' && next) {
       args.analyzeDir = next
       i++
@@ -118,9 +114,7 @@ const args = parseArgs(process.argv.slice(2))
 
 const rootRng = args.seed ? createRNG(args.seed) : createRNG()
 
-console.log(
-  `=== ${args.method} Profiling${args.lamarckian ? ' (Lamarckian)' : ''} ===`
-)
+console.log(`=== ${args.method} Profiling ===`)
 console.log(`Iterations: ${args.iterations}`)
 if (args.seconds > 0) {
   console.log(`Time limit: ${args.seconds}s`)
@@ -243,19 +237,6 @@ async function runWithWorkers(): Promise<{
   best: { fitness?: number | null } | null | undefined
   run: TerminableRun
 }> {
-  const lamarckianConfig = args.lamarckian
-    ? {
-        learner: createModuleLearnerConfig({
-          moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
-          inheritance: 'lamarckian' as const,
-          options: {
-            optimizer: { kind: 'sgd', learningRate: 0.01 },
-            epochs: 5,
-          },
-        }),
-      }
-    : {}
-
   const sessionOptions: EvolutionSessionOptions = {
     algorithm: {
       name: methodConfig.algorithmName,
@@ -282,7 +263,6 @@ async function runWithWorkers(): Promise<{
         fitnessLog.push(best?.fitness ?? 0)
       },
     },
-    ...lamarckianConfig,
     rng: rootRng,
   }
 

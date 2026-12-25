@@ -1,63 +1,49 @@
 /**
- * Comparison demo: runs vanilla NEAT, Baldwinian (backprop, no writeback),
- * and Lamarckian (backprop + writeback) side by side on the Iris dataset.
+ * Comparison demo: evolves every built-in algorithm side by side on the Iris
+ * dataset.
  *
- * Vanilla NEAT evaluates fitness on the training split (no learning step, so
- * all non-held-out data is used for selection — matching the original Rust
- * implementation). Baldwinian and Lamarckian train on the training split and
- * score fitness on the validation split. Final results are reported on the
- * held-out test split for an unbiased comparison.
+ * Every variant starts from the same seed and is selected on the training
+ * split. The champions are then scored on the held-out test split.
  *
  * Usage:
- *   yarn workspace @neat-evolution/demo compare [--epochs N] [--lr N] [--iterations N] [--seconds N]
+ *   yarn workspace @neat-evolution/demo compare [--iterations N] [--seconds N] [--seed VALUE]
  */
 
 import {
   DatasetEnvironment,
-  type DatasetOptions,
   defaultDatasetOptions,
   loadDataset,
-  type Matrix,
   oneHotAccuracy,
 } from '@neat-evolution/dataset-environment'
-import type { TrainerFactory } from '@neat-evolution/evaluation-runtime'
 import {
   defaultEvolutionOptions,
   defaultPopulationOptions,
 } from '@neat-evolution/evolution'
 import {
-  createModuleLearnerConfig,
+  createModuleEvaluationTaskConfig,
   EvolutionSession,
-  type LearnerConfig,
-  type WorkerEvaluationBackendConfig,
 } from '@neat-evolution/evolution-session'
-import type { Executor, ExecutorFactory } from '@neat-evolution/executor'
-import { createPhenotype, type NEATGenome } from '@neat-evolution/neat'
-
-// --- Argument parsing ---
+import { createRNG } from '@neat-evolution/utils'
+import { createDemoAlgorithmConfig, Methods } from '../../demo.js'
 
 function parseArgs(argv: string[]) {
   const args = {
-    trainingEpochs: 5,
-    learningRate: 0.01,
     iterations: 200,
     seconds: 0, // no time limit by default — run all iterations
+    seed: 'compare',
   }
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     const next = argv[i + 1]
-    if (arg === '--epochs' && next) {
-      args.trainingEpochs = Number(next)
-      i++
-    } else if (arg === '--lr' && next) {
-      args.learningRate = Number(next)
-      i++
-    } else if (arg === '--iterations' && next) {
+    if (arg === '--iterations' && next) {
       args.iterations = Number(next)
       i++
     } else if (arg === '--seconds' && next) {
       args.seconds = Number(next)
+      i++
+    } else if (arg === '--seed' && next) {
+      args.seed = next
       i++
     }
   }
@@ -67,283 +53,122 @@ function parseArgs(argv: string[]) {
 
 const args = parseArgs(process.argv.slice(2))
 
-console.log('=== NEAT Comparison: Vanilla vs Baldwinian vs Lamarckian ===')
-console.log(`Backprop: ${args.trainingEpochs} epochs, lr=${args.learningRate}`)
-console.log(`Evolution: ${args.iterations} iterations`)
+console.log('=== Algorithm Comparison ===')
+console.log(`Evolution: ${args.iterations} iterations, seed=${args.seed}`)
 if (args.seconds > 0) {
   console.log(`Time limit: ${args.seconds}s per run`)
 }
-console.log()
 
-// --- Load dataset ---
-
-const datasetOptions: DatasetOptions = {
+const dataset = await loadDataset({
   ...defaultDatasetOptions,
   dataset: new URL('../../../../generated/iris', import.meta.url).pathname,
   validationFraction: 0.1,
   testFraction: 0.1,
-}
-
-const dataset = await loadDataset(datasetOptions)
+})
+const environment = new DatasetEnvironment(dataset)
 
 console.log(
   `Dataset: iris (${dataset.trainingCount} train, ${dataset.validationCount} val, ${dataset.testCount} test)`
 )
-console.log(
-  `Vanilla fitness: training split | Backprop fitness: validation split | Final: test split`
-)
+console.log('Fitness: training split | Final: test split')
 console.log()
-
-const environment = new DatasetEnvironment(dataset)
-
-// --- Run each variant ---
 
 interface RunResult {
   name: string
   fitnessLog: number[]
   bestFitness: number
-  bestGenome: NEATGenome | undefined
+  testFitness: number
+  testAccuracy: number
   elapsedMs: number
-  learner?: LearnerConfig
 }
 
-const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
-
-function backpropEvaluatorConfig(
-  inheritance: 'baldwinian' | 'lamarckian',
-  trainerOptions: Record<string, unknown>
-): {
-  learner: LearnerConfig
-} {
-  return {
-    learner: createModuleLearnerConfig({
-      moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
-      inheritance,
-      options: trainerOptions,
-    }),
-  }
-}
-
-async function runVariant(
-  name: string,
-  configOverrides: {
-    backend?: Partial<WorkerEvaluationBackendConfig>
-    learner?: LearnerConfig
-  } = {}
-): Promise<RunResult> {
+async function runVariant(method: Methods): Promise<RunResult> {
   const fitnessLog: number[] = []
-
   const session = new EvolutionSession({
-    algorithm: {
-      name: 'NEAT',
-    },
-    task: {
-      kind: 'module',
+    ...createDemoAlgorithmConfig(method, dataset.dimensions.outputs),
+    task: createModuleEvaluationTaskConfig({
       descriptor: environment,
-      moduleSpecifier: TASK_MODULE_SPECIFIER,
-    },
-    population: {
-      options: {
-        ...defaultPopulationOptions,
-      },
-    },
+      moduleSpecifier: '@neat-evolution/dataset-environment',
+    }),
+    population: { options: { ...defaultPopulationOptions } },
     evolution: {
       ...defaultEvolutionOptions,
       iterations: args.iterations,
       secondsLimit: args.seconds,
       quiet: true,
       afterEvaluate: (population) => {
-        const best = population.best()
-        fitnessLog.push(best?.fitness ?? 0)
+        fitnessLog.push(population.best()?.fitness ?? 0)
       },
     },
-    ...(configOverrides.backend != null
-      ? {
-          evaluation: {
-            backend: {
-              kind: 'workers',
-              ...configOverrides.backend,
-            },
-          },
-        }
-      : {}),
-    ...(configOverrides.learner != null
-      ? { learner: configOverrides.learner }
-      : {}),
+    rng: createRNG(args.seed),
   })
 
   const start = performance.now()
   try {
     const best = await session.evolve()
     const elapsedMs = performance.now() - start
-
+    if (best == null) {
+      throw new Error(`${method} evolution produced no champion`)
+    }
+    const predictions = session
+      .organismToExecutor(best)
+      .forwardBatch(dataset.testInputs)
     return {
-      name,
+      name: method,
       fitnessLog,
-      bestFitness: best?.fitness ?? 0,
-      bestGenome: best?.genome as NEATGenome | undefined,
+      bestFitness: best.fitness ?? 0,
+      testFitness: environment.computeFitness(dataset.testTargets, predictions),
+      testAccuracy: oneHotAccuracy(dataset.testTargets, predictions),
       elapsedMs,
-      ...(configOverrides.learner != null
-        ? { learner: configOverrides.learner }
-        : {}),
     }
   } finally {
     await session.terminate()
   }
 }
 
-// Vanilla NEAT — fitness on training data (no learning step)
-console.log('Running: Vanilla NEAT...')
-const vanilla = await runVariant('Vanilla')
-console.log(
-  `  Done: ${vanilla.bestFitness.toFixed(6)} in ${(vanilla.elapsedMs / 1000).toFixed(1)}s`
-)
+const results: RunResult[] = []
+for (const method of Object.values(Methods)) {
+  console.log(`Running: ${method}...`)
+  const result = await runVariant(method)
+  console.log(
+    `  Done: ${result.bestFitness.toFixed(6)} in ${(result.elapsedMs / 1000).toFixed(1)}s`
+  )
+  results.push(result)
+}
 
-// Baldwinian (backprop, no writeback) — train on training, fitness on validation
-console.log('Running: Baldwinian (backprop, discard weights)...')
-const baldwinian = await runVariant(
-  'Baldwinian',
-  backpropEvaluatorConfig('baldwinian', {
-    optimizer: { kind: 'sgd', learningRate: args.learningRate },
-    epochs: args.trainingEpochs,
-  })
-)
-console.log(
-  `  Done: ${baldwinian.bestFitness.toFixed(6)} in ${(baldwinian.elapsedMs / 1000).toFixed(1)}s`
-)
+const colWidth = 16
 
-// Lamarckian (backprop + writeback) — train on training, fitness on validation
-console.log('Running: Lamarckian (backprop + writeback)...')
-const lamarckian = await runVariant(
-  'Lamarckian',
-  backpropEvaluatorConfig('lamarckian', {
-    optimizer: { kind: 'sgd', learningRate: args.learningRate },
-    epochs: args.trainingEpochs,
-  })
-)
-console.log(
-  `  Done: ${lamarckian.bestFitness.toFixed(6)} in ${(lamarckian.elapsedMs / 1000).toFixed(1)}s`
-)
-
-// --- Fitness table ---
+function printRow(
+  label: string,
+  format: (result: RunResult) => string | undefined
+): void {
+  const cells = results.map((r) => (format(r) ?? '').padStart(colWidth))
+  console.log(`${label.padEnd(10)}${cells.join('')}`)
+}
 
 console.log()
-console.log(
-  '=== Fitness by Generation (Vanilla=training, Backprop=validation) ==='
-)
+console.log('=== Fitness by Generation (training split) ===')
 console.log()
-
-const results = [vanilla, baldwinian, lamarckian]
-
-const colWidth = 12
-console.log(
-  `${'Iteration'.padEnd(10)}${results.map((r) => r.name.padStart(colWidth)).join('')}`
-)
+printRow('Iteration', (r) => r.name)
 console.log('-'.repeat(10 + results.length * colWidth))
 
 const maxIters = Math.max(...results.map((r) => r.fitnessLog.length))
-
 for (let i = 0; i < maxIters; i++) {
   if (i % 10 === 0 || i === maxIters - 1) {
-    const cols = results
-      .map((r) => {
-        const val = r.fitnessLog[i]
-        return val !== undefined
-          ? val.toFixed(6).padStart(colWidth)
-          : ''.padStart(colWidth)
-      })
-      .join('')
-    console.log(`${String(i).padEnd(10)}${cols}`)
+    printRow(String(i), (r) => r.fitnessLog[i]?.toFixed(6))
   }
 }
 
 console.log()
-console.log(
-  `${'Best'.padEnd(10)}${results.map((r) => r.bestFitness.toFixed(6).padStart(colWidth)).join('')}`
-)
-console.log(
-  `${'Time'.padEnd(10)}${results.map((r) => `${(r.elapsedMs / 1000).toFixed(1)}s`.padStart(colWidth)).join('')}`
-)
-console.log(
-  `${'ms/iter'.padEnd(10)}${results.map((r) => `${(r.elapsedMs / r.fitnessLog.length).toFixed(1)}`.padStart(colWidth)).join('')}`
-)
+printRow('Best', (r) => r.bestFitness.toFixed(6))
+printRow('Time', (r) => `${(r.elapsedMs / 1000).toFixed(1)}s`)
+printRow('ms/iter', (r) => (r.elapsedMs / r.fitnessLog.length).toFixed(1))
 
-// --- Test-set helpers ---
-
-function evaluateOnTest(executor: Executor) {
-  const predictions: Matrix = dataset.testInputs.map((input) =>
-    executor.forward(input)
+console.log()
+console.log('=== Champions on the Test Set (held-out, unseen data) ===')
+console.log()
+for (const result of results) {
+  console.log(
+    `${result.name.padEnd(14)} fitness: ${result.testFitness.toFixed(6)}  accuracy: ${(result.testAccuracy * 100).toFixed(1)}%`
   )
-  const fitness = environment.computeFitness(dataset.testTargets, predictions)
-  const accuracy = oneHotAccuracy(dataset.testTargets, predictions)
-  return { fitness, accuracy }
-}
-
-function formatTestResult(
-  name: string,
-  result: { fitness: number; accuracy: number }
-) {
-  return `${name.padEnd(12)} fitness: ${result.fitness.toFixed(6)}  accuracy: ${(result.accuracy * 100).toFixed(1)}%`
-}
-
-// --- Raw genome evaluation (no backprop) ---
-
-console.log()
-console.log('=== Raw Genome on Test Set (forward-only, no backprop) ===')
-console.log()
-
-for (const result of results) {
-  if (!result.bestGenome) {
-    console.log(`${result.name.padEnd(12)} no genome`)
-    continue
-  }
-
-  const phenotype = createPhenotype(result.bestGenome)
-  const executorMod = await import('@neat-evolution/executor')
-  const executorFactory = executorMod.createExecutor as ExecutorFactory
-  const executor = executorFactory(phenotype)
-
-  console.log(formatTestResult(result.name, evaluateOnTest(executor)))
-}
-
-// --- Test-set evaluation with backprop ---
-
-console.log()
-console.log('=== Test Set Evaluation (held-out, unseen data) ===')
-console.log()
-
-for (const result of results) {
-  if (!result.bestGenome) {
-    console.log(`${result.name.padEnd(12)} no genome`)
-    continue
-  }
-
-  const { learner } = result
-  const phenotype = createPhenotype(result.bestGenome)
-
-  // Hydrate the executor factory from its module specifier.
-  const executorModuleSpecifier =
-    learner == null
-      ? '@neat-evolution/executor'
-      : '@neat-evolution/executor/backprop'
-  const executorMod = await import(executorModuleSpecifier)
-  const executorFactory = executorMod.createExecutor as ExecutorFactory
-  const executor = executorFactory(phenotype)
-
-  // Hydrate the supervised learner when configured.
-  if (learner != null) {
-    const trainerMod = await import(learner.moduleSpecifier)
-    const createAgent = (trainerMod.default ??
-      trainerMod.createAgent) as TrainerFactory
-    const trainerOptions = learner.options ?? {}
-    const trainer = createAgent(executor, trainerOptions)
-    trainer.train({
-      inputs: dataset.trainingInputs,
-      targets: dataset.trainingTargets,
-      count: dataset.trainingCount,
-      loss: environment.getLossConfig(),
-    })
-  }
-
-  console.log(formatTestResult(result.name, evaluateOnTest(executor)))
 }

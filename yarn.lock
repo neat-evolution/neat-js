@@ -648,13 +648,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@farama/ale-wasm@npm:^0.12.0":
-  version: 0.12.0
-  resolution: "@farama/ale-wasm@npm:0.12.0"
-  checksum: 10/5c70f9a46ffea018b5b85e564e9627c5f2a2edcd391da05d53ba14340d9b845e47d6a60e099b962e86ccb10148560c98a4844221f8ad722c351225a3bbcebbee
-  languageName: node
-  linkType: hard
-
 "@heygrady/tsconfig-bases@npm:^1.0.7":
   version: 1.0.7
   resolution: "@heygrady/tsconfig-bases@npm:1.0.7::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40heygrady%2Ftsconfig-bases%2F1.0.7%2F5a8fec2cebd586a6329a865f135a40a9f8b4567a"
@@ -1037,7 +1030,6 @@ __metadata:
   resolution: "@neat-evolution/demo@workspace:packages/demo"
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
-    "@farama/ale-wasm": "npm:^0.12.0"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
@@ -1053,8 +1045,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
-    "@neat-evolution/optimizer": "workspace:^"
-    "@neat-evolution/rl-core": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-evaluator": "workspace:^"
     "@neat-evolution/worker-reproducer": "workspace:^"
@@ -1069,7 +1059,6 @@ __metadata:
     execa: "npm:^9.6.1"
     lint-staged: "npm:^16.2.7"
     nodemon: "npm:^3.1.11"
-    quick-lru: "npm:^7.3.0"
     rimraf: "npm:^6.1.2"
     turbo: "npm:^2.8.16"
     typescript: "npm:^5.9.3"
@@ -1160,7 +1149,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evaluation-runtime@workspace:*, @neat-evolution/evaluation-runtime@workspace:^, @neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime":
+"@neat-evolution/evaluation-runtime@workspace:^, @neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evaluation-runtime@workspace:packages/evaluation-runtime"
   dependencies:
@@ -1426,7 +1415,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/optimizer@workspace:*, @neat-evolution/optimizer@workspace:^, @neat-evolution/optimizer@workspace:packages/optimizer":
+"@neat-evolution/optimizer@workspace:*, @neat-evolution/optimizer@workspace:packages/optimizer":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/optimizer@workspace:packages/optimizer"
   dependencies:
@@ -1440,32 +1429,6 @@ __metadata:
     "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
     "@vitest/coverage-v8": "npm:^4.0.14"
     concurrently: "npm:^9.2.1"
-    rimraf: "npm:^6.1.2"
-    typescript: "npm:^5.9.3"
-    vitest: "npm:^4.0.14"
-  languageName: unknown
-  linkType: soft
-
-"@neat-evolution/rl-core@workspace:^, @neat-evolution/rl-core@workspace:packages/rl-core":
-  version: 0.0.0-use.local
-  resolution: "@neat-evolution/rl-core@workspace:packages/rl-core"
-  dependencies:
-    "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
-    "@neat-evolution/evaluation-runtime": "workspace:*"
-    "@neat-evolution/executor": "workspace:*"
-    "@neat-evolution/ml-core": "workspace:*"
-    "@neat-evolution/optimizer": "workspace:*"
-    "@neat-evolution/telemetry": "workspace:*"
-    "@neat-evolution/utils": "workspace:*"
-    "@swc/cli": "npm:^0.7.9"
-    "@swc/core": "npm:^1.15.3"
-    "@swc/helpers": "npm:^0.5.19"
-    "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
-    "@vitest/coverage-v8": "npm:^4.0.14"
-    concurrently: "npm:^9.2.1"
-    lint-staged: "npm:^16.2.7"
-    nodemon: "npm:^3.1.11"
     rimraf: "npm:^6.1.2"
     typescript: "npm:^5.9.3"
     vitest: "npm:^4.0.14"

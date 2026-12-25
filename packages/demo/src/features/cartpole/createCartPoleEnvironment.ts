@@ -5,9 +5,8 @@ import {
 } from './CartPoleEnvironment.js'
 
 export const createEnvironment: EnvironmentFactory<CartPoleFactoryOptions> = (
-  options,
-  initOptions
-) => new CartPoleEnvironment(options, initOptions)
+  options
+) => new CartPoleEnvironment(options)
 
 export * from './CartPole.js'
 export * from './CartPoleEnvironment.js'

@@ -4,8 +4,8 @@ import {
   CartPole,
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
+  cartPoleExpertAction,
   cartPoleFitnessReward,
-  cartPoleTeacherAction,
 } from './CartPole.js'
 
 export interface CartPoleBaselineOptions {
@@ -18,7 +18,7 @@ export interface CartPoleBaselineOptions {
 
 export interface CartPoleBaselineResult {
   randomMeanReturn: number
-  teacherMeanReturn: number
+  expertMeanReturn: number
 }
 
 export function runCartPoleBaselines(
@@ -35,7 +35,7 @@ export function runCartPoleBaselines(
   }
 
   return {
-    randomMeanReturn: evaluatePolicy(
+    randomMeanReturn: evaluateController(
       episodes,
       maxEpisodeSteps,
       seed,
@@ -43,24 +43,24 @@ export function runCartPoleBaselines(
       startProfile,
       (_observation, actionRng) => actionRng.genIntRange(0, 2)
     ),
-    teacherMeanReturn: evaluatePolicy(
+    expertMeanReturn: evaluateController(
       episodes,
       maxEpisodeSteps,
       seed,
       fitnessProfile,
       startProfile,
-      (observation) => cartPoleTeacherAction(observation)
+      (observation) => cartPoleExpertAction(observation)
     ),
   }
 }
 
-function evaluatePolicy(
+function evaluateController(
   episodes: number,
   maxEpisodeSteps: number,
   seed: string,
   fitnessProfile: CartPoleFitnessProfile,
   startProfile: CartPoleStartProfile,
-  policy: (
+  selectAction: (
     observation: Float64Array,
     actionRng: ReturnType<typeof createRNG>
   ) => 0 | 1 | number
@@ -75,7 +75,7 @@ function evaluatePolicy(
       startProfile
     )
     for (let step = 0; step < maxEpisodeSteps; step++) {
-      const outcome = simulator.step(policy(observation, actionRng))
+      const outcome = simulator.step(selectAction(observation, actionRng))
       totalReturn += cartPoleFitnessReward(outcome.observation, fitnessProfile)
       observation = outcome.observation
       if (outcome.terminated || outcome.truncated) break

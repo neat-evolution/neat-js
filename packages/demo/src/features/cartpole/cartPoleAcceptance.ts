@@ -66,7 +66,6 @@ export async function runCartPoleAcceptance(
   for (const seed of seeds) {
     const seedResults = await runCartPoleOracleMatrix({
       algorithms: ['NEAT'],
-      modes: ['vanilla'],
       seed,
       iterations: options.iterations ?? 100,
       populationSize: options.populationSize ?? 100,
@@ -101,7 +100,7 @@ export function summarizeCartPoleAcceptance(
       result.status === 'completed'
   )
   const solvedRuns = completed.filter(
-    (result) => result.meetsModeObjective && result.testPolicySolved
+    (result) => result.reachedTarget && result.testSolved
   ).length
   const testFitnesses = completed.map((result) => result.testFitness)
   const testSurvivalReturns = completed.map(

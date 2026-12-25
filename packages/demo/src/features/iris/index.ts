@@ -8,16 +8,13 @@ import {
   createIrisESHyperNEATSearchProfile,
   createIrisHyperNEATSubstrateProfile,
   parseIrisAlgorithmProfile,
-} from '../iris-backprop/irisBackpropDemo.js'
-import {
-  type IrisOracleResult,
-  type IrisOracleRunOptions,
-  runIrisOracleMatrix,
-} from './irisOracle.js'
+} from './irisAlgorithmOptions.js'
+import { type IrisOracleResult, runIrisOracleMatrix } from './irisOracle.js'
 import {
   createIrisReadinessSummary,
   type IrisReadinessSummary,
-  type IrisTopologyRetentionSummary,
+  type MeanInterval,
+  type RateInterval,
 } from './irisReadinessSummary.js'
 
 const args = parseDemoMatrixArgs('iris', process.argv.slice(2))
@@ -29,34 +26,24 @@ const preset = args.full
       iterations: 500,
       populationSize: 100,
       initialMutations: 100,
-      epochs: 100,
     }
   : {
       iterations: 1,
       populationSize: 8,
       initialMutations: 20,
-      epochs: 1,
-      learningRate: 0.05,
       threadCount: 1,
       taskCount: 8,
     }
 
 console.log(`Iris demo matrix (${args.full ? 'full' : 'smoke'})`)
+console.log(`  methods=${args.algorithms.join(',')}`)
+console.log(`  runs=${args.runCount} base-seed=${args.seed}`)
 console.log(
-  `  methods=${args.algorithms.join(',')} modes=${args.modes.join(',')}`
-)
-console.log(`  paired-runs=${args.runCount} base-seed=${args.seed}`)
-console.log(
-  `  profile=${algorithmProfile}; all modes select on the same standardized stratified validation split; held-out test never controls evolution`
+  `  profile=${algorithmProfile}; selection uses one standardized stratified validation split; held-out test never controls evolution`
 )
 console.log(
   '  achievement requires validation fitness>=0.9000 and accuracy>=90.0% after generation zero'
 )
-if (args.modes.some((mode) => mode.startsWith('backprop-'))) {
-  console.log(
-    '  SGD uses mean batches and explicit global-gradient clipping at 10'
-  )
-}
 if (args.algorithms.includes('HyperNEAT')) {
   const profile = createIrisHyperNEATSubstrateProfile()
   console.log(
@@ -75,12 +62,6 @@ if (args.algorithms.includes('DES-HyperNEAT')) {
     `  DES-HyperNEAT development=${profile.inputLayout}(${profile.inputCount}) -> ${profile.outputLayout}(${profile.outputCount}); resolution=${profile.initialResolution}..${profile.maxResolution} iterations=${profile.iterationLevel} discoveries<=${profile.maxDiscoveries} outgoing<=${profile.maxOutgoing} depths=${profile.maxInputSubstrateDepth}/${profile.maxHiddenSubstrateDepth}/${profile.maxOutputSubstrateDepth} static=${profile.staticSubstrateDepth} identity=${profile.enableIdentityMapping} bias=${profile.biasComposition} link=${profile.linkComposition} development-hash=${profile.hash}`
   )
 }
-if (args.modes.some((mode) => mode.endsWith('baldwinian'))) {
-  console.log(
-    '  Baldwinian selection includes lifetime learning, but inherited-test intentionally rebuilds the unlearned genome'
-  )
-}
-
 const results: Array<{ run: number; seed: string; result: IrisOracleResult }> =
   []
 let printedSplitDigest: string | undefined
@@ -91,7 +72,6 @@ for (let run = 0; run < args.runCount; run++) {
   const runResults = await runIrisOracleMatrix({
     ...preset,
     algorithms: args.algorithms,
-    modes: args.modes as IrisOracleRunOptions['mode'][],
     seed,
     profile: algorithmProfile,
     ...(args.generations == null ? {} : { iterations: args.generations }),
@@ -101,8 +81,6 @@ for (let run = 0; run < args.runCount; run++) {
     ...(args.initialMutations == null
       ? {}
       : { initialMutations: args.initialMutations }),
-    ...(args.epochs == null ? {} : { epochs: args.epochs }),
-    ...(args.learningRate == null ? {} : { learningRate: args.learningRate }),
     ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
     ...(args.taskCount == null ? {} : { taskCount: args.taskCount }),
     ...(args.pageSize == null ? {} : { pageSize: args.pageSize }),
@@ -137,7 +115,7 @@ if (args.reportPath != null) {
     reportPath,
     `${JSON.stringify(
       {
-        version: 2,
+        version: 3,
         generatedAt: new Date().toISOString(),
         gitRevision: readGitRevision(),
         command: [process.execPath, ...process.argv.slice(1)],
@@ -153,13 +131,10 @@ if (args.reportPath != null) {
         seed: args.seed,
         runCount: args.runCount,
         algorithms: args.algorithms,
-        modes: args.modes,
         controls: {
           generations: args.generations ?? preset.iterations,
           populationSize: args.populationSize ?? preset.populationSize,
           initialMutations: args.initialMutations ?? preset.initialMutations,
-          epochs: args.epochs ?? preset.epochs,
-          learningRate: args.learningRate ?? null,
           threadCount: args.threadCount ?? null,
           taskCount: args.taskCount ?? null,
           pageSize: args.pageSize ?? null,
@@ -179,31 +154,20 @@ if (args.reportPath != null) {
 function printReadinessSummary(summary: IrisReadinessSummary): void {
   console.log('Readiness diagnostics')
   for (const arm of summary.arms) {
-    if (arm.topologyRetention == null) continue
-    const changed = arm.topologyRetention.changed
-    const unchanged = arm.topologyRetention.unchanged
     console.log(
-      `  ${`${arm.algorithm}/${arm.mode}`.padEnd(38)} final-zero-link=${arm.zeroFinalLinkChampions} missing-active-owner=${arm.missingActiveOwnerTelemetry} species-collapse=${arm.speciesCollapseRuns} retention-changed=${formatRetention(changed)} retention-unchanged=${formatRetention(unchanged)}`
-    )
-  }
-  for (const effect of summary.pairedEffects) {
-    console.log(
-      `  ${`${effect.algorithm}/${effect.learnedMode}-vs-vanilla`.padEnd(38)} pairs=${effect.pairedCount} selection-fitness=${formatEffect(effect.selectionFitnessDifference)} heldout-fitness=${formatEffect(effect.heldOutFitnessDifference)} heldout-accuracy=${formatEffect(effect.heldOutAccuracyDifference)}`
+      `  ${arm.algorithm.padEnd(16)} target-rate=${formatRate(arm.target)} heldout-accuracy=${formatMean(arm.heldOutAccuracy)} species-collapse=${arm.speciesCollapseRuns}`
     )
   }
 }
 
-function formatRetention(retention: IrisTopologyRetentionSummary): string {
-  const mean = retention.scoreDelta
-  return `${retention.count}[mean=${mean == null ? 'n/a' : mean.mean.toExponential(2)},min=${retention.minimumScoreDelta == null ? 'n/a' : retention.minimumScoreDelta.toExponential(2)}]`
+function formatRate({ rate, lower95, upper95 }: RateInterval): string {
+  return `${(100 * rate).toFixed(1)}%[${(100 * lower95).toFixed(1)},${(100 * upper95).toFixed(1)}]`
 }
 
-function formatEffect(
-  effect: IrisReadinessSummary['pairedEffects'][number]['heldOutFitnessDifference']
-): string {
-  return effect == null
+function formatMean(interval: MeanInterval | undefined): string {
+  return interval == null
     ? 'n/a'
-    : `${effect.mean.toExponential(2)}[${effect.lower95.toExponential(2)},${effect.upper95.toExponential(2)}]`
+    : `${(100 * interval.mean).toFixed(1)}%[${(100 * interval.lower95).toFixed(1)},${(100 * interval.upper95).toFixed(1)}]`
 }
 
 if (args.strict && results.some(({ result }) => result.status === 'failed')) {
@@ -211,7 +175,7 @@ if (args.strict && results.some(({ result }) => result.status === 'failed')) {
 }
 
 function printResult(result: IrisOracleResult): void {
-  const label = `${result.algorithm}/${result.mode}`.padEnd(38)
+  const label = result.algorithm.padEnd(16)
   if (result.status === 'failed') {
     console.log(`  ${label} FAILED ${result.error}`)
     return
@@ -220,21 +184,9 @@ function printResult(result: IrisOracleResult): void {
     result.firstTargetGeneration == null
       ? 'not-solved'
       : `solved-gen=${result.firstTargetGeneration}`
-  const work = result.learningWork
-  const lossGap =
-    work.onlineAdaptationScore != null &&
-    work.redevelopedFinalScore != null &&
-    work.onlineAdaptationScore > 0 &&
-    work.redevelopedFinalScore > 0
-      ? Math.log(work.onlineAdaptationScore / work.redevelopedFinalScore)
-      : undefined
-  const learningDiagnostics =
-    work.learnerUpdates === 0
-      ? ''
-      : ` versions=${work.generatorVersion}/${work.materializedVersion} refresh-cache=${work.numericRefreshCacheHits} links=${work.fixedLinks}->${work.redevelopedLinks} queries=${work.fixedLinkQueries}+${work.fixedNodeQueries} owners=${work.activeOwners}/${work.fixedOwners} parameters=${work.fixedOwnedParameters}->${work.redevelopedOwnedParameters}(+${work.addedOwnedParameters}/-${work.removedOwnedParameters}) topology-delta=nodes(+${work.addedNodes}/-${work.removedNodes}),links(+${work.addedLinks}/-${work.removedLinks}) expression-flips=${work.expressionFlips}${lossGap == null ? '' : ` redevelopment-loss-gap=${lossGap.toExponential(2)}`}`
   const species = result.speciesStability
   console.log(
-    `  ${label} selection=${result.selectionFitness.toFixed(4)}/${(100 * result.selectionAccuracy).toFixed(1)}% heldout=${result.inheritedTestFitness.toFixed(4)}/${(100 * result.inheritedTestAccuracy).toFixed(1)}% ${solved} work=${work.learnerUpdates} updates/${work.learnerSamples} samples/${work.updatedParameters} moved fused=${work.fusedBatch} learner=${work.learnerElapsedMs.toFixed(1)}ms refresh=${work.numericRefreshes}/${work.numericRefreshTimeMs.toFixed(1)}ms materialize=${work.initialMaterializations} telemetry-details=${work.retainedUpdateDetails} redevelopment=${work.fullRedevelopments}/${work.redevelopmentTimeMs.toFixed(1)}ms${learningDiagnostics} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} min=${species.minimumActiveSpecies} effective-min=${species.minimumEffectiveSpecies.toFixed(2)} extinct=${species.cumulativeExtinctSpecies} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% threshold=${species.finalSpeciationThreshold.toFixed(2)} pages=${result.performance.pages} live<=${result.performance.maximumLiveExecutorsPerWorker} page-p95=${result.performance.pageLatencyP95Ms.toFixed(1)}ms worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% rss<=${formatBytes(result.performance.peakObservedRssBytes)} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
+    `  ${label} selection=${result.selectionFitness.toFixed(4)}/${(100 * result.selectionAccuracy).toFixed(1)}% heldout=${result.heldOutFitness.toFixed(4)}/${(100 * result.heldOutAccuracy).toFixed(1)}% ${solved} species=${species.initialActiveSpecies}->${species.finalActiveSpecies} min=${species.minimumActiveSpecies} effective-min=${species.minimumEffectiveSpecies.toFixed(2)} extinct=${species.cumulativeExtinctSpecies} largest<=${(100 * species.maximumLargestSpeciesShare).toFixed(1)}% threshold=${species.finalSpeciationThreshold.toFixed(2)} pages=${result.performance.pages} live<=${result.performance.maximumLiveExecutorsPerWorker} page-p95=${result.performance.pageLatencyP95Ms.toFixed(1)}ms worker-util=${(100 * result.performance.approximateUtilization).toFixed(1)}% rss<=${formatBytes(result.performance.peakObservedRssBytes)} evaluations=${result.evaluatedGenerations} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s`
   )
 }
 
@@ -251,60 +203,34 @@ function printDatasetManifest(
 }
 
 function printAggregates(results: readonly IrisOracleResult[]): void {
-  console.log('Paired-run aggregates')
+  console.log('Run aggregates')
   for (const algorithm of args.algorithms) {
-    for (const mode of args.modes as IrisOracleRunOptions['mode'][]) {
-      const cases = results.filter(
-        (result) =>
-          result.status === 'completed' &&
-          result.algorithm === algorithm &&
-          result.mode === mode
-      )
-      const completed = cases.filter(
-        (
-          result
-        ): result is Extract<IrisOracleResult, { status: 'completed' }> =>
-          result.status === 'completed'
-      )
-      if (completed.length === 0) continue
-      const solved = completed.flatMap((result) =>
-        result.firstTargetGeneration == null
-          ? []
-          : [result.firstTargetGeneration]
-      )
-      const accuracy =
-        completed.reduce(
-          (sum, result) => sum + result.inheritedTestAccuracy,
-          0
-        ) / completed.length
-      const elapsed = median(completed.map((result) => result.elapsedMs))
-      const changedTopology = completed.filter(({ learningWork }) => {
-        return (
-          learningWork.addedNodes > 0 ||
-          learningWork.removedNodes > 0 ||
-          learningWork.addedLinks > 0 ||
-          learningWork.removedLinks > 0
-        )
-      }).length
-      const zeroLinkChampions = completed.filter(
-        ({ learningWork }) =>
-          learningWork.learnerUpdates > 0 && learningWork.redevelopedLinks === 0
-      ).length
-      const pageLatency = median(
-        completed.map(({ performance }) => performance.pageLatencyP95Ms)
-      )
-      const utilization = median(
-        completed.map(({ performance }) => performance.approximateUtilization)
-      )
-      const peakRss = Math.max(
-        ...completed.map(({ performance }) => performance.peakObservedRssBytes)
-      )
-      const generation = solved.length === 0 ? 'n/a' : median(solved).toFixed(1)
-      const label = `${algorithm}/${mode}`.padEnd(38)
-      console.log(
-        `  ${label} completed=${completed.length}/${args.runCount} target-rate=${((100 * solved.length) / args.runCount).toFixed(1)}% median-gen=${generation} mean-test-accuracy=${(100 * accuracy).toFixed(1)}% topology-changed=${changedTopology}/${completed.length} zero-link=${zeroLinkChampions} median-page-p95=${pageLatency.toFixed(1)}ms median-util=${(100 * utilization).toFixed(1)}% rss<=${formatBytes(peakRss)} median-elapsed=${(elapsed / 1000).toFixed(2)}s`
-      )
-    }
+    const completed = results.filter(
+      (result): result is Extract<IrisOracleResult, { status: 'completed' }> =>
+        result.status === 'completed' && result.algorithm === algorithm
+    )
+    if (completed.length === 0) continue
+    const solved = completed.flatMap((result) =>
+      result.firstTargetGeneration == null ? [] : [result.firstTargetGeneration]
+    )
+    const accuracy =
+      completed.reduce((sum, result) => sum + result.heldOutAccuracy, 0) /
+      completed.length
+    const elapsed = median(completed.map((result) => result.elapsedMs))
+    const pageLatency = median(
+      completed.map(({ performance }) => performance.pageLatencyP95Ms)
+    )
+    const utilization = median(
+      completed.map(({ performance }) => performance.approximateUtilization)
+    )
+    const peakRss = Math.max(
+      ...completed.map(({ performance }) => performance.peakObservedRssBytes)
+    )
+    const generation = solved.length === 0 ? 'n/a' : median(solved).toFixed(1)
+    const label = algorithm.padEnd(16)
+    console.log(
+      `  ${label} completed=${completed.length}/${args.runCount} target-rate=${((100 * solved.length) / args.runCount).toFixed(1)}% median-gen=${generation} mean-test-accuracy=${(100 * accuracy).toFixed(1)}% median-page-p95=${pageLatency.toFixed(1)}ms median-util=${(100 * utilization).toFixed(1)}% rss<=${formatBytes(peakRss)} median-elapsed=${(elapsed / 1000).toFixed(2)}s`
+    )
   }
 }
 
