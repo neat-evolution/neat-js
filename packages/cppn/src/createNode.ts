@@ -47,7 +47,7 @@ export const createNodeFactory = <GO extends CPPNGenomeOptions>(
     _state: unknown,
     rng?: RNG
   ): NodeTypeOf<CPPNContext<GO>> => {
-    return CPPNNode.from(
+    return new CPPNNode(
       resolveActivation(factoryOptions, nodeOptions, rng),
       nodeOptions
     ) as NodeTypeOf<CPPNContext<GO>>
@@ -61,7 +61,7 @@ export const createNode: NodeFactory<CPPNContext> = (
   _state: unknown,
   rng?: RNG
 ): CPPNNode => {
-  return CPPNNode.from(
+  return new CPPNNode(
     resolveActivation(factoryOptions, defaultCPPNNodeOptions, rng),
     defaultCPPNNodeOptions
   )
