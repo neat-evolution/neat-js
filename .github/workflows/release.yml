@@ -33,9 +33,6 @@ jobs:
           # Prevent the action from storing credentials in a way that's hard to override
           persist-credentials: false
 
-      - name: Enable Corepack
-        run: corepack enable
-
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
@@ -43,20 +40,6 @@ jobs:
           cache: "yarn"
           registry-url: "https://npm.pkg.github.com"
           scope: "@neat-evolution"
-
-      - name: Get yarn cache directory
-        run: echo "LOOKUP_YARN_CACHE_FOLDER=$(yarn config get cacheFolder)" >> $GITHUB_ENV
-
-      - name: Cache TurboRepo
-        uses: actions/cache@v4
-        with:
-          path: |
-            .turbo
-            ${{ env.LOOKUP_YARN_CACHE_FOLDER }}
-            node_modules
-          key: ${{ runner.os }}-turbo-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-turbo-
 
       # Set the name, email, and URL with PAT
       - name: Set git credentials
@@ -71,7 +54,7 @@ jobs:
         run: yarn install --immutable --refresh-lockfile
 
       - name: Build
-        run: yarn turbo build
+        run: yarn build
 
       # Pass the token on the command line for publishing
       - name: Publish
