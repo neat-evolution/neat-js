@@ -143,6 +143,15 @@ dist
 .vitest
 
 .gemini/
-.operator/
 .worktrees/
 GEMINI.md
+
+# One person's Claude Code settings
+.claude/settings.local.json
+
+# Local cache, scratch files and data
+.local/
+
+# Files passed between a person and an agent, see .operator/README.md
+/.operator/*
+!/.operator/README.md

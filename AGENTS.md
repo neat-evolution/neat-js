@@ -7,9 +7,16 @@ packages publish to GitHub Packages; [development.md](development.md) has setup 
 
 ## How work moves
 
+- **Tracks and tickets.** [.devnotes/board.md](.devnotes/board.md) lists the open work. Each track
+  (`.devnotes/tracks/<track>.md`) is an area of work and says what is next. A ticket is one file in
+  `.devnotes/tickets/open/`, or `parked/` while it waits for something. Add a line to the day's log
+  (`.devnotes/log/<YYYY-MM-DD>.md`) when you start or finish something.
+  [.devnotes/README.md](.devnotes/README.md) has the formats.
+- **Decisions** that later work has to live with are in [docs/decisions/](docs/decisions/README.md).
+  Read the ones for your area before you change its design.
 - Work on a branch. `main` takes changes only by pull request, and a hook blocks commits to it.
-- Commits are conventional: `<type>(<scope>): <subject>`. The scope is a package folder name;
-  leave it out for the repo itself.
+- Commits are conventional ([development.md](development.md) has the format). The scope is a
+  package folder name; leave it out for the repo itself.
 - A changed package needs a change file (`yarn change`). Merging does not publish.
 - **Skill:** `neat-publish` (`.claude/skills/neat-publish/`) covers commits, pull requests, change
   files and releases.
@@ -19,9 +26,8 @@ packages publish to GitHub Packages; [development.md](development.md) has setup 
 - Node is pinned in `.node-version`, Yarn in `packageManager`, Vite+ in the `catalog` of
   `.yarnrc.yml`. New dependency versions wait a week before they install.
 - Vite+ is the one tool: oxfmt, oxlint, TypeScript 7, Vitest, tsdown (`vp pack`), the task runner
-  and the Git hooks. The root `vite.config.ts` holds the format, lint and staged-file rules.
+  and the Git hooks. [development.md](development.md) says which file sets up each part.
 - Beachball does releases, commitlint checks commit messages and manypkg checks the workspaces.
-- TypeScript LSP is available and the plugin is enabled.
 
 ## Commands
 
@@ -36,7 +42,7 @@ Run from the repo root. Do not `cd` into a package: the working folder carries o
 | `yarn check`                 | the gate: format, lint, types, ML vocabulary, workspaces          |
 | `yarn check:repo`            | `check` plus package exports and change files                     |
 | `yarn test`                  | every test                                                        |
-| `yarn coverage`, `yarn demo` | tests with coverage; the demo runner                              |
+| `yarn coverage`, `yarn demo` | tests with coverage; the Iris demo (its README has a first step)  |
 
 `check`, `lint` and `test` build first, because packages import each other's `dist/`. While
 editing, run the test you are working on:
@@ -69,7 +75,8 @@ that starts to read another file must list it there.
 ## Packages
 
 One package owns each domain. A package may import only the packages in its row, and what those
-bring with them. Add a row with every new package.
+bring with them. Add a row with every new package. [docs/package-map.md](docs/package-map.md) shows
+what each one imports today, and the path of one generation through them.
 
 | Package               | Owns                                                            | May depend on                                                      |
 | --------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -108,14 +115,23 @@ bring with them. Add a row with every new package.
   them with Vite's `?worker&url`, so code that runs in a worker must not need Node.
 - **Runs repeat from a seed.** Take the RNG as an argument; do not call `Math.random()`.
 
-## Hexagonoids
+## Layout
 
-The main user of this library is `heygrady/hexagonoids`, a separate repo checked out as a worktree
-at `.worktrees/hexagonoids-lamarkian/` on `feat/lamarkian`. Files there belong to that repo, and
-commits go to its branch. It has its own Yarn setup and commands: `cd` into it first.
-`.worktrees/CLAUDE.md` says more about worktrees.
+```text
+packages/      the library, one folder per package, and the private demo
+scripts/       checks that `yarn check` and `yarn check:repo` run
+change/        change files that wait for the next release
+docs/          decisions and the package map; a guide to one package is in that package
+.devnotes/     the board, tracks, tickets and daily log
+.vite-hooks/   the Git hooks
+.operator/     files passed between a person and an agent; Git ignores all but its README
+.local/        cache, scratch files and data; ignored by Git
+.worktrees/    other checkouts, each with its own branch or repo; ignored by Git
+```
 
-- `hexagonoids-demo`: the training runner, the main place where the two repos meet
-- `hexagonoids-environment`: the game simulation and its evaluation
-- `tournament-strategy`: `GlickoStrategy`, the clean reference for evaluation strategies
-- `tictactoe-demo`, `tictactoe-environment`: tournament evaluation
+## Who uses it
+
+[heygrady/hexagonoids](https://github.com/heygrady/hexagonoids) is the main user of this library. It
+evolves players for a game of Asteroids on a sphere and for tic-tac-toe. Look there for real use, and
+check it when a public interface changes. It installs published versions, so `main` here can be ahead
+of it.

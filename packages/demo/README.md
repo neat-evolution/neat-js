@@ -4,11 +4,13 @@ This private workspace contains the maintained examples, integration checks,
 benchmarks, and profiling tools for the `neat-js` monorepo. It is not a public
 library package. NEAT on CartPole-v1 is the primary end-to-end demo.
 
-Build from the repository root first:
+Build from the repository root first. The last command makes the Iris dataset file, which every demo
+except CartPole reads:
 
 ```sh
 yarn install --immutable
 yarn build
+node packages/demo/scripts/iris.js
 ```
 
 ## CartPole

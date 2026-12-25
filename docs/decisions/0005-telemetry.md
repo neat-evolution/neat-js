@@ -1,4 +1,7 @@
-# Telemetry
+# 0005: Telemetry
+
+- Status: decided
+- Date: 2026-07-19
 
 **Decision:** `@neat-evolution/telemetry` carries metrics from the library to the application. It
 does not calculate means, summaries or losses.

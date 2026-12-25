@@ -1,4 +1,7 @@
-# Lifetime learning removed
+# 0006: Lifetime learning removed
+
+- Status: decided
+- Date: 2026-12-24
 
 **Decision:** this library evolves networks. It does not train them. Training was built, tested and
 taken out before any release.

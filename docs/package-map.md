@@ -5,7 +5,7 @@ each package's source imports from this repository, leaving out tests and benchm
 import cycles.
 
 This describes what is there. The rules for what a package may import are in
-[AGENTS.md](../../AGENTS.md).
+[AGENTS.md](../AGENTS.md).
 
 ## Base: imports nothing from this repository
 
