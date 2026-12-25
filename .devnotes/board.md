@@ -21,6 +21,7 @@ before the next release.
 | --- | --- |
 | [261225-algorithms-full-run-test](tickets/open/261225-algorithms-full-run-test.md) | Add a full-run regression test |
 | [261225-algorithms-genome-version](tickets/open/261225-algorithms-genome-version.md) | Mark the version of saved genomes |
+| [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
 | [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |
 | [261225-algorithms-core-benchmarks](tickets/open/261225-algorithms-core-benchmarks.md) | `core` benchmarks import a package that `core` does not declare |
