@@ -8,7 +8,6 @@ export type CloneCPPNState = (key: LinkKey, oldKey: LinkKey) => void
 /** Stands in for the state that keeps one CPPN state for each link, as DES-HyperNEAT does. */
 export class WorkerCustomState implements State<undefined> {
   private readonly cloneCPPNState: CloneCPPNState
-  private readonly singleCPPNState = new WorkerState()
   private readonly uniqueCPPNStates = new Map<LinkKey, NEATState>()
 
   constructor(cloneCPPNState: CloneCPPNState) {
@@ -19,12 +18,11 @@ export class WorkerCustomState implements State<undefined> {
     return key
   }
 
-  getState(key: LinkKey, singleCPPNState: boolean): NEATState | undefined {
-    return this.getOrCreateState(key, singleCPPNState)
+  getState(key: LinkKey): NEATState | undefined {
+    return this.getOrCreateState(key)
   }
 
-  getOrCreateState(key: LinkKey, singleCPPNState: boolean): NEATState {
-    if (singleCPPNState) return this.singleCPPNState
+  getOrCreateState(key: LinkKey): NEATState {
     let state = this.uniqueCPPNStates.get(key)
     if (state == null) {
       state = new WorkerState()

@@ -1,7 +1,7 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
+import type { SearchOptions } from './SearchOptions.ts'
 
 import { QuadPoint } from './QuadPoint.ts'
 
@@ -56,7 +56,7 @@ export function findConnectionsPoints(
   y: number,
   cppn: StaticExecutor,
   reverse: boolean,
-  options: ESHyperNEATGenomeOptions
+  options: SearchOptions
 ): PointTarget[] {
   // Pre-allocate input array to avoid repeated allocations
   const cppnInput = new Float64Array(4)

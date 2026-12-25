@@ -2,7 +2,7 @@ import type { Connection } from '@neat-evolution/core'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
+import type { SearchOptions } from './SearchOptions.ts'
 
 import { findConnectionsPoints } from './findConnections.ts'
 
@@ -14,7 +14,7 @@ export function exploreSubstrate<K extends number>(
   depth: number,
   reverse: boolean,
   allowConnectionsToInput: boolean,
-  options: ESHyperNEATGenomeOptions,
+  options: SearchOptions,
   keyOf: (point: Point) => K
 ): [Point[][], Array<Connection<K, number>>] {
   const outputSet = new Set<K>()

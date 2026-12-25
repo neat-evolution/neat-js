@@ -21,10 +21,7 @@ import {
   type CPPNGenomeOptions,
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
-import {
-  type ESHyperNEATGenomeOptions,
-  exploreSubstrate,
-} from '@neat-evolution/es-hyperneat'
+import { exploreSubstrate } from '@neat-evolution/es-hyperneat'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
@@ -219,7 +216,7 @@ export const createPhenotype: PhenotypeFactory<
           1,
           false,
           true,
-          genome.genomeOptions as ESHyperNEATGenomeOptions,
+          genome.genomeOptions,
           getOrCreatePointIdFromPoint
         )
       } else if (targetType === NodeType.Output) {
@@ -230,7 +227,7 @@ export const createPhenotype: PhenotypeFactory<
           1,
           true,
           true,
-          genome.genomeOptions as ESHyperNEATGenomeOptions,
+          genome.genomeOptions,
           getOrCreatePointIdFromPoint
         )
         if ((genome.getDepth(targetKey) as number) > 0) {
@@ -242,7 +239,7 @@ export const createPhenotype: PhenotypeFactory<
             1,
             false,
             true,
-            genome.genomeOptions as ESHyperNEATGenomeOptions,
+            genome.genomeOptions,
             getOrCreatePointIdFromPoint
           )
           const outputSet = outputNodesHash[targetId] as Set<number>
@@ -317,7 +314,7 @@ export const createPhenotype: PhenotypeFactory<
               depth,
               false,
               false,
-              genome.genomeOptions as ESHyperNEATGenomeOptions,
+              genome.genomeOptions,
               getOrCreatePointIdFromPoint
             )
           } else if (nodeType === NodeType.Output) {
@@ -328,7 +325,7 @@ export const createPhenotype: PhenotypeFactory<
               depth,
               true,
               false,
-              genome.genomeOptions as ESHyperNEATGenomeOptions,
+              genome.genomeOptions,
               getOrCreatePointIdFromPoint
             )
           } else {

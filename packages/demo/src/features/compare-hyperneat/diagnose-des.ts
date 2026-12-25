@@ -128,7 +128,6 @@ function inspectPopulation(population: {
 const sharedOverrides = {
   hiddenActivation: Activation.Tanh,
   outputActivation: [[3, Activation.Softmax]] as const,
-  weightThreshold: 0.1,
 }
 
 // --- Run one variant ---

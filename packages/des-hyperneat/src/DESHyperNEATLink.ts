@@ -43,7 +43,7 @@ export class DESHyperNEATLink extends CoreLink<DESHyperNEATContext> {
     } else {
       cppn = CPPNAlgorithm.createGenome(
         CPPNAlgorithm.createConfig({ neat: this.config }),
-        state.getOrCreateState(linkKey, this.options.singleCPPNState),
+        state.getOrCreateState(linkKey),
         options,
         { inputs: 4, outputs: 2 },
         factoryOptions.cppn

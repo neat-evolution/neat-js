@@ -1,6 +1,6 @@
 import type { Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
+import type { SearchOptions } from './SearchOptions.ts'
 
 import type { WeightFn } from './findConnections.ts'
 
@@ -24,7 +24,7 @@ export class QuadPoint {
   public depth: number
   public variance: number
   public children: null | QuadPoint[]
-  public options: ESHyperNEATGenomeOptions
+  public options: SearchOptions
 
   constructor(
     x: number,
@@ -32,7 +32,7 @@ export class QuadPoint {
     width: number,
     depth: number,
     weightFn: WeightFn | number,
-    options: ESHyperNEATGenomeOptions
+    options: SearchOptions
   ) {
     this.x = x
     this.y = y
@@ -50,7 +50,7 @@ export class QuadPoint {
     width: number,
     depth: number,
     weightFn: WeightFn | number,
-    options: ESHyperNEATGenomeOptions
+    options: SearchOptions
   ): QuadPoint {
     const point = QuadPoint.pool.pop()
     if (point) {

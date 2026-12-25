@@ -45,7 +45,7 @@ export class DESHyperNEATNode extends CoreNode<DESHyperNEATContext> {
     } else {
       cppn = CPPNAlgorithm.createGenome(
         CPPNAlgorithm.createConfig({ neat: config }),
-        state.getOrCreateState(linkKey, this.options.singleCPPNState),
+        state.getOrCreateState(linkKey),
         this.options,
         { inputs: 4, outputs: 2 },
         factoryOptions.cppn

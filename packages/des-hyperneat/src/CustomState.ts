@@ -5,12 +5,10 @@ import { NEATState } from '@neat-evolution/neat'
 import type { CustomStateData } from './CustomStateData.ts'
 
 export class CustomState implements State<CustomStateData> {
-  public readonly singleCPPNState: NEATState
   public readonly uniqueCPPNStates: Map<LinkKey, NEATState>
   public readonly cppnStateRedirects: Map<LinkKey, LinkKey>
 
   constructor(factoryOptions?: CustomStateData) {
-    this.singleCPPNState = new NEATState()
     this.uniqueCPPNStates = new Map<LinkKey, NEATState>()
     this.cppnStateRedirects = new Map<LinkKey, LinkKey>(
       factoryOptions?.cppnStateRedirects
@@ -27,17 +25,11 @@ export class CustomState implements State<CustomStateData> {
     return this.cppnStateRedirects.get(key) ?? key
   }
 
-  getState(key: LinkKey, singleCPPNState: boolean): NEATState | undefined {
-    if (singleCPPNState) {
-      return this.singleCPPNState
-    }
+  getState(key: LinkKey): NEATState | undefined {
     return this.uniqueCPPNStates.get(this.getKey(key))
   }
 
-  getOrCreateState(key: LinkKey, singleCPPNState: boolean): NEATState {
-    if (singleCPPNState) {
-      return this.singleCPPNState
-    }
+  getOrCreateState(key: LinkKey): NEATState {
     const cppnStateKey = this.getKey(key)
     let state = this.uniqueCPPNStates.get(cppnStateKey)
     if (state == null) {
@@ -67,7 +59,6 @@ export class CustomState implements State<CustomStateData> {
       uniqueCPPNStates.push([key, value.toJSON()])
     }
     return {
-      singleCPPNState: this.singleCPPNState.toJSON(),
       uniqueCPPNStates,
       cppnStateRedirects: Array.from(this.cppnStateRedirects.entries()),
     }
