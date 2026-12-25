@@ -1,6 +1,7 @@
 {
   "name": "@neat-evolution/ml-core",
   "version": "0.2.0",
+  "description": "Provides dependency-free activation, loss, and accuracy functions.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

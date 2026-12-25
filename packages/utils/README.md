@@ -1,120 +1,71 @@
 # @neat-evolution/utils
 
-The `@neat-evolution/utils` package provides a collection of general-purpose
-utility functions designed to support various operations across the `neat-js`
-monorepo. These utilities include functionalities for random number generation,
-array manipulation (like shuffling), and efficient searching (binary search).
+Provides a seeded random number generator, in-place shuffle, and 32-bit string hash.
 
-## Purpose
+Install it when you need repeatable random numbers or deterministic shuffling in your own task. It
+works in Node, browsers, and workers with no Node APIs.
 
-The primary purpose of the `@neat-evolution/utils` package is to:
+## Install
 
-- **Centralize Common Functionality:** Provide a single, reusable location for
-  utility functions that are frequently needed by other packages.
-- **Improve Code Readability and Maintainability:** By abstracting common
-  operations into well-defined functions, the package helps to reduce code
-  duplication and makes the codebase easier to understand and maintain.
-- **Support Core Algorithms:** Offer essential tools for algorithms that rely on
-  randomness, array processing, or efficient data retrieval.
-
-## How it Fits into the Ecosystem
-
-The `utils` package is a foundational dependency for several other packages
-within the `neat-js` monorepo, particularly those involved in evolutionary
-processes and data handling.
-
-- **`@neat-evolution/core`**: Draws its mutations from an `RNG`.
-- **`@neat-evolution/evolution`**: Derives a generator for each generation and
-  each child, so that a run can be repeated.
-- **`@neat-evolution/dataset-environment`**: Uses `shuffle` for randomizing
-  dataset entries during preparation and `createRNG` for reproducible data
-  splitting.
-
-By providing these common utilities, `@neat-evolution/utils` helps to ensure
-consistency and efficiency across the entire `neat-js` ecosystem.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
-
-```sh
-yarn add @neat-evolution/utils
-```
-
-### npm
-
-Create a `.npmrc` file in your project root:
-
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-Then install:
+Configure GitHub Packages first (see [Install](../../README.md#install)), then install the package:
 
 ```sh
 npm install @neat-evolution/utils
 ```
 
-## Key Components
+## Example
 
-The `utils` package exposes the following key functions and interfaces:
+```ts
+import { createRNG, hashString, shuffle } from '@neat-evolution/utils'
 
-- **`RNG` interface**: Defines the contract for a random number generator,
-  including methods like `gen()` (to generate a random number between 0 and 1),
-  `genIntRange(min, max)` (to generate a random integer within a specified range),
-  and `genBool()` (to generate a random boolean).
-
-- **`createRNG(seed?: string): RNG`**: A factory function that creates an `RNG`
-  instance. It can be optionally seeded for reproducible random number
-  sequences.
-
-- **`hashString(str: string): number`**: A 32-bit hash of a string, for seeds and
-  checksums. It is not for security.
-
-- **`shuffle<T>(array: T[], rng: RNG): T[]`**: Implements the Durstenfeld
-  algorithm (a variation of the Fisher-Yates algorithm) to shuffle an array
-  `array` in place. It requires an `RNG` instance for generating random numbers
-  during the shuffling process.
-
-## Usage
-
-The functions in `@neat-evolution/utils` are designed to be imported and used
-directly by other packages.
-
-```typescript
-import { createRNG, shuffle } from "@neat-evolution/utils";
-
-// The same seed gives the same numbers. Without a seed it picks a random one.
-const rng = createRNG("my seed");
-
-// Generate a random number
-const randomNumber = rng.gen();
-console.log(`Random number: ${randomNumber}`);
-
-// Generate a random number within a range
-const randomInRange = rng.genIntRange(1, 10); // Between 1 (inclusive) and 10 (exclusive)
-console.log(`Random number in range: ${randomInRange}`);
-
-// Shuffle an array
-const myArray = [1, 2, 3, 4, 5];
-shuffle(myArray, rng);
-console.log(`Shuffled array: ${myArray}`); // Output: e.g., [3, 1, 5, 2, 4]
+const rng = createRNG('my seed')
+console.log(rng.gen()) // 0.7555691269226372
+console.log(rng.genIntRange(1, 10)) // 3
+console.log(shuffle([1, 2, 3, 4, 5], rng)) // [4, 1, 5, 2, 3]
+console.log(rng.derive('generation:0').gen()) // 0.6535283867269754
+console.log(rng.toSeed()) // '__rng:524911302'
+console.log(createRNG(rng.toSeed()).gen()) // 0.7555691269226372 (starts over)
+console.log(hashString('abc')) // 2056387065
 ```
+
+## API
+
+### `createRNG(seed?: string): RNG`
+
+Creates an `RNG` backed by `xoroshiro128plus` (via `pure-rand`). The same seed always gives the
+same sequence.
+
+- If `seed` is omitted, it seeds from `crypto.getRandomValues`, falling back to `Math.random`.
+- A string starting with `'__rng:'` is parsed back as a numeric seed instead of being hashed.
+- Seeds are 32 bits, so two different labels can rarely collide.
+
+### `RNG`
+
+| Method | What it does |
+| --- | --- |
+| `gen()` | Float in `[0, 1)` with 31 bits of resolution. |
+| `genIntRange(min, max)` | Integer in `[min, max)` without modulo bias. Throws if `min >= max`. |
+| `genBool()` | Uniform `true` or `false`. |
+| `genGaussian()` | Standard normal variate (Box-Muller transform). |
+| `derive(label)` | Returns a deterministic child `RNG` from a string label without advancing the parent. |
+| `deriveInt(id)` | Same as `derive`, from an integer id. |
+| `toSeed()` | Returns the **starting** seed as `'__rng:<n>'`, not the generator's current position. |
+
+### `shuffle<T>(array: T[], rng: RNG): T[]`
+
+Shuffles `array` in place using the Fisher-Yates (Durstenfeld) algorithm and returns the same array.
+
+### `hashString(str: string): number`
+
+Returns a 32-bit unsigned integer hash of `str` for seeds and checksums. Not for security.
+
+## For contributors
+
+Every random draw in the library comes from a passed-in `RNG`, and `derive(label)` gives each
+generation and child its own stream so worker completion order does not change results
+([ADR 0001](../../docs/decisions/0001-seeded-randomness.md)). See
+[docs/package-map.md](../../docs/package-map.md) for all importers.
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

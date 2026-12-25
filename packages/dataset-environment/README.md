@@ -1,119 +1,25 @@
 # @neat-evolution/dataset-environment
 
-The `@neat-evolution/dataset-environment` package provides a concrete
-implementation of the `Environment` interface from
-`@neat-evolution/environment`, specifically designed for problems that involve
-datasets. It handles the loading, parsing, splitting, and evaluation of
-datasets, making it easy to apply NEAT algorithms to supervised learning tasks
-like classification and regression.
+Loads a text dataset in Node and provides an Environment that scores networks on its rows.
 
-## Purpose
+Install it when you are doing supervised learning on a tabular text file in Node. It is Node only:
+its entry module statically imports `node:crypto` and `node:fs`, so a browser bundle cannot import
+even `DatasetEnvironment`.
 
-The primary purpose of the `@neat-evolution/dataset-environment` package is to:
+## Install
 
-- **Simplify Dataset Integration:** Provide a streamlined way to load and
-  prepare datasets for use with NEAT algorithms.
-- **Manage Data Splitting:** Automatically split datasets into training,
-  validation, and test sets based on configurable fractions.
-- **Facilitate Fitness Evaluation:** Offer a robust mechanism for calculating
-  the fitness of evolved neural networks against the loaded dataset, including
-  support for classification and regression metrics.
-- **Support Worker-based Evaluation:** Provide utilities for transferring
-  dataset information efficiently to worker threads using `SharedArrayBuffer`.
-
-## How it Fits into the Ecosystem
-
-This package is a specialized environment provider within the `neat-js`
-ecosystem. It builds upon the `environment` and `core` packages and is utilized
-by the `demo` package to showcase NEAT algorithms on a real-world dataset.
-
-- **`@neat-evolution/environment`**: `DatasetEnvironment` implements its
-  `Environment` interface.
-- **`@neat-evolution/core`**: Uses `InitConfig` for defining dataset dimensions.
-- **`@neat-evolution/utils`**: Leverages `createRNG` and `shuffle` for dataset
-  preparation (e.g., shuffling data).
-- **`@neat-evolution/demo`**: Utilizes `DatasetEnvironment` to run various NEAT
-  algorithms on the Iris dataset.
-- **`@neat-evolution/worker-evaluator`**: Can use the `createEnvironment`
-  factory to reconstruct the environment in worker threads from a
-  `SharedArrayBuffer`.
-
-## Key Components
-
-The `dataset-environment` package exposes several important components:
-
-- **`Dataset` interface**: Defines the structure of a loaded dataset, including
-  input and target arrays for training, validation, and testing, along with
-  metadata like dimensions and whether it's a classification task.
-
-- **`DatasetOptions` interface and `defaultDatasetOptions`**: `DatasetOptions`
-  defines configurable parameters for loading a dataset (e.g., file path, seed
-  for shuffling, split fractions, bias input). `defaultDatasetOptions` provides
-  a standard set of these parameters.
-
-- **`loadDataset(config: DatasetOptions): Promise<Dataset>`**: An asynchronous
-  function responsible for reading a dataset from a specified file path, parsing
-  its content, and splitting it into training, validation, and test sets. It
-  also handles shuffling and adding a bias input if configured.
-
-- **`DatasetEnvironment` class**: The core environment implementation. It takes
-  a `Dataset` object, and its `evaluate` method calculates the fitness of a
-  neural network from its performance on the dataset. It supports both mean squared error (MSE) for regression and
-  cross-entropy for classification.
-
-- **`createEnvironment(environmentData: SharedArrayBuffer | null): DatasetEnvironment`**:
-  A factory function used to reconstruct a `DatasetEnvironment` instance from a
-  `SharedArrayBuffer`. This is particularly useful for passing environment data
-  to worker threads without serialization overhead.
-
-- **Accuracy Functions (`oneHotAccuracy`, `roundedAccuracy`,
-  `binaryAccuracy`)**: Utility functions for calculating different types of
-  accuracy metrics, primarily used for classification tasks.
-
-- **`datasetToSharedBuffer` and `datasetFromSharedBuffer`**: Functions for
-  serializing a `Dataset` object into a `SharedArrayBuffer` and deserializing it
-  back, enabling efficient data transfer between the main thread and worker
-  threads.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
+Configure GitHub Packages first (see [Install](../../README.md#install)), then install the packages
+used in the example:
 
 ```sh
-yarn add @neat-evolution/dataset-environment
+npm install @neat-evolution/dataset-environment @neat-evolution/evolution-session @neat-evolution/neat
 ```
 
-### npm
+## Example
 
-Create a `.npmrc` file in your project root:
-
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-Then install:
-
-```sh
-npm install @neat-evolution/dataset-environment
-```
-
-## Usage
-
-A dataset is a text file. The first line says whether this is classification, the second whether the
-targets are one-hot, and the third is empty. Then come the inputs, an empty line, and the targets:
+A dataset file has three header lines—whether it is classification (`true`/`false`), whether targets
+are one-hot (`true`/`false`), and one skipped line—then comma-separated input rows, a blank line,
+and comma-separated target rows:
 
 ```text
 false
@@ -130,13 +36,11 @@ false
 0
 ```
 
-Load it in Node and give the environment to an
+Load the file and pass `DatasetEnvironment` to an
 [evolution session](../evolution-session/README.md):
 
 ```ts
 // main.ts
-import { Worker } from 'node:worker_threads'
-
 import {
   DatasetEnvironment,
   defaultDatasetOptions,
@@ -151,17 +55,49 @@ const dataset = await loadDataset({
   validationFraction: 0,
   testFraction: 0,
 })
+
 const session = new EvolutionSession({
   algorithm: NEATAlgorithm,
   environment: new DatasetEnvironment(dataset),
-  createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
+  seed: 'docs',
 })
+
 await session.evolve({ generations: 50 })
-console.log(session.checkpoint?.best.fitness)
+console.log(session.checkpoint?.best.fitness) // 0.9946844529147583
 ```
 
-`createEnvironment` makes the environment again in the worker. The data goes there in shared memory,
-without a copy for each worker:
+## Options and splitting
+
+`loadDataset(options)` needs every option, so spread `defaultDatasetOptions` and change what you
+need:
+
+| Option | In `defaultDatasetOptions` | What it does |
+| --- | --- | --- |
+| `dataset` | `'./generated/iris'` | Path to the text file (always pass your own path). |
+| `seed` | `'10'` | Seed used to shuffle and split the rows. |
+| `validationFraction` | `0.1` | Fraction of rows reserved for validation (`[0, 1)`). |
+| `testFraction` | `0.1` | Fraction of rows reserved for test (`[0, 1)`; sum with validation `< 1`). |
+| `addBiasInput` | `false` | Appends a constant `1` input to every row. |
+| `stratify` | `false` | Keeps classification label proportions across splits. |
+| `standardizeInputs` | `false` | Z-scores inputs using training-split mean and standard deviation. |
+
+Any load failure, including bad options, throws a generic file-load error without the underlying
+cause (tracked in `261225-repo-small-cleanups`).
+
+## Fitness and telemetry
+
+`DatasetEnvironment(dataset, options?)` accepts `{ selectionSplit?: 'training' | 'validation' }`. It
+scores on the training split by default and never uses the test split.
+
+- For one-hot classification, fitness is `exp(-cross-entropy)` on normalized outputs.
+- For all other tasks, fitness is `1 - mse`, which can be negative (and becomes `0` if non-finite).
+
+Each evaluation records telemetry under `'dataset-selection'` with `{ fitness, accuracy }`, where
+`accuracy` is `null` unless the task is one-hot classification.
+
+## Using workers
+
+Pass `createEnvironment` from this package to `serveWorker` in your worker file:
 
 ```ts
 // train.worker.ts
@@ -172,7 +108,11 @@ import { NEATAlgorithm } from '@neat-evolution/neat'
 serveWorker({ algorithms: [NEATAlgorithm], createEnvironment })
 ```
 
+`toFactoryOptions()` serializes the dataset into a `SharedArrayBuffer` so workers need no file
+access ([ADR 0008](../../docs/decisions/0008-sessions-take-objects.md)). Each worker copies every
+value out into ordinary `number[][]` arrays via `datasetFromSharedBuffer`; `preparation` metadata is
+not carried over.
+
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).
