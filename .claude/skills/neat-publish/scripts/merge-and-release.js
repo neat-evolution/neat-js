@@ -1,21 +1,20 @@
 #!/usr/bin/env node
 
 /**
- * Merge PR and monitor the release workflow.
+ * Merge a PR and, when asked, publish.
  *
- * This script automates the full merge-to-release cycle for beachball:
  * 1. Checks CI status on the current PR
  * 2. Merges the PR with rebase (deletes branch)
- * 3. Watches the release workflow (beachball publish)
- * 4. Syncs local main and cleans up feature branch
+ * 3. Syncs local main and cleans up the feature branch
+ * 4. With --release: starts the release workflow (beachball publish) and watches it
  *
- * Beachball is simpler than changesets - there's no "Version Packages" PR.
- * The release workflow runs beachball publish directly on merge to main.
+ * Merging never publishes. The release workflow only runs when it is started by hand, so without
+ * --release this script stops after the merge and prints the command that starts it.
  *
- * The script is resumable - if it times out or is interrupted, re-running
- * will detect the current state and continue from where it left off.
+ * The script is resumable: run it again after a timeout and it continues from the current state.
+ * On main, `--release` publishes what is merged, or watches the run that is already going.
  *
- * Usage: node merge-and-release.js [<pr-number>]
+ * Usage: node merge-and-release.js [<pr-number>] [--release]
  */
 
 import {
@@ -37,6 +36,7 @@ import {
 import {
   getActiveReleaseRun,
   getLatestReleaseRun,
+  startReleaseRun,
   waitForNewReleaseRun,
   watchWorkflowRun,
 } from './utils/workflows.js'
@@ -82,7 +82,7 @@ async function waitForCI(prNumber) {
 }
 
 /**
- * Cleanup after successful release: switch to main, pull, delete feature branch
+ * Cleanup after the merge: switch to main, pull, delete feature branch
  * @param {string | null} featureBranch
  */
 async function cleanup(featureBranch) {
@@ -131,9 +131,7 @@ async function cleanup(featureBranch) {
     }
   }
 
-  console.log('\nRelease complete!')
-  console.log('Packages have been published to the registry')
-  console.log('You are now on main branch, ready for new work')
+  console.log('\nYou are now on main branch, ready for new work')
 }
 
 /**
@@ -171,42 +169,76 @@ async function handleConflicts() {
 }
 
 /**
- * Watch release workflow after merge
- * @param {number | undefined} previousRunId
- * @param {string | null} featureBranch
+ * Publish: watch the release run that is going, or start one and watch it.
  * @returns {Promise<void>}
  */
-async function watchReleaseWorkflow(previousRunId, featureBranch) {
-  // Wait for and watch release workflow
-  console.log('\nWaiting for release workflow to start...')
-  const releaseRunId = await waitForNewReleaseRun(previousRunId)
-  if (!releaseRunId) {
-    console.log('\nRelease workflow did not start')
-    process.exit(1)
+async function release() {
+  let runId = (await getUnfinishedReleaseRun())?.runId
+  if (!runId) {
+    const previousRun = await getLatestReleaseRun()
+    console.log('\nStarting the release workflow on main...')
+    const startResult = await startReleaseRun()
+    if (!startResult.success) {
+      console.log(`Could not start the release workflow: ${startResult.error}`)
+      process.exit(1)
+    }
+    runId = (await waitForNewReleaseRun(previousRun?.id)) ?? undefined
+    if (!runId) {
+      console.log('\nRelease workflow did not start')
+      process.exit(1)
+    }
   }
-  console.log(`\nRelease workflow started: ${releaseRunId}`)
 
-  console.log(`\nWatching workflow run ${releaseRunId}...`)
-  const releaseResult = await watchWorkflowRun(releaseRunId)
-  if (!releaseResult.success) {
-    console.log('\nRelease workflow failed')
-    if (releaseResult.logs) {
+  console.log(`\nWatching workflow run ${runId}...`)
+  const result = await watchWorkflowRun(runId)
+  if (!result.success) {
+    console.log(
+      `\nRelease workflow failed: ${result.error ?? result.conclusion}`
+    )
+    if (result.logs) {
       console.log('\nFailure logs:')
-      console.log(releaseResult.logs)
+      console.log(result.logs)
     }
     process.exit(1)
   }
-  console.log(`Workflow run ${releaseRunId} completed successfully`)
 
-  // Cleanup
-  await cleanup(featureBranch)
+  console.log(
+    '\nRelease complete! Packages have been published to the registry'
+  )
+  const pullResult = await pullMain()
+  if (!pullResult.success) {
+    console.log(`Could not pull the version bump: ${pullResult.error}`)
+  }
+}
+
+/**
+ * @returns {Promise<{runId: number} | null>}
+ */
+async function getUnfinishedReleaseRun() {
+  const activeRun = await getActiveReleaseRun()
+  return activeRun?.status === 'in_progress' ? activeRun : null
+}
+
+/**
+ * The last step: publish if asked to, or say how.
+ * @param {boolean} shouldRelease
+ * @returns {Promise<void>}
+ */
+async function finish(shouldRelease) {
+  if (shouldRelease) {
+    await release()
+    return
+  }
+  console.log('\nNothing was published. To publish what is on main, run:')
+  console.log('   gh workflow run release.yml')
 }
 
 /**
  * Main function
  */
 async function main() {
-  const args = process.argv.slice(2)
+  const args = process.argv.slice(2).filter((arg) => arg !== '--release')
+  const shouldRelease = process.argv.includes('--release')
   let prNumber = null
   let featureBranch = null
 
@@ -225,22 +257,14 @@ async function main() {
   if (currentBranch === 'main' && !prNumber) {
     console.log('\nOn main branch - checking for resume state...')
 
-    // Check for active release workflow
-    const activeRun = await getActiveReleaseRun()
-    if (activeRun && activeRun.status === 'in_progress') {
-      console.log(`\nFound in-progress release workflow: ${activeRun.runId}`)
-      const result = await watchWorkflowRun(activeRun.runId)
-      if (!result.success) {
-        console.log('\nRelease workflow failed')
-        process.exit(1)
-      }
-      await cleanup(null)
+    if (shouldRelease || (await getUnfinishedReleaseRun())) {
+      await release()
       process.exit(0)
     }
 
     // Nothing to resume
     console.log('No active workflows found')
-    console.log('   Provide a PR number to start a new release')
+    console.log('   Provide a PR number to merge, or --release to publish main')
     process.exit(0)
   }
 
@@ -266,18 +290,8 @@ async function main() {
         `\nPR #${prNumber} is already merged - checking for resume state...`
       )
 
-      // Check for active release workflow
-      const activeRun = await getActiveReleaseRun()
-      if (activeRun && activeRun.status === 'in_progress') {
-        console.log(`\nFound in-progress workflow: ${activeRun.runId}`)
-        const result = await watchWorkflowRun(activeRun.runId)
-        if (!result.success) {
-          console.log('\nWorkflow failed')
-          process.exit(1)
-        }
-      }
-
       await cleanup(featureBranch)
+      await finish(shouldRelease)
       process.exit(0)
     }
   }
@@ -300,10 +314,6 @@ async function main() {
     process.exit(1)
   }
 
-  // Get current release run ID to detect new run later
-  const previousRun = await getLatestReleaseRun()
-  const previousRunId = previousRun?.id
-
   // Step 2: Merge the PR
   console.log(`\nMerging PR #${prNumber} with rebase...`)
   const mergeResult = await mergePR(prNumber)
@@ -314,8 +324,9 @@ async function main() {
   }
   console.log(`PR #${prNumber} merged successfully`)
 
-  // Step 3: Watch release workflow and cleanup
-  await watchReleaseWorkflow(previousRunId, featureBranch)
+  // Step 3: Sync main, then publish or say how
+  await cleanup(featureBranch)
+  await finish(shouldRelease)
 }
 
 main().catch((err) => {
