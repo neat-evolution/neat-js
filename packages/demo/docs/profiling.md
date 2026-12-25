@@ -135,7 +135,7 @@ This is good for trend detection and run-to-run comparison, but does not attribu
 For targeted function-level perf checks (outside full demo variance), use Vitest benchmarks in package tests, for example:
 
 ```bash
-yarn workspace @neat-evolution/es-hyperneat vitest bench test/quadPointVariance.bench.ts --run
+yarn workspace @neat-evolution/core benchmark test/crossover.bench.ts
 ```
 
 ## Iteration Loop

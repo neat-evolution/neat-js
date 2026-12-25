@@ -1,144 +1,121 @@
-# Agent Guidelines
+# neat-js
 
-All packages are under `packages/` and named `@neat-evolution/<dirname>`.
+A neuroevolution library in TypeScript: NEAT and its variants CPPN, HyperNEAT, ES-HyperNEAT and
+DES-HyperNEAT, with evaluation and reproduction in worker threads. A Yarn 4 monorepo with
+Vite+ (`vp`). Every package is `packages/<name>` and is called `@neat-evolution/<name>`. The
+packages publish to GitHub Packages; [development.md](development.md) has setup and releases.
 
-TypeScript LSP is available and the plugin is enabled.
+## How work moves
 
-## Running Commands
+- Work on a branch. `main` takes changes only by pull request, and a hook blocks commits to it.
+- Commits are conventional: `<type>(<scope>): <subject>`. The scope is a package folder name;
+  leave it out for the repo itself.
+- A changed package needs a change file (`yarn change`). Merging does not publish.
+- **Skill:** `neat-publish` (`.claude/skills/neat-publish/`) covers commits, pull requests, change
+  files and releases.
 
-All commands run from the repo root. Both `yarn workspace` and `yarn turbo` handle routing to the correct package, so there's no need to navigate into package directories.
+## Toolchain
 
-> **Why not `cd`?** Yarn and Turbo are designed to work from the root. Beyond that, `cd` in a tool call changes the working directory for subsequent calls, and later calls won't remember the change — leading to confusing "file not found" errors for the rest of the conversation.
+- Node is pinned in `.node-version`, Yarn in `packageManager`, Vite+ in the `catalog` of
+  `.yarnrc.yml`. New dependency versions wait a week before they install.
+- Vite+ is the one tool: oxfmt, oxlint, TypeScript 7, Vitest, tsdown (`vp pack`), the task runner
+  and the Git hooks. The root `vite.config.ts` holds the format, lint and staged-file rules.
+- Beachball does releases, commitlint checks commit messages and manypkg checks the workspaces.
+- TypeScript LSP is available and the plugin is enabled.
 
-There are two ways to run commands — pick the right one for the job:
+## Commands
 
-### `yarn workspace <pkg> <script>` — run one script in one package
+Run from the repo root. Do not `cd` into a package: the working folder carries over to later calls.
 
-This is the direct way to run a single package script. Use the full package name (e.g. `@neat-evolution/neat`). Every package has these standard scripts:
+| Command                      | What it does                                                      |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `yarn`                       | install, and set up the Git hooks                                 |
+| `yarn build`                 | build every package that changed, dependencies first              |
+| `yarn fmt` (`yarn format`)   | fix formatting and lint; `yarn fmt:check` only checks the format  |
+| `yarn lint`                  | the linter alone                                                  |
+| `yarn check`                 | the gate: format, lint, types, ML vocabulary, workspaces          |
+| `yarn check:repo`            | `check` plus package exports and change files                     |
+| `yarn test`                  | every test                                                        |
+| `yarn coverage`, `yarn demo` | tests with coverage; the demo runner                              |
 
-| Script   | What it does                                     | Notes                                                      |
-| -------- | ------------------------------------------------ | ---------------------------------------------------------- |
-| `test`   | `vitest --passWithNoTests --run`                 | `--run` disables watch mode. Pass extra vitest flags after |
-| `check`  | `tsgo --noEmit`                                  | Type-check only, no output                                 |
-| `format` | `biome check --write`                            | Formats AND fixes lint-autofixable issues                  |
-| `lint`   | `biome lint`                                     | Lint without fixing                                        |
-| `build`  | SWC (CJS + ESM) + tsgo (types), runs in parallel | Outputs to `dist/`                                         |
-
-Examples:
-
-```sh
-yarn workspace @neat-evolution/neat test              # run all tests
-yarn workspace @neat-evolution/neat test myFile       # run tests matching "myFile"
-yarn workspace @neat-evolution/neat test --reporter=verbose  # verbose output
-yarn workspace @neat-evolution/core check             # type-check core
-yarn workspace @neat-evolution/cppn format            # format + autofix cppn
-yarn workspace @neat-evolution/neat add some-lib      # add a dependency
-```
-
-### `yarn <script>` — turbo with quiet output
-
-The root scripts (`yarn build`, `yarn test`, `yarn check`, `yarn format`, `yarn lint`) are turbo wrappers with `--output-logs=errors-only` — quiet unless something fails. Since they delegate to turbo, all turbo flags work, including `--filter`.
-
-| Command       | What it does                                               |
-| ------------- | ---------------------------------------------------------- |
-| `yarn build`  | Build all packages in dependency order                     |
-| `yarn test`   | Run all tests across all packages                          |
-| `yarn check`  | Type-check all packages (turbo runs each package's `tsgo`) |
-| `yarn format` | Format + autofix all packages                              |
-| `yarn lint`   | Lint all packages                                          |
-
-`yarn check:repo` adds workspace and local Beachball validation. Its Beachball
-step uses `--no-fetch`; reserve `yarn check:beachball` for CI or final PR merge
-validation because it fetches the target branch.
-
-Use `--filter` to scope to specific packages:
+`check`, `lint` and `test` build first, because packages import each other's `dist/`. While
+editing, run the test you are working on:
 
 ```sh
-# Build neat and everything it depends on — quiet output
-yarn build --filter=@neat-evolution/neat...
-
-# Build only neat's dependencies (useful before running tests)
-yarn build --filter=@neat-evolution/neat^...
-
-# Type-check neat (turbo builds upstream deps first)
-yarn check --filter=@neat-evolution/neat
-
-# Test just one package, quietly
-yarn test --filter=@neat-evolution/core
+yarn test packages/neat/test/crossover.test.ts -t "name"   # one file, one test
+yarn test packages/neat                                    # one package
+yarn test --changed                                        # what your edits reach
 ```
 
-Key filter patterns:
-
-- `--filter=@neat-evolution/neat` — just that package
-- `--filter=@neat-evolution/neat...` — that package **and all its dependencies** (downstream-inclusive)
-- `--filter=@neat-evolution/neat^...` — **only its dependencies**, not the package itself
-
-The turbo pipeline has these dependency rules:
-
-- `build`, `check`, `test` all depend on `^build` (upstream packages must be built first)
-- `format`, `lint` have no task dependencies (safe to run standalone)
-
-The pre-commit hook blocks direct commits to `main`, formats staged files (lint-staged + biome), and type-checks changed packages (turbo runs `check` with `--filter='[HEAD]'`, building upstream deps as needed). The commit-msg hook enforces conventional commit messages via commitlint.
-
-### Output verbosity
-
-There are three tiers, each with a different verbosity level:
-
-| Command                         | Output level | Use case                                     |
-| ------------------------------- | ------------ | -------------------------------------------- |
-| `yarn workspace <pkg> <script>` | Full         | Focused work on one package — see everything |
-| `yarn <script> [--filter=...]`  | Errors only  | Default for agents and developers — quiet    |
-| `yarn turbo <script>`           | Full         | CI and debugging — full turbo output         |
-
-Prefer `yarn <script>` with `--filter` over `yarn turbo <script>` for everyday use. Use `yarn turbo` directly when you need full output (CI, debugging).
-
-## TypeScript Rules
-
-Biome enforces these rules and will reject code that violates them. Write code correctly the first time — do not write violations and fix them after.
-
-**No `!` (non-null assertion)** — biome rule: `noNonNullAssertion`. Never use the `!` postfix operator. Always use a type guard instead, even when the value is "obviously" defined. This is the most common source of rework.
-
-```ts
-// WRONG — will be flagged by biome
-const value = map.get(key)!;
-
-// CORRECT — use a type guard
-const value = map.get(key);
-if (value === undefined) {
-  throw new Error(`Expected value for key: ${key}`);
-}
-```
-
-Use early returns, `continue`, or throws — whichever fits the context.
-
-**No `any`** — biome rule: `noExplicitAny`. Use `unknown` and narrow with type guards.
-
-**Fix warnings, don't add them** — biome warns on unused variables, unused imports, missing `const`, missing `import type`, and other issues. Run `yarn workspace <pkg> format` to autofix what it can. New code must not introduce new warnings.
-
-## Hexagonoids Worktree
-
-The hexagonoids project (the primary real-world consumer of this library) is checked out as a git worktree at `.worktrees/hexagonoids-lamarkian/`. It is a separate repo (`heygrady/hexagonoids`) on its `feat/lamarkian` branch, included here so we can keep it in sync with neat-js changes.
-
-To run commands in the hexagonoids worktree, `cd` into it first. It is its own monorepo with its own `yarn`, `turbo`, and workspace setup:
+One package, with the dependencies it needs (`build`, `check`, `format`, `lint`, `test`, and
+`benchmark` where there are benchmarks):
 
 ```sh
-cd .worktrees/hexagonoids-lamarkian
-yarn build                            # build all hexagonoids packages
-yarn workspace @heygrady/hexagonoids-demo test   # test one package
-yarn check                            # type-check everything
+yarn workspace @neat-evolution/neat test
+yarn workspace @neat-evolution/neat add some-lib
 ```
 
-Files under `.worktrees/hexagonoids-lamarkian/` belong to the hexagonoids repo, not neat-js. Commits there go to the hexagonoids branch. See `.worktrees/CLAUDE.md` for more on working with worktrees.
+For a set of packages, call the task runner. Its build task is named `pack`:
 
-Key hexagonoids packages:
+```sh
+yarn vp run --filter '@neat-evolution/neat...' pack   # neat and what it depends on
+yarn vp run --filter '...@neat-evolution/core' pack   # core and what depends on it
+yarn vp run --last-details                            # why each task was cached or not
+```
 
-- `hexagonoids-demo` — CLI training runner (the main integration point)
-- `hexagonoids-environment` — game simulation + evaluation environment
-- `tictactoe-demo` / `tictactoe-environment` — tournament-style evaluation
-- `tournament-strategy` — GlickoStrategy (the clean reference for evaluation strategies)
+Builds are cached and tests never are. The build's inputs are listed in `pack.config.ts`; a build
+that starts to read another file must list it there.
 
-## Project Architecture
+## Packages
 
-This is a neuroevolution library implementing NEAT and its variants (HyperNEAT, ES-HyperNEAT, DES-HyperNEAT).
+One package owns each domain. A package may import only the packages in its row, and what those
+bring with them. Add a row with every new package.
 
-**Monorepo**: Yarn 4.12.0 + Turbo. **Toolchain**: SWC (transpilation), tsgo (type checking), Vitest (testing), Biome (formatting + linting), Vite+ (Node pinned by `.node-version`, Yarn by `packageManager`). **Releases**: Beachball + conventional commits.
+| Package               | Owns                                                            | May depend on                                                      |
+| --------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `utils`               | Seeded random numbers, small array helpers                      | —                                                                  |
+| `ml-core`             | Activation functions, losses, metrics                           | —                                                                  |
+| `logger`              | Logging by channel                                              | —                                                                  |
+| `telemetry`           | Metric records and recorders                                    | —                                                                  |
+| `worker-runtime`      | Worker transport, pools and messages, in Node and browsers      | —                                                                  |
+| `core`                | Genome, node, link, configuration and algorithm contracts       | utils                                                              |
+| `executor`            | Runs a phenotype as a network                                   | core, ml-core                                                      |
+| `evaluation-runtime`  | The context one evaluation receives                             | executor, telemetry, utils                                         |
+| `environment`         | The contract of a task that scores an executor                  | core, evaluation-runtime, executor                                 |
+| `dataset-environment` | Supervised tasks from a dataset                                 | environment, ml-core, and what those use                           |
+| `evaluation-schedule` | Which genomes are evaluated alone, in pages or in groups        | core, telemetry, utils, worker-runtime                             |
+| `evaluator`           | Evaluates a population in this thread, as one transaction       | environment, evaluation-schedule, and what those use               |
+| `worker-evaluator`    | The same, in workers                                            | evaluator, worker-runtime, and what those use                      |
+| `evolution`           | Population, species, reproduction and the evolution loop        | core, evaluator, logger, telemetry, utils                          |
+| `worker-reproducer`   | Reproduction in workers                                         | core, evolution, utils, worker-runtime                             |
+| `neat`                | The NEAT algorithm                                              | core, evaluator, evolution                                         |
+| `cppn`                | The CPPN algorithm                                              | neat, and what it uses                                             |
+| `hyperneat`           | The HyperNEAT algorithm                                         | cppn, executor, and what those use                                 |
+| `es-hyperneat`        | The ES-HyperNEAT algorithm                                      | hyperneat, and what it uses                                        |
+| `des-hyperneat`       | The DES-HyperNEAT algorithm                                     | es-hyperneat, and what it uses                                     |
+| `evolution-session`   | One configured run: population, workers, seed, saving, shutdown | every package above except dataset-environment, logger and ml-core |
+| `demo` (private)      | Iris and CartPole runners, profiling                            | any package                                                        |
+
+## Rules
+
+- **No `!`** (non-null assertion). Narrow with a check and an early return, `continue` or throw.
+- **No `any`.** Use `unknown` and narrow it. The linter warns; do not add new warnings.
+- **Imports:** relative imports end in `.js`. Tests import from `vite-plus/test`.
+- **Exports point at `dist/`** in ES modules (`dist/esm`) and CommonJS (`dist/cjs`), each with its
+  own types. `yarn check:package-exports` checks them.
+- **Worker scripts are loaded by URL.** Keep `./workerEvaluatorScript` and
+  `./workerReproducerScript` as exports, next to the file that starts them. Browser apps import
+  them with Vite's `?worker&url`, so code that runs in a worker must not need Node.
+- **Runs repeat from a seed.** Take the RNG as an argument; do not call `Math.random()`.
+
+## Hexagonoids
+
+The main user of this library is `heygrady/hexagonoids`, a separate repo checked out as a worktree
+at `.worktrees/hexagonoids-lamarkian/` on `feat/lamarkian`. Files there belong to that repo, and
+commits go to its branch. It has its own Yarn setup and commands: `cd` into it first.
+`.worktrees/CLAUDE.md` says more about worktrees.
+
+- `hexagonoids-demo`: the training runner, the main place where the two repos meet
+- `hexagonoids-environment`: the game simulation and its evaluation
+- `tournament-strategy`: `GlickoStrategy`, the clean reference for evaluation strategies
+- `tictactoe-demo`, `tictactoe-environment`: tournament evaluation

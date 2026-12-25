@@ -4,6 +4,6 @@ describe('simple benchmark', () => {
   test('math', async ({ bench }) => {
     await bench('math', () => {
       Math.sqrt(100)
-    }).run()
+    }).run({ time: 50 })
   })
 })

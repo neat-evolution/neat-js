@@ -19,6 +19,17 @@ This guide outlines the development workflow for this repository.
     yarn install
     ```
 
+    Everything comes from npmjs.com, so no token is needed. The install also sets up the Git hooks.
+
+3.  **Older clones only:** a clone that used Husky still points Git at the old hooks, which are gone. Switch it once. The setting is shared by all worktrees of the clone:
+
+    ```bash
+    git config --unset core.hooksPath
+    yarn vp hooks enable
+    ```
+
+    `yarn vp hooks status` shows whether the hooks are on.
+
 ## Development Workflow
 
 ### 1. Create a Feature Branch
@@ -31,27 +42,29 @@ git checkout -b my-feature-branch
 
 ### 2. Make Changes
 
-Make your code changes in the appropriate packages. You can run the following commands to build, test, and lint your changes:
+Make your code changes in the appropriate packages. These commands build, test and check your changes:
 
-*   `yarn build`: Build all packages.
-*   `yarn test`: Run all tests.
-*   `yarn lint`: Lint all packages.
+*   `yarn build`: Build the packages that changed.
+*   `yarn test`: Run all tests. `yarn test packages/neat` runs one package.
+*   `yarn fmt`: Fix formatting and lint.
+*   `yarn check`: Check formatting, lint, types and workspaces.
 
-### 3. Generate Change Files
+[AGENTS.md](AGENTS.md) lists the rest, and what each package owns.
 
-This project uses `beachball` to manage versioning. Before you commit your changes, you need to generate change files that describe what you've changed.
+[Vite+](https://viteplus.dev) runs all of them. It is a dev dependency, so `yarn` is all you need:
 
-Run the following command:
+| Part            | Does                               | Set up in                                      |
+| --------------- | ---------------------------------- | ---------------------------------------------- |
+| `vp pack`       | builds `dist/esm` and `dist/cjs`   | `pack.config.ts`, `packages/*/vite.config.ts`  |
+| `vp run`        | runs builds in order, and caches   | the `pack` task in `pack.config.ts`            |
+| `vp check`      | format, lint and types             | `vite.config.ts`, `tsconfig.base.json`         |
+| `vp test`       | Vitest                             | `vite.config.ts`, `packages/*/vite.config.ts`  |
+| `vp staged`     | formats and lints staged files     | `vite.config.ts`                               |
+| `vp hooks`      | the Git hooks                      | `.vite-hooks/`                                 |
 
-```bash
-yarn change
-```
+### 3. Commit Your Code Changes
 
-This will prompt you to select the packages that have changed and to provide a description of the changes. This will generate files in the `change/` directory. The command will then automatically commit these files with the message "chore: add change files".
-
-### 4. Commit Your Code Changes
-
-Commit your code changes using the conventional commit format. The commit message format is enforced by `commitlint`.
+Commit your code changes using the conventional commit format. The hooks run on each commit. They block commits to `main`, format and lint the staged files, type-check the repo, and check the message with `commitlint`.
 
 The commit message should follow this pattern:
 
@@ -69,6 +82,18 @@ The commit message should follow this pattern:
 git commit -m "feat(core): add new feature"
 ```
 
+### 4. Generate Change Files
+
+This project uses `beachball` to manage versioning. Every package that changed needs a change file. Commit your code first, then describe what you changed.
+
+Run the following command:
+
+```bash
+yarn change
+```
+
+This will prompt you to select the packages that have changed and to provide a description of the changes. This will generate files in the `change/` directory. The command will then automatically commit these files with the message "chore: add change files".
+
 ### 5. Push and Create a Pull Request
 
 Push your branch to GitHub and create a pull request against the `main` branch.
@@ -77,7 +102,7 @@ Push your branch to GitHub and create a pull request against the `main` branch.
 git push -u origin my-feature-branch
 ```
 
-The pull request will trigger a GitHub Actions workflow that will build, test, and lint your changes. It will also check that you have included change files.
+The pull request starts a GitHub Actions workflow that builds, checks and tests your changes, and checks that you included change files. `yarn check:repo && yarn test` runs the same checks locally.
 
 ## Release Process
 

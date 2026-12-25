@@ -8,7 +8,7 @@ Build from the repository root first:
 
 ```sh
 yarn install --immutable
-yarn build --filter=@neat-evolution/demo...
+yarn build
 ```
 
 ## CartPole
