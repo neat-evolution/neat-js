@@ -1,3 +1,6 @@
+import type { MetricSink } from '@neat-evolution/telemetry'
+import type { RNG } from '@neat-evolution/utils'
+
 import type { Organism } from './Organism.js'
 import type { Population } from './Population.js'
 
@@ -10,7 +13,7 @@ export interface EvolutionOptions<
   initialMutations: number
   secondsLimit: number
   logInterval: number
-  logSecInterval: number
+  logTimeIntervalMs: number
   earlyStop: boolean
   earlyStopPatience: number
   earlyStopMinThreshold: number
@@ -19,7 +22,16 @@ export interface EvolutionOptions<
   handleNewBest?: (organism: O, iteration: number) => void
   afterEvolve?: (population: P, iteration: number) => void
   afterEvolveInterval?: number
+  rng?: RNG
   signal?: AbortSignal
+  telemetry?: MetricSink
+  quiet?: boolean
+  /** Absolute generation offset used for deterministic continuation. */
+  iterationOffset?: number
+  /** Called immediately before a generation mutates population state. */
+  onIterationStart?: (population: P, iteration: number) => void
+  /** Called after every successfully evaluated generation. */
+  onIterationComplete?: (population: P, iteration: number) => void
 }
 
 export const defaultEvolutionOptions: EvolutionOptions<
@@ -31,7 +43,7 @@ export const defaultEvolutionOptions: EvolutionOptions<
   initialMutations: 100,
   secondsLimit: 0,
   logInterval: 10,
-  logSecInterval: 0,
+  logTimeIntervalMs: 0,
   earlyStop: false,
   earlyStopPatience: 10,
   earlyStopMinThreshold: 0,

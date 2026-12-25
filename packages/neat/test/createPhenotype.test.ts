@@ -1,8 +1,10 @@
 import {
+  Activation,
   defaultNEATConfigOptions,
   type InitConfig,
   isPhenotypeLinkAction,
 } from '@neat-evolution/core'
+import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vitest'
 
 import {
@@ -53,7 +55,7 @@ describe('createPhenotype', () => {
         initConfig
       )
       for (let i = 0; i < 50; i++) {
-        await genome.mutate()
+        await genome.mutate(createRNG('test'))
       }
       return genome
     }
@@ -77,5 +79,24 @@ describe('createPhenotype', () => {
     expect(phenotype.inputs.length).toBe(4)
     expect(phenotype.outputs.length).toBe(3)
     expect(phenotype.actions.length).toBeGreaterThan(0)
+  })
+
+  test('preserves adjacent output activation group boundaries', () => {
+    const outputActivation = [
+      [2, Activation.Softmax],
+      [2, Activation.Softmax],
+      [3, Activation.Softmax],
+      [1, Activation.Linear],
+    ] as const
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      { ...defaultNEATGenomeOptions, outputActivation },
+      { inputs: 1, outputs: 8 }
+    )
+
+    expect(createPhenotype(genome).outputActivationGroups).toEqual(
+      outputActivation
+    )
   })
 })

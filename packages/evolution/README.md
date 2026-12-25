@@ -91,10 +91,10 @@ functions:
   generation. It provides methods for `crossover`, `mutate`, and `distance`.
 
 - **`Population<...>`**: The central class that manages the collection of
-  `Organism`s and `Species`. It handles the overall evolutionary cycle,
-  including evaluating organisms, adjusting fitness, calculating offspring, and
-  managing speciation. It also provides methods for selecting organisms (e.g.,
-  `tournamentSelect`).
+  `Organism`s and `Species`. It handles the overall evolutionary cycle:
+  evaluate, transactionally inherit optional lifetime training, reproduce, and
+  speciate. It
+  also provides methods for selecting organisms (e.g., `tournamentSelect`).
 
 - **`Species<...>`**: Groups similar `Organism`s together. It helps in
   preserving genetic diversity and protecting novel innovations. It manages its

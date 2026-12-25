@@ -1,3 +1,4 @@
+import type { RNG } from '@neat-evolution/utils'
 import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
 import type {
   ConfigLinkOptionsOf,
@@ -16,7 +17,7 @@ import type { LinkRef } from './LinkRef.js'
 export interface Link<Ctx extends AlgorithmContext> extends LinkRef {
   // Link
   weight: number
-  readonly innovation: InnovationKey
+  innovation: InnovationKey
 
   // LinkExtension
   readonly config: ConfigLinkOptionsOf<Ctx>
@@ -31,7 +32,8 @@ export interface Link<Ctx extends AlgorithmContext> extends LinkRef {
    * @returns a link for this algorithm
    */
   identity: (
-    linkFactoryOptions: LinkFactoryOptions
+    linkFactoryOptions: LinkFactoryOptions,
+    rng?: RNG
   ) => LinkTypeOf<Ctx> | Promise<LinkTypeOf<Ctx>>
 
   /**
@@ -46,7 +48,8 @@ export interface Link<Ctx extends AlgorithmContext> extends LinkRef {
   crossover: (
     other: LinkTypeOf<Ctx>,
     fitness: number,
-    otherFitness: number
+    otherFitness: number,
+    rng: RNG
   ) => LinkTypeOf<Ctx>
   distance: (other: LinkTypeOf<Ctx>) => number
 
@@ -56,4 +59,7 @@ export interface Link<Ctx extends AlgorithmContext> extends LinkRef {
     StateLinkDataOf<Ctx>
   >
   toFactoryOptions: () => LinkFactoryOptionsOf<Ctx>
+
+  /** Return this link to an object pool for reuse. No-op if pooling is not supported. */
+  release: () => void
 }

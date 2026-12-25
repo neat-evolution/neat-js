@@ -1,3 +1,4 @@
+import type { RNG } from '@neat-evolution/utils'
 import type { AlgorithmContext } from '../contexts/AlgorithmContext.js'
 import type {
   ConfigNodeOptionsOf,
@@ -11,6 +12,8 @@ import type { NodeFactory } from './NodeFactory.js'
 import type { NodeRef } from './NodeRef.js'
 
 export interface Node<Ctx extends AlgorithmContext> extends NodeRef {
+  bias: number
+
   // NodeExtension
   config: ConfigNodeOptionsOf<Ctx>
   state: StateNodeOf<Ctx>
@@ -21,7 +24,8 @@ export interface Node<Ctx extends AlgorithmContext> extends NodeRef {
   crossover: (
     other: NodeTypeOf<Ctx>,
     fitness: number,
-    otherFitness: number
+    otherFitness: number,
+    rng: RNG
   ) => NodeTypeOf<Ctx>
   clone: () => NodeTypeOf<Ctx>
   distance: (other: NodeTypeOf<Ctx>) => number

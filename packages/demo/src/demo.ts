@@ -1,9 +1,11 @@
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
-import type { CPPNReproducerFactory } from '@neat-evolution/cppn'
 import {
-  CPPNAlgorithm,
-  cppn,
+  Activation,
+  type AlgorithmContext,
+  defaultNEATConfigOptions,
+} from '@neat-evolution/core'
+import {
   defaultCPPNGenomeOptions,
+  defaultCPPNNodeOptions,
 } from '@neat-evolution/cppn'
 import {
   DatasetEnvironment,
@@ -11,42 +13,17 @@ import {
   defaultDatasetOptions,
   loadDataset,
 } from '@neat-evolution/dataset-environment'
-import type { DESHyperNEATReproducerFactory } from '@neat-evolution/des-hyperneat'
 import {
-  DESHyperNEATAlgorithm,
   defaultDESHyperNEATGenomeOptions,
   defaultTopologyConfigOptions,
-  deshyperneat,
 } from '@neat-evolution/des-hyperneat'
+import type { Organism } from '@neat-evolution/evolution'
 import {
-  defaultESHyperNEATGenomeOptions,
-  ESHyperNEATAlgorithm,
-  type ESHyperNEATReproducerFactory,
-  eshyperneat,
-} from '@neat-evolution/es-hyperneat'
-import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
-import type { AnyAlgorithm, EvaluatorFactory } from '@neat-evolution/evaluator'
-import {
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-  type EvolutionOptions,
-  type Population,
-  type PopulationOptions,
-  type ReproducerFactory,
-} from '@neat-evolution/evolution'
-import type { ExecutorFactory } from '@neat-evolution/executor'
-import {
-  defaultHyperNEATGenomeOptions,
-  HyperNEATAlgorithm,
-  type HyperNEATReproducerFactory,
-  hyperneat,
-} from '@neat-evolution/hyperneat'
-import {
-  defaultNEATGenomeOptions,
-  NEATAlgorithm,
-  type NEATReproducerFactory,
-  neat,
-} from '@neat-evolution/neat'
+  createModuleEvaluationTaskConfig,
+  EvolutionSession,
+  type EvolutionSessionOptions,
+} from '@neat-evolution/evolution-session'
+import type { RNG } from '@neat-evolution/utils'
 
 export enum Methods {
   NEAT = 'NEAT',
@@ -58,19 +35,93 @@ export enum Methods {
 
 export const method = Methods.DES_HyperNEAT
 
+type ErasedSessionConfig = Pick<EvolutionSessionOptions, 'algorithm'>
+
+/** Build algorithm-specific config fields for EvolutionSessionOptions.
+ *  Type-erased: each algorithm has a specific Ctx, but the demo
+ *  works with all of them generically. EvolutionSession erases types internally. */
+export function createDemoAlgorithmConfig(
+  selectedMethod: Methods,
+  outputCount?: number
+): ErasedSessionConfig {
+  switch (selectedMethod) {
+    case Methods.NEAT:
+      return { algorithm: { name: 'NEAT' } }
+    case Methods.CPPN:
+      return {
+        algorithm: {
+          name: 'CPPN',
+          ...(outputCount == null
+            ? {}
+            : {
+                genomeOptions: {
+                  ...defaultCPPNGenomeOptions,
+                  hiddenActivations: [
+                    ...defaultCPPNNodeOptions.hiddenActivations,
+                  ],
+                  outputActivations: [Activation.Linear],
+                  standaloneOutputActivation: [
+                    [outputCount, Activation.Softmax],
+                  ] as const,
+                },
+              }),
+        },
+      }
+    case Methods.HyperNEAT:
+      return {
+        algorithm: { name: 'HyperNEAT' },
+      }
+    case Methods.ES_HyperNEAT:
+      return {
+        algorithm: { name: 'ES-HyperNEAT' },
+      }
+    case Methods.DES_HyperNEAT:
+      return {
+        algorithm: {
+          name: 'DES-HyperNEAT',
+          configData: {
+            neat: defaultTopologyConfigOptions,
+            cppn: defaultNEATConfigOptions,
+          } as never,
+          genomeOptions: defaultDESHyperNEATGenomeOptions,
+        },
+      }
+  }
+}
+
+type DemoAlgorithmOverrides = Partial<
+  Omit<EvolutionSessionOptions['algorithm'], 'name'>
+>
+
 export interface DemoOptions {
   method?: Methods
-  evolutionOptions?: Partial<EvolutionOptions>
   datasetOptions?: Partial<DatasetOptions>
+  algorithm?: DemoAlgorithmOverrides
+  population?: EvolutionSessionOptions['population']
+  evolution?: EvolutionSessionOptions['evolution']
+  evaluation?: EvolutionSessionOptions['evaluation']
+  rng?: RNG
+  signal?: AbortSignal
 }
 
 export const demo = async (
-  createReproducer: ReproducerFactory<Population>,
-  createEvaluator: EvaluatorFactory,
-  createExecutor?: ExecutorFactory,
   options: DemoOptions = {}
-) => {
-  const selectedMethod = options.method ?? method
+): Promise<Organism<AlgorithmContext> | undefined> => {
+  if (options == null || typeof options !== 'object') {
+    throw new TypeError('demo() expects a DemoOptions object')
+  }
+
+  const {
+    method: selectedMethod = method,
+    datasetOptions: datasetOverrides,
+    algorithm: algorithmOverrides,
+    population,
+    evolution,
+    evaluation,
+    rng,
+    signal,
+  } = options
+
   const datasetOptions: DatasetOptions = {
     ...defaultDatasetOptions,
     dataset: new URL(
@@ -80,122 +131,36 @@ export const demo = async (
     ).pathname,
     validationFraction: 0.1,
     testFraction: 0.1,
-    ...options.datasetOptions,
+    ...datasetOverrides,
   }
 
   const dataset = await loadDataset(datasetOptions)
   const environment = new DatasetEnvironment(dataset)
 
-  const evolutionOptions: EvolutionOptions = {
-    ...defaultEvolutionOptions,
-    iterations: 2,
-    secondsLimit: 5,
-    ...options.evolutionOptions,
-  }
-  const populationOptions: PopulationOptions = {
-    ...defaultPopulationOptions,
-  }
+  const session = new EvolutionSession({
+    algorithm: {
+      ...createDemoAlgorithmConfig(selectedMethod, dataset.dimensions.outputs)
+        .algorithm,
+      ...(algorithmOverrides ?? {}),
+    },
+    task: createModuleEvaluationTaskConfig({
+      descriptor: environment,
+      moduleSpecifier: '@neat-evolution/dataset-environment',
+    }),
+    evolution: {
+      iterations: 20,
+      secondsLimit: 5,
+      ...(evolution ?? {}),
+    },
+    ...(population != null ? { population } : {}),
+    ...(evaluation != null ? { evaluation } : {}),
+    ...(rng != null ? { rng } : {}),
+    ...(signal != null ? { signal } : {}),
+  })
 
-  // Create evaluation strategy for genome fitness evaluation
-  // IndividualStrategy evaluates each genome independently (default behavior)
-  // Alternative strategies can be implemented for batch, tournament, or coevolution patterns
-  const strategy = new IndividualStrategy()
-
-  const evolve = async (method: Methods) => {
-    switch (method) {
-      case Methods.NEAT: {
-        const evaluator = createEvaluator(
-          NEATAlgorithm as AnyAlgorithm,
-          environment,
-          {
-            strategy,
-            createExecutor,
-          }
-        )
-        return await neat(
-          createReproducer as NEATReproducerFactory,
-          evaluator,
-          evolutionOptions,
-          defaultNEATConfigOptions,
-          populationOptions,
-          defaultNEATGenomeOptions
-        )
-      }
-      case Methods.CPPN: {
-        const evaluator = createEvaluator(
-          CPPNAlgorithm as AnyAlgorithm,
-          environment,
-          {
-            strategy,
-            createExecutor,
-          }
-        )
-        return await cppn(
-          createReproducer as CPPNReproducerFactory,
-          evaluator,
-          evolutionOptions,
-          defaultNEATConfigOptions,
-          populationOptions,
-          defaultCPPNGenomeOptions
-        )
-      }
-      case Methods.HyperNEAT: {
-        const evaluator = createEvaluator(
-          HyperNEATAlgorithm as AnyAlgorithm,
-          environment,
-          {
-            strategy,
-            createExecutor,
-          }
-        )
-        return await hyperneat(
-          createReproducer as HyperNEATReproducerFactory,
-          evaluator,
-          evolutionOptions,
-          defaultNEATConfigOptions,
-          populationOptions,
-          defaultHyperNEATGenomeOptions
-        )
-      }
-      case Methods.ES_HyperNEAT: {
-        const evaluator = createEvaluator(
-          ESHyperNEATAlgorithm as AnyAlgorithm,
-          environment,
-          {
-            strategy,
-            createExecutor,
-          }
-        )
-        return await eshyperneat(
-          createReproducer as ESHyperNEATReproducerFactory,
-          evaluator,
-          evolutionOptions,
-          defaultNEATConfigOptions,
-          populationOptions,
-          defaultESHyperNEATGenomeOptions
-        )
-      }
-      case Methods.DES_HyperNEAT: {
-        const evaluator = createEvaluator(
-          DESHyperNEATAlgorithm as AnyAlgorithm,
-          environment,
-          {
-            strategy,
-            createExecutor,
-          }
-        )
-        return await deshyperneat(
-          createReproducer as DESHyperNEATReproducerFactory,
-          evaluator,
-          evolutionOptions,
-          defaultTopologyConfigOptions,
-          defaultNEATConfigOptions,
-          populationOptions,
-          defaultDESHyperNEATGenomeOptions
-        )
-      }
-    }
+  try {
+    return await session.evolve()
+  } finally {
+    await session.terminate()
   }
-  const best = await evolve(selectedMethod)
-  return best
 }

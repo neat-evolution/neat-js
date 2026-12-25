@@ -1,7 +1,20 @@
+import {
+  Activation,
+  defaultNEATConfigOptions,
+  NodeType,
+  toLinkKey,
+  toNodeKey,
+} from '@neat-evolution/core'
 import { createExecutor } from '@neat-evolution/executor'
 import { describe, expect, test } from 'vitest'
 
-import { createPhenotype } from '../src/index.js'
+import {
+  createConfig,
+  createGenome,
+  createPhenotype,
+  createState,
+  defaultCPPNGenomeOptions,
+} from '../src/index.js'
 
 import { type TestCase, testCases } from './fixtures/cppn_phenotype/index.js'
 
@@ -56,8 +69,8 @@ describe('createPhenotype', () => {
     const executorA = createExecutor(createPhenotype(genome))
     const executorB = createExecutor(phenotype)
     for (const input of inputs) {
-      const result = executorA.execute(input) as [number, number]
-      const expected = executorB.execute(input) as [number, number]
+      const result = executorA.forward(input) as [number, number]
+      const expected = executorB.forward(input) as [number, number]
       expect(result[0]).toBeCloseTo(expected[0], 5)
       expect(result[1]).toBeCloseTo(expected[1], 5)
     }
@@ -72,5 +85,74 @@ describe('createPhenotype', () => {
     expect(result.inputs).toEqual(phenotype.inputs)
     expect(result.outputs).toEqual(phenotype.outputs)
     expect(result.actions.length).toEqual(phenotype.actions.length)
+  })
+
+  test('pads sparse output IDs through the highest output index', () => {
+    const input = toNodeKey(NodeType.Input, 0)
+    const output0 = toNodeKey(NodeType.Output, 0)
+    const output2 = toNodeKey(NodeType.Output, 2)
+    const options = { ...defaultCPPNGenomeOptions, padMissingOutputs: true }
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      options,
+      { inputs: 1, outputs: 3 },
+      {
+        hiddenNodes: [],
+        outputs: [
+          [0, 0, Activation.Linear],
+          [2, 0, Activation.Linear],
+        ],
+        links: [
+          [input, output0, 1, toLinkKey(input, output0)],
+          [input, output2, 2, toLinkKey(input, output2)],
+        ],
+      }
+    )
+
+    const phenotype = createPhenotype(genome)
+    expect(phenotype.length).toBe(4)
+    expect(phenotype.outputs).toEqual([1, 2, 3])
+    expect(Array.from(createExecutor(phenotype).forward([3]))).toEqual([
+      3, 0, 6,
+    ])
+  })
+
+  test('applies an explicit grouped output schema for standalone CPPNs', () => {
+    const input = toNodeKey(NodeType.Input, 0)
+    const outputs = [0, 1, 2].map((id) => toNodeKey(NodeType.Output, id))
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      {
+        ...defaultCPPNGenomeOptions,
+        standaloneOutputActivation: [
+          [2, Activation.Softmax],
+          [1, Activation.Linear],
+        ],
+      },
+      { inputs: 1, outputs: 3 },
+      {
+        hiddenNodes: [],
+        outputs: [
+          [0, 1, Activation.Sigmoid],
+          [1, 2, Activation.Sigmoid],
+          [2, 3, Activation.Sigmoid],
+        ],
+        links: outputs.map(
+          (output) => [input, output, 0, toLinkKey(input, output)] as const
+        ),
+      }
+    )
+
+    const phenotype = createPhenotype(genome)
+    expect(phenotype.outputActivationGroups).toEqual([
+      [2, Activation.Softmax],
+      [1, Activation.Linear],
+    ])
+    const output = createExecutor(phenotype).forward([0])
+    expect(output[0]).toBeCloseTo(0.2689414214, 9)
+    expect(output[1]).toBeCloseTo(0.7310585786, 9)
+    expect(output[2]).toBe(3)
   })
 })

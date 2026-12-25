@@ -21,7 +21,7 @@ export interface PopulationData<
   genomeOptions: GO
 
   // population state
-  algorithmName: string
+  algorithmId: string
   populationOptions: PopulationOptions
 
   // population factory

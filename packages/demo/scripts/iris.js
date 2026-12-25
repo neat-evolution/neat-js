@@ -8,7 +8,6 @@ async function processIrisData() {
 
   try {
     await fs.access(outputPath)
-    console.log('Output file already exists. Exiting.')
     return
   } catch {
     // The file does not exist, and the error is expected in this case
@@ -36,7 +35,6 @@ async function processIrisData() {
     if (!line) continue // Skip empty lines
     const parts = line.trim().split(',')
     const label = parts[parts.length - 1][8] // Get the first character of the species name
-    console.log({ parts, label })
     const mapping = { o: '0, 0, 1', s: '0, 1, 0', g: '1, 0, 0' }
     output += `${mapping[label]}\n`
   }

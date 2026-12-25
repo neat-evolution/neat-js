@@ -28,7 +28,5 @@ export const neat = async (
     genomeOptions
   )
 
-  await evolve(population, evolutionOptions)
-
-  return population.best()
+  return await evolve(population, evolutionOptions)
 }

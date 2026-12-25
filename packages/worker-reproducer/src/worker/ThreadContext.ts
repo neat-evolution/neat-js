@@ -5,12 +5,9 @@ import type {
   GenomeOptions,
   InitConfig,
 } from '@neat-evolution/core'
-import type { Organism, PopulationOptions } from '@neat-evolution/evolution'
-import type { RNG } from '@neat-evolution/utils'
-import type { WorkerContext } from '@neat-evolution/worker-actions'
-import type QuickLRU from 'quick-lru'
-import type { OrganismPayload } from '../actions.js'
-import type { WorkerReproducerOptions } from '../WorkerReproducerOptions.js'
+import type { PopulationOptions } from '@neat-evolution/evolution'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
+import type { WorkerReproducerThreadOptions } from '../WorkerReproducerOptions.js'
 import type { WorkerState } from '../WorkerState.js'
 
 export interface PartialAlgorithm {
@@ -19,7 +16,7 @@ export interface PartialAlgorithm {
 }
 
 export interface ThreadInfo<GO extends GenomeOptions = GenomeOptions> {
-  reproducerOptions?: WorkerReproducerOptions
+  reproducerOptions?: WorkerReproducerThreadOptions
   populationOptions: PopulationOptions
   stateProvider: WorkerState
   configProvider: ConfigProvider
@@ -29,13 +26,8 @@ export interface ThreadInfo<GO extends GenomeOptions = GenomeOptions> {
 }
 
 export interface ThreadContext {
-  rng: RNG
   threadInfo: ThreadInfo | null
-  speciesSelectionCache: QuickLRU<number, Array<OrganismPayload>> | undefined
-  populationSelectionCache: Array<OrganismPayload> | undefined
-  localSpeciesOrganisms: Map<number, Array<Organism>> | undefined
-  localPopulationOrganisms: Array<Organism> | undefined
-  allowLazyPopulationSnapshot: boolean
+  pendingStateOperations: Promise<void>[]
 }
 
 export type ReproducerHandlerContext = ThreadContext & WorkerContext

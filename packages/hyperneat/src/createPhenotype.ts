@@ -3,6 +3,8 @@ import {
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
+  resolveOutputActivation,
+  resolveOutputActivationGroups,
 } from '@neat-evolution/core'
 import {
   type CPPNContext,
@@ -20,10 +22,10 @@ export const createPhenotype: PhenotypeFactory<
   CPPNGenome<HyperNEATGenomeOptions>,
   CPPNContext<HyperNEATGenomeOptions>
 > = (genome) => {
-  const phenotype = createCPPNPhenotype(
+  const cppnPhenotype = createCPPNPhenotype(
     genome as unknown as CPPNGenome<CPPNGenomeOptions>
   )
-  const cppn = createExecutor(phenotype)
+  const cppn = createExecutor(cppnPhenotype)
   const initConfig = genome.genomeOptions.initConfig
   if (initConfig == null) {
     throw new Error('initConfig is required')
@@ -38,24 +40,32 @@ export const createPhenotype: PhenotypeFactory<
   for (const action of substrate.actions) {
     if (isSubstrateLinkAction(action)) {
       const { from, to, x0, y0, x1, y1 } = action
-      const [weight] = cppn.execute([x0, y0, x1, y1]) as [
+      const [weight] = cppn.forward([x0, y0, x1, y1]) as [
         weight: number,
         bias: number,
       ]
-      if (Math.abs(weight) > genome.genomeOptions.weightThreshold) {
+      const expressed = Math.abs(weight) > genome.genomeOptions.weightThreshold
+      if (expressed) {
         actions.push([PhenotypeActionType.Link, from, to, weight])
       }
     } else {
       const { node, x, y } = action
-      const [, bias] = cppn.execute([0.0, 0.0, x, y]) as [
-        weight: number,
-        bias: number,
-      ]
-      const activation = substrate.inputs.includes(node)
-        ? Activation.None
-        : substrate.outputs.includes(node)
-          ? genome.genomeOptions.outputActivation
-          : genome.genomeOptions.hiddenActivation
+      const isInput = substrate.inputs.includes(node)
+      const bias = isInput ? 0 : (cppn.forward([0.0, 0.0, x, y])[1] as number)
+      let activation: Activation
+      if (isInput) {
+        activation = Activation.None
+      } else {
+        const outputIndex = substrate.outputs.indexOf(node)
+        if (outputIndex >= 0) {
+          activation = resolveOutputActivation(
+            genome.genomeOptions.outputActivation,
+            outputIndex
+          )
+        } else {
+          activation = genome.genomeOptions.hiddenActivation
+        }
+      }
       actions.push([PhenotypeActionType.Activation, node, bias, activation])
     }
   }
@@ -65,5 +75,13 @@ export const createPhenotype: PhenotypeFactory<
     inputs: [...substrate.inputs],
     outputs: [...substrate.outputs],
     actions,
+    ...(typeof genome.genomeOptions.outputActivation === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            genome.genomeOptions.outputActivation,
+            substrate.outputs.length
+          ),
+        }),
   }
 }

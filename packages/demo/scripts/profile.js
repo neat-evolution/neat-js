@@ -22,6 +22,7 @@ const PERF_MATCH_KEYS = [
   'secondsLimit',
   'threadCount',
   'taskCount',
+  'pageSize',
   'memorySampleMs',
 ]
 

@@ -4,9 +4,12 @@ import {
   type NodeKey,
   NodeType,
   nodeKeyToType,
+  type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
+  resolveOutputActivation,
+  resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
 import type { CPPNContext } from './CPPNContext.js'
@@ -17,7 +20,7 @@ import type { CPPNNode } from './CPPNNode.js'
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<CPPNGenomeOptions>,
   CPPNContext<CPPNGenomeOptions>
-> = (genome) => {
+> = (genome): Phenotype => {
   const order = genome.connections.sortTopologically()
 
   const inputLength = genome.inputs.size
@@ -36,7 +39,13 @@ export const createPhenotype: PhenotypeFactory<
     }
   }
 
-  const outputLength = genome.outputs.size
+  let outputLength = genome.outputs.size
+  if (genome.genomeOptions.padMissingOutputs) {
+    outputLength = 0
+    for (const node of genome.outputs.values()) {
+      outputLength = Math.max(outputLength, node.id + 1)
+    }
+  }
   const outputs: number[] = new Array(outputLength)
   const offset = inputLength + hiddenCount
   if (genome.genomeOptions.padMissingOutputs) {
@@ -55,6 +64,23 @@ export const createPhenotype: PhenotypeFactory<
     }
   }
 
+  const outputIndexByNode = new Map<NodeKey, number>()
+  if (genome.genomeOptions.padMissingOutputs) {
+    for (let i = 0; i < outputLength; i++) {
+      outputIndexByNode.set(toNodeKey(NodeType.Output, i), i)
+    }
+  } else {
+    const outputNodes = Array.from(genome.outputs.values())
+    outputNodes.sort((a, b) => a.id - b.id)
+    for (let i = 0; i < outputNodes.length; i++) {
+      const node = outputNodes[i]
+      if (node != null) {
+        outputIndexByNode.set(toNodeKey(NodeType.Output, node.id), i)
+      }
+    }
+  }
+
+  const outputActivationSpec = genome.genomeOptions.standaloneOutputActivation
   const actions: PhenotypeAction[] = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
@@ -69,11 +95,14 @@ export const createPhenotype: PhenotypeFactory<
     } else {
       const [node] = action
       const phenotypeNode = genome.getNodeByKey(node) as CPPNNode
+      const outputIndex = outputIndexByNode.get(node)
       actions[i] = [
         PhenotypeActionType.Activation,
         nodeMapping.get(node) as number,
         phenotypeNode.bias,
-        phenotypeNode.activation,
+        outputIndex == null || outputActivationSpec == null
+          ? phenotypeNode.activation
+          : resolveOutputActivation(outputActivationSpec, outputIndex),
       ]
     }
   }
@@ -83,5 +112,13 @@ export const createPhenotype: PhenotypeFactory<
     inputs,
     outputs,
     actions,
+    ...(outputActivationSpec == null || typeof outputActivationSpec === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            outputActivationSpec,
+            outputs.length
+          ),
+        }),
   }
 }

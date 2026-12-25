@@ -22,6 +22,9 @@ lib-cov
 # Coverage directory used by tools like istanbul
 coverage
 *.lcov
+.artifacts/
+*.cpuprofile
+*.heapprofile
 
 # nyc test coverage
 .nyc_output
@@ -142,5 +145,4 @@ dist
 .gemini/
 .devnotes/
 .worktrees/
-CLAUDE.md
 GEMINI.md

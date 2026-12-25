@@ -102,7 +102,8 @@ functions:
 - **`DESHyperNEATGenome`**: A highly specialized genome that extends
   `CoreGenome`. It contains CPPN genomes for each node and link, allowing for
   the evolution of their properties. It includes mutation methods for node
-  depths and the CPPN components of nodes and links.
+  depths and the CPPN components of nodes and links. Each genome node carries a
+  `bias: number` field (from `CoreNode`) used for substrate biases.
 - **`DESHyperNEATConfig`**: Extends `CoreConfig` and holds both the general
   `neatConfig` and a `cppn` specific configuration, reflecting the dual
   evolutionary nature of DES-HyperNEAT.
@@ -113,7 +114,8 @@ functions:
   structure.
 - **`DESHyperNEATNode` and `DESHyperNEATLink`**: Specialized node and link
   implementations that each contain their own CPPN genome and depth information,
-  allowing for their individual evolution.
+  allowing for their individual evolution. Note that bias is stored on the
+  genome node (`CoreNode.bias`), not on links.
 - **`CustomState` and `CustomStateData`**: These indicate a custom state
   management system, likely to handle the complex innovation tracking required
   for dynamic substrate evolution.
@@ -122,6 +124,39 @@ functions:
 - **`topology/topologyInitConfig.ts` and `topology/parseNumSubstrates.ts`**:
   Functions related to the initial setup and parsing of the dynamic substrate's
   configuration.
+
+## Genome Options
+
+`DESHyperNEATGenomeOptions` extends `GenomeOptions`, `CPPNGenomeOptions`, and
+`ESHyperNEATGenomeOptions`, inheriting all their fields. Key DES-HyperNEAT-specific
+fields and their defaults:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `singleCPPNState` | `false` | Share a single CPPN state across all sub-CPPNs |
+| `mutateNodeDepthProbability` | `0.1` | Probability of mutating a node's substrate depth |
+| `mutateAllComponents` | `true` | Mutate all sub-CPPN components during mutation |
+| `maxInputSubstrateDepth` | `0` | Maximum depth for input substrate nodes |
+| `maxOutputSubstrateDepth` | `0` | Maximum depth for output substrate nodes |
+| `maxHiddenSubstrateDepth` | `5` | Maximum depth for hidden substrate nodes |
+| `enableIdentityMapping` | `true` | Allow identity mapping in substrate connections |
+| `staticSubstrateDepth` | `-1` | Fixed substrate depth (-1 for dynamic) |
+| `useBias` | `false` | Enable substrate biases from CPPN bias output channel |
+| `mutateHiddenBiasProbability` | `0` | Probability of mutating hidden node biases (overrides CPPN default of 0.8) |
+| `mutateOutputBiasProbability` | `0` | Probability of mutating output node biases (overrides CPPN default of 0.8) |
+
+### Bias handling
+
+DES-HyperNEAT stores bias on the genome node (`CoreNode.bias`) rather than on
+links. The `biasOffset` field that previously existed on `DESHyperNEATLink` has
+been removed entirely.
+
+Bias mutation is disabled by default (`mutateHiddenBiasProbability: 0`,
+`mutateOutputBiasProbability: 0`), matching the original DES-HyperNEAT paper.
+This overrides the CPPN defaults of 0.8. When `useBias: true` is set, each
+sub-CPPN is queried for substrate node biases, and the genome node's `bias`
+value is added on top (additive composition). To evolve the genome node biases,
+also set the two bias mutation probabilities above `0`.
 
 ## Usage
 

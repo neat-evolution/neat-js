@@ -1,3 +1,5 @@
+import { softmax as computeSoftmax } from '@neat-evolution/ml-core/activation'
+
 export const softmax = (
   values: number[],
   isAlreadyExponentiated = false
@@ -9,13 +11,15 @@ export const softmax = (
     return []
   }
 
+  if (!isAlreadyExponentiated) {
+    return Array.from(computeSoftmax(values))
+  }
+
   const probabilities = new Array<number>(values.length)
   let sumOfExponents = 0
 
   for (let i = 0; i < values.length; i++) {
-    const exponentiatedValue = isAlreadyExponentiated
-      ? (values[i] ?? 0)
-      : Math.exp(values[i] ?? 0)
+    const exponentiatedValue = values[i] ?? 0
     probabilities[i] = exponentiatedValue
     sumOfExponents += exponentiatedValue
   }

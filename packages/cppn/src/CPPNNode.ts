@@ -4,16 +4,40 @@ import {
   type NodeData,
   NodeType,
 } from '@neat-evolution/core'
-import { threadRNG } from '@neat-evolution/utils'
+import type { RNG } from '@neat-evolution/utils'
 
 import type { CPPNContext } from './CPPNContext.js'
 import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.js'
 import type { CPPNNodeOptions } from './CPPNNodeOptions.js'
 import { createNode } from './createNode.js'
 
+/**
+ * Pick a random activation for a CPPN node based on its type.
+ * Input nodes always get `Activation.None`.
+ */
+export function pickActivation(
+  type: NodeType,
+  nodeOptions: CPPNNodeOptions,
+  rng: RNG
+): Activation {
+  switch (type) {
+    case NodeType.Input:
+      return Activation.None
+    case NodeType.Hidden:
+      return nodeOptions.hiddenActivations[
+        rng.genIntRange(0, nodeOptions.hiddenActivations.length)
+      ] as Activation
+    case NodeType.Output:
+      return nodeOptions.outputActivations[
+        rng.genIntRange(0, nodeOptions.outputActivations.length)
+      ] as Activation
+    default:
+      throw new Error('Invalid NodeRef type')
+  }
+}
+
 export class CPPNNode extends CoreNode<CPPNContext> {
   public activation: Activation
-  public bias: number
 
   public nodeOptions: CPPNNodeOptions
 
@@ -23,43 +47,25 @@ export class CPPNNode extends CoreNode<CPPNContext> {
   ) {
     super(factoryOptions, null, null, createNode)
     this.nodeOptions = nodeOptions
-    this.bias = factoryOptions.bias ?? 0
-    this.activation = factoryOptions.activation ?? this.determineActivation()
-  }
-
-  private determineActivation(): Activation {
-    const rng = threadRNG()
-
-    switch (this.type) {
-      case NodeType.Input:
-        return Activation.None
-      case NodeType.Hidden: {
-        return this.nodeOptions.hiddenActivations[
-          rng.genRange(0, this.nodeOptions.hiddenActivations.length)
-        ] as Activation
-      }
-      case NodeType.Output: {
-        return this.nodeOptions.outputActivations[
-          rng.genRange(0, this.nodeOptions.outputActivations.length)
-        ] as Activation
-      }
-      default:
-        throw new Error('Invalid NodeRef type')
+    if (factoryOptions.activation == null) {
+      throw new Error(
+        'CPPNNode requires activation in factory options — use pickActivation() before construction'
+      )
     }
+    this.activation = factoryOptions.activation
   }
 
   override crossover(
     other: CPPNNode,
     _fitness: number,
-    _otherFitness: number
+    _otherFitness: number,
+    rng: RNG
   ): CPPNNode {
     if (this.type !== other.type || this.id !== other.id) {
       throw new Error('Mismatch in crossover')
     }
     const newBias = (this.bias + other.bias) / 2.0
-    const newActivation = threadRNG().genBool()
-      ? this.activation
-      : other.activation
+    const newActivation = rng.genBool() ? this.activation : other.activation
 
     return this.createNode(
       {
@@ -76,7 +82,6 @@ export class CPPNNode extends CoreNode<CPPNContext> {
   override distance(other: CPPNNode): number {
     let distance = super.distance(other)
     distance += 0.5 * Number(this.activation !== other.activation)
-    distance += 0.5 * Math.tanh(Math.abs(this.bias - other.bias))
     return distance
   }
 

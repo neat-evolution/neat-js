@@ -28,7 +28,5 @@ export const cppn = async (
     genomeOptions
   )
 
-  await evolve(population, evolutionOptions)
-
-  return population.best()
+  return await evolve(population, evolutionOptions)
 }

@@ -8,6 +8,8 @@ import {
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
+  resolveOutputActivation,
+  resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
 import type { NEATContext } from './NEATContext.js'
@@ -43,8 +45,14 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
     nodeMapping.set(toNodeKey(NodeType.Output, i), i + offset)
   }
 
+  // Map output node keys to their output index for per-group activation
+  const outputIndexByNode = new Map<NodeKey, number>()
+  for (let i = 0; i < outputLength; i++) {
+    outputIndexByNode.set(toNodeKey(NodeType.Output, i), i)
+  }
+
   const hiddenActivation = genome.genomeOptions.hiddenActivation
-  const outputActivation = genome.genomeOptions.outputActivation
+  const outputActivationSpec = genome.genomeOptions.outputActivation
   const actions: PhenotypeAction[] = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
@@ -57,13 +65,16 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
         weight,
       ]
     } else {
-      const [node] = action
+      const [nodeKey] = action
+      const genomeNode = genome.getNodeByKey(nodeKey)
+      const nodeBias = genomeNode !== undefined ? genomeNode.bias : 0
+      const outputIndex = outputIndexByNode.get(nodeKey)
       actions[i] = [
         PhenotypeActionType.Activation,
-        nodeMapping.get(node) as number,
-        0,
-        nodeKeyToType(node) === NodeType.Output
-          ? outputActivation
+        nodeMapping.get(nodeKey) as number,
+        nodeBias,
+        outputIndex !== undefined
+          ? resolveOutputActivation(outputActivationSpec, outputIndex)
           : hiddenActivation,
       ]
     }
@@ -74,5 +85,13 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
     inputs,
     outputs,
     actions,
+    ...(typeof outputActivationSpec === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            outputActivationSpec,
+            outputs.length
+          ),
+        }),
   }
 }

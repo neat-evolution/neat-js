@@ -3,11 +3,8 @@ import inspector from 'node:inspector'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
-import { createExecutor } from '@neat-evolution/executor'
-import { createEvaluator as createWorkerEvaluator } from '@neat-evolution/worker-evaluator'
-import { createReproducerFactory } from '@neat-evolution/worker-reproducer'
-import { hardwareConcurrency } from '@neat-evolution/worker-threads'
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
+import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const packageRoot = resolve(__dirname, '..')
@@ -24,10 +21,10 @@ function parseArgs(argv) {
     secondsLimit: 20,
     threadCount: defaultThreadCount,
     taskCount: 100,
+    pageSize: null,
     memorySampleMs: 1000,
-    shutdownTimeoutMs: 15000,
     progressLogMs: 30000,
-    evolveLogSecInterval: 15,
+    evolveLogTimeIntervalMs: 15000,
     quietTraining: false,
     verbose: false,
   }
@@ -50,14 +47,14 @@ function parseArgs(argv) {
       options.threadCount = Number(args[++i])
     } else if (arg === '--taskCount' && args[i + 1]) {
       options.taskCount = Number(args[++i])
+    } else if (arg === '--pageSize' && args[i + 1]) {
+      options.pageSize = Number(args[++i])
     } else if (arg === '--memorySampleMs' && args[i + 1]) {
       options.memorySampleMs = Number(args[++i])
-    } else if (arg === '--shutdown-timeout-ms' && args[i + 1]) {
-      options.shutdownTimeoutMs = Number(args[++i])
     } else if (arg === '--progress-log-ms' && args[i + 1]) {
       options.progressLogMs = Number(args[++i])
-    } else if (arg === '--evolve-log-sec-interval' && args[i + 1]) {
-      options.evolveLogSecInterval = Number(args[++i])
+    } else if (arg === '--evolve-log-time-interval-ms' && args[i + 1]) {
+      options.evolveLogTimeIntervalMs = Number(args[++i])
     } else if (arg === '--quiet-training') {
       options.quietTraining = true
     } else if (arg === '--verbose-training') {
@@ -95,44 +92,27 @@ function parseArgs(argv) {
     1,
     Number.isFinite(options.taskCount) ? options.taskCount : 100
   )
+  if (Number.isFinite(options.pageSize)) {
+    options.pageSize = Math.max(1, Math.floor(options.pageSize))
+  } else {
+    options.pageSize = null
+  }
   options.memorySampleMs = Math.max(
     100,
     Number.isFinite(options.memorySampleMs) ? options.memorySampleMs : 1000
-  )
-  options.shutdownTimeoutMs = Math.max(
-    1000,
-    Number.isFinite(options.shutdownTimeoutMs)
-      ? options.shutdownTimeoutMs
-      : 15000
   )
   options.progressLogMs = Math.max(
     1000,
     Number.isFinite(options.progressLogMs) ? options.progressLogMs : 30000
   )
-  options.evolveLogSecInterval = Math.max(
+  options.evolveLogTimeIntervalMs = Math.max(
     0,
-    Number.isFinite(options.evolveLogSecInterval)
-      ? options.evolveLogSecInterval
-      : 15
+    Number.isFinite(options.evolveLogTimeIntervalMs)
+      ? options.evolveLogTimeIntervalMs
+      : 15000
   )
 
   return options
-}
-
-function withTimeout(promise, timeoutMs, label) {
-  let timer = null
-  const timeoutPromise = new Promise((_, rejectPromise) => {
-    timer = setTimeout(() => {
-      rejectPromise(new Error(`Timed out after ${timeoutMs}ms: ${label}`))
-    }, timeoutMs)
-    timer.unref?.()
-  })
-  return Promise.race([
-    promise.finally(() => {
-      if (timer) clearTimeout(timer)
-    }),
-    timeoutPromise,
-  ])
 }
 
 function postAsync(session, method, params = undefined) {
@@ -250,33 +230,9 @@ async function run() {
 
   const threadCount = options.threadCount
   const taskCount = options.taskCount
-  const terminables = new Set()
   const method = Object.values(Methods).includes(options.method)
     ? options.method
     : Methods.ES_HyperNEAT
-
-  const createReproducer = createReproducerFactory(
-    {
-      threadCount,
-      enableCustomState: method === Methods.DES_HyperNEAT,
-      verbose: options.verbose,
-    },
-    terminables
-  )
-
-  const createEvaluator = (algorithm, environment) => {
-    const strategy = new IndividualStrategy()
-    const evaluator = createWorkerEvaluator(algorithm, environment, {
-      createEnvironmentPathname: '@neat-evolution/dataset-environment',
-      createExecutorPathname: '@neat-evolution/executor',
-      taskCount,
-      threadCount,
-      strategy,
-      verbose: options.verbose,
-    })
-    terminables.add(evaluator)
-    return evaluator
-  }
 
   const memorySamples = [createMemorySnapshot()]
   const memoryInterval = setInterval(() => {
@@ -294,7 +250,9 @@ async function run() {
   console.log(
     `method=${method} iterations=${options.iterations} initialMutations=${
       options.initialMutations ?? '(default)'
-    } secondsLimit=${options.secondsLimit} threadCount=${threadCount} taskCount=${taskCount}`
+    } secondsLimit=${options.secondsLimit} threadCount=${threadCount} taskCount=${taskCount} pageSize=${
+      options.pageSize ?? 'auto'
+    }`
   )
 
   const startedAt = Date.now()
@@ -312,15 +270,25 @@ async function run() {
     best = await withMaybeSilencedTrainingLogs(
       options.quietTraining,
       async () => {
-        return await demo(createReproducer, createEvaluator, createExecutor, {
+        return await demo({
           method,
-          evolutionOptions: {
+          evolution: {
             iterations: options.iterations,
             secondsLimit: options.secondsLimit,
-            logSecInterval: options.evolveLogSecInterval,
+            logTimeIntervalMs: options.evolveLogTimeIntervalMs,
             ...(Number.isFinite(options.initialMutations)
               ? { initialMutations: options.initialMutations }
               : {}),
+          },
+          evaluation: {
+            schedule: new IndependentEvaluationSchedule(
+              options.pageSize == null ? {} : { pageSize: options.pageSize }
+            ),
+            options: {
+              taskCount,
+              threadCount,
+              verbose: options.verbose,
+            },
           },
         })
       }
@@ -353,6 +321,7 @@ async function run() {
             secondsLimit: options.secondsLimit,
             threadCount,
             taskCount,
+            pageSize: options.pageSize,
             memorySampleMs: options.memorySampleMs,
             ...(Number.isFinite(options.initialMutations)
               ? { initialMutations: options.initialMutations }
@@ -366,33 +335,6 @@ async function run() {
       )
     )
     logPhase(`memory summary written ${options.memorySummaryOutput}`)
-  }
-
-  if (terminables.size > 0) {
-    logPhase(`shutting down ${terminables.size} terminables`)
-  }
-  let terminableIndex = 0
-  for (const terminable of terminables) {
-    terminableIndex += 1
-    if (typeof terminable?.terminate !== 'function') continue
-    try {
-      logPhase(
-        `terminable ${terminableIndex}/${terminables.size} terminate begin`
-      )
-      await withTimeout(
-        Promise.resolve(terminable.terminate()),
-        options.shutdownTimeoutMs,
-        `terminable[${terminableIndex}].terminate()`
-      )
-      logPhase(
-        `terminable ${terminableIndex}/${terminables.size} terminate done`
-      )
-    } catch (error) {
-      console.warn(
-        `Terminate timed out/skipped for terminable ${terminableIndex}/${terminables.size}:`,
-        error
-      )
-    }
   }
 
   logPhase(

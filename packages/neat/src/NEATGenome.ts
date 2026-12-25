@@ -15,6 +15,7 @@ import type {
   NEATGenomeFactoryOptions,
   NEATHiddenNodeData,
   NEATLinkData,
+  NEATOutputNodeData,
 } from './NEATGenomeFactoryOptions.js'
 import type { NEATGenomeOptions } from './NEATGenomeOptions.js'
 
@@ -41,16 +42,28 @@ export class NEATGenome extends CoreGenome<NEATContext> {
   protected override hydrate(factoryOptions: NEATGenomeFactoryOptions): void {
     const hiddenNodesData = factoryOptions.hiddenNodes
     for (let i = 0; i < hiddenNodesData.length; i++) {
-      const id = hiddenNodesData[i]
-      if (id == null) {
+      const nodeData = hiddenNodesData[i]
+      if (nodeData == null) {
         continue
       }
+      const [id, bias] = typeof nodeData === 'number' ? [nodeData, 0] : nodeData
       const node = this.createNode(
-        { type: NodeType.Hidden, id },
+        { type: NodeType.Hidden, id, bias },
         this.config.node(),
         this.state.node()
       )
       this.hiddenNodes.set(toNodeKey(NodeType.Hidden, id), node)
+    }
+
+    const outputsData = factoryOptions.outputs
+    if (outputsData != null) {
+      for (const [id, bias] of outputsData) {
+        const node = this.outputs.get(toNodeKey(NodeType.Output, id))
+        if (node == null) {
+          throw new Error(`Cannot hydrate missing output node ${id}`)
+        }
+        node.bias = bias
+      }
     }
 
     const linksData = factoryOptions.links
@@ -91,10 +104,15 @@ export class NEATGenome extends CoreGenome<NEATContext> {
   override toFactoryOptions(): NEATGenomeFactoryOptions {
     const hiddenNodes: NEATHiddenNodeData[] = new Array(this.hiddenNodes.size)
     const links: NEATLinkData[] = new Array(this.links.size)
+    const outputs: NEATOutputNodeData[] = []
 
     let i = 0
     for (const node of this.hiddenNodes.values()) {
-      hiddenNodes[i++] = node.id
+      hiddenNodes[i++] = node.bias === 0 ? node.id : [node.id, node.bias]
+    }
+
+    for (const node of this.outputs.values()) {
+      if (node.bias !== 0) outputs.push([node.id, node.bias])
     }
 
     i = 0
@@ -102,9 +120,11 @@ export class NEATGenome extends CoreGenome<NEATContext> {
       links[i++] = [link.from, link.to, link.weight, link.innovation]
     }
 
-    return {
+    const result: NEATGenomeFactoryOptions = {
       hiddenNodes,
       links,
     }
+    if (outputs.length > 0) result.outputs = outputs
+    return result
   }
 }

@@ -1,5 +1,6 @@
 export { createNode } from '@neat-evolution/cppn'
 export { createConfig, createLink, createState } from '@neat-evolution/neat'
+export * from './createESHyperNEATSearchProfile.js'
 export * from './createGenome.js'
 export * from './createPhenotype.js'
 export * from './createPopulation.js'

@@ -1,5 +1,3 @@
-import { createRNG } from '@neat-evolution/utils'
-import QuickLRU from 'quick-lru'
 import { type InitReproducerPayload, StateType } from '../actions.js'
 import { WorkerState } from '../WorkerState.js'
 
@@ -18,13 +16,6 @@ export const initThread = async (
   payload: InitReproducerPayload,
   context: ReproducerHandlerContext
 ) => {
-  context.rng =
-    payload.reproducerOptions.randomSeed != null
-      ? createRNG(
-          `${payload.reproducerOptions.randomSeed}:worker:${payload.workerIndex}`
-        )
-      : context.rng
-
   const stateProvider = new WorkerState(
     setCPPNStateRedirect,
     context,
@@ -35,7 +26,7 @@ export const initThread = async (
   )
 
   const { createConfig, createGenome } = await import(
-    /* @vite-ignore */ payload.algorithmPathname
+    /* @vite-ignore */ payload.algorithmModuleSpecifier
   )
 
   const configProvider = createConfig(payload.configData)
@@ -52,11 +43,7 @@ export const initThread = async (
       createGenome,
     },
   }
-  context.speciesSelectionCache = new QuickLRU({ maxSize: 32 })
-  context.populationSelectionCache = []
-  context.localSpeciesOrganisms = undefined
-  context.localPopulationOrganisms = undefined
-  context.allowLazyPopulationSnapshot = false
+  context.pendingStateOperations.length = 0
 
   // Return null to signal success - Handler will automatically send response
   return null

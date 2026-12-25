@@ -1,6 +1,7 @@
 export * from './CustomState.js'
 export * from './CustomStateData.js'
 export * from './createConfig.js'
+export * from './createDESHyperNEATDevelopmentProfile.js'
 export * from './createGenome.js'
 export * from './createLink.js'
 export * from './createNode.js'

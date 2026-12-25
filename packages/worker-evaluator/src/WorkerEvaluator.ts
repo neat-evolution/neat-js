@@ -1,60 +1,88 @@
 import type {
+  AnyGenome,
   ConfigData,
+  EvaluationOutcome,
+  EvaluationResult,
+  EvaluationTelemetryRecord,
   GenomeOptions,
   InitConfig,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
 import {
-  type EvaluationContext,
-  type EvaluationStrategy,
-  IndividualStrategy,
-} from '@neat-evolution/evaluation-strategy'
-import type {
-  AnyErasedAlgorithm,
-  Evaluator,
-  FitnessData,
-  GenomeEntries,
-  GenomeEntry,
+  type EvaluationSchedule,
+  type EvaluationSchedulerContext,
+  IndependentEvaluationSchedule,
+} from '@neat-evolution/evaluation-schedule'
+import {
+  type AnyErasedAlgorithm,
+  createEvaluationTransaction,
+  EvaluationAccumulator,
+  type Evaluator,
+  type FitnessData,
+  type GenomeEntries,
+  type GenomeEntry,
 } from '@neat-evolution/evaluator'
-import { Dispatcher } from '@neat-evolution/worker-actions'
-import { WorkerPool } from '@neat-evolution/worker-pool'
+import type { MetricSink } from '@neat-evolution/telemetry'
+import type { RNG } from '@neat-evolution/utils'
+import {
+  type CallOptions,
+  Dispatcher,
+  WorkerPool,
+} from '@neat-evolution/worker-runtime'
 
 import {
+  type EvaluateGenomeResult,
+  type EvaluateGroupResult,
+  type EvaluateIndependentBatchResult,
   initEvaluator,
   initGenomeFactory as initGenomeFactoryAction,
-  requestEvaluateBatch,
+  type RecordMetricsPayload,
+  recordMetrics,
   requestEvaluateGenome,
+  requestEvaluateGroup,
+  requestEvaluateIndependentBatch,
   terminate as terminateAction,
 } from './actions.js'
+import {
+  summarizeWorkerEvaluationPerformance,
+  type WorkerEvaluationPageSummary,
+  type WorkerEvaluationPerformanceSummary,
+} from './WorkerEvaluationPerformance.js'
 import type { WorkerEvaluatorOptions } from './WorkerEvaluatorOptions.js'
 
 export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
   public readonly algorithm: AnyErasedAlgorithm
-  public readonly algorithmPathname: string
+  public readonly algorithmModuleSpecifier: string
   public readonly enableAsync = true
 
   public readonly environment: Environment<EFO>
 
   public readonly taskCount: number
   public readonly threadCount: number
-  public readonly createEnvironmentPathname: string
-  public readonly createExecutorPathname: string
-  public readonly executorCacheMaxSize: number
+  public readonly taskModuleSpecifier: string
+  public readonly executorModuleSpecifier: string
   public readonly initPromise: Promise<void>
 
   private readonly pool: WorkerPool
   private readonly dispatcher: Dispatcher
+  private readonly callOptions: CallOptions
+  private readonly shutdownTimeoutMs: number | undefined
+  private readonly signal: AbortSignal | undefined
+  private readonly abortHandler: (() => void) | undefined
+  private terminatePromise: Promise<void> | undefined
+
+  private readonly telemetryByGenome = new WeakMap<
+    AnyGenome,
+    readonly EvaluationTelemetryRecord[]
+  >()
+  private readonly telemetry: MetricSink | undefined
+  private lastPerformanceSummary: WorkerEvaluationPerformanceSummary | undefined
 
   /**
-   * Evaluation context exposing worker pool functionality to evaluation strategies
+   * Evaluation schedule determining how genomes are evaluated.
+   * Defaults to IndependentEvaluationSchedule.
    */
-  public readonly evaluationContext: EvaluationContext
-
-  /**
-   * Evaluation strategy determining how genomes are evaluated
-   * Defaults to IndividualStrategy for backward compatibility
-   */
-  private readonly strategy: EvaluationStrategy
+  private readonly schedule: EvaluationSchedule
 
   constructor(
     algorithm: AnyErasedAlgorithm,
@@ -62,14 +90,23 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     options: WorkerEvaluatorOptions
   ) {
     this.algorithm = algorithm
-    this.algorithmPathname = options.algorithmPathname ?? algorithm.pathname
+    this.algorithmModuleSpecifier =
+      options.algorithmModuleSpecifier ?? algorithm.moduleSpecifier
     this.environment = environment
 
     this.taskCount = options.taskCount
     this.threadCount = options.threadCount
-    this.createExecutorPathname = options.createExecutorPathname
-    this.createEnvironmentPathname = options.createEnvironmentPathname
-    this.executorCacheMaxSize = options.executorCacheMaxSize ?? 0
+    this.executorModuleSpecifier = options.executorModuleSpecifier
+    this.taskModuleSpecifier = options.taskModuleSpecifier
+    this.telemetry = options.telemetry
+    this.callOptions = {
+      ...(options.callTimeoutMs != null
+        ? { timeout: options.callTimeoutMs }
+        : {}),
+      ...(options.signal != null ? { signal: options.signal } : {}),
+    }
+    this.shutdownTimeoutMs = options.shutdownTimeoutMs
+    this.signal = options.signal
 
     // Use provided workerScriptUrl or fall back to default (works in Node.js, not Vite)
     const workerScriptUrl =
@@ -84,58 +121,72 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         name: 'WorkerEvaluator',
         type: 'module',
       },
-      verbose: options.verbose ?? false,
+      ...(options.startupTimeoutMs != null
+        ? { startupTimeoutMs: options.startupTimeoutMs }
+        : {}),
+      ...(options.shutdownTimeoutMs != null
+        ? { shutdownTimeoutMs: options.shutdownTimeoutMs }
+        : {}),
     })
 
     this.dispatcher = new Dispatcher(this.pool, {
-      verbose: options.verbose ?? false,
+      ...(options.callTimeoutMs != null
+        ? { callTimeoutMs: options.callTimeoutMs }
+        : {}),
     })
 
     this.initPromise = this.initWorkers()
-
-    // Create evaluation context - expose Dispatcher methods directly
-    this.evaluationContext = {
-      evaluateGenomeEntry: this.evaluateGenomeEntry.bind(this),
-      evaluateGenomeEntryBatch: this.evaluateGenomeEntryBatch.bind(this),
-      send: (message) => {
-        void this.dispatcher.send(message)
-      },
-      call: this.dispatcher.call.bind(this.dispatcher),
-      broadcast: this.dispatcher.broadcast.bind(this.dispatcher),
-      addMessageHandler: this.dispatcher.addMessageHandler.bind(
-        this.dispatcher
-      ),
-      removeMessageHandler: this.dispatcher.removeMessageHandler.bind(
-        this.dispatcher
-      ),
-
-      // Deprecated aliases
-      dispatch: (message) => {
-        void this.dispatcher.send(message)
-      },
-      request: this.dispatcher.call.bind(this.dispatcher),
-      addActionHandler: this.dispatcher.addMessageHandler.bind(this.dispatcher),
-      removeActionHandler: this.dispatcher.removeMessageHandler.bind(
-        this.dispatcher
-      ),
+    this.abortHandler =
+      this.signal == null
+        ? undefined
+        : () => {
+            this.terminatePromise ??= this.dispatcher
+              .terminate({
+                mode: 'cancel',
+                reason: this.signal?.reason,
+                ...(this.shutdownTimeoutMs != null
+                  ? { timeout: this.shutdownTimeoutMs }
+                  : {}),
+              })
+              .catch(() => undefined)
+          }
+    if (this.signal?.aborted === true) {
+      this.abortHandler?.()
+    } else if (this.abortHandler != null) {
+      this.signal?.addEventListener('abort', this.abortHandler, { once: true })
     }
 
-    // Initialize strategy with default if not provided
-    this.strategy = options.strategy ?? new IndividualStrategy()
+    // Initialize the schedule with its independent default.
+    this.schedule = options.schedule ?? new IndependentEvaluationSchedule()
   }
 
   async initWorkers() {
     // Wait for workers to be ready before sending init messages
     await this.pool.ready()
 
-    const data = {
-      algorithmPathname: this.algorithmPathname,
-      createExecutorPathname: this.createExecutorPathname,
-      createEnvironmentPathname: this.createEnvironmentPathname,
-      environmentData: this.environment.toFactoryOptions(),
-      executorCacheMaxSize: this.executorCacheMaxSize,
+    const data: import('./actions.js').InitPayload = {
+      algorithmModuleSpecifier: this.algorithmModuleSpecifier,
+      executorModuleSpecifier: this.executorModuleSpecifier,
+      taskModuleSpecifier: this.taskModuleSpecifier,
+      taskData: this.environment.toFactoryOptions(),
     }
-    await this.dispatcher.broadcast<null>(initEvaluator(data))
+
+    // Serialize sink config and register one handler for buffered worker metrics.
+    if (this.telemetry != null) {
+      const metricSinkConfig = this.telemetry.toJSON()
+      if (metricSinkConfig.wantedMetrics.length > 0) {
+        data.metricSinkConfig = metricSinkConfig
+        const telemetry = this.telemetry
+        this.dispatcher.addMessageHandler(recordMetrics, (message) => {
+          const payload = message.payload as RecordMetricsPayload
+          for (const record of payload.records) {
+            telemetry.record(record.metric, record.value)
+          }
+        })
+      }
+    }
+
+    await this.dispatcher.broadcast(initEvaluator(data), this.callOptions)
   }
 
   async initGenomeFactory<CD extends ConfigData>(
@@ -149,71 +200,171 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         configData,
         genomeOptions,
         initConfig,
-      })
+      }),
+      this.callOptions
     )
   }
 
   async terminate() {
-    await this.initPromise
-    await this.dispatcher.broadcast(terminateAction(null))
-    await this.pool.terminate()
+    this.terminatePromise ??= this.terminateWorkers()
+    await this.terminatePromise
   }
 
-  async *evaluate(genomeEntries: GenomeEntries): AsyncIterable<FitnessData> {
-    await this.initPromise
-    // Delegate to strategy, passing the evaluation context
-    yield* this.strategy.evaluate(this.evaluationContext, genomeEntries)
+  private async terminateWorkers(): Promise<void> {
+    if (this.abortHandler != null) {
+      this.signal?.removeEventListener('abort', this.abortHandler)
+    }
+    const initialized = await this.initPromise.then(
+      () => true,
+      () => false
+    )
+    if (initialized) {
+      await this.dispatcher
+        .broadcast(terminateAction(null), {
+          ...(this.callOptions.timeout != null
+            ? { timeout: this.callOptions.timeout }
+            : {}),
+        })
+        .catch(() => undefined)
+    }
+    await this.dispatcher.terminate({
+      mode: 'cancel',
+      ...(this.shutdownTimeoutMs != null
+        ? { timeout: this.shutdownTimeoutMs }
+        : {}),
+    })
   }
 
-  /**
-   * Evaluates a single genome entry using a worker
-   * @param {GenomeEntry<any>} genomeEntry - The genome entry to evaluate
-   * @param seed
-   * @returns {Promise<FitnessData>} Fitness data for the genome
-   */
+  evaluate(genomeEntries: GenomeEntries, rng: RNG) {
+    const entries = Array.from(genomeEntries)
+    const startedAt = performance.now()
+    const pagePerformance: WorkerEvaluationPageSummary[] = []
+    const accumulator = new EvaluationAccumulator(this.telemetryByGenome)
+    const context = this.createEvaluationContext(
+      accumulator,
+      rng,
+      pagePerformance
+    )
+    const schedule = this.schedule
+    const initPromise = this.initPromise
+
+    return createEvaluationTransaction({
+      async *results(): AsyncIterable<FitnessData> {
+        await initPromise
+        yield* schedule.evaluate(context, entries)
+      },
+      onCommit: () => {
+        accumulator.commit()
+        this.lastPerformanceSummary = summarizeWorkerEvaluationPerformance(
+          pagePerformance,
+          performance.now() - startedAt,
+          this.threadCount
+        )
+      },
+      onAbort: () => accumulator.abort(),
+    })
+  }
+
+  /** Retrieve records from the latest committed transaction for a genome. */
+  getTelemetry(
+    genome: AnyGenome
+  ): readonly EvaluationTelemetryRecord[] | undefined {
+    return this.telemetryByGenome.get(genome)
+  }
+
+  private createEvaluationContext(
+    accumulator: EvaluationAccumulator,
+    rng: RNG,
+    pagePerformance: WorkerEvaluationPageSummary[]
+  ): EvaluationSchedulerContext {
+    return {
+      parallelism: this.threadCount,
+      evaluateIndependent: async (entry, seed) => {
+        const evaluationIndex = accumulator.beginEvaluation()
+        const outcome = await this.evaluateGenomeEntry(entry, seed)
+        return this.stageOne(accumulator, entry, outcome, evaluationIndex)
+      },
+      evaluateIndependentBatch: async (entries, seeds) => {
+        const pageStartedAt = performance.now()
+        const evaluationIndexes = entries.map(() =>
+          accumulator.beginEvaluation()
+        )
+        const result =
+          await this.dispatcher.call<EvaluateIndependentBatchResult>(
+            requestEvaluateIndependentBatch({
+              genomeOptions: entries.map(([, , genome]) =>
+                genome.toFactoryOptions()
+              ),
+              ...(typeof seeds === 'string'
+                ? { seed: seeds }
+                : seeds == null
+                  ? {}
+                  : { seeds: [...seeds] }),
+            }),
+            this.callOptions
+          )
+        pagePerformance.push({
+          ...result.performance,
+          roundTripMs: performance.now() - pageStartedAt,
+        })
+        return entries.map((entry, index) => {
+          const outcome = result.outcomes[index]
+          const evaluationIndex = evaluationIndexes[index]
+          if (outcome == null || evaluationIndex == null) {
+            throw new Error(`Missing independent outcome at index ${index}`)
+          }
+          return this.stageOne(accumulator, entry, outcome, evaluationIndex)
+        })
+      },
+      evaluateGroup: async (entries, seed) => {
+        const evaluationIndex = accumulator.beginEvaluation()
+        const result = await this.dispatcher.call<EvaluateGroupResult>(
+          requestEvaluateGroup({
+            genomeOptions: entries.map(([, , genome]) =>
+              genome.toFactoryOptions()
+            ),
+            seed,
+          }),
+          this.callOptions
+        )
+        return accumulator.stage(entries, result.outcomes, evaluationIndex)
+      },
+      ...(this.telemetry != null ? { telemetry: this.telemetry } : {}),
+      rng,
+    }
+  }
+
+  /** Performance of the latest committed evaluation transaction. */
+  getLastPerformanceSummary(): WorkerEvaluationPerformanceSummary | undefined {
+    return this.lastPerformanceSummary
+  }
+
+  private stageOne(
+    accumulator: EvaluationAccumulator,
+    entry: GenomeEntry,
+    outcome: EvaluationOutcome,
+    evaluationIndex: number
+  ): EvaluationResult {
+    const result = accumulator.stage([entry], [outcome], evaluationIndex)[0]
+    if (result == null) throw new Error('Missing correlated evaluation result')
+    return result
+  }
+
+  /** Evaluate one genome and return its enriched, uncorrelated worker outcome. */
   private async evaluateGenomeEntry(
     genomeEntry: GenomeEntry,
     seed?: string
-  ): Promise<FitnessData> {
+  ): Promise<EvaluationOutcome> {
     await this.initPromise
-    const [speciesIndex, organismIndex, genome] = genomeEntry
-    const fitness = await this.dispatcher.call<number>(
+    const [, , genome] = genomeEntry
+    const result = await this.dispatcher.call<EvaluateGenomeResult>(
       requestEvaluateGenome({
         genomeOptions: genome.toFactoryOptions(),
         seed,
-      })
-    )
-    return [speciesIndex, organismIndex, fitness]
-  }
-
-  /**
-   * Evaluates a batch of genome entries together using a single worker
-   * This is critical for tournament-style evaluation where genomes compete
-   * @param {Array<GenomeEntry<any>>} genomeEntries - Array of genome entries to evaluate together
-   * @param seed
-   * @returns {Promise<FitnessData[]>} Array of fitness data for each genome
-   */
-  private async evaluateGenomeEntryBatch(
-    genomeEntries: Array<GenomeEntry>,
-    seed?: string
-  ): Promise<FitnessData[]> {
-    await this.initPromise
-    const genomeFactoryOptions = genomeEntries.map(([, , genome]) =>
-      genome.toFactoryOptions()
-    )
-    const fitnessScores = await this.dispatcher.call<number[]>(
-      requestEvaluateBatch({
-        genomeOptions: genomeFactoryOptions,
-        seed,
-      })
+      }),
+      this.callOptions
     )
 
-    return genomeEntries.map(([speciesIndex, organismIndex], index) => {
-      const fitness = fitnessScores[index]
-      if (fitness === undefined) {
-        throw new Error(`Missing fitness score at index ${index}`)
-      }
-      return [speciesIndex, organismIndex, fitness]
-    })
+    return result.outcome
   }
 }

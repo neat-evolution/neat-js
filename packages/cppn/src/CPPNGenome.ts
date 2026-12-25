@@ -1,19 +1,20 @@
 import {
-  type Activation,
+  Activation,
   CoreGenome,
   type InitConfig,
   type LinkFactory,
-  type LinkFactoryOptions,
   type NodeKey,
   NodeType,
   nodeKeyToType,
+  resolveOutputActivation,
+  toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
 import {
   createLink as createNEATLink,
   type NEATLinkData,
 } from '@neat-evolution/neat'
-import { threadRNG } from '@neat-evolution/utils'
+import type { RNG } from '@neat-evolution/utils'
 
 import type { CPPNContext } from './CPPNContext.js'
 import type { CPPNGenomeData } from './CPPNGenomeData.js'
@@ -29,29 +30,22 @@ import { createNodeFactory } from './createNode.js'
 export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
   CPPNContext<GO>
 > {
-  private mutateNodeSelection(
+  private mutateNodeActivation(
     nodes: Map<NodeKey, CPPNNode>,
-    biasDelta: number | null,
-    activationOptions: readonly Activation[] | null
+    activationOptions: readonly Activation[],
+    rng: RNG
   ): void {
     const size = nodes.size
     if (size === 0) {
       return
     }
-
-    const rng = threadRNG()
-    const randomIndex = rng.genRange(0, size)
+    const randomIndex = rng.genIntRange(0, size)
     let i = 0
     for (const node of nodes.values()) {
       if (i === randomIndex) {
-        if (biasDelta !== null) {
-          node.bias += biasDelta
-        }
-        if (activationOptions !== null) {
-          node.activation = activationOptions[
-            rng.genRange(0, activationOptions.length)
-          ] as Activation
-        }
+        node.activation = activationOptions[
+          rng.genIntRange(0, activationOptions.length)
+        ] as Activation
         break
       }
       i++
@@ -117,26 +111,29 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
       this.outputs.set(toNodeKey(NodeType.Output, id), node)
     }
 
+    // Bulk-load links: populate links Map and Connections in one pass.
+    // Avoids per-link insertLink() overhead (toLinkKey duplication, cycle checks,
+    // addWithKey validation). Safe because factoryOptions is known-good data.
     const linksData = factoryOptions.links
+    const linkConfig = this.config.link()
+    const linkState = this.state.link()
     for (let i = 0; i < linksData.length; i++) {
       const linkData = linksData[i]
       if (linkData == null) {
         continue
       }
       const [fromKey, toKey, weight, innovation] = linkData
-      const linkFactoryOptions: LinkFactoryOptions = {
-        from: fromKey,
-        to: toKey,
-        weight,
-        innovation,
-      }
       const link = this.createLink(
-        linkFactoryOptions,
-        this.config.link(),
-        this.state.link()
+        { from: fromKey, to: toKey, weight, innovation },
+        linkConfig,
+        linkState
       )
-      this.insertLink(link, true)
+      this.links.set(toLinkKey(fromKey, toKey), link)
     }
+    // Build Connections graph from the raw tuples — one pass, no per-link overhead
+    this.connections.bulkAdd(
+      linksData as unknown as Array<[number, number, number]>
+    )
   }
 
   protected override init(factoryOptions?: CPPNGenomeFactoryOptions): void {
@@ -155,10 +152,19 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
     if (factoryOptions != null) {
       this.hydrate(factoryOptions)
     } else {
+      // Fresh genome — use deterministic default activation for output nodes.
+      // All organisms start identical; initial mutations will diversify activations.
       const outputsCount = this.initConfig.outputs
       for (let i = 0; i < outputsCount; i++) {
+        const defaultOutputActivation =
+          this.genomeOptions.standaloneOutputActivation == null
+            ? (this.genomeOptions.outputActivations[0] ?? Activation.Linear)
+            : resolveOutputActivation(
+                this.genomeOptions.standaloneOutputActivation,
+                i
+              )
         const node = this.createNode(
-          { type: NodeType.Output, id: i },
+          { type: NodeType.Output, id: i, activation: defaultOutputActivation },
           this.config.node(),
           this.state.node()
         )
@@ -167,70 +173,25 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
     }
   }
 
-  override async mutate(): Promise<void> {
-    await super.mutate()
-
-    const rng = threadRNG()
-    const hiddenBiasMutates =
-      rng.gen() < this.genomeOptions.mutateHiddenBiasProbability
-    const hiddenActivationMutates =
-      rng.gen() < this.genomeOptions.mutateHiddenActivationProbability
-    const outputBiasMutates =
-      rng.gen() < this.genomeOptions.mutateOutputBiasProbability
-    const outputActivationMutates =
-      rng.gen() < this.genomeOptions.mutateOutputActivationProbability
-
-    if (hiddenBiasMutates || hiddenActivationMutates) {
-      this.mutateNodeSelection(
+  protected override async mutateAdditional(rng: RNG): Promise<void> {
+    if (rng.gen() < this.genomeOptions.mutateHiddenActivationProbability) {
+      this.mutateNodeActivation(
         this.hiddenNodes as Map<NodeKey, CPPNNode>,
-        hiddenBiasMutates
-          ? (rng.gen() - 0.5) * 2.0 * this.genomeOptions.mutateHiddenBiasSize
-          : null,
-        hiddenActivationMutates ? this.genomeOptions.hiddenActivations : null
+        this.genomeOptions.hiddenActivations,
+        rng
       )
     }
 
-    if (outputBiasMutates || outputActivationMutates) {
-      this.mutateNodeSelection(
+    if (
+      this.genomeOptions.standaloneOutputActivation == null &&
+      rng.gen() < this.genomeOptions.mutateOutputActivationProbability
+    ) {
+      this.mutateNodeActivation(
         this.outputs as Map<NodeKey, CPPNNode>,
-        outputBiasMutates
-          ? (rng.gen() - 0.5) * 2.0 * this.genomeOptions.mutateOutputBiasSize
-          : null,
-        outputActivationMutates ? this.genomeOptions.outputActivations : null
+        this.genomeOptions.outputActivations,
+        rng
       )
     }
-  }
-
-  mutateHiddenBias(): void {
-    this.mutateNodeSelection(
-      this.hiddenNodes as Map<NodeKey, CPPNNode>,
-      (threadRNG().gen() - 0.5) * 2.0 * this.genomeOptions.mutateHiddenBiasSize,
-      null
-    )
-  }
-
-  mutateHiddenActivation(): void {
-    this.mutateNodeSelection(
-      this.hiddenNodes as Map<NodeKey, CPPNNode>,
-      null,
-      this.genomeOptions.hiddenActivations
-    )
-  }
-
-  mutateOutputBias(): void {
-    this.mutateNodeSelection(
-      this.outputs as Map<NodeKey, CPPNNode>,
-      (threadRNG().gen() - 0.5) * 2.0 * this.genomeOptions.mutateOutputBiasSize,
-      null
-    )
-  }
-
-  mutateOutputActivation(): void {
-    this.mutateNodeSelection(
-      this.outputs as Map<NodeKey, CPPNNode>,
-      null,
-      this.genomeOptions.outputActivations
-    )
   }
 
   getActivation(nodeKey: NodeKey): Activation {
@@ -288,10 +249,11 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
       links[i++] = [link.from, link.to, link.weight, link.innovation]
     }
 
-    return {
+    const result: CPPNGenomeFactoryOptions = {
       hiddenNodes,
       outputs,
       links,
     }
+    return result
   }
 }

@@ -12,7 +12,7 @@ import type {
   StateTypeOf,
 } from '@neat-evolution/core'
 import type { Evaluator, GenomeEntry } from '@neat-evolution/evaluator'
-import { threadRNG } from '@neat-evolution/utils'
+import type { RNG } from '@neat-evolution/utils'
 import QuickLRU from 'quick-lru'
 
 import { Organism } from './Organism.js'
@@ -186,7 +186,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   }
 
   /// Evolve the population
-  async evolve(): Promise<void> {
+  async evolve(rng: RNG): Promise<void> {
     // Adjust fitnesses based on age, stagnation and apply fitness sharing
     // Also sorts organisms by descending fitness
     for (const species of this.species.values()) {
@@ -294,16 +294,21 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       species.age()
     }
 
-    // Perform copyElites and reproduce simultaneously
-    const promises: Array<Promise<Array<Organism>>> = []
+    // Perform copyElites and reproduce simultaneously.
+    // Both methods return organisms without pushing to the population.
+    const [newElites, newOffspring] = await Promise.all([
+      this.reproducer.copyElites(speciesIds),
+      this.reproducer.reproduce(speciesIds, rng),
+    ])
 
-    // Directly copy elites, without crossover or mutation
-    promises.push(this.reproducer.copyElites(speciesIds))
-
-    // Evolve species
-    promises.push(this.reproducer.reproduce(speciesIds))
-
-    await Promise.all(promises)
+    // Push in deterministic order: all elites first, then all offspring.
+    // This ensures species assignment is independent of worker completion timing.
+    for (const organism of newElites) {
+      this.push(organism as unknown as Organism<Ctx>, true)
+    }
+    for (const organism of newOffspring) {
+      this.push(organism as unknown as Organism<Ctx>, true)
+    }
 
     // Kill old population
     for (const species of this.species.values()) {
@@ -341,22 +346,24 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     }
   }
 
-  async mutate() {
+  async mutate(rng: RNG) {
     const promises: Array<Promise<void>> = []
+    let i = 0
     for (const organism of this.organismValues()) {
-      promises.push(organism.mutate())
+      promises.push(organism.mutate(rng.derive(`organism:${i}`)))
+      i++
     }
     await Promise.all(promises)
   }
 
   /// Get random organism from population
-  randomOrganism(): Organism<Ctx> | null {
+  randomOrganism(rng: RNG): Organism<Ctx> | null {
     const len = this.size
 
     if (len === 0) {
       return null
     } else {
-      const randomIndex = threadRNG().genRange(0, len)
+      const randomIndex = rng.genIntRange(0, len)
       let i = 0
       for (const organism of this.organismValues()) {
         if (i === randomIndex) {
@@ -369,12 +376,12 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   }
 
   /// Use tournament selection to select an organism
-  tournamentSelect(k: number): Organism<Ctx> | null {
+  tournamentSelect(k: number, rng: RNG): Organism<Ctx> | null {
     let best: Organism<Ctx> | null = null
     let bestFitness: number | null = null
 
     for (let i = 0; i < k; i++) {
-      const organism = this.randomOrganism()
+      const organism = this.randomOrganism(rng)
       const fitness = organism?.fitness ?? null
       if (
         best === null ||
@@ -389,22 +396,79 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   }
 
   /// Update fitness of all organisms
-  async evaluate() {
+  async evaluate(rng: RNG) {
     await this.evaluatorReady
 
-    // evaluate every organism's genome
-    for await (const result of this.evaluator.evaluate(this.genomeEntries())) {
-      const [speciesIndex, organismIndex, fitness] = result
+    const genomeEntries = Array.from(this.genomeEntries())
+    const expected = new Map<
+      string,
+      {
+        speciesIndex: number
+        organismIndex: number
+        organism: Organism<Ctx>
+      }
+    >()
+    for (const [speciesIndex, organismIndex] of genomeEntries) {
       const species = this.species.get(speciesIndex)
-      if (species == null) {
-        throw new Error(`Species ${speciesIndex} not found`)
+      const organism = species?.organisms[organismIndex]
+      if (organism == null) {
+        throw new Error(
+          `Population entry missing for species ${speciesIndex}, organism ${organismIndex}`
+        )
+      }
+      expected.set(`${speciesIndex}:${organismIndex}`, {
+        speciesIndex,
+        organismIndex,
+        organism,
+      })
+    }
+
+    const transaction = this.evaluator.evaluate(genomeEntries, rng)
+    const results = new Map<string, number>()
+    try {
+      for await (const result of transaction) {
+        const [speciesIndex, organismIndex, fitness] = result
+        const key = `${speciesIndex}:${organismIndex}`
+        if (!expected.has(key)) {
+          throw new Error(
+            `Unknown evaluation result for species ${speciesIndex}, organism ${organismIndex}`
+          )
+        }
+        if (results.has(key)) {
+          throw new Error(
+            `Duplicate evaluation result for species ${speciesIndex}, organism ${organismIndex}`
+          )
+        }
+        if (!Number.isFinite(fitness)) {
+          throw new Error(
+            `Fitness must be finite for species ${speciesIndex}, organism ${organismIndex}`
+          )
+        }
+        results.set(key, fitness)
       }
 
-      const organism = species.organisms[organismIndex]
-      if (organism == null) {
-        throw new Error(`Organism ${organismIndex} not found`)
+      for (const [key, entry] of expected) {
+        const fitness = results.get(key)
+        if (fitness === undefined) {
+          throw new Error(
+            `Missing evaluation result for species ${entry.speciesIndex}, organism ${entry.organismIndex}`
+          )
+        }
       }
-      organism.fitness = fitness
+
+      transaction.commit()
+      for (const [key, fitness] of results) {
+        const entry = expected.get(key)
+        if (entry == null) {
+          throw new Error(`Unexpected evaluation result key ${key}`)
+        }
+        entry.organism.fitness = fitness
+      }
+    } catch (error) {
+      if (transaction.state !== 'committed') {
+        transaction.abort()
+      }
+      throw error
     }
   }
 
@@ -454,7 +518,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     GenomeOptionsOf<Ctx>
   > {
     return {
-      algorithmName: this.algorithm.name,
+      algorithmId: this.algorithm.id,
       config: this.configProvider.toJSON(),
       genomeOptions: this.genomeOptions,
       populationOptions: this.populationOptions,

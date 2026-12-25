@@ -1,4 +1,4 @@
-import { binarySearchFirst, shuffle, threadRNG } from '@neat-evolution/utils'
+import type { RNG } from '@neat-evolution/utils'
 import { Connections } from './Connections.js'
 import type { AlgorithmContext } from './contexts/AlgorithmContext.js'
 import type {
@@ -108,27 +108,72 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     )
   }
 
-  async mutate(): Promise<void> {
+  async mutate(rng: RNG): Promise<void> {
     const neatConfig = this.config.neat()
-    const rng = threadRNG()
     if (rng.gen() < neatConfig.addNodeProbability) {
-      await this.mutationAddNode()
+      await this.mutationAddNode(rng)
     }
 
     if (rng.gen() < neatConfig.addLinkProbability) {
-      await this.mutationAddLink()
+      await this.mutationAddLink(rng)
     }
 
     if (rng.gen() < neatConfig.removeLinkProbability) {
-      this.mutationRemoveLink()
+      this.mutationRemoveLink(rng)
     }
 
     if (rng.gen() < neatConfig.removeNodeProbability) {
-      this.mutationRemoveNode()
+      this.mutationRemoveNode(rng)
     }
 
     if (rng.gen() < neatConfig.mutateLinkWeightProbability) {
-      this.mutateLinkWeight()
+      this.mutateLinkWeight(rng)
+    }
+
+    const biasOpts = this.genomeOptions as {
+      mutateHiddenBiasProbability?: number
+      mutateHiddenBiasSize?: number
+      mutateOutputBiasProbability?: number
+      mutateOutputBiasSize?: number
+    }
+    this.mutateNodeBias(
+      this.hiddenNodes,
+      biasOpts.mutateHiddenBiasProbability ?? 0,
+      biasOpts.mutateHiddenBiasSize ?? 0.03,
+      rng
+    )
+    this.mutateNodeBias(
+      this.outputs,
+      biasOpts.mutateOutputBiasProbability ?? 0,
+      biasOpts.mutateOutputBiasSize ?? 0.03,
+      rng
+    )
+
+    await this.mutateAdditional(rng)
+  }
+
+  protected async mutateAdditional(_rng: RNG): Promise<void> {}
+
+  protected mutateNodeBias(
+    nodes: Map<NodeKey, NodeTypeOf<Ctx>>,
+    probability: number,
+    biasSize: number,
+    rng: RNG
+  ): void {
+    if (probability <= 0 || nodes.size === 0) {
+      return
+    }
+    if (rng.gen() >= probability) {
+      return
+    }
+    const randomIndex = rng.genIntRange(0, nodes.size)
+    let i = 0
+    for (const node of nodes.values()) {
+      if (i === randomIndex) {
+        node.bias += (rng.gen() - 0.5) * 2.0 * biasSize
+        break
+      }
+      i++
     }
   }
 
@@ -162,29 +207,37 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     let nodeDifferences = 0
     let nodeDistance = 0
     let nodeMatchingCount = 0
+    let thisNodeCount = this.hiddenNodes.size
+    let otherNodeCount = other.hiddenNodes.size
 
-    const nodeMaps: Array<
-      [Map<NodeKey, NodeTypeOf<Ctx>>, Map<NodeKey, NodeTypeOf<Ctx>>]
-    > = [[this.hiddenNodes, other.hiddenNodes]]
-    if (!neatConfig.onlyHiddenNodeDistance) {
-      nodeMaps.push([this.inputs, other.inputs])
-      nodeMaps.push([this.outputs, other.outputs])
+    // Always compare hidden nodes
+    for (const [nodeKey, node] of this.hiddenNodes) {
+      const node2 = other.hiddenNodes.get(nodeKey)
+      if (node2 !== undefined) {
+        nodeDistance += node.distance(node2)
+        nodeMatchingCount++
+      } else {
+        nodeDifferences++
+      }
     }
 
-    let thisNodeCount = 0
-    let otherNodeCount = 0
+    // Optionally compare input and output nodes
+    if (!neatConfig.onlyHiddenNodeDistance) {
+      thisNodeCount += this.inputs.size + this.outputs.size
+      otherNodeCount += other.inputs.size + other.outputs.size
 
-    for (let i = 0; i < nodeMaps.length; i++) {
-      const nodeMapPair = nodeMaps[i]
-      if (nodeMapPair == null) {
-        continue
+      for (const [nodeKey, node] of this.inputs) {
+        const node2 = other.inputs.get(nodeKey)
+        if (node2 !== undefined) {
+          nodeDistance += node.distance(node2)
+          nodeMatchingCount++
+        } else {
+          nodeDifferences++
+        }
       }
-      const [map1, map2] = nodeMapPair
-      thisNodeCount += map1.size
-      otherNodeCount += map2.size
 
-      for (const [nodeKey, node] of map1) {
-        const node2 = map2.get(nodeKey)
+      for (const [nodeKey, node] of this.outputs) {
+        const node2 = other.outputs.get(nodeKey)
         if (node2 !== undefined) {
           nodeDistance += node.distance(node2)
           nodeMatchingCount++
@@ -209,7 +262,8 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
   crossover(
     other: GenomeTypeOf<Ctx>,
     fitness: number,
-    otherFitness: number
+    otherFitness: number,
+    rng: RNG
   ): GenomeTypeOf<Ctx> {
     const [parent1, parent2] =
       fitness > otherFitness ? [this, other] : [other, this]
@@ -220,29 +274,36 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       this.genomeOptions,
       this.initConfig
     )
+    // Crossover is assembled from parent genes. Factories initialize required
+    // I/O nodes for fresh genomes, so clear those defaults before copying the
+    // fitter parent's possibly sparse or generalized node layout.
+    genome.inputs.clear()
+    genome.hiddenNodes.clear()
+    genome.outputs.clear()
 
     const parent2Links = parent2.links
     for (const [linkKey, link] of parent1.links) {
       const link2 = parent2Links.get(linkKey)
       if (link2 !== undefined) {
-        genome.insertLink(link.crossover(link2, fitness, otherFitness), true)
+        genome.insertLink(
+          link.crossover(link2, fitness, otherFitness, rng),
+          true
+        )
       } else {
         genome.insertLink(link.clone(), true)
       }
     }
 
-    if (parent1.initConfig.inputs !== parent2.initConfig.inputs) {
-      const parent2Inputs = parent2.inputs
-      for (const [nodeKey, node] of parent1.inputs) {
-        const node2 = parent2Inputs.get(nodeKey)
-        if (node2 !== undefined) {
-          genome.inputs.set(
-            nodeKey,
-            node.crossover(node2, fitness, otherFitness)
-          )
-        } else {
-          genome.inputs.set(nodeKey, node.clone())
-        }
+    const parent2Inputs = parent2.inputs
+    for (const [nodeKey, node] of parent1.inputs) {
+      const node2 = parent2Inputs.get(nodeKey)
+      if (node2 !== undefined) {
+        genome.inputs.set(
+          nodeKey,
+          node.crossover(node2, fitness, otherFitness, rng)
+        )
+      } else {
+        genome.inputs.set(nodeKey, node.clone())
       }
     }
 
@@ -252,25 +313,23 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       if (node2 !== undefined) {
         genome.hiddenNodes.set(
           nodeKey,
-          node.crossover(node2, fitness, otherFitness)
+          node.crossover(node2, fitness, otherFitness, rng)
         )
       } else {
         genome.hiddenNodes.set(nodeKey, node.clone())
       }
     }
 
-    if (parent1.initConfig.outputs !== parent2.initConfig.outputs) {
-      const parent2Outputs = parent2.outputs
-      for (const [nodeKey, node] of parent1.outputs) {
-        const node2 = parent2Outputs.get(nodeKey)
-        if (node2 !== undefined) {
-          genome.outputs.set(
-            nodeKey,
-            node.crossover(node2, fitness, otherFitness)
-          )
-        } else {
-          genome.outputs.set(nodeKey, node.clone())
-        }
+    const parent2Outputs = parent2.outputs
+    for (const [nodeKey, node] of parent1.outputs) {
+      const node2 = parent2Outputs.get(nodeKey)
+      if (node2 !== undefined) {
+        genome.outputs.set(
+          nodeKey,
+          node.crossover(node2, fitness, otherFitness, rng)
+        )
+      } else {
+        genome.outputs.set(nodeKey, node.clone())
       }
     }
 
@@ -308,7 +367,8 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     from: NodeKey,
     to: NodeKey,
     newNodeKey: NodeKey,
-    isSafe?: boolean
+    isSafe?: boolean,
+    rng?: RNG
   ): Promise<void> {
     const linkKey = toLinkKey(from, to)
     const link = this.links.get(linkKey) as LinkTypeOf<Ctx>
@@ -325,7 +385,8 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       this.createNode(
         { type: nodeKeyToType(newNodeKey), id: nodeKeyToId(newNodeKey) },
         this.config.node(),
-        this.state.node()
+        this.state.node(),
+        rng
       )
 
     this.hiddenNodes.set(
@@ -364,12 +425,15 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
         await this.state.getConnectInnovation(newNodeKey, to),
       ]
     }
-    const link1 = await link.identity({
-      from: link1Details[0],
-      to: link1Details[1],
-      weight: 1.0,
-      innovation: link1Details[2],
-    })
+    const link1 = await link.identity(
+      {
+        from: link1Details[0],
+        to: link1Details[1],
+        weight: 1.0,
+        innovation: link1Details[2],
+      },
+      rng
+    )
     const link2 = link.cloneWith({
       from: link2Details[0],
       to: link2Details[1],
@@ -397,21 +461,27 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     }
   }
 
-  mutateLinkWeight(): void {
+  mutateLinkWeight(rng: RNG): void {
     const linkSize = this.links.size
     if (linkSize === 0) {
       return
     }
     const neatConfig = this.config.neat()
-    const rng = threadRNG()
+
+    const updateLinkWeight = (link: LinkTypeOf<Ctx>, delta: number): void => {
+      link.weight += delta
+      this.connections.setEdge(link.from, link.to, link.weight)
+    }
 
     if (neatConfig.mutateOnlyOneLink) {
-      const linkIndex = rng.genRange(0, linkSize)
+      const linkIndex = rng.genIntRange(0, linkSize)
       let i = 0
       for (const link of this.links.values()) {
         if (i === linkIndex) {
-          link.weight +=
+          updateLinkWeight(
+            link,
             (rng.gen() - 0.5) * 2.0 * neatConfig.mutateLinkWeightSize
+          )
           break
         }
         i++
@@ -419,21 +489,20 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     } else {
       const weightSize = neatConfig.mutateLinkWeightSize
       for (const link of this.links.values()) {
-        link.weight += (rng.gen() - 0.5) * 2 * weightSize
+        updateLinkWeight(link, (rng.gen() - 0.5) * 2 * weightSize)
       }
     }
   }
 
-  async mutationAddNode(): Promise<void> {
+  async mutationAddNode(rng: RNG): Promise<void> {
     const linkSize = this.links.size
     if (linkSize === 0) {
       return
     }
     const linksArray = Array.from(this.links.values())
-    const rng = threadRNG()
 
     for (let i = 0; i < 50; i++) {
-      const linkIndex = rng.genRange(0, linkSize)
+      const linkIndex = rng.genIntRange(0, linkSize)
       const link = linksArray[linkIndex]
       if (link == null) {
         continue
@@ -447,49 +516,64 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       const linkToKey = toLinkKey(newNodeKey, link.to)
 
       if (!this.links.has(linkFromKey) && !this.links.has(linkToKey)) {
-        await this.splitLink(link.from, link.to, newNodeKey, true)
+        await this.splitLink(link.from, link.to, newNodeKey, true, rng)
         break
       }
     }
   }
 
-  async mutationAddLink(): Promise<void> {
-    const rng = threadRNG()
-    const numSources = this.inputs.size + this.hiddenNodes.size
+  async mutationAddLink(rng: RNG): Promise<void> {
     const numTargets = this.hiddenNodes.size + this.outputs.size
 
-    if (numSources === 0 || numTargets === 0) {
+    if (
+      (this.inputs.size === 0 && this.hiddenNodes.size === 0) ||
+      numTargets === 0
+    ) {
       return
     }
 
-    const sourceNodes: NodeTypeOf<Ctx>[] = []
-    const wheel: number[] = []
+    // --- Source selection: two-pass weighted random, zero allocation ---
+    // Pass 1: compute total weight
+    let totalWeight = 0
+    for (const nodes of [this.inputs, this.hiddenNodes]) {
+      for (const [nodeKey] of nodes) {
+        const edgeCount = this.connections.getTargetsLength(nodeKey)
+        const weight = numTargets - edgeCount
+        if (weight > 0) {
+          totalWeight += weight
+        }
+      }
+    }
 
+    if (totalWeight <= 0) {
+      return
+    }
+
+    // Pass 2: walk with random threshold to find source
+    let threshold = rng.genIntRange(1, totalWeight + 1)
+    let source: NodeTypeOf<Ctx> | undefined
     for (const nodes of [this.inputs, this.hiddenNodes]) {
       for (const [nodeKey, node] of nodes) {
         const edgeCount = this.connections.getTargetsLength(nodeKey)
         const weight = numTargets - edgeCount
         if (weight > 0) {
-          sourceNodes.push(node)
-          wheel.push((wheel[wheel.length - 1] ?? 0) + weight)
+          threshold -= weight
+          if (threshold <= 0) {
+            source = node
+            break
+          }
         }
       }
+      if (source !== undefined) break
     }
-
-    const lastWheelValue = wheel[wheel.length - 1] ?? 0
-
-    if (lastWheelValue <= 0) {
-      return
-    }
-
-    const val = rng.genRange(1, lastWheelValue + 1)
-    const sourceIndex = binarySearchFirst(wheel, val)
-    const source = sourceNodes[sourceIndex]
-    if (source == null) {
+    if (source === undefined) {
       return
     }
     const sourceKey = nodeRefToKey(source)
 
+    // --- Target selection: build candidate array, shuffle, probe ---
+    // We still need to filter out existing links, so we must iterate candidates.
+    // But we can avoid the separate array when there are few candidates.
     const targetNodes: NodeTypeOf<Ctx>[] = []
     for (const nodes of [this.hiddenNodes, this.outputs]) {
       for (const [nodeKey, node] of nodes) {
@@ -498,9 +582,16 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
         }
       }
     }
-    shuffle(targetNodes, rng)
 
-    for (let i = 0; i < targetNodes.length; i++) {
+    // Partial Fisher-Yates: only shuffle what we'll actually test
+    const maxAttempts = Math.min(targetNodes.length, 50)
+    for (let i = 0; i < maxAttempts; i++) {
+      const j = rng.genIntRange(i, targetNodes.length)
+      if (i !== j) {
+        const tmp = targetNodes[i] as NodeTypeOf<Ctx>
+        targetNodes[i] = targetNodes[j] as NodeTypeOf<Ctx>
+        targetNodes[j] = tmp
+      }
       const target = targetNodes[i]
       if (target == null) {
         continue
@@ -532,13 +623,13 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     }
   }
 
-  mutationRemoveLink(): void {
+  mutationRemoveLink(rng: RNG): void {
     const linkSize = this.links.size
     if (linkSize === 0) {
       return
     }
 
-    const randomIndex = threadRNG().genRange(0, linkSize)
+    const randomIndex = rng.genIntRange(0, linkSize)
     let currentIndex = 0
 
     for (const [linkKey, link] of this.links) {
@@ -551,13 +642,13 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     }
   }
 
-  mutationRemoveNode(): void {
+  mutationRemoveNode(rng: RNG): void {
     const hiddenSize = this.hiddenNodes.size
     if (hiddenSize === 0) {
       return
     }
 
-    const randomIndex = threadRNG().genRange(0, hiddenSize)
+    const randomIndex = rng.genIntRange(0, hiddenSize)
     let currentIndex = 0
 
     for (const nodeKey of this.hiddenNodes.keys()) {

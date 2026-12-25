@@ -1,12 +1,14 @@
 {
   "name": "@neat-evolution/demo",
   "version": "0.7.0",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/neat-evolution/neat-evolution.git"
+    "url": "https://github.com/neat-evolution/neat-js.git",
+    "directory": "packages/demo"
   },
   "publishConfig": {
     "access": "public",
@@ -16,10 +18,10 @@
   "module": "./dist/esm/index.js",
   "types": "./dist/types/index.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/types/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js"
+    "./cartpole-environment": {
+      "types": "./dist/types/features/cartpole/createCartPoleEnvironment.d.ts",
+      "import": "./dist/esm/features/cartpole/createCartPoleEnvironment.js",
+      "require": "./dist/cjs/features/cartpole/createCartPoleEnvironment.js"
     }
   },
   "files": [
@@ -28,19 +30,27 @@
   ],
   "scripts": {
     "build": "yarn clean && concurrently --timings --prefix --names \"cjs,esm,tsc\" \"yarn build:cjs\" \"yarn build:esm\" \"yarn build:types\"",
+    "build:workspace": "turbo run build --filter='@neat-evolution/demo...'",
     "build:cjs": "mkdir -p dist/cjs && echo '{\"type\":\"commonjs\",\"main\":\"./index.js\"}' > dist/cjs/package.json && swc src -d dist/cjs --source-maps --strip-leading-paths --copy-files -C module.type=commonjs",
     "build:esm": "swc src -d dist/esm --source-maps --strip-leading-paths --copy-files -C module.type=es6",
     "build:types": "tsgo --declaration --emitDeclarationOnly --project tsconfig.types.json --outDir dist/types",
     "clean": "rimraf dist coverage",
-    "coverage": "vitest --coverage",
+    "coverage": "vitest --coverage --run",
     "debug": "yarn build && nodemon --exec 'node --inspect=0.0.0.0:9229 ./dist/esm/index.js'",
     "dev": "yarn clean && concurrently --timings --prefix --names \"cjs,esm,tsc\" \"yarn dev:cjs\" \"yarn dev:esm\" \"yarn dev:types\"",
     "dev:cjs": "mkdir -p dist/cjs && echo '{\"type\":\"commonjs\",\"main\":\"./index.js\"}' > dist/cjs/package.json && swc --watch src -d dist/cjs --strip-leading-paths --source-maps --copy-files -C module.type=commonjs",
     "dev:esm": "swc --watch src -d dist/esm --strip-leading-paths --source-maps --copy-files -C module.type=es6",
     "dev:types": "tsc --watch --declaration --emitDeclarationOnly --project tsconfig.types.json --outDir dist/types",
     "dev:workspace": "turbo run dev --filter=@neat-evolution/demo... --concurrency 20",
-    "demo": "node ./dist/esm/worker.js",
-    "start": "caffeinate -s node ./dist/esm/worker.js",
+    "demo": "node ./dist/esm/features/iris/index.js",
+    "iris": "node ./dist/esm/features/iris/index.js",
+    "compare": "node ./dist/esm/features/compare/index.js",
+    "compare-hyperneat": "node ./dist/esm/features/compare-hyperneat/index.js",
+    "cartpole": "node ./dist/esm/features/cartpole/index.js",
+    "cartpole:acceptance": "node ./dist/esm/features/cartpole/acceptance.js",
+    "diagnose-des": "node ./dist/esm/features/compare-hyperneat/diagnose-des.js",
+    "profile:des": "node ./dist/esm/features/profile/index.js",
+    "start": "node ./dist/esm/features/iris/index.js",
     "format": "biome check --write",
     "lint": "biome lint",
     "precommit": "lint-staged",
@@ -66,25 +76,25 @@
     "@neat-evolution/des-hyperneat": "workspace:^",
     "@neat-evolution/environment": "workspace:^",
     "@neat-evolution/es-hyperneat": "workspace:^",
-    "@neat-evolution/evaluation-strategy": "workspace:^",
+    "@neat-evolution/evaluation-runtime": "workspace:^",
     "@neat-evolution/evaluator": "workspace:^",
     "@neat-evolution/evolution": "workspace:^",
+    "@neat-evolution/evolution-session": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/hyperneat": "workspace:^",
     "@neat-evolution/neat": "workspace:^",
+    "@neat-evolution/utils": "workspace:^",
     "@neat-evolution/worker-evaluator": "workspace:^",
-    "@neat-evolution/worker-reproducer": "workspace:^",
-    "@neat-evolution/worker-threads": "workspace:^",
-    "@swc/helpers": "^0.5.19",
-    "quick-lru": "^7.3.0"
+    "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
     "@heygrady/tsconfig-bases": "^1.0.7",
-    "@neat-evolution/utils": "workspace:^",
+    "@neat-evolution/evaluation-schedule": "workspace:^",
+    "@neat-evolution/worker-reproducer": "workspace:^",
+    "@neat-evolution/worker-runtime": "workspace:^",
     "@swc/cli": "^0.7.9",
     "@swc/core": "^1.15.3",
-    "@tsconfig/node22": "^22.0.5",
     "@typescript/native-preview": "7.0.0-dev.20260220.1",
     "@vitest/coverage-v8": "^4.0.14",
     "concurrently": "^9.2.1",
@@ -92,7 +102,7 @@
     "lint-staged": "^16.2.7",
     "nodemon": "^3.1.11",
     "rimraf": "^6.1.2",
-    "turbo": "^2.8.11",
+    "turbo": "^2.8.16",
     "typescript": "^5.9.3",
     "vitest": "^4.0.14"
   },

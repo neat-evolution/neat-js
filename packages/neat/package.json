@@ -6,7 +6,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/neat-evolution/neat-evolution.git"
+    "url": "https://github.com/neat-evolution/neat-js.git",
+    "directory": "packages/neat"
   },
   "publishConfig": {
     "access": "public",
@@ -32,8 +33,8 @@
     "build:esm": "swc src -d dist/esm --source-maps --strip-leading-paths --copy-files -C module.type=es6",
     "build:types": "tsgo --declaration --emitDeclarationOnly --project tsconfig.types.json --outDir dist/types",
     "clean": "rimraf dist coverage",
-    "coverage": "vitest --coverage",
-    "debug": "nodemon --exec 'node --inspect=0.0.0.0:9229 ./dist/esm/index.js'",
+    "coverage": "vitest --coverage --run",
+    "debug": "yarn build && nodemon --exec 'node --inspect=0.0.0.0:9229 ./dist/esm/index.js'",
     "dev": "yarn clean && concurrently --timings --prefix --names \"cjs,esm,tsc\" \"yarn dev:cjs\" \"yarn dev:esm\" \"yarn dev:types\"",
     "dev:cjs": "mkdir -p dist/cjs && echo '{\"type\":\"commonjs\",\"main\":\"./index.js\"}' > dist/cjs/package.json && swc --watch src -d dist/cjs --strip-leading-paths --source-maps --copy-files -C module.type=commonjs",
     "dev:esm": "swc --watch src -d dist/esm --strip-leading-paths --source-maps --copy-files -C module.type=es6",
@@ -49,13 +50,13 @@
     "@neat-evolution/core": "workspace:^",
     "@neat-evolution/evaluator": "workspace:^",
     "@neat-evolution/evolution": "workspace:^",
-    "@neat-evolution/executor": "workspace:^",
     "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
     "@heygrady/tsconfig-bases": "^1.0.7",
     "@neat-evolution/dataset-environment": "workspace:^",
+    "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "@swc/cli": "^0.7.9",
     "@swc/core": "^1.15.3",

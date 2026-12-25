@@ -1,4 +1,4 @@
-import type { SyncExecutor } from '@neat-evolution/executor'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 
 import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.js'
@@ -8,11 +8,54 @@ import { QuadPoint } from './QuadPoint.js'
 export type WeightFn = (x: number, y: number) => number
 type PointTarget = { node: Point; edge: number }
 
+// Cache stats tracking
+let _diagTotalQueries = 0
+let _diagCacheHits = 0
+let _diagCalls = 0
+
+export function reportCacheStats(): {
+  calls: number
+  totalQueries: number
+  cacheHits: number
+  hitRate: number
+  savedForwardCalls: number
+} {
+  const stats = {
+    calls: _diagCalls,
+    totalQueries: _diagTotalQueries,
+    cacheHits: _diagCacheHits,
+    hitRate: _diagTotalQueries > 0 ? _diagCacheHits / _diagTotalQueries : 0,
+    savedForwardCalls: _diagCacheHits,
+  }
+  _diagTotalQueries = 0
+  _diagCacheHits = 0
+  _diagCalls = 0
+  return stats
+}
+
+/**
+ * Pack two quadtree coordinates into a single numeric Map key.
+ * Coordinates are deterministic fractions (multiples of 1/2^depth),
+ * so scaling by 2^20 produces exact integers. Each component fits
+ * in 21 bits; the packed key fits in 42 bits — well within JS's
+ * 53-bit integer precision.
+ */
+const COORD_SCALE = 1048576 // 2^20
+const COORD_RANGE = 2097153 // 2 * COORD_SCALE + 1
+const QUERY_CACHE_MIN_QUERIES = 128
+
+function coordToKey(x: number, y: number): number {
+  return (
+    (Math.round(x * COORD_SCALE) + COORD_SCALE) * COORD_RANGE +
+    (Math.round(y * COORD_SCALE) + COORD_SCALE)
+  )
+}
+
 /// Single iteration search for new nodes and connections from a given point.
 export function findConnectionsPoints(
   x: number,
   y: number,
-  cppn: SyncExecutor,
+  cppn: StaticExecutor,
   reverse: boolean,
   options: ESHyperNEATGenomeOptions
 ): PointTarget[] {
@@ -26,7 +69,30 @@ export function findConnectionsPoints(
     cppnInput[1] = y
   }
 
+  // Cache CPPN results within this findConnectionsPoints call.
+  // Phase 2 band pruning queries neighbor coordinates that overlap with
+  // phase 1 quadtree nodes — ~35% hit rate measured empirically.
+  let queryCache: Map<number, number> | undefined
+  let totalQueries = 0
+  let cacheHits = 0
+  const cppnOutput = new Float64Array(2)
+  const runCPPN =
+    cppn.forwardInto == null
+      ? (input: Float64Array) => cppn.forward(input)
+      : (input: Float64Array) => cppn.forwardInto?.(input, cppnOutput)
+
   const f: WeightFn = (x2: number, y2: number): number => {
+    totalQueries++
+    let key: number | undefined
+    if (queryCache != null) {
+      key = coordToKey(x2, y2)
+      const cached = queryCache.get(key)
+      if (cached !== undefined) {
+        cacheHits++
+        return cached
+      }
+    }
+
     if (reverse) {
       cppnInput[0] = x2
       cppnInput[1] = y2
@@ -34,9 +100,11 @@ export function findConnectionsPoints(
       cppnInput[2] = x2
       cppnInput[3] = y2
     }
-    // execute now returns Float64Array, and the first element is the weight
-    const result = cppn.execute(cppnInput)
-    return result[0] ?? 0
+    const weight = runCPPN(cppnInput)?.[0] ?? 0
+    if (queryCache != null && key != null) {
+      queryCache.set(key, weight)
+    }
+    return weight
   }
 
   const connections: PointTarget[] = []
@@ -76,6 +144,26 @@ export function findConnectionsPoints(
     return connections
   }
 
+  // Small/shallow searches do not repeat enough coordinates to amortize a
+  // Map lookup on every CPPN query. Seed the phase-two cache from the finished
+  // quadtree only for larger searches, where band pruning has substantial
+  // overlap with the phase-one nodes.
+  if (totalQueries >= QUERY_CACHE_MIN_QUERIES) {
+    queryCache = new Map<number, number>()
+    const stack = [root]
+    while (stack.length > 0) {
+      const point = stack.pop()
+      if (point == null) continue
+      queryCache.set(coordToKey(point.x, point.y), point.weight)
+      if (point.children != null) {
+        for (let i = 0; i < point.children.length; i++) {
+          const child = point.children[i]
+          if (child != null) stack.push(child)
+        }
+      }
+    }
+  }
+
   leaves = [root]
   while (
     leaves.length > 0 &&
@@ -105,6 +193,11 @@ export function findConnectionsPoints(
 
   // Release the entire tree back to the pool
   QuadPoint.release(root)
+
+  // Diagnostic: accumulate cache stats
+  _diagTotalQueries += totalQueries
+  _diagCacheHits += cacheHits
+  _diagCalls++
 
   // Only return the weights with the highest absolute value.
   if (options.maxOutgoing > 0 && connections.length > options.maxOutgoing) {

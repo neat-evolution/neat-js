@@ -27,12 +27,26 @@ export interface DESHyperNEATGenomeOptions
   maxHiddenSubstrateDepth: number
   enableIdentityMapping: boolean
   staticSubstrateDepth: number
+  /**
+   * Whether the substrate phenotype should include biases from the CPPN
+   * bias output channel. DES-HyperNEAT defaults to false (matching the
+   * original paper). When true, every non-external substrate point gets its
+   * topology node's scalar bias plus the bias output from that topology node's
+   * CPPN. Incoming topology-link CPPNs only own inter-substrate weights and
+   * never own node biases. External input nodes remain unbiased.
+   *
+   * @default false
+   */
+  useBias?: boolean
 }
 
 export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
   ...defaultCPPNGenomeOptions,
   ...defaultESHyperNEATGenomeOptions,
+  useBias: false,
+  mutateHiddenBiasProbability: 0,
+  mutateOutputBiasProbability: 0,
   singleCPPNState: false,
   inputConfig: 'line',
   outputConfig: 'line',

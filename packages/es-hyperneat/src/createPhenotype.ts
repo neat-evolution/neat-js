@@ -4,6 +4,8 @@ import {
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
+  resolveOutputActivation,
+  resolveOutputActivationGroups,
 } from '@neat-evolution/core'
 import type {
   CPPNContext,
@@ -39,9 +41,10 @@ export const createPhenotype: PhenotypeFactory<
   )
   const depth = genome.genomeOptions.iterationLevel + 1
 
-  const cppn = createExecutor(
-    createCPPNPhenotype(genome as unknown as CPPNGenome<CPPNGenomeOptions>)
+  const cppnPhenotype = createCPPNPhenotype(
+    genome as unknown as CPPNGenome<CPPNGenomeOptions>
   )
+  const cppn = createExecutor(cppnPhenotype)
 
   const pointIdByX = new Map<number, Map<number, number>>()
   const pointById = new Map<number, Point>()
@@ -143,6 +146,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   const actions: PhenotypeAction[] = []
+
   for (const action of connections.sortTopologically()) {
     if (isActionEdge(action)) {
       const fromIndex = nodeMapping.get(action[0]) as number
@@ -150,20 +154,23 @@ export const createPhenotype: PhenotypeFactory<
       actions.push([PhenotypeActionType.Link, fromIndex, toIndex, action[2]])
     } else {
       const nodeIndex = nodeMapping.get(action[0]) as number
-      const [x, y] = pointById.get(action[0]) as Point
-      const [, bias] = cppn.execute([
-        0.0,
-        0.0,
-        x / genome.genomeOptions.resolution,
-        y / genome.genomeOptions.resolution,
-      ]) as [weight: number, bias: number]
+      const point = pointById.get(action[0]) as Point
+      const normalizedX = point[0] / genome.genomeOptions.resolution
+      const normalizedY = point[1] / genome.genomeOptions.resolution
+      const isInput = inputNodeKeys.has(action[0])
+      const bias = isInput
+        ? 0
+        : (cppn.forward([0.0, 0.0, normalizedX, normalizedY])[1] as number)
       actions.push([
         PhenotypeActionType.Activation,
         nodeIndex,
         bias,
         nodeIndex < firstOutputId
           ? genome.genomeOptions.hiddenActivation
-          : genome.genomeOptions.outputActivation,
+          : resolveOutputActivation(
+              genome.genomeOptions.outputActivation,
+              nodeIndex - firstOutputId
+            ),
       ])
     }
   }
@@ -173,5 +180,13 @@ export const createPhenotype: PhenotypeFactory<
     inputs,
     outputs,
     actions,
+    ...(typeof genome.genomeOptions.outputActivation === 'string'
+      ? {}
+      : {
+          outputActivationGroups: resolveOutputActivationGroups(
+            genome.genomeOptions.outputActivation,
+            outputs.length
+          ),
+        }),
   }
 }

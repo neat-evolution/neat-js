@@ -1,8 +1,10 @@
-import type { EvaluationStrategy } from '@neat-evolution/evaluation-strategy'
-import type { ExecutorFactory } from '@neat-evolution/executor'
+import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
+import type { MetricSink } from '@neat-evolution/telemetry'
+import type { RuntimeConfig } from './RuntimeConfig.js'
 import type { AnyGenome } from './types.js'
 
 export interface EvaluatorFactoryOptions<G extends AnyGenome = AnyGenome> {
-  createExecutor: ExecutorFactory
-  strategy?: EvaluationStrategy<G>
+  runtimeConfig?: RuntimeConfig
+  schedule?: EvaluationSchedule<G>
+  telemetry?: MetricSink
 }

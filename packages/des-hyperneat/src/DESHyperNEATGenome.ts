@@ -7,8 +7,12 @@ import {
   nodeRefToKey,
   toLinkKey,
 } from '@neat-evolution/core'
-import type { CPPNGenome, CPPNGenomeOptions } from '@neat-evolution/cppn'
-import { threadRNG } from '@neat-evolution/utils'
+import type {
+  CPPNGenome,
+  CPPNGenomeOptions,
+  CPPNNode,
+} from '@neat-evolution/cppn'
+import type { RNG } from '@neat-evolution/utils'
 import type { DESHyperNEATGenomeFactory } from './createGenome.js'
 import { createLinkFactory } from './createLink.js'
 import { createNodeFactory } from './createNode.js'
@@ -20,8 +24,10 @@ import type {
   DESHyperNEATNodeData,
 } from './DESHyperNEATGenomeFactoryOptions.js'
 import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.js'
+import type { DESHyperNEATLink } from './DESHyperNEATLink.js'
 import type { DESHyperNEATLinkFactoryOptions } from './DESHyperNEATLinkFactoryOptions.js'
 import type { DESHyperNEATNode } from './DESHyperNEATNode.js'
+import { insertIdentity } from './genome/insertIdentity.js'
 
 export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
   constructor(
@@ -50,25 +56,43 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     factoryOptions?: DESHyperNEATGenomeFactoryOptions
   ): void {
     if (factoryOptions != null) {
-      for (const [id, cppn, depth] of factoryOptions.inputs) {
+      for (const [id, cppn, depth, bias] of factoryOptions.inputs) {
         const node = this.createNode(
-          { type: NodeType.Input, id, cppn, depth },
+          {
+            type: NodeType.Input,
+            id,
+            cppn,
+            depth,
+            ...(bias === undefined ? {} : { bias }),
+          },
           this.config.node(),
           this.state.node()
         )
         this.inputs.set(nodeRefToKey(node), node)
       }
-      for (const [id, cppn, depth] of factoryOptions.hiddenNodes) {
+      for (const [id, cppn, depth, bias] of factoryOptions.hiddenNodes) {
         const node = this.createNode(
-          { type: NodeType.Hidden, id, cppn, depth },
+          {
+            type: NodeType.Hidden,
+            id,
+            cppn,
+            depth,
+            ...(bias === undefined ? {} : { bias }),
+          },
           this.config.node(),
           this.state.node()
         )
         this.hiddenNodes.set(nodeRefToKey(node), node)
       }
-      for (const [id, cppn, depth] of factoryOptions.outputs) {
+      for (const [id, cppn, depth, bias] of factoryOptions.outputs) {
         const node = this.createNode(
-          { type: NodeType.Output, id, cppn, depth },
+          {
+            type: NodeType.Output,
+            id,
+            cppn,
+            depth,
+            ...(bias === undefined ? {} : { bias }),
+          },
           this.config.node(),
           this.state.node()
         )
@@ -124,10 +148,49 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     }
   }
 
-  override async mutate(): Promise<void> {
-    await super.mutate()
-    const rng = threadRNG()
+  override async mutationAddLink(rng: RNG): Promise<void> {
+    const sizeBefore = this.links.size
+    await super.mutationAddLink(rng)
 
+    // Initialize new link CPPNs with identity mapping so they produce
+    // spatially-meaningful substrate connections from the start.
+    // Without this, new links get bare random CPPNs that may never produce
+    // outputs above the weight threshold, leaving the substrate empty.
+    // After identity init, randomize all CPPN weights and biases so the
+    // population has diverse link CPPNs from the start. Without this, every
+    // organism gets identical distance-function CPPNs.
+    if (
+      this.genomeOptions.enableIdentityMapping &&
+      this.links.size > sizeBefore
+    ) {
+      for (const link of this.links.values()) {
+        const desLink = link as DESHyperNEATLink
+        if (desLink.cppn.links.size === 0) {
+          await insertIdentity(desLink.cppn, 0, rng)
+          // Perturb all CPPN link weights
+          for (const cppnLink of desLink.cppn.links.values()) {
+            cppnLink.weight += (rng.gen() - 0.5) * 2.0
+            desLink.cppn.connections.setEdge(
+              cppnLink.from,
+              cppnLink.to,
+              cppnLink.weight
+            )
+          }
+          // Perturb all non-input node biases
+          for (const nodeMap of [
+            desLink.cppn.hiddenNodes,
+            desLink.cppn.outputs,
+          ]) {
+            for (const node of nodeMap.values()) {
+              ;(node as CPPNNode).bias += (rng.gen() - 0.5) * 0.5
+            }
+          }
+        }
+      }
+    }
+  }
+
+  protected override async mutateAdditional(rng: RNG): Promise<void> {
     const nodeMutProb =
       3.0 /
       Math.max(1, this.hiddenNodes.size + this.inputs.size + this.outputs.size)
@@ -136,14 +199,14 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     for (const nodeMap of [this.hiddenNodes, this.inputs, this.outputs]) {
       for (const node of nodeMap.values()) {
         if (this.genomeOptions.mutateAllComponents || rng.gen() < nodeMutProb) {
-          await node.cppn.mutate()
+          await node.cppn.mutate(rng)
         }
       }
     }
 
     for (const link of this.links.values()) {
       if (this.genomeOptions.mutateAllComponents || rng.gen() < linkMutProb) {
-        await link.cppn.mutate()
+        await link.cppn.mutate(rng)
       }
     }
 
@@ -151,7 +214,7 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
       const totalSize =
         this.inputs.size + this.hiddenNodes.size + this.outputs.size
       if (totalSize > 0) {
-        const randomIndex = rng.genRange(0, totalSize)
+        const randomIndex = rng.genIntRange(0, totalSize)
 
         let i = 0
         let map: Map<NodeKey, DESHyperNEATNode> | undefined
@@ -173,7 +236,7 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
         if (map !== undefined) {
           for (const node of map.values()) {
             if (i === randomIndex) {
-              this.mutateNodeDepth(node, limit)
+              this.mutateNodeDepth(node, limit, rng)
               break
             }
             i++
@@ -183,8 +246,7 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     }
   }
 
-  mutateNodeDepth(node: DESHyperNEATNode, limit: number): void {
-    const rng = threadRNG()
+  mutateNodeDepth(node: DESHyperNEATNode, limit: number, rng: RNG): void {
     if (limit === 0) {
       node.depth = 0
       return
@@ -215,18 +277,30 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     const hiddenNodes: DESHyperNEATNodeData[] = new Array(this.hiddenNodes.size)
     const outputs: DESHyperNEATNodeData[] = new Array(this.outputs.size)
     const links: DESHyperNEATLinkData[] = new Array(this.links.size)
+    const toNodeData = (node: DESHyperNEATNode): DESHyperNEATNodeData => {
+      const data: DESHyperNEATNodeData = [
+        node.id,
+        node.cppn.toFactoryOptions(),
+        node.depth,
+      ]
+      // Preserve the three-field Rust-compatible shape for positive zero, but
+      // retain negative zero so genomes stay exact across worker and clone
+      // boundaries.
+      if (!Object.is(node.bias, 0)) data.push(node.bias)
+      return data
+    }
 
     let i = 0
     for (const node of this.inputs.values()) {
-      inputs[i++] = [node.id, node.cppn.toFactoryOptions(), node.depth]
+      inputs[i++] = toNodeData(node)
     }
     i = 0
     for (const node of this.hiddenNodes.values()) {
-      hiddenNodes[i++] = [node.id, node.cppn.toFactoryOptions(), node.depth]
+      hiddenNodes[i++] = toNodeData(node)
     }
     i = 0
     for (const node of this.outputs.values()) {
-      outputs[i++] = [node.id, node.cppn.toFactoryOptions(), node.depth]
+      outputs[i++] = toNodeData(node)
     }
     i = 0
     for (const link of this.links.values()) {
@@ -240,11 +314,12 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
       ]
     }
 
-    return {
+    const result: DESHyperNEATGenomeFactoryOptions = {
       inputs,
       hiddenNodes,
       outputs,
       links,
     }
+    return result
   }
 }

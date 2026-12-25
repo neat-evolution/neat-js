@@ -157,6 +157,16 @@ describe('error', () => {
     })
   })
   describe('crossentropy', () => {
+    test('returns zero for empty aligned matrices', () => {
+      expect(crossentropy([], [], true)).toBe(0)
+    })
+
+    test('rejects mismatched matrix lengths', () => {
+      expect(() => crossentropy([[1]], [], true)).toThrow(
+        'Mismatched lengths between targets and predictions'
+      )
+    })
+
     test('should return correct value with matched non-empty matrices, with normalization', () => {
       const targets = [
         [1, 0, 1],
@@ -202,7 +212,7 @@ describe('error', () => {
       expect(result).toBeCloseTo(expected)
     })
 
-    test.skip('should handle mismatched vector lengths', () => {
+    test('should handle mismatched vector lengths', () => {
       const target = [1, 0]
       const prediction = [0.9, 0.05, 0.05]
       let error: unknown

@@ -1,14 +1,15 @@
-import type { EvaluationStrategy } from '@neat-evolution/evaluation-strategy'
+import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
+import type { MetricSink } from '@neat-evolution/telemetry'
 
 export interface WorkerEvaluatorOptions {
-  /** path to module that exports algorithm; Required on web for vite compatibility */
-  algorithmPathname?: string
+  /** Module that exports the algorithm. Required on web for Vite compatibility. */
+  algorithmModuleSpecifier?: string
 
-  /** path to module that exports createEnvironment */
-  createEnvironmentPathname: string
+  /** Module that exports createEnvironment. */
+  taskModuleSpecifier: string
 
-  /** path to module that exports createExecutor */
-  createExecutorPathname: string
+  /** Module that exports createExecutor. */
+  executorModuleSpecifier: string
 
   /** Population.size */
   taskCount: number
@@ -17,17 +18,10 @@ export interface WorkerEvaluatorOptions {
   threadCount: number
 
   /**
-   * Evaluation strategy to use for orchestrating genome evaluation.
-   * Defaults to IndividualStrategy if not provided.
+   * Evaluation schedule used to orchestrate genome evaluation.
+   * Defaults to IndependentEvaluationSchedule if not provided.
    */
-  strategy?: EvaluationStrategy
-
-  /**
-   * Max number of hydrated executors to retain per worker for batch evaluation.
-   * Disabled by default because individual-style evaluation does not usually
-   * reuse executors enough to offset the additional memory cost.
-   */
-  executorCacheMaxSize?: number
+  schedule?: EvaluationSchedule
 
   /**
    * URL to the worker script. Required for Vite compatibility.
@@ -36,6 +30,22 @@ export interface WorkerEvaluatorOptions {
    */
   workerScriptUrl?: URL | string
 
+  /** Optional sink for evaluation metrics.
+   *  Workers hydrate its config and bridge bounded record batches back. */
+  telemetry?: MetricSink
+
   /** Enable verbose logging */
   verbose?: boolean
+
+  /** Finite deadline applied to worker RPC. Defaults to 60 seconds. */
+  callTimeoutMs?: number
+
+  /** Deadline for every worker to report ready. Defaults to 30 seconds. */
+  startupTimeoutMs?: number
+
+  /** Deadline for graceful shutdown before cancellation. Defaults to 30 seconds. */
+  shutdownTimeoutMs?: number
+
+  /** Cancels active evaluation and quarantines its worker. */
+  signal?: AbortSignal
 }

@@ -4,6 +4,10 @@ export interface DatasetOptions {
   validationFraction: number
   testFraction: number
   addBiasInput: boolean
+  /** Preserve classification label proportions in every split. */
+  stratify?: boolean
+  /** Z-score inputs using statistics computed only from the training split. */
+  standardizeInputs?: boolean
 }
 
 export const defaultDatasetOptions: DatasetOptions = {
@@ -12,4 +16,6 @@ export const defaultDatasetOptions: DatasetOptions = {
   validationFraction: 0.1,
   testFraction: 0.1,
   addBiasInput: false,
+  stratify: false,
+  standardizeInputs: false,
 }

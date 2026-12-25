@@ -1,183 +1,89 @@
 # @neat-evolution/evaluator
 
-The `@neat-evolution/evaluator` package defines the core interfaces and provides
-a factory for creating evaluators within the `neat-js` ecosystem. An evaluator
-is responsible for assessing the fitness of evolved neural networks (genomes) by
-running them against a specified environment. This package acts as a crucial
-bridge between the evolutionary algorithms and the problem domain.
+Evaluation contracts and the supported in-process evaluator for neat-js.
+Evaluators correlate fitness and telemetry, then stage them in an explicit
+generation transaction.
 
-## Purpose
+## Public contract
 
-The primary purpose of the `@neat-evolution/evaluator` package is to:
+`Evaluator.evaluate(genomeEntries, rng)` returns an `EvaluationTransaction`.
+The transaction is a single-use `AsyncIterable<FitnessData>` with four states:
+`open`, `ready`, `committed`, and `aborted`.
 
-- **Define Evaluation Contract:** Establish a clear `Evaluator` interface that
-  all specific evaluator implementations must adhere to, ensuring consistency.
-- **Abstract Fitness Calculation:** Provide a standardized mechanism for
-  calculating and returning fitness scores for genomes.
-- **Integrate with Environments:** Work in conjunction with `Environment`
-  instances (from `@neat-evolution/environment`) to provide the context for
-  genome evaluation.
-- **Support Different Execution Models:** Allow for both synchronous and
-  asynchronous execution of neural networks, accommodating various performance
-  requirements (e.g., single-threaded vs. worker-based).
-- **Bridge to Evaluation Strategies:** Act as a crucial bridge between the
-  evolutionary algorithms, the problem domain, and the pluggable evaluation
-  strategies.
+- Fully consuming the iterator makes it `ready`. Evaluation never mutates
+  genomes.
+- `commit()` publishes the staged telemetry.
+- `abort()` discards it.
+- An evaluation failure or early iterator return aborts automatically.
+- A transaction cannot be iterated, committed, or aborted inconsistently.
 
-## How it Fits into the Ecosystem
-
-The `evaluator` package is a critical component that is consumed by the
-`evolution` package and implemented by specialized evaluators (like
-`worker-evaluator`).
-
-- **`@neat-evolution/core`**: Evaluators work with `Genome` objects, which are
-  defined in the `core` package.
-
-- **`@neat-evolution/environment`**: An `Evaluator` requires an `Environment` to
-  provide the problem context and define how genomes are to be evaluated.
-
-- **`@neat-evolution/evolution`**: The `Population` class in the `evolution`
-  package uses an `Evaluator` to determine the fitness of its organisms during
-  each generation.
-
-- **`@neat-evolution/executor`**: Evaluators utilize `Executor` instances to run
-  the neural networks (phenotypes) derived from genomes.
-
-- **`@neat-evolution/worker-evaluator`**: This package provides a concrete,
-  multi-threaded implementation of the `Evaluator` interface, leveraging web
-  workers for parallel evaluation.
-
-- **`@neat-evolution/demo`**: The `demo` package uses `createEvaluator` to set
-  up the evaluation process for its various NEAT algorithm demonstrations.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
-
-```sh
-yarn add @neat-evolution/evaluator
-```
-
-### npm
-
-Create a `.npmrc` file in your project root:
-
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-Then install:
-
-```sh
-npm install @neat-evolution/evaluator
-```
-
-## Key Components
-
-The `evaluator` package exposes the following key types and functions:
-
-- **`Evaluator` interface**:
-
-  The core interface for any evaluator. It includes:
-
-  - `environment`: The `Environment` instance against which genomes are
-    evaluated.
-
-  - `initGenomeFactory`: An asynchronous method to initialize the genome factory
-    within the evaluator, providing necessary configuration.
-
-  - `evaluate`: An asynchronous iterable method that takes `GenomeEntries` (a
-    collection of genomes with their species and organism indices) and yields
-    `FitnessData` (species index, organism index, and calculated fitness).
-
-- **`GenomeEntry<G>` and `GenomeEntries<G>`**:
-
-  Types that define how genomes are passed to the evaluator, including their
-  associated species and organism indices.
-
-- **`FitnessData` type**:
-
-  Defines the structure of the data returned by the evaluator after assessing a
-  genome's fitness.
-
-- **`createEvaluator(...)` function**:
-
-  A factory function that creates an `Evaluator` instance. It takes an
-  `Algorithm`, an `Environment`, and an `ExecutorFactory` to construct the
-  evaluator. Currently, it uses a `TestEvaluator` as its underlying
-  implementation.
-
-- **`TestEvaluator` class**:
-
-  A basic implementation of the `Evaluator` interface, primarily used for
-  testing and demonstration purposes. It directly uses the provided `Executor`
-  to evaluate genomes.
-
-## Usage
-
-Evaluators are typically created by the main evolutionary process (e.g., the
-`neat` function in `@neat-evolution/neat`) and then passed to the `evolve`
-function from `@neat-evolution/evolution`.
+`Population.evaluate()` owns this protocol for normal evolution: it validates a
+complete, finite, duplicate-free set of fitness results before committing the
+transaction and assigning organism fitness. Direct evaluator callers must make
+the same explicit commit/abort decision.
 
 ```typescript
+const transaction = evaluator.evaluate(genomeEntries, rng)
+const fitness = []
 
-
-import {
-  DatasetEnvironment,
-  defaultDatasetOptions,
-  loadDataset,
-} from "@neat-evolution/dataset-environment";
-import { createExecutor } from "@neat-evolution/executor"; // Example executor factory
-import { NEATAlgorithm } from "@neat-evolution/neat"; // Example algorithm
-
-import { createEvaluator, Evaluator } from "@neat-evolution/evaluator";
-
-async function setupEvaluator() {
-  // 1. Setup the environment
-
-  const datasetOptions = {
-    ...defaultDatasetOptions,
-    dataset: "./path/to/your/dataset.txt",
-  };
-
-  const dataset = await loadDataset(datasetOptions);
-
-  const environment = new DatasetEnvironment(dataset);
-
-  // 2. Create an evaluator
-
-  const evaluator: Evaluator = createEvaluator(
-    NEATAlgorithm, // The algorithm whose genomes will be evaluated
-    environment, // The environment to evaluate against
-    createExecutor, // A factory to create executors for running phenotypes
-  );
-
-  console.log("Evaluator created:", evaluator);
-
-  // The evaluator would then be used by the evolution process:
-
-  // await evaluator.initGenomeFactory(...);
-
-  // for await (const fitnessData of evaluator.evaluate(genomeEntries)) { ... }
+try {
+  for await (const result of transaction) fitness.push(result)
+  validateCompleteGeneration(fitness)
+  transaction.commit()
+} catch (error) {
+  if (transaction.state !== 'committed') transaction.abort()
+  throw error
 }
-
-setupEvaluator();
 ```
+
+## Correlated evaluation
+
+Low-level evaluation uses `EvaluationResult`:
+
+```typescript
+interface EvaluationResult {
+  speciesIndex: number
+  organismIndex: number
+  fitness: number
+  telemetry?: Readonly<Record<string, unknown>>
+}
+```
+
+Schedules receive enriched results from their context and normally convert
+them with `toFitnessData()`. The evaluator stages telemetry before returning a
+result to the schedule, so a custom schedule cannot lose it by yielding only
+fitness.
+
+## Local evaluation
+
+`LocalEvaluator` is the supported in-process implementation. It uses the same
+schedule, lifecycle, result, transaction, and telemetry contracts as
+`WorkerEvaluator`.
+
+```typescript
+import { LocalEvaluator } from '@neat-evolution/evaluator'
+
+const evaluator = new LocalEvaluator(algorithm, environment, { schedule })
+```
+
+Set `runtimeConfig.executorModuleSpecifier` to load `createExecutor` from
+another module. `createEvaluator()` constructs a `LocalEvaluator`.
+
+## Telemetry
+
+`getTelemetry(genome)` returns the ordered telemetry records from the latest
+successful transaction involving that genome. Each record includes the
+evaluation and participant indexes. Uncommitted or aborted telemetry is never
+visible, and an abort does not replace the last committed records.
+
+## Exports
+
+- `Evaluator`, `EvaluatorFactoryOptions`, and `RuntimeConfig`
+- `EvaluationTransaction` and `createEvaluationTransaction`
+- `EvaluationAccumulator`
+- `LocalEvaluator` and `createEvaluator`
+- `GenomeEntry`, `GenomeEntries`, and correlated evaluation result types
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

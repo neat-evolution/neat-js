@@ -5,7 +5,9 @@ import type {
   NodeKey,
 } from '@neat-evolution/core'
 
-export type NEATHiddenNodeData = NodeId
+export type NEATHiddenNodeData = NodeId | [id: NodeId, bias: number]
+
+export type NEATOutputNodeData = [id: NodeId, bias: number]
 
 export type NEATLinkData = [
   from: NodeKey,
@@ -14,7 +16,8 @@ export type NEATLinkData = [
   innovation: InnovationKey,
 ]
 
-export type NEATGenomeFactoryOptions = GenomeFactoryOptions<
-  NEATHiddenNodeData,
-  NEATLinkData
->
+export interface NEATGenomeFactoryOptions
+  extends GenomeFactoryOptions<NEATHiddenNodeData, NEATLinkData> {
+  /** Nonzero output biases. Omitted to preserve the legacy zero-bias shape. */
+  outputs?: NEATOutputNodeData[]
+}

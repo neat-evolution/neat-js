@@ -12,15 +12,19 @@ configurations, and the fundamental operations of mutation and crossover.
 The primary purpose of the `@neat-evolution/core` package is to:
 
 - **Define Core Data Structures:** Provide the basic building blocks for neural
-  networks, including `Node`, `Link`, and `Genome` representations.
+  networks, including `Node`, `Link`, and `Genome` representations. Every
+  `CoreNode` carries a `bias: number` field (defaults to 0), which is included
+  in crossover (averaged), distance calculation, and serialization.
 - **Establish NEAT Principles:** Implement the fundamental mechanisms of NEAT,
   such as genetic distance calculation, mutation operators (adding/removing
-  nodes and links, mutating weights), and crossover.
+  nodes and links, mutating weights and biases), and crossover.
 - **Provide Configuration:** Offer a standardized way to configure NEAT
-  algorithm parameters.
+  algorithm parameters via `NEATConfigOptions` (structural mutation
+  probabilities) and `GenomeOptions` (the base type all algorithm-specific
+  genome options extend).
 - **Enable Extensibility:** Define generic interfaces (`Algorithm`, `Genome`,
-  etc.) that allow for the implementation of various NEAT-based algorithms
-  (e.g., CPPN, HyperNEAT) while reusing core functionalities.
+  `Phenotype`, etc.) that allow for the implementation of various NEAT-based
+  algorithms (e.g., CPPN, HyperNEAT) while reusing core functionalities.
 - **Manage Network Topology:** Handle the dynamic creation and modification of
   neural network connections, including cycle detection and topological sorting.
 
@@ -40,6 +44,7 @@ implementations that other specialized NEAT algorithms build upon. For instance:
   crossover capabilities to drive the evolutionary process.
 - **`@neat-evolution/evaluator`**: Works with genomes defined in `core` to
   evaluate their fitness.
+- **`@neat-evolution/executor`**: Runs the phenotypes defined here.
 
 Essentially, `core` provides the "what" and "how" of NEAT's genetic
 representation and evolution, while other packages provide the "which algorithm"
@@ -92,13 +97,24 @@ The `core` package exposes several important components:
 - **`Connections<N, E>`**: A class for managing the graph of connections between
   nodes. It handles adding/removing connections, checking for cycles, and
   providing topological information.
+- **`CoreNode`**: The base node class. Each node has a `bias: number` field
+  (defaults to 0). Bias is averaged during crossover and contributes to genetic
+  distance via `0.5 * tanh(|delta|)`.
 - **`CoreGenome<...>`**: The central class representing a neural network's
   genetic blueprint. It manages nodes (inputs, hidden, outputs) and links, and
-  provides methods for mutation, crossover, and genetic distance calculation.
+  provides methods for mutation (including `mutateNodeBias()` for hidden and
+  output nodes), crossover, and genetic distance calculation.
+- **`GenomeOptions`**: The base type that all algorithm-specific genome options
+  extend (e.g., `NEATGenomeOptions`, `CPPNGenomeOptions`).
 - **`NEATConfigOptions`**: An interface defining configurable parameters for the
-  NEAT algorithm, such as probabilities for various mutations and weights for
+  NEAT algorithm, such as probabilities for structural mutations and weights for
   genetic distance calculation. `defaultNEATConfigOptions` provides a standard
   set of these parameters.
+- **`NodeFactoryOptions`**: Includes `type`, `id`, and `bias?: number` for
+  constructing nodes with an initial bias value.
+- **`Phenotype`**: The decoded network ready for execution: its node count, input
+  and output indexes, ordered link and activation actions, and optional
+  `outputActivationGroups`.
 
 ## Usage
 
@@ -113,6 +129,7 @@ import {
   Activation,
   CoreGenome,
   defaultNEATConfigOptions,
+  type Phenotype,
 } from "@neat-evolution/core";
 // ... other imports and setup for config, state, nodeFactory, linkFactory, genomeFactory
 
@@ -124,7 +141,6 @@ const activationType = Activation.Sigmoid;
 
 // CoreGenome is typically extended by specific NEAT implementations
 // For example, in @neat-evolution/neat, a NEATGenome would extend CoreGenome
-// const myGenome = new CoreGenome(...); // Direct instantiation is less common, usually through a factory
 ```
 
 ## License

@@ -9,9 +9,10 @@ import type {
   BatchOutputs,
   Inputs,
   Outputs,
-  SyncExecutor,
+  StaticExecutor,
 } from './Executor.js'
-import type { SyncExecutorFactory } from './ExecutorFactory.js'
+import type { ExecutorFactory } from './ExecutorFactory.js'
+import { createSoftmaxGroups, normalizeSoftmaxGroups } from './softmaxGroups.js'
 import {
   type ActivationFunction,
   toActivationFunction,
@@ -20,9 +21,9 @@ import {
 const LINK_ACTION = 0
 const ACTIVATION_ACTION = 1
 
-export const createExecutor: SyncExecutorFactory = (
+export const createExecutor: ExecutorFactory = (
   phenotype: Phenotype
-): SyncExecutor => {
+): StaticExecutor => {
   const values = new Float64Array(phenotype.length)
   const outputsCount = phenotype.outputs.length
   const inputsCount = phenotype.inputs.length
@@ -35,17 +36,20 @@ export const createExecutor: SyncExecutorFactory = (
   const activationFns: Array<ActivationFunction | undefined> = new Array(
     actionCount
   )
-  const isOutputNode = new Uint8Array(phenotype.length)
 
+  // Build output node → output index mapping
   const phenotypeOutputs = phenotype.outputs
+  const outputIndexByNode = new Map<number, number>()
   for (let i = 0; i < outputsCount; i++) {
     const outputNode = phenotypeOutputs[i]
     if (outputNode !== undefined) {
-      isOutputNode[outputNode] = 1
+      outputIndexByNode.set(outputNode, i)
     }
   }
 
-  let outputActivation: Activation | undefined
+  // Scan output activations per output index to build softmax groups
+  const outputActivations = new Array<Activation>(outputsCount)
+
   for (let i = 0; i < actionCount; i++) {
     const action = phenotype.actions[i]
     if (action == null) {
@@ -61,8 +65,9 @@ export const createExecutor: SyncExecutorFactory = (
     if (action[0] === PhenotypeActionType.Activation) {
       actionValue[i] = action[2]
       activationFns[i] = toActivationFunction(action[3])
-      if (outputActivation === undefined && isOutputNode[action[1]] === 1) {
-        outputActivation = action[3]
+      const outputIdx = outputIndexByNode.get(action[1])
+      if (outputIdx !== undefined) {
+        outputActivations[outputIdx] = action[3]
       }
     } else {
       actionTo[i] = action[2]
@@ -70,12 +75,11 @@ export const createExecutor: SyncExecutorFactory = (
     }
   }
 
-  const execute = (inputs: Inputs): Outputs => {
-    // Clear network values - Float64Array.fill is very fast
+  const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
+
+  const forwardInto = (inputs: Inputs, output: Float64Array): Float64Array => {
     values.fill(0)
 
-    // Copy inputs into values
-    // Using simple for loop over typed array is extremely fast
     const inputsMap = phenotype.inputs
     for (let i = 0; i < inputsCount; i++) {
       const inputIndex = inputsMap[i]
@@ -84,72 +88,59 @@ export const createExecutor: SyncExecutorFactory = (
       }
     }
 
-    // Do forward pass
+    // Forward pass — typed arrays guarantee numeric values for valid indices.
+    // The phenotype builder ensures all indices are within bounds.
     for (let i = 0; i < actionCount; i++) {
       if (actionTypes[i] === LINK_ACTION) {
         const from = actionNodeOrFrom[i] as number
         const to = actionTo[i] as number
-        const nextValue = values[to]
-        const fromValue = values[from]
-        const weight = actionValue[i]
-        if (nextValue !== undefined && fromValue !== undefined) {
-          values[to] = nextValue + fromValue * (weight ?? 0)
-        }
+        values[to] =
+          (values[to] as number) +
+          (values[from] as number) * (actionValue[i] as number)
       } else {
-        const node = actionNodeOrFrom[i] as number
         const fn = activationFns[i] as ActivationFunction
-        const nodeValue = values[node]
-        const bias = actionValue[i]
-        if (nodeValue !== undefined) {
-          values[node] = fn(nodeValue + (bias ?? 0))
-        }
+        const node = actionNodeOrFrom[i] as number
+        values[node] = fn((values[node] as number) + (actionValue[i] as number))
       }
     }
 
-    // Collect output
-    const output = new Float64Array(outputsCount)
     for (let i = 0; i < outputsCount; i++) {
       const o = phenotypeOutputs[i]
       if (o !== undefined) {
-        const value = values[o]
-        output[i] = value !== undefined && Number.isFinite(value) ? value : 0
+        const value = values[o] as number
+        output[i] =
+          outputActivations[i] === Activation.Softmax || Number.isFinite(value)
+            ? value
+            : 0
+      } else {
+        output[i] = 0
       }
     }
 
-    if (outputActivation === Activation.Softmax) {
-      const probabilities = new Float64Array(outputsCount)
-      let sum = 0
-      for (let i = 0; i < outputsCount; i++) {
-        const value = output[i] ?? 0
-        probabilities[i] = value
-        sum += value
-      }
-      if (sum === 0) {
-        return probabilities
-      }
-      for (let i = 0; i < outputsCount; i++) {
-        const value = probabilities[i]
-        probabilities[i] = (value ?? 0) / sum
-      }
-      return probabilities
+    if (softmaxGroups.length > 0) {
+      normalizeSoftmaxGroups(output, softmaxGroups)
     }
+
     return output
   }
 
-  const executeBatch = (batch: BatchInputs): BatchOutputs => {
+  const forward = (inputs: Inputs): Outputs =>
+    forwardInto(inputs, new Float64Array(outputsCount))
+
+  const forwardBatch = (batch: BatchInputs): BatchOutputs => {
     const outputs: BatchOutputs = new Array(batch.length)
     for (let i = 0; i < batch.length; i++) {
       const inputs = batch[i]
       if (inputs !== undefined) {
-        outputs[i] = execute(inputs)
+        outputs[i] = forward(inputs)
       }
     }
     return outputs
   }
 
   return {
-    isAsync: false,
-    execute,
-    executeBatch,
+    forward,
+    forwardInto,
+    forwardBatch,
   }
 }

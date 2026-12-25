@@ -3,6 +3,10 @@ name: Continuous Integration
 on:
   pull_request:
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   build-test-lint:
     runs-on: ubuntu-latest
@@ -37,18 +41,29 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-turbo-
 
-    - name: Install dependencies (yarn)
+    - name: Install dependencies
       run: yarn install --immutable --refresh-lockfile
 
-    - name: Build (all)
-      run: yarn build
+    - name: Build
+      run: yarn turbo build
 
-    # TODO: run in parallel to tests
-    - name: Lint (all)
-      run: yarn lint
+    - name: Check package exports
+      run: yarn check:package-exports
 
-    - name: Test (all)
-      run: yarn test
+    - name: Check ML vocabulary boundaries
+      run: yarn check:ml-vocabulary
+
+    - name: Type-check
+      run: yarn turbo check
+
+    - name: Lint
+      run: yarn turbo lint
+
+    - name: Test
+      run: yarn turbo test
+
+    - name: Check canonical CartPole acceptance
+      run: yarn workspace @neat-evolution/demo cartpole:acceptance
 
     - name: Check packages (manypkg)
       run: yarn check:manypkg

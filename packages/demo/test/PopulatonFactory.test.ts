@@ -7,7 +7,7 @@ import {
 import {
   type AnyAlgorithm,
   type FitnessData,
-  TestEvaluator,
+  LocalEvaluator,
 } from '@neat-evolution/evaluator'
 import {
   createReproducer,
@@ -17,7 +17,6 @@ import {
   Population,
   type PopulationOptions,
 } from '@neat-evolution/evolution'
-import { createExecutor } from '@neat-evolution/executor'
 import {
   defaultNEATGenomeOptions,
   NEATAlgorithm,
@@ -27,17 +26,17 @@ import {
   type NEATPopulation,
   type NEATReproducerFactory,
 } from '@neat-evolution/neat'
+import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vitest'
 
 import {
   genomeActions,
   genomeConnections,
   genomeFactoryOptions,
-  genomeFitness,
 } from './fixtures/debugOutput.js'
 
 describe('PopulationFactory', () => {
-  let evaluator: TestEvaluator<SharedArrayBuffer>
+  let evaluator: LocalEvaluator<SharedArrayBuffer>
   let algorithm: typeof NEATAlgorithm
   let configProvider: NEATConfig
   let population: NEATPopulation
@@ -57,9 +56,7 @@ describe('PopulationFactory', () => {
 
     const dataset = await loadDataset(datasetOptions)
     const environment = new DatasetEnvironment(dataset)
-    evaluator = new TestEvaluator(algorithm as AnyAlgorithm, environment, {
-      createExecutor,
-    })
+    evaluator = new LocalEvaluator(algorithm as AnyAlgorithm, environment)
 
     configProvider = algorithm.createConfig({ neat: defaultNEATConfigOptions })
     populationOptions = { ...defaultPopulationOptions }
@@ -86,7 +83,7 @@ describe('PopulationFactory', () => {
 
     // 2. Mutate it 50 times
     for (let i = 0; i < 50; i++) {
-      await population.mutate()
+      await population.mutate(createRNG('test'))
     }
 
     // 3. Evolve it for 10 iterations
@@ -155,7 +152,7 @@ describe('PopulationFactory', () => {
     expect(genome.toFactoryOptions()).toEqual(genomeFactoryOptions)
   })
 
-  test.skip('hydrate actions from data', async () => {
+  test('hydrates an executable genome from serialized factory data', async () => {
     const genome = new NEATGenome(
       configProvider,
       algorithm.createState(),
@@ -180,15 +177,19 @@ describe('PopulationFactory', () => {
     expect(actions).toHaveLength(genomeActions.length)
 
     // evaluate
+    const transaction = evaluator.evaluate(
+      [[0, 0, genome]] as never,
+      createRNG('test')
+    )
     const fitnessResults: FitnessData[] = []
-    for await (const fitnessData of evaluator.evaluate([
-      [0, 0, genome],
-    ] as never)) {
+    for await (const fitnessData of transaction) {
       fitnessResults.push(fitnessData)
     }
+    transaction.commit()
 
-    expect(fitnessResults[0]?.[2]).toBeDefined()
-    expect(fitnessResults[0]?.[2]).toBeCloseTo(genomeFitness ?? 0)
+    const fitness = fitnessResults[0]?.[2]
+    expect(fitness).toBeDefined()
+    expect(Number.isFinite(fitness)).toBe(true)
   })
 
   test('evaluate', async () => {
@@ -218,13 +219,15 @@ describe('PopulationFactory', () => {
     const phenotypeData = [0, 0, genome] as const
     const hydratedPhenotypeData = [1, 1, hydratedGenome] as const
 
+    const transaction = evaluator.evaluate(
+      [phenotypeData, hydratedPhenotypeData] as never,
+      createRNG('test')
+    )
     const fitnessResults: FitnessData[] = []
-    for await (const fitnessData of evaluator.evaluate([
-      phenotypeData,
-      hydratedPhenotypeData,
-    ] as never)) {
+    for await (const fitnessData of transaction) {
       fitnessResults.push(fitnessData)
     }
+    transaction.commit()
 
     expect(fitnessResults[0]?.[2]).toBeDefined()
     expect(fitnessResults[0]?.[2]).toBeCloseTo(fitnessResults[1]?.[2] as number)

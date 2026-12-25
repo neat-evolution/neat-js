@@ -1,21 +1,23 @@
-import { Handler, type WorkerContext } from '@neat-evolution/worker-actions'
+import { Handler, type WorkerContext } from '@neat-evolution/worker-runtime'
 
 import {
   ActionType,
-  type EvaluateBatchPayload,
   type EvaluateGenomePayload,
+  type EvaluateGroupPayload,
+  type EvaluateIndependentBatchPayload,
   type InitGenomeFactoryPayload,
   type InitPayload,
 } from './actions.js'
-import { handleEvaluateBatch } from './worker/handleEvaluateBatch.js'
 import { handleEvaluateGenome } from './worker/handleEvaluateGenome.js'
+import { handleEvaluateGroup } from './worker/handleEvaluateGroup.js'
+import { handleEvaluateIndependentBatch } from './worker/handleEvaluateIndependentBatch.js'
 import { handleInitEvaluator } from './worker/handleInitEvaluator.js'
 import { handleInitGenomeFactory } from './worker/handleInitGenomeFactory.js'
 import type { ThreadContext } from './worker/ThreadContext.js'
 
 const handler = new Handler()
 const threadContext: ThreadContext & Partial<WorkerContext> = {
-  executorCache: undefined,
+  handler,
 }
 
 function getThreadContext(): ThreadContext & WorkerContext {
@@ -27,7 +29,7 @@ handler.register(ActionType.INIT_EVALUATOR, async (payload, context) => {
     // @ts-expect-error - Dynamically copying context properties to threadContext
     threadContext[key] = value
   }
-  await handleInitEvaluator(payload as InitPayload, getThreadContext())
+  return await handleInitEvaluator(payload as InitPayload, getThreadContext())
 })
 
 handler.register(ActionType.INIT_GENOME_FACTORY, async (payload) => {
@@ -44,9 +46,19 @@ handler.register(ActionType.REQUEST_EVALUATE_GENOME, async (payload) => {
   )
 })
 
-handler.register(ActionType.REQUEST_EVALUATE_BATCH, async (payload) => {
-  return await handleEvaluateBatch(
-    payload as EvaluateBatchPayload,
+handler.register(
+  ActionType.REQUEST_EVALUATE_INDEPENDENT_BATCH,
+  async (payload) => {
+    return await handleEvaluateIndependentBatch(
+      payload as EvaluateIndependentBatchPayload,
+      getThreadContext()
+    )
+  }
+)
+
+handler.register(ActionType.REQUEST_EVALUATE_GROUP, async (payload) => {
+  return await handleEvaluateGroup(
+    payload as EvaluateGroupPayload,
     getThreadContext()
   )
 })

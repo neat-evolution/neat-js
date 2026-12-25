@@ -1,40 +1,58 @@
 import { Activation } from '@neat-evolution/core'
+import {
+  absolute,
+  clippedExponential,
+  cosine2x,
+  elu,
+  exponential,
+  gaussian,
+  gelu,
+  hardSigmoid,
+  hardTanh,
+  identity,
+  leakyRelu,
+  mish,
+  offsetGaussian,
+  relu,
+  type ScalarActivation,
+  sigmoid,
+  silu,
+  sine2x,
+  softplus,
+  softsign,
+  square,
+  step,
+  tanh,
+} from '@neat-evolution/ml-core/activation'
 
-export type ActivationFunction = (x: number) => number
+export type ActivationFunction = ScalarActivation
 
 const functions: Record<string, ActivationFunction> = {
-  [Activation.None]: (x) => x,
-  [Activation.Linear]: (x) => x,
-  [Activation.Step]: (x) => (x > 0 ? 1 : 0),
-  [Activation.ReLU]: (x) => Math.max(0, x),
-  [Activation.LeakyReLU]: (x) => (x > 0 ? x : 0.01 * x),
-  [Activation.ELU]: (x) => (x > 0 ? x : Math.expm1(x)),
-  [Activation.Sigmoid]: (x) => 1 / (1 + Math.exp(-x)),
-  [Activation.Swish]: (x) => x / (1 + Math.exp(-x)),
-  [Activation.HardSigmoid]: (x) => {
-    if (x < -2.5) return 0
-    if (x > 2.5) return 1
-    return 0.2 * x + 0.5
-  },
-  [Activation.Tanh]: (x) => Math.tanh(x),
-  [Activation.HardTanh]: (x) => Math.min(Math.max(x, -1), 1),
-  [Activation.Softmax]: (x) => Math.exp(x),
-  [Activation.Gaussian]: (x) => Math.exp(-2.5 * x * x),
-  [Activation.OffsetGaussian]: (x) => 2 * (Math.expm1(-2.5 * x * x) + 0.5),
-  [Activation.GELU]: (x) =>
-    0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3))),
-  [Activation.Sine]: (x) => Math.sin(2 * x),
-  [Activation.Cos]: (x) => Math.cos(2 * x),
-  [Activation.Square]: (x) => x * x,
-  [Activation.Abs]: (x) => Math.abs(x),
-  [Activation.Softsign]: (x) => x / (Math.abs(x) + 1),
-  [Activation.ClippedExp]: (x) => Math.exp(Math.min(x, 1)),
-  [Activation.Exp]: (x) => Math.exp(x),
-  [Activation.Softplus]: (x) => Math.log(1 + Math.exp(x)),
-  [Activation.Mish]: (x) => {
-    const softplusX = Math.log(1 + Math.exp(x))
-    return x * Math.tanh(softplusX)
-  },
+  [Activation.None]: identity,
+  [Activation.Linear]: identity,
+  [Activation.Step]: step,
+  [Activation.ReLU]: relu,
+  [Activation.LeakyReLU]: leakyRelu,
+  [Activation.ELU]: elu,
+  [Activation.Sigmoid]: sigmoid,
+  [Activation.Swish]: silu,
+  [Activation.HardSigmoid]: hardSigmoid,
+  [Activation.Tanh]: tanh,
+  [Activation.HardTanh]: hardTanh,
+  // Softmax is applied to complete output groups after scalar graph execution.
+  [Activation.Softmax]: identity,
+  [Activation.Gaussian]: gaussian,
+  [Activation.OffsetGaussian]: offsetGaussian,
+  [Activation.GELU]: gelu,
+  [Activation.Sine]: sine2x,
+  [Activation.Cos]: cosine2x,
+  [Activation.Square]: square,
+  [Activation.Abs]: absolute,
+  [Activation.Softsign]: softsign,
+  [Activation.ClippedExp]: clippedExponential,
+  [Activation.Exp]: exponential,
+  [Activation.Softplus]: softplus,
+  [Activation.Mish]: mish,
 }
 
 export function toActivationFunction(

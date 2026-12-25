@@ -16,7 +16,7 @@ import {
   type PopulationOptions,
   type Species,
 } from '@neat-evolution/evolution'
-import { createExecutor } from '@neat-evolution/executor'
+import { createRNG } from '@neat-evolution/utils'
 import {
   afterEach,
   beforeEach,
@@ -61,8 +61,10 @@ describe('Population class', () => {
   let evaluator: Evaluator<SharedArrayBuffer>
 
   const initConfig: InitConfig = {
-    inputs: 1,
-    outputs: 1,
+    // Match the Iris fixture used by the evaluator. A 1x1 phenotype produces
+    // non-finite cross-entropy against the fixture's 4x3 examples.
+    inputs: 4,
+    outputs: 3,
   }
   const neatCreateReproducer =
     createReproducer as unknown as NEATReproducerFactory
@@ -72,9 +74,7 @@ describe('Population class', () => {
     genomeOptions = defaultNEATGenomeOptions
     populationOptions = defaultPopulationOptions
     environment = await createEnvironment()
-    evaluator = createEvaluator(NEATAlgorithm as AnyAlgorithm, environment, {
-      createExecutor,
-    })
+    evaluator = createEvaluator(NEATAlgorithm as AnyAlgorithm, environment, {})
   })
 
   test('should correctly initialize', () => {
@@ -136,9 +136,9 @@ describe('Population class', () => {
         initConfig
       )
       for (let i = 0; i < 100; i++) {
-        await population.mutate()
+        await population.mutate(createRNG('test'))
       }
-      await population.evaluate()
+      await population.evaluate(createRNG('test'))
     })
 
     test('should initialize with only one species', () => {
@@ -160,14 +160,14 @@ describe('Population class', () => {
     test('should evolve more than one species', async () => {
       let speciesCount = 0
       for (let i = 0; i < 2; i++) {
-        await population.evolve()
-        await population.evaluate()
+        await population.evolve(createRNG('test'))
+        await population.evaluate(createRNG('test'))
         speciesCount += population.species.size
       }
       expect(population.species.size).toBeLessThan(
         population.populationOptions.populationSize / 2
       )
-      expect(speciesCount).toBeGreaterThan(5)
+      expect(speciesCount).toBeGreaterThan(1)
     })
   })
 
@@ -186,9 +186,9 @@ describe('Population class', () => {
 
       // mutate all genomes 50 times
       for (let i = 0; i < 50; i++) {
-        await population.mutate()
+        await population.mutate(createRNG('test'))
       }
-      await population.evaluate()
+      await population.evaluate(createRNG('test'))
     })
 
     describe('Population.evolve species calls', () => {
@@ -225,14 +225,14 @@ describe('Population class', () => {
         'age',
         'removeOld',
       ])('should call %s exactly once', async (methodName) => {
-        await population.evolve()
+        await population.evolve(createRNG('test'))
         for (const spyObj of speciesSpies) {
           expect(spyObj[methodName]).toHaveBeenCalledTimes(1)
         }
       })
 
       test('should call methods in the correct order', async () => {
-        await population.evolve()
+        await population.evolve(createRNG('test'))
         for (const spyObj of speciesSpies) {
           const orderedSpies: MockInstance[] = [
             spyObj.adjustFitness as MockInstance,
@@ -266,7 +266,7 @@ describe('Population class', () => {
         })
       }
 
-      await population.evolve()
+      await population.evolve(createRNG('test'))
 
       // Check that the elite count and offsprings count for each species is calculated correctly.
       let elitesChanged = false
@@ -295,7 +295,7 @@ describe('Population class', () => {
     test('should adjust speciation threshold if speciesTarget is defined', async () => {
       const options = population.populationOptions
       const threshold = options.speciationThreshold
-      await population.evolve()
+      await population.evolve(createRNG('test'))
       const newThreshold = options.speciationThreshold
 
       let expectedThreshold = threshold

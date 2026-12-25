@@ -1,16 +1,16 @@
-import type { SyncExecutor } from '@neat-evolution/executor'
+import { createBoundContext } from '@neat-evolution/evaluator'
 import { createRNG } from '@neat-evolution/utils'
-import type { WorkerContext } from '@neat-evolution/worker-actions'
+import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
-import type { EvaluateGenomePayload } from '../actions.js'
+import type { EvaluateGenomePayload, EvaluateGenomeResult } from '../actions.js'
 
-import { createCachedExecutorEntry } from './createCachedExecutorEntry.js'
+import { createWorkerExecutor } from './createWorkerExecutor.js'
 import type { ThreadContext } from './ThreadContext.js'
 
 export type HandleEvaluateGenomeFn = (
   options: EvaluateGenomePayload,
   context: ThreadContext & Partial<WorkerContext>
-) => Promise<number>
+) => Promise<EvaluateGenomeResult>
 
 export const handleEvaluateGenome: HandleEvaluateGenomeFn = async (
   options,
@@ -24,23 +24,24 @@ export const handleEvaluateGenome: HandleEvaluateGenomeFn = async (
     throw new Error('genomeFactoryConfig not initialized')
   }
 
-  const rng = seed != null ? createRNG(seed) : undefined
   const { environment } = context.threadInfo
-  const { executor, isAsync } = createCachedExecutorEntry(
-    genomeFactoryOptions,
-    context,
-    { cache: false }
+  const executor = createWorkerExecutor(genomeFactoryOptions, context)
+  const boundContext = createBoundContext(
+    { telemetry: context.telemetry, rng: createRNG(seed) },
+    [executor]
   )
 
   // evaluate the genome
   let fitness: number
 
-  // allow for different types of executors and environments
-  if (isAsync || environment.isAsync) {
-    fitness = await environment.evaluateAsync(executor, rng)
+  // allow for different types of environments
+  if (environment.isAsync) {
+    fitness = await environment.evaluateAsync(executor, boundContext)
   } else {
-    fitness = environment.evaluate(executor as SyncExecutor, rng)
+    fitness = environment.evaluate(executor, boundContext)
   }
 
-  return fitness
+  const outcome = (await boundContext.finalize([fitness]))[0]
+  if (outcome == null) throw new Error('Missing independent outcome')
+  return { outcome }
 }

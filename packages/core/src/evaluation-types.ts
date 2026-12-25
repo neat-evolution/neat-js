@@ -16,6 +16,38 @@ export type FitnessData = [
   fitness: number,
 ]
 
+/** Structured-cloneable metrics emitted by one evaluated executor. */
+export type EvaluationTelemetry = Readonly<Record<string, unknown>>
+
+/** One committed telemetry bag and its deterministic evaluation position. */
+export interface EvaluationTelemetryRecord<
+  TTelemetry extends EvaluationTelemetry = EvaluationTelemetry,
+> {
+  evaluationIndex: number
+  participantIndex: number
+  values: TTelemetry
+}
+
+/** Result produced by an environment for one executor before parent correlation. */
+export interface EvaluationOutcome<
+  TTelemetry extends EvaluationTelemetry = EvaluationTelemetry,
+> {
+  fitness: number
+  telemetry?: TTelemetry
+}
+
+/** Environment result correlated to its population position. */
+export interface EvaluationResult<
+  TTelemetry extends EvaluationTelemetry = EvaluationTelemetry,
+> extends EvaluationOutcome<TTelemetry> {
+  speciesIndex: number
+  organismIndex: number
+}
+
+export function toFitnessData(result: EvaluationResult): FitnessData {
+  return [result.speciesIndex, result.organismIndex, result.fitness]
+}
+
 export type GenomeEntry<G extends AnyGenome = AnyGenome> = [
   speciesIndex: number,
   organismIndex: number,

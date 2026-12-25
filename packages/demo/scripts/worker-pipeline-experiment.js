@@ -2,24 +2,21 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { IndividualStrategy } from '@neat-evolution/evaluation-strategy'
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import { Organism } from '@neat-evolution/evolution'
-import { createExecutor } from '@neat-evolution/executor'
 import {
-  createEvaluator as createWorkerEvaluator,
   requestEvaluateBatch,
   requestEvaluateGenome,
   terminate as terminateEvaluatorAction,
   WorkerEvaluator,
 } from '@neat-evolution/worker-evaluator'
 import {
-  createReproducerFactory,
   requestBreedOrganism,
   requestEliteOrganism,
   terminate as terminateReproducerAction,
   WorkerReproducer,
 } from '@neat-evolution/worker-reproducer'
-import { hardwareConcurrency } from '@neat-evolution/worker-threads'
+import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const packageRoot = resolve(__dirname, '..')
@@ -582,54 +579,32 @@ async function main() {
       : Methods.DES_HyperNEAT
 
     for (let runIndex = 0; runIndex < options.runs; runIndex++) {
-      const terminables = new Set()
       const runStartMem = snapshotMemory()
       const runStartedAt = nowMs()
-
-      const createReproducer = createReproducerFactory(
-        {
-          threadCount: options.threadCount,
-          enableCustomState: method === Methods.DES_HyperNEAT,
-          verbose: false,
-        },
-        terminables
-      )
-
-      const createEvaluator = (algorithm, environment) => {
-        const strategy = new IndividualStrategy()
-        const evaluator = createWorkerEvaluator(algorithm, environment, {
-          createEnvironmentPathname: '@neat-evolution/dataset-environment',
-          createExecutorPathname: '@neat-evolution/executor',
-          taskCount: options.taskCount,
-          threadCount: options.threadCount,
-          strategy,
-          verbose: false,
-        })
-        terminables.add(evaluator)
-        return evaluator
-      }
 
       const best = await withMaybeSilencedTrainingLogs(
         options.quietTraining,
         async () => {
-          return await demo(createReproducer, createEvaluator, createExecutor, {
+          return await demo({
             method,
-            evolutionOptions: {
+            evolution: {
               iterations: options.iterations,
               secondsLimit: options.secondsLimit,
               ...(Number.isFinite(options.initialMutations)
                 ? { initialMutations: options.initialMutations }
                 : {}),
             },
+            evaluation: {
+              schedule: new IndependentEvaluationSchedule(),
+              options: {
+                taskCount: options.taskCount,
+                threadCount: options.threadCount,
+                verbose: false,
+              },
+            },
           })
         }
       )
-
-      for (const terminable of terminables) {
-        if (typeof terminable?.terminate === 'function') {
-          await terminable.terminate()
-        }
-      }
 
       const runEndMem = snapshotMemory()
       tracker.runs.push({

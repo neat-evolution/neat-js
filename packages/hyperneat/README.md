@@ -102,15 +102,37 @@ functions:
 - **`HyperNEATGenomeOptions` and `defaultHyperNEATGenomeOptions`**: Define
   configurable parameters specific to HyperNEAT, such as the structure of the
   substrate and how the CPPN maps to it.
-- **`Substrate`**: This class (likely found in `substrate/Substrate.ts` or
-  similar) represents the fixed-topology neural network whose connections are
-  determined by the CPPN. It defines the input, hidden, and output layers, and
-  how the CPPN is queried to establish connections and weights.
+- **`Substrate`**: Represents the fixed-topology neural network whose
+  connections and biases are determined by the CPPN. It defines the input,
+  hidden, and output layers, and how the CPPN is queried to establish
+  connections, weights, and biases.
 - **`Point` and `PointKey`**: Types and utility functions for representing 2D
   coordinates on the substrate and converting them to unique string keys.
 - **`SubstrateAction`**: Defines actions that can be performed on the substrate,
   such as activating a node or creating a link, along with their spatial
   coordinates.
+
+## Genome Options
+
+`HyperNEATGenomeOptions` extends both `GenomeOptions` and `CPPNGenomeOptions`,
+inheriting all CPPN bias/activation mutation settings plus adding
+substrate-specific configuration.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `weightThreshold` | `number` | `0.1` | Minimum absolute CPPN output weight to create a substrate link |
+| `hiddenActivation` | `Activation` | `None` | Activation function for substrate hidden nodes |
+| `outputActivation` | `OutputActivationSpec` | `Softmax` | Activation function (or spec) for substrate output nodes |
+| `inputConfig` | `IOConfig` | `'line'` | Layout of substrate input nodes (`'line'` or `Point[]`) |
+| `outputConfig` | `IOConfig` | `'line'` | Layout of substrate output nodes (`'line'` or `Point[]`) |
+| `hiddenLayerSizes` | `number[]` | `[4, 4]` | Number of nodes per substrate hidden layer |
+| `hiddenLayers` | `Point[][] \| null` | `null` | Explicit hidden layer coordinates (overrides `hiddenLayerSizes`) |
+| `resolution` | `number` | `1048576` | Coordinate resolution for ES-HyperNEAT quadtree subdivision |
+| `initConfig` | `InitConfig \| undefined` | `undefined` | Captured from environment description at population creation |
+
+All `CPPNGenomeOptions` fields (bias mutation probabilities, activation pools,
+etc.) are also available and use the same defaults. See the
+`@neat-evolution/cppn` README for details.
 
 ## Usage
 

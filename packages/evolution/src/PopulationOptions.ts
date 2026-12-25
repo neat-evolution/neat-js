@@ -10,6 +10,8 @@ export interface PopulationOptions extends SpeciesOptions {
   interspeciesTournamentSize: number
   globalElites: number
   elitesFromOffspring: number
+  /** Skip mutation after reproduction while preserving initialization mutation. */
+  mutateOffspring: boolean
 }
 
 export const defaultPopulationOptions: PopulationOptions = {
@@ -23,4 +25,5 @@ export const defaultPopulationOptions: PopulationOptions = {
   interspeciesTournamentSize: 2,
   globalElites: 1,
   elitesFromOffspring: 1,
+  mutateOffspring: true,
 }
