@@ -6,7 +6,7 @@ import {
   NEATGenome,
 } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 describe('Genome Crossover Benchmark', async () => {
   const config = createConfig({ neat: defaultNEATConfigOptions })
@@ -26,11 +26,9 @@ describe('Genome Crossover Benchmark', async () => {
     await parent2.mutationAddLink(rng)
   }
 
-  bench(
-    'NEATGenome.crossover',
-    () => {
+  test('NEATGenome.crossover', async ({ bench }) => {
+    await bench('NEATGenome.crossover', () => {
       parent1.crossover(parent2, 0.8, 0.5, rng)
-    },
-    { iterations: 100 }
-  )
+    }).run({ iterations: 100 })
+  })
 })

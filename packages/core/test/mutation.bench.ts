@@ -6,7 +6,7 @@ import {
   NEATGenome,
 } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 const config = createConfig({ neat: defaultNEATConfigOptions })
 const state = createState()
@@ -43,33 +43,27 @@ describe('Genome Mutation Benchmark', async () => {
   let sparseIndex = 0
   let largeIndex = 0
 
-  bench(
-    'NEATGenome.mutationAddLink (sparse)',
-    async () => {
+  test('NEATGenome.mutationAddLink (sparse)', async ({ bench }) => {
+    await bench('NEATGenome.mutationAddLink (sparse)', async () => {
       const genome = sparsePool[sparseIndex % sparsePool.length] as NEATGenome
       sparseIndex++
       await genome.mutationAddLink(benchRng)
-    },
-    { iterations: 100 }
-  )
+    }).run({ iterations: 100 })
+  })
 
-  bench(
-    'NEATGenome.mutationAddLink (large)',
-    async () => {
+  test('NEATGenome.mutationAddLink (large)', async ({ bench }) => {
+    await bench('NEATGenome.mutationAddLink (large)', async () => {
       const genome = largePool[largeIndex % largePool.length] as NEATGenome
       largeIndex++
       await genome.mutationAddLink(benchRng)
-    },
-    { iterations: 100 }
-  )
+    }).run({ iterations: 100 })
+  })
 
-  bench(
-    'NEATGenome.mutate (large)',
-    async () => {
+  test('NEATGenome.mutate (large)', async ({ bench }) => {
+    await bench('NEATGenome.mutate (large)', async () => {
       const genome = largePool[largeIndex % largePool.length] as NEATGenome
       largeIndex++
       await genome.mutate(createRNG('bench'))
-    },
-    { iterations: 100 }
-  )
+    }).run({ iterations: 100 })
+  })
 })

@@ -5,7 +5,7 @@ import {
   isPhenotypeLinkAction,
 } from '@neat-evolution/core'
 import { createRNG } from '@neat-evolution/utils'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
 import {
   createConfig,

@@ -1,5 +1,5 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vite-plus/test'
 import { handleEvaluateIndependentBatch } from '../src/worker/handleEvaluateIndependentBatch.js'
 
 describe('handleEvaluateIndependentBatch', () => {

@@ -22,12 +22,12 @@ import {
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
 } from './CartPole.js'
+import { createCartPoleAlgorithmOptions } from './cartPoleAlgorithmOptions.js'
+import { runCartPoleBaselines } from './cartPoleBaselines.js'
 import {
   CartPoleEnvironment,
   type CartPoleFactoryOptions,
 } from './CartPoleEnvironment.js'
-import { createCartPoleAlgorithmOptions } from './cartPoleAlgorithmOptions.js'
-import { runCartPoleBaselines } from './cartPoleBaselines.js'
 
 export const CART_POLE_ORACLE_ALGORITHMS = [
   ...SUPPORTED_EVOLUTION_ALGORITHMS,
@@ -50,8 +50,7 @@ export interface CartPoleOracleRunOptions {
   stopOnTarget?: boolean
 }
 
-export interface CartPoleOracleCompletedResult
-  extends IndependentExperimentSummary {
+export interface CartPoleOracleCompletedResult extends IndependentExperimentSummary {
   algorithm: CartPoleOracleAlgorithm
   seed: string
   status: 'completed'
@@ -88,8 +87,10 @@ export type CartPoleOracleResult =
   | CartPoleOracleCompletedResult
   | CartPoleOracleFailedResult
 
-export interface CartPoleOracleMatrixOptions
-  extends Omit<CartPoleOracleRunOptions, 'algorithm'> {
+export interface CartPoleOracleMatrixOptions extends Omit<
+  CartPoleOracleRunOptions,
+  'algorithm'
+> {
   algorithms?: readonly CartPoleOracleAlgorithm[]
 }
 

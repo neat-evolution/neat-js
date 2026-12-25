@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "replace the worker-pool forwarding package with bounded runtime pooling and deterministic automatic page scheduling",
-  "packageName": "@neat-evolution/worker-runtime",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

@@ -6,13 +6,9 @@
       "request": "launch",
       "name": "Debug Worker",
       "program": "${workspaceFolder}/packages/demo/dist/esm/worker.js",
-      "runtimeArgs": [
-        "--inspect-brk"
-      ],
+      "runtimeArgs": ["--inspect-brk"],
       "sourceMaps": true,
-      "outFiles": [
-        "${workspaceFolder}/packages/**/dist/**/*.js"
-      ],
+      "outFiles": ["${workspaceFolder}/packages/**/dist/**/*.js"],
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
       "autoAttachChildProcesses": true,

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "add Lamarckian backpropagation, reinforcement-learning agents, and deterministic training support",
-  "packageName": "@neat-evolution/execution-manager",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

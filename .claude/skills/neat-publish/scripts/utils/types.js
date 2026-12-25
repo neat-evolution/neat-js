@@ -13,6 +13,7 @@
  * @property {PRState} state
  * @property {string} title
  * @property {string} url
+ * @property {string | null} mergedAt
  */
 
 /**
@@ -28,10 +29,11 @@
  * @property {number} id
  * @property {WorkflowStatus} status
  * @property {WorkflowConclusion} conclusion
+ * @property {string} createdAt
  */
 
 /**
- * @typedef {'no_pr' | 'pr_open' | 'pr_closed' | 'release_in_progress' | 'release_failed' | 'complete'} StatusSummary
+ * @typedef {'no_pr' | 'pr_open' | 'pr_closed' | 'merged' | 'release_in_progress' | 'release_failed' | 'complete'} StatusSummary
  */
 
 /**

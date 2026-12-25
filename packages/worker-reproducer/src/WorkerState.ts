@@ -8,8 +8,8 @@ import {
 } from '@neat-evolution/core'
 
 import { StateType } from './actions.js'
-import { WorkerCustomState } from './WorkerCustomState.js'
 import type { ReproducerHandlerContext } from './worker/ThreadContext.js'
+import { WorkerCustomState } from './WorkerCustomState.js'
 
 export type GetSplitInnovationFn = (
   innovationKey: InnovationKey,

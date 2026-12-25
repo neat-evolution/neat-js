@@ -1,8 +1,8 @@
 import type { LinkKey, NEATState, State, StateData } from '@neat-evolution/core'
 
 import { StateType } from './actions.js'
-import { type SetCPPNStateRedirectFn, WorkerState } from './WorkerState.js'
 import type { ReproducerHandlerContext } from './worker/ThreadContext.js'
+import { type SetCPPNStateRedirectFn, WorkerState } from './WorkerState.js'
 
 export class WorkerCustomState implements State<undefined> {
   public readonly isSingleState: boolean

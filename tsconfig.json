@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true
+  },
+  "include": ["vite.config.ts", "pack.config.ts", "packages/*/vite.config.ts"]
+}

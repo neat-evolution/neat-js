@@ -49,9 +49,7 @@ const DEFAULT_OPTIONS: CartPoleEnvironmentOptions = {
   normalizeFitness: false,
 }
 
-export class CartPoleEnvironment
-  implements Environment<CartPoleFactoryOptions>
-{
+export class CartPoleEnvironment implements Environment<CartPoleFactoryOptions> {
   public readonly description: EnvironmentDescription
   public readonly isAsync = false
   public readonly options: Readonly<CartPoleEnvironmentOptions>

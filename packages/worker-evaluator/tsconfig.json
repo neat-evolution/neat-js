@@ -1,7 +1,4 @@
 {
-  "extends": "@heygrady/tsconfig-bases/ts-node-esm/tsconfig.json",
-  "compilerOptions": {
-    "noPropertyAccessFromIndexSignature": false
-  },
+  "extends": "../../tsconfig.base.json",
   "include": ["src", "test"]
 }

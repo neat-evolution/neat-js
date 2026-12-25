@@ -4,12 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const sourceRoots = ['apps', 'packages', 'scripts']
-const ignoredDirectories = new Set([
-  '.turbo',
-  'coverage',
-  'dist',
-  'node_modules',
-])
+const ignoredDirectories = new Set(['coverage', 'dist', 'node_modules'])
 const checkedExtensions = new Set([
   '.cjs',
   '.js',

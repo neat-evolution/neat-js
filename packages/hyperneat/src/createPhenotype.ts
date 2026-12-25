@@ -15,8 +15,8 @@ import {
 import { createExecutor } from '@neat-evolution/executor'
 
 import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.js'
-import { isSubstrateLinkAction } from './SubstrateAction.js'
 import { load } from './substrate/load.js'
+import { isSubstrateLinkAction } from './SubstrateAction.js'
 
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<HyperNEATGenomeOptions>,

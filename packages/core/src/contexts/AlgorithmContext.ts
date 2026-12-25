@@ -4,7 +4,4 @@ import type { LinkTypes } from './LinkTypes.js'
 import type { NodeTypes } from './NodeTypes.js'
 
 export interface AlgorithmContext
-  extends BaseContext,
-    NodeTypes,
-    LinkTypes,
-    GenomeTypes {}
+  extends BaseContext, NodeTypes, LinkTypes, GenomeTypes {}

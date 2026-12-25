@@ -71,8 +71,7 @@ export interface EvolutionAlgorithmDefinition {
   createDefaultGenomeOptions?: () => unknown
 }
 
-export interface BuiltInEvolutionAlgorithmDefinition
-  extends EvolutionAlgorithmDefinition {
+export interface BuiltInEvolutionAlgorithmDefinition extends EvolutionAlgorithmDefinition {
   name: BuiltInEvolutionAlgorithmName
   usesCPPNActivations: boolean
   createDefaultConfigData: () => unknown

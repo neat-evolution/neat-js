@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `evaluate` needs an RNG and returns a transaction that is committed as a whole, instead of a stream of scores. `LocalEvaluator` replaces `TestEvaluator`. `evaluateIndependent`, `evaluateIndependentBatch` and `evaluateGroup` replace `evaluateSingle` and `evaluateBatch`.",
+  "packageName": "@neat-evolution/evaluator",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

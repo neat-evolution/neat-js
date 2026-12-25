@@ -1,7 +1,6 @@
 import type { WorkerEvaluationPagePerformance } from './actions.js'
 
-export interface WorkerEvaluationPageSummary
-  extends WorkerEvaluationPagePerformance {
+export interface WorkerEvaluationPageSummary extends WorkerEvaluationPagePerformance {
   roundTripMs: number
 }
 

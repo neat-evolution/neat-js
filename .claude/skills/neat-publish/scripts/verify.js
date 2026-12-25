@@ -14,7 +14,7 @@
  *   node scripts/verify.js --since origin/main
  */
 
-import { appendFile, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 
 import { execa } from 'execa'
@@ -337,7 +337,7 @@ function buildCommand(workspace, task) {
   if (workspace.location === '.') {
     return `yarn ${task}`
   }
-  return `yarn turbo run ${task} --filter=${workspace.name}`
+  return `yarn workspace ${workspace.name} run ${task}`
 }
 
 /**
@@ -354,11 +354,9 @@ async function runTask(workspace, task, outputLog) {
   if (workspace.location === '.') {
     result = await execa('yarn', [task], { reject: false })
   } else {
-    result = await execa(
-      'yarn',
-      ['turbo', 'run', task, `--filter=${workspace.name}`],
-      { reject: false }
-    )
+    result = await execa('yarn', ['workspace', workspace.name, 'run', task], {
+      reject: false,
+    })
   }
   const durationMs = Date.now() - start
 
@@ -396,8 +394,11 @@ async function runTask(workspace, task, outputLog) {
 async function runWorkspaceTasks(workspace, tasks, outputLog) {
   /** @type {TaskResult[]} */
   const taskResults = []
+  const { scripts = {} } = JSON.parse(
+    await readFile(`${workspace.location}/package.json`, 'utf8')
+  )
 
-  for (const task of tasks) {
+  for (const task of tasks.filter((name) => name in scripts)) {
     const taskResult = await runTask(workspace, task, outputLog)
     taskResults.push(taskResult)
     if (taskResult.status === 'failed') {
@@ -589,6 +590,10 @@ async function main() {
     )
     return
   }
+
+  // Every package script builds what it needs. Built once here, those builds are cached and do
+  // not write to the same folders at the same time. A failure shows up again below.
+  await execa('yarn', ['build'], { reject: false })
 
   /** @type {PackageResult[]} */
   const results = await runWithConcurrency(

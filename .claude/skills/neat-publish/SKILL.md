@@ -21,6 +21,7 @@ Based on the summary:
 - `no_pr` on feature branch: Ready to work, will need to create PR later
 - `pr_open`: Continue working on existing PR
 - `pr_closed`: Branch was abandoned - create new branch from main
+- `merged`: Merged, not released yet - start the release when the user asks for it
 - `release_in_progress`: Release in progress - do not push commits
 - `complete`: Release finished - switch to main, delete branch, start fresh
 - `*_failed`: Investigate the failure before proceeding
@@ -34,8 +35,9 @@ git checkout -b feature/my-feature
 **Before committing**, always run format and checks:
 
 ```bash
-yarn format  # Format all files
-yarn check:types   # Build, test, lint, beachball check, manypkg check
+yarn format      # Format all files and fix lint
+yarn check:repo  # Build, format, lint, types, workspaces, package exports, change files
+yarn test        # All tests
 ```
 
 Fix any errors before committing.
@@ -78,33 +80,31 @@ node .claude/skills/neat-publish/scripts/generate-change-files.js --dry-run
 
 ## Phase 4: Merge and Release
 
-Merging does not publish. The `Release` workflow only runs when it is started by
-hand from `main`:
-
-```bash
-gh workflow run release.yml
-```
-
-The merge-and-release script merges the PR and then waits for a release run, so
-start the workflow once the merge has landed:
+Merging does not publish. The `Release` workflow runs only when it is started by
+hand on `main`. Merge first:
 
 ```bash
 node .claude/skills/neat-publish/scripts/merge-and-release.js
 ```
 
-The script automatically:
+The script checks CI on the PR, merges it with rebase, syncs local main and
+deletes the feature branch. Then it stops and prints the command that publishes.
 
-1. Checks CI status on the PR
-2. Merges the PR with rebase (deletes remote branch)
-3. Watches the release workflow (beachball publish)
-4. Syncs local main and cleans up feature branch
-5. Reports success or errors
+When the user asks for a release, add `--release`. On main it publishes what is
+already merged:
+
+```bash
+node .claude/skills/neat-publish/scripts/merge-and-release.js --release
+```
+
+That starts the workflow, watches it, and pulls the version bump.
 
 For manual control, use individual commands:
 
 ```bash
 gh pr checks
 gh pr merge --rebase --delete-branch
+gh workflow run release.yml   # publishes
 gh run watch <run-id>
 ```
 
@@ -137,7 +137,8 @@ When GitHub Actions fail, investigate the root cause rather than re-running the 
 | Verify changes      | `node .claude/skills/neat-publish/scripts/verify.js`                   |
 | Create PR           | `gh pr create --title "..." --body "..."`                              |
 | Generate changes    | `node .claude/skills/neat-publish/scripts/generate-change-files.js`    |
-| Merge and release   | `node .claude/skills/neat-publish/scripts/merge-and-release.js`        |
+| Merge               | `node .claude/skills/neat-publish/scripts/merge-and-release.js`        |
+| Publish main        | `node .claude/skills/neat-publish/scripts/merge-and-release.js --release` |
 | Check CI            | `gh pr checks`                                                         |
 | Merge PR            | `gh pr merge --rebase --delete-branch`                                 |
 | Watch workflow      | `gh run watch <run-id>`                                                |

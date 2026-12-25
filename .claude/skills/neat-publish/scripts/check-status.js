@@ -3,9 +3,9 @@
 /**
  * Check the current branch's PR and release lifecycle status.
  *
- * Beachball publishes directly when merging to main (no Version Packages PR).
- * The lifecycle is simpler than changesets:
- *   PR merged -> release workflow runs -> packages published -> done
+ * Merging does not publish. Beachball publishes from main when the release workflow is started by
+ * hand (no Version Packages PR):
+ *   PR merged -> release workflow started -> packages published -> done
  *
  * Usage: node check-status.js [<branch>]
  */
@@ -43,28 +43,19 @@ function determineSummary(pr, workflow) {
     return 'pr_closed'
   }
 
-  // PR is merged - check workflow status
+  // PR is merged. Only a release run that started after the merge can hold it.
   if (pr.state === 'MERGED') {
-    if (workflow) {
-      if (workflow.status === 'queued' || workflow.status === 'in_progress') {
-        return 'release_in_progress'
-      }
-      if (
-        workflow.status === 'completed' &&
-        workflow.conclusion !== 'success'
-      ) {
-        return 'release_failed'
-      }
-      if (
-        workflow.status === 'completed' &&
-        workflow.conclusion === 'success'
-      ) {
-        return 'complete'
-      }
+    if (
+      !workflow ||
+      !pr.mergedAt ||
+      Date.parse(workflow.createdAt) < Date.parse(pr.mergedAt)
+    ) {
+      return 'merged'
     }
-
-    // PR merged but workflow status unknown
-    return 'release_in_progress'
+    if (workflow.status !== 'completed') {
+      return 'release_in_progress'
+    }
+    return workflow.conclusion === 'success' ? 'complete' : 'release_failed'
   }
 
   return 'no_pr'

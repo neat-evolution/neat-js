@@ -72,7 +72,7 @@ export async function getPRForBranch(branch) {
     '--state',
     'all',
     '--json',
-    'number,state,title,url',
+    'number,state,title,url,mergedAt',
     '--jq',
     '.[0]',
   ])
@@ -84,6 +84,7 @@ export async function getPRForBranch(branch) {
         state: /** @type {PRState} */ (data.state),
         title: data.title,
         url: data.url,
+        mergedAt: data.mergedAt ?? null,
       }
     } catch {
       return null

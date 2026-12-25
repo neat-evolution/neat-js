@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { createLogger } from '../src/createLogger.js'
 import { resolveEngine, setChannelEngine, setEngine } from '../src/engine.js'

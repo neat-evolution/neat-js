@@ -1,5 +1,5 @@
 import { Activation } from '@neat-evolution/core'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { defaultCPPNNodeOptions } from '../src/CPPNNodeOptions.js'
 

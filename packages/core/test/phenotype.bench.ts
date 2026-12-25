@@ -7,7 +7,7 @@ import {
   NEATGenome,
 } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 describe('createPhenotype Benchmark', async () => {
   const config = createConfig({ neat: defaultNEATConfigOptions })
@@ -24,11 +24,9 @@ describe('createPhenotype Benchmark', async () => {
     await genome.mutationAddLink(rng)
   }
 
-  bench(
-    'NEAT.createPhenotype',
-    () => {
+  test('NEAT.createPhenotype', async ({ bench }) => {
+    await bench('NEAT.createPhenotype', () => {
       createPhenotype(genome)
-    },
-    { iterations: 100 }
-  )
+    }).run({ iterations: 100 })
+  })
 })

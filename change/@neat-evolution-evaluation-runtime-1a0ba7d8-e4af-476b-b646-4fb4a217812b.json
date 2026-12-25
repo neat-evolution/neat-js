@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "First release. The context that every evaluation receives: its seeded RNG and its metric recorder, the same locally and in a worker.",
+  "packageName": "@neat-evolution/evaluation-runtime",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

@@ -27,7 +27,7 @@ import {
   type NEATReproducerFactory,
 } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
 import {
   genomeActions,

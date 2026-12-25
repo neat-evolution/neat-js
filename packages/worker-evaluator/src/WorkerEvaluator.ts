@@ -129,11 +129,12 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
         : {}),
     })
 
-    this.dispatcher = new Dispatcher(this.pool, {
-      ...(options.callTimeoutMs != null
+    this.dispatcher = new Dispatcher(
+      this.pool,
+      options.callTimeoutMs != null
         ? { callTimeoutMs: options.callTimeoutMs }
-        : {}),
-    })
+        : {}
+    )
 
     this.initPromise = this.initWorkers()
     this.abortHandler =
@@ -220,11 +221,12 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     )
     if (initialized) {
       await this.dispatcher
-        .broadcast(terminateAction(null), {
-          ...(this.callOptions.timeout != null
+        .broadcast(
+          terminateAction(null),
+          this.callOptions.timeout != null
             ? { timeout: this.callOptions.timeout }
-            : {}),
-        })
+            : {}
+        )
         .catch(() => undefined)
     }
     await this.dispatcher.terminate({

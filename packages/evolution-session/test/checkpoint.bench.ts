@@ -1,5 +1,5 @@
 import { createRNG } from '@neat-evolution/utils'
-import { afterAll, beforeAll, bench, describe } from 'vitest'
+import { afterAll, beforeAll, describe, test } from 'vite-plus/test'
 import { EvolutionSession } from '../src/EvolutionSession.js'
 import { createEnvironment } from '../src/xorTask.js'
 
@@ -27,11 +27,9 @@ afterAll(async () => {
 })
 
 describe('evolution-session checkpoint fixed work (32 NEAT organisms)', () => {
-  bench(
-    'create generation-boundary checkpoint',
-    () => {
+  test('create generation-boundary checkpoint', async ({ bench }) => {
+    await bench('create generation-boundary checkpoint', () => {
       session.createCheckpoint()
-    },
-    { iterations: 100 }
-  )
+    }).run({ iterations: 100 })
+  })
 })

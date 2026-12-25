@@ -12,12 +12,12 @@ import type { Node } from './Node.js'
 import type { NodeData } from './NodeData.js'
 import type { NodeFactory } from './NodeFactory.js'
 import type { NodeId } from './NodeRef.js'
-import type { NodeType } from './NodeType.js'
 import { toNodeKey } from './nodeRefToKey.js'
+import type { NodeType } from './NodeType.js'
 
-export class CoreNode<Ctx extends AlgorithmContext = AlgorithmContext>
-  implements Node<Ctx>
-{
+export class CoreNode<
+  Ctx extends AlgorithmContext = AlgorithmContext,
+> implements Node<Ctx> {
   // NodeRef — writable to support factory-options-as-node pattern
   public type: NodeType
   public id: NodeId

@@ -141,7 +141,7 @@ export const demo = async (
     algorithm: {
       ...createDemoAlgorithmConfig(selectedMethod, dataset.dimensions.outputs)
         .algorithm,
-      ...(algorithmOverrides ?? {}),
+      ...algorithmOverrides,
     },
     task: createModuleEvaluationTaskConfig({
       descriptor: environment,
@@ -150,7 +150,7 @@ export const demo = async (
     evolution: {
       iterations: 20,
       secondsLimit: 5,
-      ...(evolution ?? {}),
+      ...evolution,
     },
     ...(population != null ? { population } : {}),
     ...(evaluation != null ? { evaluation } : {}),

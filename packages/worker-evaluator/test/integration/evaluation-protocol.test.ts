@@ -3,7 +3,7 @@ import type { GenomeFactoryOptions } from '@neat-evolution/core'
 import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { handleEvaluateGroup } from '../../src/worker/handleEvaluateGroup.js'
 import { handleEvaluateIndependentBatch } from '../../src/worker/handleEvaluateIndependentBatch.js'
