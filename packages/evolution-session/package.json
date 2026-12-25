@@ -75,6 +75,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=16"
+    "node": ">=20"
   }
 }
