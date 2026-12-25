@@ -1,4 +1,4 @@
-import { Activation } from '@neat-evolution/core'
+import { Activation, type GenomeOptions } from '@neat-evolution/core'
 import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
 import {
   createDESHyperNEATDevelopmentProfile,
@@ -10,6 +10,7 @@ import {
   defaultESHyperNEATGenomeOptions,
   type ESHyperNEATGenomeOptions,
 } from '@neat-evolution/es-hyperneat'
+import type { AlgorithmName } from '@neat-evolution/evolution-session/algorithms'
 import {
   createSubstrateCoordinateProfile,
   defaultHyperNEATGenomeOptions,
@@ -17,7 +18,6 @@ import {
   type Point,
 } from '@neat-evolution/hyperneat'
 import { defaultNEATGenomeOptions } from '@neat-evolution/neat'
-import { type DemoOptions, Methods } from '../../demo.js'
 
 /**
  * Scalar palette for the Iris CPPNs. It leaves out Exp and Square, whose
@@ -53,10 +53,11 @@ export const IRIS_PROFILE_NAMES = [
   'project-21',
 ] as const
 export type IrisAlgorithmProfileName = (typeof IRIS_PROFILE_NAMES)[number]
-export function createIrisAlgorithmOptions(
-  method: Methods,
+
+export function createIrisGenomeOptions(
+  method: AlgorithmName,
   profile: IrisAlgorithmProfileName = 'project-21'
-): NonNullable<DemoOptions['algorithm']> {
+): GenomeOptions {
   const outputActivation = [[3, Activation.Softmax]] as const
   const cppnOptions = {
     ...defaultCPPNGenomeOptions,
@@ -64,87 +65,77 @@ export function createIrisAlgorithmOptions(
     outputActivations: [...IRIS_CPPN_ACTIVATIONS],
   }
   switch (method) {
-    case Methods.NEAT:
+    case 'NEAT':
       return {
-        genomeOptions: {
-          ...defaultNEATGenomeOptions,
-          mutateHiddenBiasProbability: 0.3,
-          mutateOutputBiasProbability: 0.3,
-          hiddenActivation: Activation.Tanh,
-          outputActivation,
-        },
+        ...defaultNEATGenomeOptions,
+        mutateHiddenBiasProbability: 0.3,
+        mutateOutputBiasProbability: 0.3,
+        hiddenActivation: Activation.Tanh,
+        outputActivation,
       }
-    case Methods.CPPN:
+    case 'CPPN':
       return {
-        genomeOptions: {
-          ...cppnOptions,
-          standaloneOutputActivation: outputActivation,
-        },
+        ...cppnOptions,
+        standaloneOutputActivation: outputActivation,
       }
-    case Methods.HyperNEAT:
+    case 'HyperNEAT':
       return {
-        genomeOptions: {
-          ...defaultHyperNEATGenomeOptions,
-          ...cppnOptions,
-          hiddenActivation: Activation.Tanh,
-          outputActivation,
-          hiddenLayerSizes: [4],
-        },
+        ...defaultHyperNEATGenomeOptions,
+        ...cppnOptions,
+        hiddenActivation: Activation.Tanh,
+        outputActivation,
+        hiddenLayerSizes: [4],
       }
-    case Methods.ES_HyperNEAT:
+    case 'ES-HyperNEAT':
       return {
-        genomeOptions: {
-          ...defaultESHyperNEATGenomeOptions,
-          ...cppnOptions,
-          hiddenActivation: Activation.Tanh,
-          outputActivation,
-          ...createIrisESProfileOptions(profile),
-        },
+        ...defaultESHyperNEATGenomeOptions,
+        ...cppnOptions,
+        hiddenActivation: Activation.Tanh,
+        outputActivation,
+        ...createIrisESProfileOptions(profile),
       }
-    case Methods.DES_HyperNEAT:
+    case 'DES-HyperNEAT':
       return {
-        genomeOptions: {
-          ...defaultDESHyperNEATGenomeOptions,
-          ...cppnOptions,
-          useBias: true,
-          hiddenActivation: Activation.Tanh,
-          outputActivation,
-          maxDiscoveries: 16,
-          maxOutgoing: 8,
-          ...createIrisDESProfileOptions(profile),
-        },
+        ...defaultDESHyperNEATGenomeOptions,
+        ...cppnOptions,
+        useBias: true,
+        hiddenActivation: Activation.Tanh,
+        outputActivation,
+        maxDiscoveries: 16,
+        maxOutgoing: 8,
+        ...createIrisDESProfileOptions(profile),
       }
   }
 }
 
 export function createIrisHyperNEATSubstrateProfile() {
-  const algorithm = createIrisAlgorithmOptions(Methods.HyperNEAT)
   return createSubstrateCoordinateProfile(
     4,
     3,
-    algorithm.genomeOptions as HyperNEATGenomeOptions
+    createIrisGenomeOptions('HyperNEAT') as HyperNEATGenomeOptions
   )
 }
 
 export function createIrisESHyperNEATSearchProfile(
   profile: IrisAlgorithmProfileName = 'project-21'
 ) {
-  const algorithm = createIrisAlgorithmOptions(Methods.ES_HyperNEAT, profile)
   return createESHyperNEATSearchProfile(
     4,
     3,
-    algorithm.genomeOptions as ESHyperNEATGenomeOptions
+    createIrisGenomeOptions('ES-HyperNEAT', profile) as ESHyperNEATGenomeOptions
   )
 }
 
 export function createIrisDESHyperNEATDevelopmentProfile(
   profile: IrisAlgorithmProfileName = 'project-21'
 ) {
-  const algorithm = createIrisAlgorithmOptions(Methods.DES_HyperNEAT, profile)
   return createDESHyperNEATDevelopmentProfile(
     4,
     3,
-    algorithm.genomeOptions as DESHyperNEATGenomeOptions
+    createIrisGenomeOptions(
+      'DES-HyperNEAT',
+      profile
+    ) as DESHyperNEATGenomeOptions
   )
 }
 

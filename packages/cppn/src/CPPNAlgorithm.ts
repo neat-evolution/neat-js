@@ -15,9 +15,7 @@ export const CPPNAlgorithm: Algorithm<CPPNContext> &
   PopulationCreator<CPPNContext> = {
   id: 'cppn',
   name: 'CPPN',
-  moduleSpecifier: '@neat-evolution/cppn',
   defaultOptions: defaultCPPNGenomeOptions,
-  usesCPPNActivations: true,
   enableCustomState: false,
   createConfig: (factoryOptions) => createNEATConfig(factoryOptions),
   createGenome,

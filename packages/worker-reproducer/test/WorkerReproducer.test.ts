@@ -1,9 +1,6 @@
 import { Worker } from 'node:worker_threads'
 
-import {
-  type AnyErasedAlgorithm,
-  defaultNEATConfigOptions,
-} from '@neat-evolution/core'
+import type { AnyErasedAlgorithm } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 import {
   createReproducer,
@@ -16,6 +13,7 @@ import { createRNG } from '@neat-evolution/utils'
 import {
   createInlineWorker,
   Dispatcher,
+  WorkerClosedError,
   WorkerFailedError,
   WorkerPool,
 } from '@neat-evolution/worker-runtime'
@@ -28,8 +26,6 @@ import {
   registerTestReproducer,
   start,
 } from './fixtures/parts.js'
-
-type AnyPopulation = Population<any>
 
 const evaluator: Evaluator = {
   environment: {
@@ -82,14 +78,14 @@ function startInline(): Dispatcher {
 
 function createPopulation(
   algorithm: (typeof algorithms)[number],
-  factory: ReproducerFactory<AnyPopulation>,
-  snapshot?: ReturnType<AnyPopulation['toFactoryOptions']>,
+  factory: ReproducerFactory<Population>,
+  snapshot?: ReturnType<Population['toFactoryOptions']>,
   options: PopulationOptions = populationOptions
-): AnyPopulation {
+): Population {
   return algorithm.createPopulation(
     factory,
     evaluator,
-    { neat: defaultNEATConfigOptions, cppn: defaultNEATConfigOptions },
+    undefined,
     { ...options },
     structuredClone(algorithm.defaultOptions),
     structuredClone(snapshot)
@@ -99,9 +95,9 @@ function createPopulation(
 async function createWorkerPopulation(
   algorithm: (typeof algorithms)[number],
   dispatcher: Dispatcher,
-  snapshot: ReturnType<AnyPopulation['toFactoryOptions']>,
+  snapshot: ReturnType<Population['toFactoryOptions']>,
   options?: PopulationOptions
-): Promise<AnyPopulation> {
+): Promise<Population> {
   const population = createPopulation(
     algorithm,
     (created) => new WorkerReproducer(created, { dispatcher }),
@@ -136,7 +132,7 @@ async function createParents(
   return parents.toFactoryOptions()
 }
 
-const serialize = (population: AnyPopulation): string =>
+const serialize = (population: Population): string =>
   JSON.stringify(population.toJSON())
 
 function algorithmNamed(id: AnyErasedAlgorithm['id']) {
@@ -196,7 +192,7 @@ describe('WorkerReproducer', () => {
       mutateOffspring: false,
     }
     const parents = await createParents(algorithm, options)
-    const genomesOf = (population: AnyPopulation) =>
+    const genomesOf = (population: Population) =>
       Array.from(population.organismValues(), ({ genome }) =>
         JSON.stringify(genome.toFactoryOptions())
       )
@@ -239,11 +235,13 @@ describe('WorkerReproducer', () => {
       dispatcher,
       await createParents(algorithm)
     )
-    const breeding = population.evolve(createRNG('breed'))
-    const failure = expect(breeding).rejects.toThrow()
-    await dispatcher.terminate()
 
-    await failure
+    await Promise.all([
+      expect(population.evolve(createRNG('breed'))).rejects.toBeInstanceOf(
+        WorkerClosedError
+      ),
+      dispatcher.terminate(),
+    ])
   })
 
   test('rejects an unusable page size', () => {

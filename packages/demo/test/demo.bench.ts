@@ -5,13 +5,10 @@ describe('demo benchmark', () => {
   test('DES-HyperNEAT demo', async ({ bench }) => {
     await bench('DES-HyperNEAT demo', async () => {
       await demo({
-        datasetOptions: {
+        dataset: {
           dataset: new URL('../generated/iris', import.meta.url).pathname,
         },
-        evolution: {
-          iterations: 1,
-          secondsLimit: 2,
-        },
+        limits: { generations: 2, secondsLimit: 2 },
       })
     }).run({
       iterations: 1,

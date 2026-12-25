@@ -22,7 +22,7 @@ export interface RNG {
  * Hash a string into a 32-bit unsigned integer using cyrb53 (truncated).
  * Based on https://stackoverflow.com/a/52171480
  */
-const hashString = (str: string): number => {
+export const hashString = (str: string): number => {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
   for (let i = 0; i < str.length; i++) {

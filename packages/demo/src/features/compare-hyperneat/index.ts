@@ -8,28 +8,20 @@
  *   yarn workspace @neat-evolution/demo compare-hyperneat [--iterations N] [--seconds N] [--seed VALUE]
  */
 
-import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
+import { Activation, type GenomeOptions } from '@neat-evolution/core'
 import {
   DatasetEnvironment,
   type DatasetOptions,
   defaultDatasetOptions,
   loadDataset,
 } from '@neat-evolution/dataset-environment'
+import { EvolutionSession } from '@neat-evolution/evolution-session'
 import {
-  defaultDESHyperNEATGenomeOptions,
-  defaultTopologyConfigOptions,
-} from '@neat-evolution/des-hyperneat'
-import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
-import {
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
-import {
-  EvolutionSession,
-  type EvolutionSessionOptions,
-} from '@neat-evolution/evolution-session'
-import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
-import { createRNG } from '@neat-evolution/utils'
+  type AlgorithmName,
+  algorithms,
+} from '@neat-evolution/evolution-session/algorithms'
+
+import { createDatasetWorker } from '../../workers.js'
 
 // --- Argument parsing ---
 
@@ -61,7 +53,7 @@ function parseArgs(argv: string[]) {
 const args = parseArgs(process.argv.slice(2))
 
 console.log('=== HyperNEAT Family Comparison ===')
-console.log(`Evolution: ${args.iterations} iterations`)
+console.log(`Evolution: ${args.iterations} generations`)
 console.log(`Seed: ${args.seed}`)
 if (args.seconds > 0) {
   console.log(`Time limit: ${args.seconds}s per run`)
@@ -89,16 +81,12 @@ const environment = new DatasetEnvironment(dataset)
 
 // --- Types ---
 
-type AlgorithmName = 'HyperNEAT' | 'ES-HyperNEAT' | 'DES-HyperNEAT'
-
 interface RunResult {
   name: string
   fitnessLog: number[]
   bestFitness: number
   elapsedMs: number
 }
-
-const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
 
 // --- Per-algorithm genome options ---
 
@@ -113,93 +101,34 @@ const sharedOverrides = {
   weightThreshold: 0.1,
 }
 
-// HyperNEAT: fixed substrate with 1 hidden layer of 4 nodes
-const hnOptions = {
-  ...defaultHyperNEATGenomeOptions,
-  ...sharedOverrides,
-  hiddenLayerSizes: [4],
-}
-
-// ES-HyperNEAT: discovered topology, same substrate activation overrides
-const esOptions = {
-  ...defaultESHyperNEATGenomeOptions,
-  ...sharedOverrides,
-}
-
-// DES-HyperNEAT: per-CPPN substrate, needs topology + cppn config data
-const desOptions = {
-  ...defaultDESHyperNEATGenomeOptions,
-  ...sharedOverrides,
-}
-const desOptionsBias = {
-  ...desOptions,
-  useBias: true,
-}
-const desConfigData = {
-  neat: defaultTopologyConfigOptions,
-  cppn: defaultNEATConfigOptions,
-}
-
 // --- Run variant ---
 
 async function runVariant(
   name: string,
-  algorithmName: AlgorithmName,
-  genomeOptionsOverrides?: EvolutionSessionOptions['algorithm']['genomeOptions'],
-  configDataOverride?: EvolutionSessionOptions['algorithm']['configData']
+  algorithm: AlgorithmName,
+  genomeOptions: GenomeOptions
 ): Promise<RunResult> {
-  // Create a fresh RNG from the same seed for each variant so initial
-  // populations and mutation sequences are deterministic and comparable.
-  const rootRng = createRNG(args.seed)
-
   const fitnessLog: number[] = []
-
-  const sessionOptions: EvolutionSessionOptions = {
-    algorithm: {
-      name: algorithmName,
-      ...(genomeOptionsOverrides != null
-        ? { genomeOptions: genomeOptionsOverrides }
-        : {}),
-      ...(configDataOverride != null ? { configData: configDataOverride } : {}),
-    },
-    task: {
-      kind: 'module',
-      descriptor: environment,
-      moduleSpecifier: TASK_MODULE_SPECIFIER,
-    },
-    population: {
-      options: {
-        ...defaultPopulationOptions,
-      },
-    },
-    evolution: {
-      ...defaultEvolutionOptions,
-      iterations: args.iterations,
-      secondsLimit: args.seconds,
-      quiet: true,
-      afterEvaluate: (population) => {
-        const best = population.best()
-        fitnessLog.push(best?.fitness ?? 0)
-      },
-    },
-    rng: rootRng,
-  }
-
-  const session = new EvolutionSession(sessionOptions)
+  const session = new EvolutionSession({
+    algorithm: algorithms[algorithm],
+    environment,
+    createWorker: createDatasetWorker,
+    genomeOptions: { ...sharedOverrides, ...genomeOptions },
+    // The same seed for each variant, so that the runs can be compared.
+    seed: args.seed,
+    onGeneration: ({ champion }) => void fitnessLog.push(champion.fitness),
+  })
 
   const start = performance.now()
-  try {
-    const best = await session.evolve()
-    const elapsedMs = performance.now() - start
-
-    return {
-      name,
-      fitnessLog,
-      bestFitness: best?.fitness ?? 0,
-      elapsedMs,
-    }
-  } finally {
-    await session.terminate()
+  await session.evolve({
+    generations: args.iterations,
+    ...(args.seconds > 0 ? { secondsLimit: args.seconds } : {}),
+  })
+  return {
+    name,
+    fitnessLog,
+    bestFitness: session.checkpoint?.best.fitness ?? 0,
+    elapsedMs: performance.now() - start,
   }
 }
 
@@ -212,19 +141,15 @@ function logResult(result: RunResult) {
 // --- Run all variants ---
 
 const results: RunResult[] = []
-for (const [name, algorithmName, genomeOptions, configData] of [
-  ['HyperNEAT', 'HyperNEAT', hnOptions, undefined],
-  ['ES-HyperNEAT', 'ES-HyperNEAT', esOptions, undefined],
-  ['DES-HyperNEAT', 'DES-HyperNEAT', desOptions, desConfigData],
-  ['DES+bias', 'DES-HyperNEAT', desOptionsBias, desConfigData],
+for (const [name, algorithm, genomeOptions] of [
+  // A fixed substrate with one hidden layer of 4 nodes.
+  ['HyperNEAT', 'HyperNEAT', { hiddenLayerSizes: [4] }],
+  ['ES-HyperNEAT', 'ES-HyperNEAT', {}],
+  ['DES-HyperNEAT', 'DES-HyperNEAT', {}],
+  ['DES+bias', 'DES-HyperNEAT', { useBias: true }],
 ] as const) {
   console.log(`Running: ${name}...`)
-  const result = await runVariant(
-    name,
-    algorithmName,
-    genomeOptions,
-    configData
-  )
+  const result = await runVariant(name, algorithm, genomeOptions)
   logResult(result)
   results.push(result)
 }
@@ -237,7 +162,7 @@ console.log()
 
 const colWidth = 16
 console.log(
-  `${'Iter'.padEnd(6)}${results.map((r) => r.name.padStart(colWidth)).join('')}`
+  `${'Gen'.padEnd(6)}${results.map((r) => r.name.padStart(colWidth)).join('')}`
 )
 console.log('-'.repeat(6 + results.length * colWidth))
 
@@ -247,7 +172,7 @@ for (let i = 0; i < maxIters; i++) {
   const cols = results
     .map((r) => (r.fitnessLog[i]?.toFixed(6) ?? '').padStart(colWidth))
     .join('')
-  console.log(`${String(i).padEnd(6)}${cols}`)
+  console.log(`${String(i + 1).padEnd(6)}${cols}`)
 }
 console.log()
 

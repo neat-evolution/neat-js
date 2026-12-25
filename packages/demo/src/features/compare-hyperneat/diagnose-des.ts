@@ -12,11 +12,7 @@
  *   yarn workspace @neat-evolution/demo diagnose-des [--iterations N]
  */
 
-import {
-  Activation,
-  defaultNEATConfigOptions,
-  PhenotypeActionType,
-} from '@neat-evolution/core'
+import { Activation, PhenotypeActionType } from '@neat-evolution/core'
 import {
   DatasetEnvironment,
   type DatasetOptions,
@@ -25,18 +21,13 @@ import {
 } from '@neat-evolution/dataset-environment'
 import {
   createPhenotype,
+  DESHyperNEATAlgorithm,
   type DESHyperNEATGenome,
-  defaultDESHyperNEATGenomeOptions,
-  defaultTopologyConfigOptions,
+  type DESHyperNEATGenomeOptions,
 } from '@neat-evolution/des-hyperneat'
-import {
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
-import {
-  EvolutionSession,
-  type EvolutionSessionOptions,
-} from '@neat-evolution/evolution-session'
+import { EvolutionSession } from '@neat-evolution/evolution-session'
+
+import { createDatasetWorker } from '../../workers.js'
 
 // --- Args ---
 
@@ -140,13 +131,6 @@ const sharedOverrides = {
   weightThreshold: 0.1,
 }
 
-const desConfigData = {
-  neat: defaultTopologyConfigOptions,
-  cppn: defaultNEATConfigOptions,
-}
-
-const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
-
 // --- Run one variant ---
 
 type IterRow = ReturnType<typeof inspectPopulation>
@@ -159,87 +143,50 @@ interface VariantResult {
 
 async function runVariant(
   name: string,
-  genomeOptions: Record<string, unknown>,
+  genomeOptions: Partial<DESHyperNEATGenomeOptions>,
   initialMutations: number
 ): Promise<VariantResult> {
   const rows: Array<NonNullable<IterRow>> = []
-
-  const sessionOptions: EvolutionSessionOptions = {
-    algorithm: {
-      name: 'DES-HyperNEAT' as const,
-      genomeOptions,
-      configData: desConfigData,
+  const session = new EvolutionSession({
+    algorithm: DESHyperNEATAlgorithm,
+    environment,
+    createWorker: createDatasetWorker,
+    genomeOptions: { ...sharedOverrides, ...genomeOptions },
+    initialMutations,
+    onGeneration: () => {
+      const { population } = session
+      const row = population == null ? null : inspectPopulation(population)
+      if (row != null) rows.push(row)
     },
-    task: {
-      kind: 'module',
-      descriptor: environment,
-      moduleSpecifier: TASK_MODULE_SPECIFIER,
-    },
-    population: {
-      options: { ...defaultPopulationOptions },
-    },
-    evolution: {
-      ...defaultEvolutionOptions,
-      iterations: args.iterations,
-      initialMutations,
-      quiet: true,
-      afterEvaluate: (population) => {
-        const row = inspectPopulation(population)
-        if (row != null) rows.push(row)
-      },
-    },
-  }
-
-  const session = new EvolutionSession(sessionOptions)
+  })
   const start = performance.now()
-  try {
-    await session.evolve()
-  } finally {
-    await session.terminate()
-  }
-
+  await session.evolve({ generations: args.iterations })
   return { name, rows, elapsedMs: performance.now() - start }
 }
 
 // --- Run all variants ---
 
 console.log('=== DES-HyperNEAT Mutation Strategy Diagnostic ===')
-console.log(`${args.iterations} iterations each`)
+console.log(`${args.iterations} generations each`)
 console.log()
 
 // New default has enableIdentityMapping=true, which now seeds new topology
 // links with identity CPPNs via the mutationAddLink() override.
 
 console.log('Running: Default+identity (preMut=100)...')
-const v1 = await runVariant(
-  'Identity',
-  { ...defaultDESHyperNEATGenomeOptions, ...sharedOverrides },
-  100
-)
+const v1 = await runVariant('Identity', {}, 100)
 console.log(
   `  Done: ${v1.rows[v1.rows.length - 1]?.bestFitness.toFixed(4)} in ${(v1.elapsedMs / 1000).toFixed(1)}s`
 )
 
 console.log('Running: Default+identity (preMut=200)...')
-const v2 = await runVariant(
-  'Ident+200',
-  { ...defaultDESHyperNEATGenomeOptions, ...sharedOverrides },
-  200
-)
+const v2 = await runVariant('Ident+200', {}, 200)
 console.log(
   `  Done: ${v2.rows[v2.rows.length - 1]?.bestFitness.toFixed(4)} in ${(v2.elapsedMs / 1000).toFixed(1)}s`
 )
 
 console.log('Running: No identity (enableIdentityMapping=false, preMut=100)...')
-const v3 = await runVariant(
-  'NoIdent',
-  {
-    ...defaultDESHyperNEATGenomeOptions,
-    ...sharedOverrides,
-    enableIdentityMapping: false,
-  },
-  100
-)
+const v3 = await runVariant('NoIdent', { enableIdentityMapping: false }, 100)
 console.log(
   `  Done: ${v3.rows[v3.rows.length - 1]?.bestFitness.toFixed(4)} in ${(v3.elapsedMs / 1000).toFixed(1)}s`
 )
@@ -256,7 +203,7 @@ console.log()
 for (const v of variants) {
   console.log(`--- ${v.name} ---`)
   console.log(
-    `${'Iter'.padEnd(6)}${'Best'.padStart(10)}${'AvgFit'.padStart(10)}${'TopoLnk'.padStart(9)}${'AvgLnk'.padStart(8)}${'PhenLnk'.padStart(9)}${'Empty%'.padStart(9)}`
+    `${'Gen'.padEnd(6)}${'Best'.padStart(10)}${'AvgFit'.padStart(10)}${'TopoLnk'.padStart(9)}${'AvgLnk'.padStart(8)}${'PhenLnk'.padStart(9)}${'Empty%'.padStart(9)}`
   )
   console.log('-'.repeat(61))
 
@@ -265,7 +212,7 @@ for (const v of variants) {
     if (d == null) continue
     if (i % 5 === 0 || i === v.rows.length - 1) {
       console.log(
-        `${String(i).padEnd(6)}${d.bestFitness.toFixed(6).padStart(10)}${d.avgFitness.toFixed(4).padStart(10)}${String(d.topoLinks).padStart(9)}${d.avgTopoLinks.toFixed(1).padStart(8)}${String(d.bestPhenLinks).padStart(9)}${`${d.emptyPct.toFixed(0)}%`.padStart(9)}`
+        `${String(i + 1).padEnd(6)}${d.bestFitness.toFixed(6).padStart(10)}${d.avgFitness.toFixed(4).padStart(10)}${String(d.topoLinks).padStart(9)}${d.avgTopoLinks.toFixed(1).padStart(8)}${String(d.bestPhenLinks).padStart(9)}${`${d.emptyPct.toFixed(0)}%`.padStart(9)}`
       )
     }
   }

@@ -1,4 +1,4 @@
-import type { AnyErasedAlgorithm } from '@neat-evolution/core'
+import type { AlgorithmContext, AnyErasedAlgorithm } from '@neat-evolution/core'
 import { CPPNAlgorithm } from '@neat-evolution/cppn'
 import { DESHyperNEATAlgorithm } from '@neat-evolution/des-hyperneat'
 import { ESHyperNEATAlgorithm } from '@neat-evolution/es-hyperneat'
@@ -11,13 +11,13 @@ import {
 } from '@neat-evolution/worker-reproducer'
 import { createMessage, type HandlerBase } from '@neat-evolution/worker-runtime'
 
-export const algorithms: Array<AnyErasedAlgorithm & PopulationCreator<any>> = [
+export const algorithms = [
   NEATAlgorithm,
   CPPNAlgorithm,
   HyperNEATAlgorithm,
   ESHyperNEATAlgorithm,
   DESHyperNEATAlgorithm,
-]
+] as unknown as Array<AnyErasedAlgorithm & PopulationCreator<AlgorithmContext>>
 
 export const start = createMessage<
   Omit<ReproducerParts, 'algorithm'> & { algorithm: string },

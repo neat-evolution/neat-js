@@ -1,787 +1,426 @@
-import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
-import { NEATAlgorithm, type NEATContext } from '@neat-evolution/neat'
-import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vite-plus/test'
+import { Worker } from 'node:worker_threads'
+
 import {
-  createEvolutionSessionConfig,
-  createIndependentWorkerEvaluationConfig,
-  createModuleEvaluationTaskConfig,
-  deserializeOrganism,
-  EVOLUTION_SESSION_CHECKPOINT_VERSION,
+  type EvaluationSchedule,
+  IndependentEvaluationSchedule,
+} from '@neat-evolution/evaluation-schedule'
+import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+import { createMemoryMetricSink } from '@neat-evolution/telemetry'
+import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
+
+import { type AlgorithmName, algorithms } from '../src/algorithms.js'
+import {
+  championExecutor,
   EvolutionSession,
   type EvolutionSessionOptions,
-  getBuiltInEvolutionAlgorithmDefinition,
-  organismToExecutor,
-  SUPPORTED_EVOLUTION_ALGORITHMS,
-  serializedToExecutor,
+  type Generation,
 } from '../src/index.js'
-import { createEnvironment } from '../src/xorTask.js'
+import { createEnvironment } from './fixtures/xor.js'
+
+let started = 0
+let live = 0
+
+function createWorker(): Worker {
+  const worker = new Worker(
+    new URL('./fixtures/train.worker.ts', import.meta.url)
+  )
+  started++
+  live++
+  worker.once('exit', () => live--)
+  return worker
+}
+
+function createSession(options: Partial<EvolutionSessionOptions> = {}) {
+  return new EvolutionSession({
+    algorithm: algorithms.NEAT,
+    environment: createEnvironment(),
+    population: { populationSize: 20 },
+    initialMutations: 5,
+    seed: 'test',
+    ...options,
+  })
+}
+
+/** Rates every genome, as a tournament does, and keeps the best one between generations. */
+class RatingSchedule implements EvaluationSchedule {
+  ratings: number[] = []
+  hero: unknown
+  private readonly inner = new IndependentEvaluationSchedule()
+
+  async *evaluate(...args: Parameters<EvaluationSchedule['evaluate']>) {
+    const [first] = args[1]
+    this.hero = first?.[2].toFactoryOptions()
+    for await (const result of this.inner.evaluate(...args)) {
+      this.ratings.push(result[2])
+      yield result
+    }
+  }
+
+  save() {
+    return { ratings: this.ratings }
+  }
+
+  restore(saved: unknown) {
+    this.ratings = (saved as { ratings: number[] }).ratings
+  }
+}
 
 describe('EvolutionSession', () => {
-  const environment = createEnvironment()
-  const slotConfig: EvolutionSessionOptions<NEATContext> = {
-    algorithm: {
-      name: 'NEAT',
-    },
-    task: {
-      kind: 'module',
-      descriptor: environment,
-      moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-    },
-  }
-
-  test('constructs the standard module and independent worker contracts', () => {
-    expect(
-      createModuleEvaluationTaskConfig({
-        descriptor: environment,
-        moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-      })
-    ).toEqual(slotConfig.task)
-    expect(
-      createIndependentWorkerEvaluationConfig({
-        seedMode: 'shared',
-        threadCount: 2,
-        taskCount: 8,
-      })
-    ).toEqual({
-      schedule: { kind: 'independent', seedMode: 'shared' },
-      backend: { kind: 'workers', threadCount: 2, taskCount: 8 },
-    })
+  beforeEach(() => {
+    started = 0
   })
 
-  function createManager(
-    overrides: Partial<EvolutionSessionOptions<NEATContext>> = {}
-  ): EvolutionSession<NEATContext> {
-    return new EvolutionSession({
-      ...slotConfig,
-      ...overrides,
-      algorithm: {
-        ...slotConfig.algorithm,
-        ...overrides.algorithm,
-      },
-      task: {
-        ...slotConfig.task,
-        ...overrides.task,
-      },
-    })
-  }
-
-  describe('constructor validation', () => {
-    test('throws on missing algorithm', () => {
-      expect(
-        () =>
-          new EvolutionSession({
-            ...slotConfig,
-            algorithm: undefined as never,
-          })
-      ).toThrow('EvolutionSession requires an algorithm')
-    })
-
-    test('throws on missing task', () => {
-      expect(
-        () =>
-          new EvolutionSession({
-            ...slotConfig,
-            task: undefined as never,
-          })
-      ).toThrow('task.kind must be "module"')
-    })
-
-    test('constructs successfully with valid slot config', () => {
-      const manager = createManager()
-      expect(manager).toBeDefined()
-    })
+  afterEach(() => {
+    if (live > 0) throw new Error(`${live} workers are still running`)
   })
 
-  describe('config normalization', () => {
-    test('derives algorithm and genome defaults from the built-in catalog', () => {
-      const config = createEvolutionSessionConfig(slotConfig)
-
-      expect(config.algorithm).toBe(NEATAlgorithm)
-      expect(config.taskModuleSpecifier).toBe(
-        '@neat-evolution/evolution-session/xor-task'
-      )
-      expect(config.genomeOptions).toEqual(NEATAlgorithm.defaultOptions)
-      expect(config.configData).toEqual({
-        neat: expect.any(Object),
-      })
-    })
-
-    test('allows direct definitions from the shared catalog', () => {
-      const definition = getBuiltInEvolutionAlgorithmDefinition('HyperNEAT')
-      const config = createEvolutionSessionConfig({
-        algorithm: {
-          definition,
-        },
-        task: {
-          kind: 'module',
-          descriptor: environment,
-          moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-        },
-      })
-
-      expect(config.algorithm).toBe(definition.algorithm)
-      expect(config.genomeOptions).toEqual(
-        definition.createDefaultGenomeOptions()
-      )
-      expect(config.configData).toEqual(definition.createDefaultConfigData())
-    })
-
-    test.each(SUPPORTED_EVOLUTION_ALGORITHMS)(
-      '%s supplies complete default configuration',
-      (name) => {
-        const config = createEvolutionSessionConfig({
-          algorithm: { name },
-          task: {
-            kind: 'module',
-            descriptor: environment,
-            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-          },
-        })
-        const configProvider = config.algorithm.createConfig(
-          config.configData as never
-        )
-
-        expect(configProvider.neat()).toEqual(expect.any(Object))
-        expect(configProvider.node()).toEqual(expect.any(Object))
-        expect(configProvider.link()).toEqual(expect.any(Object))
-      }
-    )
-
-    test.each(SUPPORTED_EVOLUTION_ALGORITHMS)(
-      '%s initializes and evaluates from catalog defaults',
-      async (name) => {
-        const manager = new EvolutionSession({
-          algorithm: { name },
-          task: {
-            kind: 'module',
-            descriptor: environment,
-            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-          },
-          population: { options: { populationSize: 2 } },
-          evolution: { initialMutations: 0 },
-        })
-
-        try {
-          await manager.initializePopulation()
-          expect(manager.currentPopulation?.best()?.fitness).toEqual(
-            expect.any(Number)
-          )
-        } finally {
-          await manager.terminate()
-        }
-      }
-    )
-
-    test('normalizes separate backend and schedule contracts', () => {
-      const config = createEvolutionSessionConfig({
-        ...slotConfig,
-        evaluation: {
-          backend: {
-            kind: 'workers',
-            threadCount: 2,
-          },
-          schedule: { kind: 'independent', pageSize: 3 },
-        },
-      })
-
-      expect(config.backend).toEqual({
-        kind: 'workers',
-        threadCount: 2,
-      })
-      expect(config.schedule).toBeInstanceOf(IndependentEvaluationSchedule)
-      expect((config.schedule as IndependentEvaluationSchedule).pageSize).toBe(
-        3
-      )
-    })
-
-    test('leaves the independent page size to the schedule by default', () => {
-      const config = createEvolutionSessionConfig(slotConfig)
-      expect(
-        (config.schedule as IndependentEvaluationSchedule).pageSize
-      ).toBeUndefined()
-    })
-
-    test('preserves an explicit custom executor', () => {
-      const config = createEvolutionSessionConfig({
-        ...slotConfig,
-        evaluation: {
-          backend: {
-            kind: 'workers',
-            executorModuleSpecifier: 'custom-executor',
-          },
-        },
-      })
-
-      expect(config.backend.executorModuleSpecifier).toBe('custom-executor')
-    })
-
-    test.each([
-      [
-        { ...slotConfig, task: { ...slotConfig.task, kind: 'invalid' } },
-        'task.kind',
-      ],
-      [
-        {
-          ...slotConfig,
-          evaluation: { backend: { kind: 'workers', threadCount: 0 } },
-        },
-        'threadCount',
-      ],
-    ])(
-      'rejects invalid composition before initialization',
-      (value, message) => {
-        expect(() => createEvolutionSessionConfig(value as never)).toThrow(
-          message as string
+  test.each(Object.keys(algorithms) as AlgorithmName[])(
+    '%s gives the same run in this thread, in workers, and after a restart',
+    async (name) => {
+      const base = { algorithm: algorithms[name] }
+      const local = createSession(base)
+      const one = createSession({ ...base, createWorker, threads: 1 })
+      const three = createSession({ ...base, createWorker, threads: 3 })
+      for (const session of [local, one, three]) {
+        await expect(session.evolve({ generations: 6 })).resolves.toBe(
+          'finished'
         )
       }
-    )
-  })
+      expect(local.checkpoint?.generation).toBe(6)
+      expect(one.checkpoint).toEqual(local.checkpoint)
+      expect(three.checkpoint).toEqual(local.checkpoint)
 
-  describe('currentPopulation', () => {
-    test('returns undefined before init', () => {
-      const manager = createManager()
-      expect(manager.currentPopulation).toBeUndefined()
-    })
-
-    test('returns population after init', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-      })
-      await manager.init()
-      expect(manager.currentPopulation).toBeDefined()
-      await manager.terminate()
-    })
-  })
-
-  describe('init() idempotency', () => {
-    test('calling init() twice does not recreate population', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-      })
-      await manager.init()
-      const pop1 = manager.currentPopulation
-      await manager.init()
-      const pop2 = manager.currentPopulation
-      expect(pop1).toBe(pop2)
-      await manager.terminate()
-    })
-  })
-
-  describe('local mode (no evaluation options)', () => {
-    test('creates population with local evaluator and reproducer', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-      })
-      await manager.init()
-      const population = manager.currentPopulation
-      expect(population).toBeDefined()
-      if (population == null) {
-        throw new Error('Population not created')
-      }
-      expect(population.species.size).toBeGreaterThan(0)
-      await manager.terminate()
-    })
-  })
-
-  describe('initializePopulation()', () => {
-    test('runs initial mutations and first evaluation', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: { initialMutations: 5 },
-      })
-      await manager.initializePopulation()
-      const population = manager.currentPopulation
-      if (population == null) {
-        throw new Error('Population not created')
-      }
-      expect(population.best()).toBeDefined()
-      expect(population.best()?.fitness).not.toBeNull()
-      await manager.terminate()
-    })
-
-    test('is idempotent', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: { initialMutations: 3 },
-      })
-      await manager.initializePopulation()
-      const best1 = manager.currentPopulation?.best()?.fitness
-      await manager.initializePopulation()
-      const best2 = manager.currentPopulation?.best()?.fitness
-      expect(best1).toBe(best2)
-      await manager.terminate()
-    })
-  })
-
-  describe('evolve()', () => {
-    test('auto-inits when called without explicit init()', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 3,
-        },
-      })
-      const best = await manager.evolve()
-      expect(best).toBeDefined()
-      expect(best?.fitness).not.toBeNull()
-      expect(manager.currentPopulation).toBeDefined()
-      await manager.terminate()
-    })
-
-    test('returns best organism after evolution', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 2,
-          initialMutations: 5,
-        },
-      })
-      const best = await manager.evolve()
-      expect(best).toBeDefined()
-      expect(typeof best?.fitness).toBe('number')
-      await manager.terminate()
-    })
-
-    test('per-call options override constructor options', async () => {
-      let afterEvaluateCount = 0
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 5,
-          initialMutations: 3,
-        },
-      })
-      await manager.evolve({
-        iterations: 1,
-        afterEvaluate: () => {
-          afterEvaluateCount++
-        },
-      })
-      expect(afterEvaluateCount).toBe(1)
-      await manager.terminate()
-    })
-  })
-
-  describe('initialMutations', () => {
-    test('applied during initializePopulation, not during evolve', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 10,
-        },
-      })
-      await manager.initializePopulation()
-
-      const population = manager.currentPopulation
-      if (population == null) {
-        throw new Error('Population not created')
-      }
-
-      let afterEvaluateCount = 0
-      await manager.evolve({
-        iterations: 1,
-        afterEvaluate: () => {
-          afterEvaluateCount++
-        },
-      })
-      expect(afterEvaluateCount).toBe(1)
-      await manager.terminate()
-    })
-  })
-
-  describe('terminate() + re-init', () => {
-    test('terminate resets state, init() can be called again', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-      })
-      await manager.init()
-      const pop1 = manager.currentPopulation
-      expect(pop1).toBeDefined()
-
-      await manager.terminate()
-      expect(manager.currentPopulation).toBeUndefined()
-
-      await manager.init()
-      const pop2 = manager.currentPopulation
-      expect(pop2).toBeDefined()
-      expect(pop2).not.toBe(pop1)
-      await manager.terminate()
-    })
-  })
-
-  describe('getBestExecutor()', () => {
-    test('throws before population is initialized', () => {
-      const manager = createManager()
-      expect(() => manager.getBestExecutor()).toThrow(
-        'Population not initialized'
-      )
-    })
-
-    test('returns executor even before evaluation', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-      })
-      await manager.init()
-      const executor = manager.getBestExecutor()
-      expect(executor).toBeDefined()
-      await manager.terminate()
-    })
-
-    test('returns executor after evolution', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 3,
-        },
-      })
-      await manager.evolve()
-      const executor = manager.getBestExecutor()
-      const output = executor.forward([0, 1])
-      expect(output).toHaveLength(1)
-      expect(typeof output[0]).toBe('number')
-      await manager.terminate()
-    })
-  })
-
-  describe('organismToExecutor()', () => {
-    test('converts organism to a working executor', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 3,
-        },
-      })
-      await manager.evolve()
-      const best = manager.currentPopulation?.best()
-      if (best == null) {
-        throw new Error('No best organism')
-      }
-      const executor = manager.organismToExecutor(best)
-      const output = executor.forward([1, 0])
-      expect(output).toHaveLength(1)
-      expect(typeof output[0]).toBe('number')
-      await manager.terminate()
-    })
-  })
-
-  describe('getPopulationData()', () => {
-    test('throws before population is initialized', () => {
-      const manager = createManager()
-      expect(() => manager.getPopulationData()).toThrow(
-        'Population not initialized'
-      )
-    })
-
-    test('returns PopulationData after evolution', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 3,
-        },
-      })
-      await manager.evolve()
-      const data = manager.getPopulationData()
-      expect(data.algorithmId).toBe('neat')
-      expect(data.factoryOptions.species.length).toBeGreaterThan(0)
-      await manager.terminate()
-    })
-  })
-
-  describe('createOrganism()', () => {
-    test('round-trips: organism.toJSON() -> createOrganism()', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 5,
-        },
-      })
-      await manager.evolve()
-      const best = manager.currentPopulation?.best()
-      if (best == null) {
-        throw new Error('No best organism')
-      }
-
-      const organismData = best.toJSON()
-      const restored = manager.createOrganism(organismData)
-      expect(restored.generation).toBe(best.generation)
-      expect(restored.fitness).toBe(best.fitness)
-
-      const originalExecutor = manager.organismToExecutor(best)
-      const restoredExecutor = manager.organismToExecutor(restored)
-      const input = [0.5, 0.5]
-      const originalOutput = originalExecutor.forward(input)
-      const restoredOutput = restoredExecutor.forward(input)
-
-      expect(restoredOutput).toHaveLength(originalOutput.length)
-      for (let i = 0; i < originalOutput.length; i++) {
-        expect(restoredOutput[i]).toBeCloseTo(originalOutput[i] ?? 0, 2)
-      }
-      await manager.terminate()
-    })
-  })
-
-  describe('population factory restore', () => {
-    test('restores population and continues evolving', async () => {
-      const manager1 = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 2,
-          initialMutations: 5,
-        },
-      })
-      await manager1.evolve()
-      const savedData = manager1.getPopulationData()
-      await manager1.terminate()
-
-      const manager2 = createManager({
-        population: {
-          options: { populationSize: 10 },
-          factoryOptions: savedData.factoryOptions,
-        },
-        evolution: {
-          iterations: 1,
-          initialMutations: 0,
-        },
-      })
-      await manager2.evolve()
-      const population2 = manager2.currentPopulation
-      if (population2 == null) {
-        throw new Error('Population not created')
-      }
-      expect(population2.best()).toBeDefined()
-      expect(population2.best()?.fitness).not.toBeNull()
-      expect(population2.species.size).toBeGreaterThan(0)
-      await manager2.terminate()
-    })
-
-    test('full round-trip: getPopulationData -> JSON -> restore', async () => {
-      const manager1 = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 5,
-        },
-      })
-      await manager1.evolve()
-      const savedData = manager1.getPopulationData()
-      const parsed = JSON.parse(JSON.stringify(savedData))
-
-      const manager2 = createManager({
-        population: {
-          options: { populationSize: 10 },
-          factoryOptions: parsed.factoryOptions,
-        },
-        evolution: {
-          iterations: 1,
-          initialMutations: 0,
-        },
-      })
-      await manager2.evolve()
-      expect(manager2.currentPopulation?.best()?.fitness).not.toBeNull()
-      await manager2.terminate()
-    })
-  })
-
-  describe('safe-boundary checkpoints', () => {
-    test('rejects uninitialized and in-flight checkpoint requests', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 2 } },
-        evolution: { initialMutations: 0, iterations: 1, quiet: true },
-        evaluation: {
-          backend: { kind: 'workers', threadCount: 1, taskCount: 2 },
-        },
-        rng: createRNG('checkpoint-lifecycle'),
-      })
-
-      expect(() => manager.createCheckpoint()).toThrow(/initialized/i)
-      const evolving = manager.evolve()
-      expect(() => manager.createCheckpoint()).toThrow(/evolving/i)
-      await evolving
-      expect(manager.createCheckpoint().version).toBe(
-        EVOLUTION_SESSION_CHECKPOINT_VERSION
-      )
-      await manager.terminate()
-    })
-
-    test.each(['NEAT', 'HyperNEAT'] as const)(
-      '%s resumes to the same population as uninterrupted execution',
-      async (name) => {
-        const baseOptions: EvolutionSessionOptions = {
-          algorithm: { name },
-          task: {
-            kind: 'module',
-            descriptor: environment,
-            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-          },
-          population: { options: { populationSize: 4 } },
-          evolution: { initialMutations: 1, quiet: true },
-          evaluation: {
-            backend: { kind: 'workers', threadCount: 1, taskCount: 4 },
-          },
-          rng: createRNG(`checkpoint-equivalence:${name}`),
-        }
-        const uninterrupted = new EvolutionSession(baseOptions)
-        const interrupted = new EvolutionSession({
-          ...baseOptions,
-          rng: createRNG(`checkpoint-equivalence:${name}`),
+      let stored: string | undefined
+      for (const generations of [1, 2, 3]) {
+        const resumed = createSession({
+          ...base,
+          seed: 'not used',
+          checkpoint: stored == null ? undefined : JSON.parse(stored),
+          ...(stored == null ? { seed: 'test' } : {}),
         })
+        expect(resumed.ignoredCheckpoint).toBeUndefined()
+        await resumed.evolve({ generations })
+        stored = JSON.stringify(resumed.checkpoint)
+      }
+      expect(JSON.parse(stored ?? '')).toEqual(local.checkpoint)
+    },
+    60_000
+  )
 
-        try {
-          await uninterrupted.evolve({ iterations: 2 })
-          await interrupted.evolve({ iterations: 1 })
-          const checkpoint = structuredClone(interrupted.createCheckpoint())
-          expect(checkpoint).toMatchObject({
-            version: EVOLUTION_SESSION_CHECKPOINT_VERSION,
-            algorithmId: name === 'NEAT' ? 'neat' : 'hyperneat',
-            nextEvolutionIteration: 1,
-            populationInitialized: true,
-          })
+  test('goes on where the last evolve() ended', async () => {
+    const whole = createSession()
+    await whole.evolve({ generations: 5 })
+    const parts = createSession()
+    await parts.evolve({ generations: 2 })
+    await parts.evolve({ generations: 3 })
 
-          const resumeOptions = { ...baseOptions }
-          delete resumeOptions.rng
-          const resumed = new EvolutionSession({
-            ...resumeOptions,
-            checkpoint,
-          })
-          try {
-            await resumed.evolve({ iterations: 1 })
-            expect(resumed.getPopulationData()).toEqual(
-              uninterrupted.getPopulationData()
-            )
-          } finally {
-            await resumed.terminate()
+    expect(parts.checkpoint).toEqual(whole.checkpoint)
+  })
+
+  test('makes up a seed when none is given', async () => {
+    const [one, two] = [0, 1].map(
+      () =>
+        new EvolutionSession({
+          algorithm: NEATAlgorithm,
+          environment: createEnvironment(),
+          population: { populationSize: 10 },
+          initialMutations: 1,
+        })
+    )
+    await one?.evolve({ generations: 1 })
+    await two?.evolve({ generations: 1 })
+
+    expect(one?.checkpoint?.seed).not.toBe(two?.checkpoint?.seed)
+  })
+
+  test('reports each generation, counted from 1', async () => {
+    const seen: Generation[] = []
+    const session = createSession({
+      onGeneration: (generation) => {
+        expect(session.population?.species.size).toBe(generation.species)
+        seen.push(generation)
+      },
+    })
+    await session.evolve({ generations: 4 })
+
+    expect(seen.map(({ number }) => number)).toEqual([1, 2, 3, 4])
+    let best = -Infinity
+    for (const generation of seen) {
+      best = Math.max(best, generation.champion.fitness)
+      expect(generation.champion.generation).toBe(generation.number)
+      expect(generation.best.fitness).toBe(best)
+      expect(generation.elapsedMs).toBeGreaterThan(0)
+    }
+    expect(session.checkpoint?.best).toEqual(seen.at(-1)?.best)
+    expect(session.population).toBeUndefined()
+  })
+
+  test('waits for onGeneration, and fails when it fails', async () => {
+    let saving = false
+    const session = createSession({
+      onGeneration: async ({ number }) => {
+        expect(saving).toBe(false)
+        saving = true
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        saving = false
+        if (number === 3) throw new Error('disk full')
+      },
+    })
+
+    await expect(session.evolve()).rejects.toThrow('disk full')
+    expect(session.checkpoint?.generation).toBe(3)
+  })
+
+  test('gives a checkpoint that later generations do not change', async () => {
+    const early: string[] = []
+    const eager = createSession({
+      onGeneration: () => void early.push(JSON.stringify(eager.checkpoint)),
+    })
+    await eager.evolve({ generations: 4 })
+
+    const late: string[] = []
+    const inner = new IndependentEvaluationSchedule()
+    const lazy = createSession({
+      schedule: {
+        async *evaluate(...args) {
+          for await (const result of inner.evaluate(...args)) yield result
+          if (lazy.checkpoint != null) {
+            late.push(JSON.stringify(lazy.checkpoint))
           }
-        } finally {
-          await interrupted.terminate()
-          await uninterrupted.terminate()
-        }
+        },
       },
-      30_000
-    )
-
-    test('rejects incompatible checkpoint identities before initialization', async () => {
-      const source = createManager({
-        population: { options: { populationSize: 2 } },
-        evolution: { initialMutations: 0, quiet: true },
-        evaluation: {
-          backend: { kind: 'workers', threadCount: 1, taskCount: 2 },
-        },
-        rng: createRNG('checkpoint-identity'),
-      })
-      await source.initializePopulation()
-      const checkpoint = source.createCheckpoint()
-      await source.terminate()
-
-      expect(
-        () =>
-          new EvolutionSession({
-            ...slotConfig,
-            task: {
-              ...slotConfig.task,
-              moduleSpecifier: 'different-task',
-            },
-            checkpoint,
-          })
-      ).toThrow(/task/i)
-      expect(
-        () =>
-          new EvolutionSession({
-            ...slotConfig,
-            checkpoint: { ...checkpoint, version: 999 as never },
-          })
-      ).toThrow(/version/i)
     })
+    await lazy.evolve({ generations: 4 })
 
-    test('rejects a checkpoint after a generation fails during evaluation', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 2 } },
-        evolution: { initialMutations: 0, iterations: 1, quiet: true },
-        evaluation: {
-          backend: { kind: 'workers', threadCount: 1, taskCount: 2 },
-        },
-        rng: createRNG('checkpoint-failed-evaluation'),
-      })
-
-      try {
-        await manager.initializePopulation()
-        const population = manager.currentPopulation
-        if (population == null) throw new Error('Population not created')
-        population.evaluate = async () => {
-          throw new Error('fixture evaluation failed')
-        }
-
-        await expect(manager.evolve()).rejects.toThrow(
-          'fixture evaluation failed'
-        )
-        expect(() => manager.createCheckpoint()).toThrow(/safe/i)
-      } finally {
-        await manager.terminate()
-      }
-    })
+    expect(late).toEqual(early.slice(0, 3))
   })
 
-  describe('standalone utilities', () => {
-    test('deserializeOrganism() works without a manager', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 3,
+  test('stops at a limit', async () => {
+    const patient = createSession()
+    await expect(patient.evolve({ patience: 3 })).resolves.toBe('patience')
+    const { generation, best } = patient.checkpoint ?? {}
+    expect(generation).toBe((best?.generation ?? 0) + 3)
+
+    const timed = createSession()
+    await expect(timed.evolve({ secondsLimit: 0 })).resolves.toBe('time')
+    expect(timed.checkpoint?.generation).toBe(1)
+  })
+
+  test('drops the unfinished generation when it is stopped', async () => {
+    const whole = createSession({ createWorker, threads: 2 })
+    await whole.evolve({ generations: 5 })
+
+    let evaluations = 0
+    const inner = new IndependentEvaluationSchedule()
+    const session = createSession({
+      createWorker,
+      threads: 2,
+      schedule: {
+        async *evaluate(...args) {
+          evaluations++
+          for await (const result of inner.evaluate(...args)) {
+            yield result
+            if (evaluations === 3) void session.stop()
+          }
         },
-      })
-      await manager.evolve()
-      const best = manager.currentPopulation?.best()
-      if (best == null) {
-        throw new Error('No best organism')
-      }
-      const organismData = best.toJSON()
-      await manager.terminate()
+      },
+    })
+    await expect(session.evolve({ generations: 5 })).resolves.toBe('stopped')
+    expect(session.checkpoint?.generation).toBe(2)
 
-      const restored = deserializeOrganism(
-        NEATAlgorithm,
-        organismData,
-        environment.description
-      )
-      expect(restored.generation).toBe(best.generation)
-      expect(restored.fitness).toBe(best.fitness)
+    await expect(session.evolve({ generations: 3 })).resolves.toBe('finished')
+    expect(session.checkpoint).toEqual(whole.checkpoint)
+  })
 
-      const executor = organismToExecutor(NEATAlgorithm, restored)
-      expect(executor.forward([0, 1])).toHaveLength(1)
+  test('can be stopped at any other moment', async () => {
+    const idle = createSession()
+    await idle.stop()
+    await expect(idle.evolve({ generations: 1 })).resolves.toBe('finished')
+
+    const starting = createSession({ createWorker, threads: 2 })
+    const run = starting.evolve()
+    await starting.stop()
+    await expect(run).resolves.toBe('stopped')
+    expect(starting.checkpoint).toBeUndefined()
+
+    const callback = createSession({
+      createWorker,
+      threads: 2,
+      onGeneration: () => callback.stop(),
+    })
+    await expect(callback.evolve()).resolves.toBe('stopped')
+    expect(callback.checkpoint?.generation).toBe(1)
+
+    const failing = createSession({
+      onGeneration: async () => {
+        await failing.stop()
+        throw new Error('disk full')
+      },
+    })
+    await expect(failing.evolve()).rejects.toThrow('disk full')
+  })
+
+  test('refuses to evolve twice at once', async () => {
+    const session = createSession()
+    const run = session.evolve({ generations: 1 })
+
+    await expect(session.evolve()).rejects.toThrow('already evolving')
+    await run
+  })
+
+  test('uses one pool, and no more workers than networks', async () => {
+    await createSession({ createWorker, threads: 3 }).evolve({ generations: 3 })
+    expect(started).toBe(3)
+
+    started = 0
+    await createSession({
+      createWorker,
+      threads: 8,
+      population: { populationSize: 2, globalElites: 0 },
+    }).evolve({ generations: 2 })
+    expect(started).toBe(2)
+  })
+
+  test.each([
+    ['in this thread', {}],
+    ['in a worker', { createWorker, threads: 2 }],
+  ])('fails with the first error of the task %s', async (_, where) => {
+    const session = createSession({
+      ...where,
+      environment: createEnvironment({ throwAt: 25 }),
     })
 
-    test('serializedToExecutor() converts data directly to executor', async () => {
-      const manager = createManager({
-        population: { options: { populationSize: 10 } },
-        evolution: {
-          iterations: 1,
-          initialMutations: 3,
+    await expect(session.evolve()).rejects.toMatchObject({
+      name: 'RangeError',
+      message: 'the task broke',
+    })
+    const generation = session.checkpoint?.generation ?? 0
+    expect(generation).toBeGreaterThan(0)
+    const other = createSession({ checkpoint: session.checkpoint })
+    await other.evolve({ generations: 1 })
+    expect(other.checkpoint?.generation).toBe(generation + 1)
+  })
+
+  test.each([
+    ['in this thread', {}],
+    ['in a worker', { createWorker, threads: 2 }],
+  ])('collects the metrics that the task records %s', async (_, where) => {
+    const telemetry = createMemoryMetricSink(['xor.fitness'])
+    const session = createSession({ ...where, telemetry })
+    await session.evolve({ generations: 2 })
+
+    const recorded = telemetry.get('xor.fitness')
+    expect(recorded).toHaveLength(40)
+    expect(Math.max(...recorded.map(Number))).toBe(
+      session.checkpoint?.best.fitness
+    )
+  })
+
+  test('explains a worker file that cannot do the job', async () => {
+    const start = (file: string) => () =>
+      new Worker(new URL(file, import.meta.url))
+
+    await expect(
+      createSession({
+        algorithm: HyperNEATAlgorithm as never,
+        createWorker: start('./fixtures/neatOnly.worker.ts'),
+        threads: 1,
+      }).evolve()
+    ).rejects.toThrow('does not serve the algorithm hyperneat. It serves: neat')
+    await expect(
+      createSession({
+        createWorker: () =>
+          new Worker(new URL('./fixtures/missing.worker.ts', import.meta.url)),
+        threads: 1,
+      }).evolve()
+    ).rejects.toThrow('missing.worker')
+  })
+
+  test('keeps the state of a schedule', async () => {
+    const whole = new RatingSchedule()
+    await createSession({ schedule: whole }).evolve({ generations: 3 })
+    expect(whole.ratings).toHaveLength(60)
+
+    const first = createSession({ schedule: new RatingSchedule() })
+    await first.evolve({ generations: 2 })
+    const resumed = new RatingSchedule()
+    await createSession({
+      schedule: resumed,
+      checkpoint: JSON.parse(JSON.stringify(first.checkpoint)),
+    }).evolve({ generations: 1 })
+    expect(resumed.ratings).toEqual(whole.ratings)
+  })
+
+  test('takes back what a schedule learned from a dropped generation', async () => {
+    const schedule = new RatingSchedule()
+    const session = createSession({
+      schedule,
+      environment: createEnvironment({ throwAt: 10 }),
+    })
+    await expect(session.evolve()).rejects.toThrow('the task broke')
+    expect(session.checkpoint).toBeUndefined()
+    schedule.ratings.push(-1)
+
+    await expect(session.evolve()).rejects.toThrow('the task broke')
+    expect(schedule.ratings).not.toContain(-1)
+  })
+
+  test('merges settings over the defaults, and a checkpoint keeps its own', async () => {
+    const session = createSession({
+      genomeOptions: { useBias: true },
+      population: { populationSize: 12 },
+    })
+    await session.evolve({ generations: 1 })
+    const { genomeOptions, populationOptions } =
+      session.checkpoint?.population ?? {}
+    expect(genomeOptions).toEqual({
+      ...NEATAlgorithm.defaultOptions,
+      useBias: true,
+    })
+    expect(populationOptions).toMatchObject({
+      populationSize: 12,
+      tournamentSize: 2,
+    })
+
+    const resumed = createSession({
+      population: { populationSize: 30 },
+      checkpoint: session.checkpoint,
+    })
+    await resumed.evolve({ generations: 1 })
+    expect(
+      resumed.checkpoint?.population.populationOptions.populationSize
+    ).toBe(12)
+  })
+
+  test('has a champion that plays as it did in the population', async () => {
+    for (const algorithm of Object.values(algorithms)) {
+      const outputs: Array<[number | undefined, number]> = []
+      const environment = createEnvironment()
+      const session = createSession({
+        algorithm,
+        onGeneration: ({ champion }) => {
+          const stored = JSON.parse(JSON.stringify(champion))
+          outputs.push([
+            environment.evaluate(championExecutor(algorithm, stored)),
+            champion.fitness,
+          ])
         },
       })
-      await manager.evolve()
-      const best = manager.currentPopulation?.best()
-      if (best == null) {
-        throw new Error('No best organism')
-      }
-      const organismData = best.toJSON()
+      await session.evolve({ generations: 3 })
+      expect(outputs).toHaveLength(3)
+      for (const [fitness, expected] of outputs) expect(fitness).toBe(expected)
+    }
+  })
 
-      const originalExecutor = manager.organismToExecutor(best)
-      const input = [0.3, 0.7]
-      const expectedOutput = originalExecutor.forward(input)
-      await manager.terminate()
+  test('refuses to run the champion of another algorithm', async () => {
+    const session = createSession()
+    await session.evolve({ generations: 1 })
+    const best = session.checkpoint?.best
+    if (best == null) throw new Error('No champion')
 
-      const executor = serializedToExecutor(
-        NEATAlgorithm,
-        organismData,
-        environment.description
-      )
-      expect(executor.forward(input)).toEqual(expectedOutput)
-    })
+    expect(() => championExecutor(HyperNEATAlgorithm, best)).toThrow(
+      'made by neat, not by hyperneat'
+    )
   })
 })

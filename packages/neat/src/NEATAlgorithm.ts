@@ -13,9 +13,7 @@ export const NEATAlgorithm: Algorithm<NEATContext> &
   PopulationCreator<NEATContext> = {
   id: 'neat',
   name: 'NEAT',
-  moduleSpecifier: '@neat-evolution/neat',
   defaultOptions: defaultNEATGenomeOptions,
-  usesCPPNActivations: false,
   enableCustomState: false,
   createConfig,
   createGenome,

@@ -16,9 +16,7 @@ export const ESHyperNEATAlgorithm: Algorithm<ESHyperNEATContext> &
   PopulationCreator<ESHyperNEATContext> = {
   id: 'es-hyperneat',
   name: 'ES-HyperNEAT',
-  moduleSpecifier: '@neat-evolution/es-hyperneat',
   defaultOptions: defaultESHyperNEATGenomeOptions,
-  usesCPPNActivations: true,
   enableCustomState: false,
   createConfig: (factoryOptions) => createNEATConfig(factoryOptions),
   createGenome,

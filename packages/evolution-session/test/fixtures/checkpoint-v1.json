@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "algorithmId": "neat",
+  "taskModuleSpecifier": "@neat-evolution/evolution-session/xor-task",
+  "rngSeed": "__rng:4002573674",
+  "nextEvolutionIteration": 2,
+  "populationInitialized": true,
+  "population": {
+    "algorithmId": "neat",
+    "config": {
+      "neat": {
+        "addNodeProbability": 0.03,
+        "addLinkProbability": 0.2,
+        "initialLinkWeightSize": 0.5,
+        "mutateLinkWeightProbability": 0.9,
+        "mutateLinkWeightSize": 0.5,
+        "removeNodeProbability": 0.006,
+        "removeLinkProbability": 0.08,
+        "onlyHiddenNodeDistance": true,
+        "linkDistanceWeight": 0.5,
+        "mutateOnlyOneLink": true
+      }
+    },
+    "genomeOptions": {
+      "hiddenActivation": "Sigmoid",
+      "outputActivation": "Sigmoid",
+      "mutateHiddenBiasProbability": 0,
+      "mutateHiddenBiasSize": 0.03,
+      "mutateOutputBiasProbability": 0,
+      "mutateOutputBiasSize": 0.03
+    },
+    "populationOptions": {
+      "speciationThreshold": 0.7,
+      "dropoffAge": 20,
+      "youngSpeciesFitnessMultiplier": 1.01,
+      "youngAgeLimit": 20,
+      "stagnantSpeciesFitnessMultiplier": 0.2,
+      "survivalRatio": 0.2,
+      "guaranteedElites": 0,
+      "populationSize": 6,
+      "speciesTarget": 2,
+      "speciationThresholdMoveAmount": 0.05,
+      "asexualReproductionProbability": 0.25,
+      "interspeciesReproductionProbability": 0.001,
+      "tournamentSize": 2,
+      "interspeciesTournamentSize": 2,
+      "globalElites": 1,
+      "elitesFromOffspring": 1,
+      "mutateOffspring": true
+    },
+    "factoryOptions": {
+      "state": {
+        "neat": null
+      },
+      "species": [
+        [
+          0,
+          {
+            "organisms": [
+              {
+                "organismState": {
+                  "generation": 2,
+                  "fitness": 0.5,
+                  "adjustedFitness": null
+                },
+                "genome": {
+                  "hiddenNodes": [],
+                  "links": []
+                }
+              },
+              {
+                "organismState": {
+                  "generation": 2,
+                  "fitness": 0.5,
+                  "adjustedFitness": null
+                },
+                "genome": {
+                  "hiddenNodes": [],
+                  "links": [
+                    [
+                      0,
+                      8589934592,
+                      -0.5902346186339855,
+                      4735513360858544
+                    ]
+                  ]
+                }
+              },
+              {
+                "organismState": {
+                  "generation": 2,
+                  "fitness": 0.5,
+                  "adjustedFitness": null
+                },
+                "genome": {
+                  "hiddenNodes": [],
+                  "links": [
+                    [
+                      1,
+                      8589934592,
+                      0.41921444283798337,
+                      6336842630294139
+                    ]
+                  ]
+                }
+              },
+              {
+                "organismState": {
+                  "generation": 2,
+                  "fitness": 0.5,
+                  "adjustedFitness": null
+                },
+                "genome": {
+                  "hiddenNodes": [],
+                  "links": [
+                    [
+                      1,
+                      8589934592,
+                      0.5773520008660853,
+                      6336842630294139
+                    ]
+                  ]
+                }
+              },
+              {
+                "organismState": {
+                  "generation": 2,
+                  "fitness": 0.5,
+                  "adjustedFitness": null
+                },
+                "genome": {
+                  "hiddenNodes": [],
+                  "links": [
+                    [
+                      0,
+                      8589934592,
+                      -1.0496173505671322,
+                      4735513360858544
+                    ]
+                  ]
+                }
+              },
+              {
+                "organismState": {
+                  "generation": 2,
+                  "fitness": 0.5,
+                  "adjustedFitness": null
+                },
+                "genome": {
+                  "hiddenNodes": [],
+                  "links": []
+                }
+              }
+            ],
+            "speciesState": {
+              "currentAge": 2,
+              "bestFitness": 0.5,
+              "lifetimeBestFitness": 0.5,
+              "lastImprovement": 0,
+              "offsprings": 4,
+              "elites": 2,
+              "extinct": false,
+              "locked": false,
+              "lockedOrganisms": 2
+            }
+          }
+        ]
+      ],
+      "extinctSpecies": [],
+      "nextId": 1
+    }
+  }
+}

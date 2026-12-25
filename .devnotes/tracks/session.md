@@ -17,12 +17,10 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 ## Now
 
-- Next, and before the next release: make `evolution-session` simple to use in an app
+- In progress, and before the next release: make `evolution-session` simple to use in an app
   ([261225-session-simple-session](../tickets/open/261225-session-simple-session.md)).
 
 ## Backlog
 
-- Tests for `worker-reproducer`
-  ([261225-session-reproducer-tests](../tickets/open/261225-session-reproducer-tests.md)).
 - `evaluation-schedule` without `worker-runtime`
   ([261225-session-schedule-page-size](../tickets/open/261225-session-schedule-page-size.md)).

@@ -2,8 +2,6 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
-import { createRNG } from '@neat-evolution/utils'
 import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -22,13 +20,10 @@ function parseArgs(argv) {
     secondsLimit: 30,
     earlyStop: true,
     earlyStopPatience: null,
-    earlyStopMinThreshold: 0,
     threadCount: defaultThreadCount,
-    taskCount: 100,
     memorySampleMs: 250,
     progressLogMs: 15000,
     quietTraining: false,
-    verbose: false,
   }
 
   for (let i = 0; i < args.length; i++) {
@@ -51,12 +46,8 @@ function parseArgs(argv) {
       options.earlyStop = args[++i] !== 'false'
     } else if (arg === '--earlyStopPatience' && args[i + 1]) {
       options.earlyStopPatience = Number(args[++i])
-    } else if (arg === '--earlyStopMinThreshold' && args[i + 1]) {
-      options.earlyStopMinThreshold = Number(args[++i])
     } else if (arg === '--threadCount' && args[i + 1]) {
       options.threadCount = Number(args[++i])
-    } else if (arg === '--taskCount' && args[i + 1]) {
-      options.taskCount = Number(args[++i])
     } else if (arg === '--memorySampleMs' && args[i + 1]) {
       options.memorySampleMs = Number(args[++i])
     } else if (arg === '--progress-log-ms' && args[i + 1]) {
@@ -65,8 +56,6 @@ function parseArgs(argv) {
       options.quietTraining = true
     } else if (arg === '--verbose-training') {
       options.quietTraining = false
-    } else if (arg === '--verbose') {
-      options.verbose = true
     }
   }
 
@@ -86,18 +75,11 @@ function parseArgs(argv) {
       ? Math.floor(options.earlyStopPatience)
       : options.iterations
   )
-  options.earlyStopMinThreshold = Number.isFinite(options.earlyStopMinThreshold)
-    ? options.earlyStopMinThreshold
-    : 0
   options.threadCount = Math.max(
     1,
     Number.isFinite(options.threadCount)
       ? Math.floor(options.threadCount)
       : defaultThreadCount
-  )
-  options.taskCount = Math.max(
-    1,
-    Number.isFinite(options.taskCount) ? Math.floor(options.taskCount) : 100
   )
   options.memorySampleMs = Math.max(
     50,
@@ -204,13 +186,11 @@ async function run() {
   const demoModuleUrl = pathToFileURL(
     resolve(options.packageRoot, 'dist/esm/demo.js')
   ).href
-  const { demo, Methods } = await import(demoModuleUrl)
+  const { demo } = await import(demoModuleUrl)
 
   mkdirSync(dirname(options.output), { recursive: true })
 
-  const method = Object.values(Methods).includes(options.method)
-    ? options.method
-    : Methods.ES_HyperNEAT
+  const { method } = options
   const memorySamples = [createMemorySnapshot()]
   const interval = setInterval(() => {
     memorySamples.push(createMemorySnapshot())
@@ -232,24 +212,17 @@ async function run() {
     best = await withMaybeSilencedTrainingLogs(options.quietTraining, () =>
       demo({
         method,
-        rng: createRNG(options.seed ?? undefined),
-        evolution: {
-          iterations: options.iterations,
+        limits: {
+          generations: options.iterations,
           secondsLimit: options.secondsLimit,
-          earlyStop: options.earlyStop,
-          earlyStopPatience: options.earlyStopPatience,
-          earlyStopMinThreshold: options.earlyStopMinThreshold,
-          ...(Number.isFinite(options.initialMutations)
-            ? { initialMutations: options.initialMutations }
-            : {}),
+          ...(options.earlyStop ? { patience: options.earlyStopPatience } : {}),
         },
-        evaluation: {
-          schedule: new IndependentEvaluationSchedule(),
-          options: {
-            taskCount: options.taskCount,
-            threadCount: options.threadCount,
-            verbose: options.verbose,
-          },
+        session: {
+          threads: options.threadCount,
+          ...(options.seed == null ? {} : { seed: options.seed }),
+          ...(options.initialMutations == null
+            ? {}
+            : { initialMutations: options.initialMutations }),
         },
       })
     )
@@ -316,9 +289,7 @@ async function run() {
       secondsLimit: options.secondsLimit,
       earlyStop: options.earlyStop,
       earlyStopPatience: options.earlyStopPatience,
-      earlyStopMinThreshold: options.earlyStopMinThreshold,
       threadCount: options.threadCount,
-      taskCount: options.taskCount,
       memorySampleMs: options.memorySampleMs,
       ...(Number.isFinite(options.initialMutations)
         ? { initialMutations: options.initialMutations }

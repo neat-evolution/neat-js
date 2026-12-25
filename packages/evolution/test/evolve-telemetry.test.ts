@@ -64,7 +64,6 @@ describe('evolve telemetry recording', () => {
     }
 
     await evolve(population as never, {
-      threadCount: 0,
       iterations: 1,
       initialMutations: 4,
       secondsLimit: 0,
@@ -103,7 +102,6 @@ describe('evolve telemetry recording', () => {
     }
 
     const options: EvolutionOptions = {
-      threadCount: 0,
       iterations: 3,
       initialMutations: 0,
       secondsLimit: 0,
@@ -181,7 +179,6 @@ describe('evolve telemetry recording', () => {
     }
 
     const options: EvolutionOptions = {
-      threadCount: 0,
       iterations: 100,
       initialMutations: 0,
       secondsLimit: 0,
@@ -219,7 +216,6 @@ describe('evolve telemetry recording', () => {
     }
 
     const options: EvolutionOptions = {
-      threadCount: 0,
       iterations: fitnesses.length,
       initialMutations: 0,
       secondsLimit: 0,
@@ -269,7 +265,6 @@ describe('evolve telemetry recording', () => {
     }
 
     await evolve(population as never, {
-      threadCount: 0,
       iterations: fitnesses.length,
       initialMutations: 0,
       secondsLimit: 0,
@@ -319,7 +314,6 @@ describe('evolve telemetry recording', () => {
     controller.abort()
 
     const options: EvolutionOptions = {
-      threadCount: 0,
       iterations: 10,
       initialMutations: 0,
       secondsLimit: 0,
@@ -347,7 +341,6 @@ describe('evolve telemetry recording', () => {
     const population = createMockPopulation()
 
     const options: EvolutionOptions = {
-      threadCount: 0,
       iterations: 2,
       initialMutations: 0,
       secondsLimit: 0,
@@ -361,33 +354,5 @@ describe('evolve telemetry recording', () => {
     // Should not throw
     const result = await evolve(population as never, options)
     expect(result).toBeDefined()
-  })
-
-  it('uses absolute iteration labels for deterministic continuation', async () => {
-    const population = createMockPopulation()
-    const evaluated: number[] = []
-    const started: number[] = []
-    const completed: number[] = []
-
-    await evolve(population as never, {
-      threadCount: 0,
-      iterations: 2,
-      initialMutations: 0,
-      secondsLimit: 0,
-      logInterval: 0,
-      logTimeIntervalMs: 0,
-      earlyStop: false,
-      earlyStopPatience: 10,
-      earlyStopMinThreshold: 0,
-      iterationOffset: 7,
-      onIterationStart: (_population, iteration) => started.push(iteration),
-      afterEvaluate: (_population, iteration) => evaluated.push(iteration),
-      onIterationComplete: (_population, iteration) =>
-        completed.push(iteration),
-    })
-
-    expect(started).toEqual([7, 8])
-    expect(evaluated).toEqual([7, 8])
-    expect(completed).toEqual([7, 8])
   })
 })

@@ -2,7 +2,6 @@ import { HandlerBase, type HandlerOptions } from './Handler.js'
 import { nodeWorkerContext } from './node/workerContext.js'
 
 export * from './node/hardwareConcurrency.js'
-export * from './node/Worker.js'
 export * from './CallManager.js'
 export * from './createInlineWorker.js'
 export * from './Dispatcher.js'

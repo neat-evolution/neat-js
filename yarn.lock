@@ -425,7 +425,6 @@ __metadata:
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-evaluator": "workspace:^"
-    "@neat-evolution/worker-reproducer": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
     execa: "npm:^10.2.1"
     typescript: "npm:~7.1.2"
@@ -505,7 +504,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evaluator@workspace:*, @neat-evolution/evaluator@workspace:^, @neat-evolution/evaluator@workspace:packages/evaluator":
+"@neat-evolution/evaluator@workspace:^, @neat-evolution/evaluator@workspace:packages/evaluator":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evaluator@workspace:packages/evaluator"
   dependencies:
@@ -530,9 +529,8 @@ __metadata:
     "@neat-evolution/des-hyperneat": "workspace:*"
     "@neat-evolution/environment": "workspace:*"
     "@neat-evolution/es-hyperneat": "workspace:*"
-    "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/evaluation-schedule": "workspace:^"
-    "@neat-evolution/evaluator": "workspace:*"
+    "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:*"
     "@neat-evolution/executor": "workspace:*"
     "@neat-evolution/hyperneat": "workspace:*"
@@ -658,7 +656,6 @@ __metadata:
   dependencies:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
-    "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
@@ -670,7 +667,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/worker-reproducer@workspace:*, @neat-evolution/worker-reproducer@workspace:^, @neat-evolution/worker-reproducer@workspace:packages/worker-reproducer":
+"@neat-evolution/worker-reproducer@workspace:*, @neat-evolution/worker-reproducer@workspace:packages/worker-reproducer":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-reproducer@workspace:packages/worker-reproducer"
   dependencies:

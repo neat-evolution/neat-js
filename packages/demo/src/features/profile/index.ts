@@ -10,40 +10,18 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { Session } from 'node:inspector'
 import { join, relative } from 'node:path'
 
-import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
+import { Activation, type GenomeOptions } from '@neat-evolution/core'
 import {
   DatasetEnvironment,
   type DatasetOptions,
   defaultDatasetOptions,
   loadDataset,
 } from '@neat-evolution/dataset-environment'
-import {
-  DESHyperNEATAlgorithm,
-  defaultDESHyperNEATGenomeOptions,
-  defaultTopologyConfigOptions,
-} from '@neat-evolution/des-hyperneat'
-import {
-  defaultESHyperNEATGenomeOptions,
-  ESHyperNEATAlgorithm,
-  reportCacheStats,
-} from '@neat-evolution/es-hyperneat'
-import type { AnyAlgorithm } from '@neat-evolution/evaluator'
-import { LocalEvaluator } from '@neat-evolution/evaluator'
-import {
-  createReproducer,
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-  evolve,
-} from '@neat-evolution/evolution'
-import {
-  EvolutionSession,
-  type EvolutionSessionOptions,
-} from '@neat-evolution/evolution-session'
-import {
-  defaultHyperNEATGenomeOptions,
-  HyperNEATAlgorithm,
-} from '@neat-evolution/hyperneat'
-import { createRNG } from '@neat-evolution/utils'
+import { reportCacheStats } from '@neat-evolution/es-hyperneat'
+import { EvolutionSession } from '@neat-evolution/evolution-session'
+import { algorithms } from '@neat-evolution/evolution-session/algorithms'
+
+import { createDatasetWorker } from '../../workers.js'
 
 // --- Constants ---
 
@@ -112,8 +90,6 @@ function parseArgs(argv: string[]) {
 
 const args = parseArgs(process.argv.slice(2))
 
-const rootRng = args.seed ? createRNG(args.seed) : createRNG()
-
 console.log(`=== ${args.method} Profiling ===`)
 console.log(`Iterations: ${args.iterations}`)
 if (args.seconds > 0) {
@@ -138,54 +114,12 @@ console.log(
 )
 console.log()
 
-// --- Genome options by method ---
-
-const sharedOverrides = {
+const genomeOptions: GenomeOptions = {
   hiddenActivation: Activation.Tanh,
-  outputActivation: [[3, Activation.Softmax]] as const,
+  outputActivation: [[3, Activation.Softmax]],
   weightThreshold: 0.1,
+  ...(args.method === 'HyperNEAT' ? { hiddenLayerSizes: [4] } : {}),
 }
-
-function getMethodConfig(method: MethodName) {
-  switch (method) {
-    case 'HyperNEAT':
-      return {
-        algorithmName: 'HyperNEAT' as const,
-        algorithm: HyperNEATAlgorithm,
-        genomeOptions: {
-          ...defaultHyperNEATGenomeOptions,
-          ...sharedOverrides,
-          hiddenLayerSizes: [4],
-        },
-        configData: undefined,
-      }
-    case 'ES-HyperNEAT':
-      return {
-        algorithmName: 'ES-HyperNEAT' as const,
-        algorithm: ESHyperNEATAlgorithm,
-        genomeOptions: {
-          ...defaultESHyperNEATGenomeOptions,
-          ...sharedOverrides,
-        },
-        configData: undefined,
-      }
-    case 'DES-HyperNEAT':
-      return {
-        algorithmName: 'DES-HyperNEAT' as const,
-        algorithm: DESHyperNEATAlgorithm,
-        genomeOptions: {
-          ...defaultDESHyperNEATGenomeOptions,
-          ...sharedOverrides,
-        },
-        configData: {
-          neat: defaultTopologyConfigOptions,
-          cppn: defaultNEATConfigOptions,
-        },
-      }
-  }
-}
-
-const methodConfig = getMethodConfig(args.method)
 
 // --- CPU profiling ---
 
@@ -223,208 +157,135 @@ if (args.heap) {
 
 // --- Run evolution ---
 
-const TASK_MODULE_SPECIFIER = '@neat-evolution/dataset-environment'
-
 const fitnessLog: number[] = []
 const memBefore = process.memoryUsage()
 const startMs = performance.now()
 
-interface TerminableRun {
-  terminate(): Promise<void>
+const evolution = new EvolutionSession({
+  algorithm: algorithms[args.method],
+  environment,
+  ...(args.local ? {} : { createWorker: createDatasetWorker }),
+  genomeOptions,
+  ...(args.seed ? { seed: args.seed } : {}),
+  onGeneration: ({ champion }) => void fitnessLog.push(champion.fitness),
+})
+await evolution.evolve({
+  generations: args.iterations,
+  ...(args.seconds > 0 ? { secondsLimit: args.seconds } : {}),
+})
+const best = evolution.checkpoint?.best
+
+const elapsedMs = performance.now() - startMs
+const memAfter = process.memoryUsage()
+
+// --- Stop profiling ---
+
+const stopResult = await postSession('Profiler.stop')
+const profile = (stopResult as { profile: unknown }).profile
+await postSession('Profiler.disable')
+
+let heapProfile: unknown | undefined
+if (args.heap) {
+  const heapStopResult = await postSession('HeapProfiler.stopSampling')
+  heapProfile = (heapStopResult as { profile: unknown }).profile
+  await postSession('HeapProfiler.disable')
 }
 
-async function runWithWorkers(): Promise<{
-  best: { fitness?: number | null } | null | undefined
-  run: TerminableRun
-}> {
-  const sessionOptions: EvolutionSessionOptions = {
-    algorithm: {
-      name: methodConfig.algorithmName,
-      genomeOptions: methodConfig.genomeOptions,
-      ...(methodConfig.configData != null
-        ? { configData: methodConfig.configData }
-        : {}),
-    },
-    task: {
-      kind: 'module',
-      descriptor: environment,
-      moduleSpecifier: TASK_MODULE_SPECIFIER,
-    },
-    population: {
-      options: { ...defaultPopulationOptions },
-    },
-    evolution: {
-      ...defaultEvolutionOptions,
-      iterations: args.iterations,
-      secondsLimit: args.seconds,
-      quiet: true,
-      afterEvaluate: (population) => {
-        const best = population.best()
-        fitnessLog.push(best?.fitness ?? 0)
-      },
-    },
-    rng: rootRng,
-  }
+session.disconnect()
 
-  const session = new EvolutionSession(sessionOptions)
-  const best = await session.evolve()
-  return { best, run: session }
+// --- Write .cpuprofile ---
+
+const outputDir =
+  args.output ||
+  join(new URL('../../../../.artifacts/cpuprofiles', import.meta.url).pathname)
+await mkdir(outputDir, { recursive: true })
+
+const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+const profilePath = join(
+  outputDir,
+  `${args.method.toLowerCase()}-${timestamp}.cpuprofile`
+)
+await writeFile(profilePath, JSON.stringify(profile))
+
+// --- Summary ---
+
+const totalIters = fitnessLog.length
+const msPerIter = totalIters > 0 ? elapsedMs / totalIters : 0
+
+console.log('=== Results ===')
+console.log(`Method:      ${args.method}`)
+console.log(`Iterations:  ${totalIters}`)
+console.log(`Total time:  ${(elapsedMs / 1000).toFixed(2)}s`)
+console.log(`Per iter:    ${msPerIter.toFixed(1)}ms`)
+console.log(`Best:        ${best?.fitness.toFixed(6) ?? 'N/A'}`)
+console.log()
+console.log('=== Memory Delta ===')
+console.log(
+  `RSS:         ${formatBytes(memAfter.rss - memBefore.rss)} (${formatBytes(memAfter.rss)} total)`
+)
+console.log(
+  `Heap used:   ${formatBytes(memAfter.heapUsed - memBefore.heapUsed)} (${formatBytes(memAfter.heapUsed)} total)`
+)
+console.log(
+  `Heap total:  ${formatBytes(memAfter.heapTotal - memBefore.heapTotal)} (${formatBytes(memAfter.heapTotal)} total)`
+)
+console.log()
+console.log(`CPU profile: ${profilePath}`)
+
+// Report CPPN query cache stats
+const cacheStats = reportCacheStats()
+if (cacheStats.calls > 0) {
+  console.log()
+  console.log('=== CPPN Query Cache ===')
+  console.log(`Calls:           ${cacheStats.calls}`)
+  console.log(`Total queries:   ${cacheStats.totalQueries}`)
+  console.log(`Cache hits:      ${cacheStats.cacheHits}`)
+  console.log(`Hit rate:        ${(cacheStats.hitRate * 100).toFixed(1)}%`)
+  console.log(`Saved forwards:  ${cacheStats.savedForwardCalls}`)
 }
 
-async function runLocal(): Promise<{
-  best: { fitness?: number | null } | null | undefined
-  run: TerminableRun
-}> {
-  const { algorithm } = methodConfig
-  const evaluator = new LocalEvaluator(
-    algorithm as unknown as AnyAlgorithm,
-    environment
-  )
-
-  const population = algorithm.createPopulation(
-    createReproducer as never,
-    evaluator as never,
-    (methodConfig.configData ?? undefined) as never,
-    { ...defaultPopulationOptions },
-    methodConfig.genomeOptions as never,
-    undefined as never
-  )
-
-  const evolutionOptions = {
-    ...defaultEvolutionOptions,
-    iterations: args.iterations,
-    secondsLimit: args.seconds,
-    quiet: true,
-    afterEvaluate: () => {
-      const best = population.best()
-      fitnessLog.push(best?.fitness ?? 0)
-    },
-  }
-
-  await evolve(population as never, evolutionOptions as never)
-  const best = population.best()
-  return { best, run: { terminate: async () => {} } }
-}
-
-const { best, run } = args.local ? await runLocal() : await runWithWorkers()
-
-try {
-  const elapsedMs = performance.now() - startMs
-  const memAfter = process.memoryUsage()
-
-  // --- Stop profiling ---
-
-  const stopResult = await postSession('Profiler.stop')
-  const profile = (stopResult as { profile: unknown }).profile
-  await postSession('Profiler.disable')
-
-  let heapProfile: unknown | undefined
-  if (args.heap) {
-    const heapStopResult = await postSession('HeapProfiler.stopSampling')
-    heapProfile = (heapStopResult as { profile: unknown }).profile
-    await postSession('HeapProfiler.disable')
-  }
-
-  session.disconnect()
-
-  // --- Write .cpuprofile ---
-
-  const outputDir =
-    args.output ||
-    join(
-      new URL('../../../../../.artifacts/cpuprofiles', import.meta.url).pathname
-    )
-  await mkdir(outputDir, { recursive: true })
-
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const profilePath = join(
+if (heapProfile !== undefined) {
+  const heapPath = join(
     outputDir,
-    `${args.method.toLowerCase()}-${timestamp}.cpuprofile`
+    `${args.method.toLowerCase()}-${timestamp}.heapprofile`
   )
-  await writeFile(profilePath, JSON.stringify(profile))
+  await writeFile(heapPath, JSON.stringify(heapProfile))
+  console.log(`Heap profile: ${heapPath}`)
+}
 
-  // --- Summary ---
+// --- Inline analysis ---
 
-  const totalIters = fitnessLog.length
-  const msPerIter = totalIters > 0 ? elapsedMs / totalIters : 0
-
-  console.log('=== Results ===')
-  console.log(`Method:      ${args.method}`)
-  console.log(`Iterations:  ${totalIters}`)
-  console.log(`Total time:  ${(elapsedMs / 1000).toFixed(2)}s`)
-  console.log(`Per iter:    ${msPerIter.toFixed(1)}ms`)
-  console.log(`Best:        ${best?.fitness?.toFixed(6) ?? 'N/A'}`)
+if (args.analyze) {
   console.log()
-  console.log('=== Memory Delta ===')
-  console.log(
-    `RSS:         ${formatBytes(memAfter.rss - memBefore.rss)} (${formatBytes(memAfter.rss)} total)`
-  )
-  console.log(
-    `Heap used:   ${formatBytes(memAfter.heapUsed - memBefore.heapUsed)} (${formatBytes(memAfter.heapUsed)} total)`
-  )
-  console.log(
-    `Heap total:  ${formatBytes(memAfter.heapTotal - memBefore.heapTotal)} (${formatBytes(memAfter.heapTotal)} total)`
-  )
+  const profileJson = await readFile(profilePath, 'utf8')
+  analyzeProfile(profileJson, args.topN, args.threshold)
+}
+
+if (args.heap && heapProfile !== undefined) {
   console.log()
-  console.log(`CPU profile: ${profilePath}`)
+  analyzeHeapProfile(JSON.stringify(heapProfile), args.topN, args.threshold)
+}
 
-  // Report CPPN query cache stats
-  const cacheStats = reportCacheStats()
-  if (cacheStats.calls > 0) {
+// --- Analyze worker profiles from --analyze-dir ---
+
+if (args.analyzeDir) {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const dirFiles = readdirSync(args.analyzeDir).sort()
+  const cpuFiles = dirFiles.filter((f: string) => f.endsWith('.cpuprofile'))
+  const heapFiles = dirFiles.filter((f: string) => f.endsWith('.heapprofile'))
+
+  for (const file of cpuFiles) {
     console.log()
-    console.log('=== CPPN Query Cache ===')
-    console.log(`Calls:           ${cacheStats.calls}`)
-    console.log(`Total queries:   ${cacheStats.totalQueries}`)
-    console.log(`Cache hits:      ${cacheStats.cacheHits}`)
-    console.log(`Hit rate:        ${(cacheStats.hitRate * 100).toFixed(1)}%`)
-    console.log(`Saved forwards:  ${cacheStats.savedForwardCalls}`)
+    console.log(`=== CPU: ${file} ===`)
+    const content = readFileSync(join(args.analyzeDir, file), 'utf8')
+    analyzeProfile(content, args.topN, args.threshold)
   }
-
-  if (heapProfile !== undefined) {
-    const heapPath = join(
-      outputDir,
-      `${args.method.toLowerCase()}-${timestamp}.heapprofile`
-    )
-    await writeFile(heapPath, JSON.stringify(heapProfile))
-    console.log(`Heap profile: ${heapPath}`)
-  }
-
-  // --- Inline analysis ---
-
-  if (args.analyze) {
+  for (const file of heapFiles) {
     console.log()
-    const profileJson = await readFile(profilePath, 'utf8')
-    analyzeProfile(profileJson, args.topN, args.threshold)
+    console.log(`=== Heap: ${file} ===`)
+    const content = readFileSync(join(args.analyzeDir, file), 'utf8')
+    analyzeHeapProfile(content, args.topN, args.threshold)
   }
-
-  if (args.heap && heapProfile !== undefined) {
-    console.log()
-    analyzeHeapProfile(JSON.stringify(heapProfile), args.topN, args.threshold)
-  }
-
-  // --- Analyze worker profiles from --analyze-dir ---
-
-  if (args.analyzeDir) {
-    const { readdirSync, readFileSync } = await import('node:fs')
-    const dirFiles = readdirSync(args.analyzeDir).sort()
-    const cpuFiles = dirFiles.filter((f: string) => f.endsWith('.cpuprofile'))
-    const heapFiles = dirFiles.filter((f: string) => f.endsWith('.heapprofile'))
-
-    for (const file of cpuFiles) {
-      console.log()
-      console.log(`=== CPU: ${file} ===`)
-      const content = readFileSync(join(args.analyzeDir, file), 'utf8')
-      analyzeProfile(content, args.topN, args.threshold)
-    }
-    for (const file of heapFiles) {
-      console.log()
-      console.log(`=== Heap: ${file} ===`)
-      const content = readFileSync(join(args.analyzeDir, file), 'utf8')
-      analyzeHeapProfile(content, args.topN, args.threshold)
-    }
-  }
-} finally {
-  await run.terminate()
 }
 
 // --- Profile analysis ---

@@ -21,7 +21,6 @@ const PERF_MATCH_KEYS = [
   'initialMutations',
   'secondsLimit',
   'threadCount',
-  'taskCount',
   'pageSize',
   'memorySampleMs',
 ]

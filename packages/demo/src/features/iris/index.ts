@@ -8,7 +8,7 @@ import {
   createIrisESHyperNEATSearchProfile,
   createIrisHyperNEATSubstrateProfile,
   parseIrisAlgorithmProfile,
-} from './irisAlgorithmOptions.js'
+} from './irisGenomeOptions.js'
 import { type IrisOracleResult, runIrisOracleMatrix } from './irisOracle.js'
 import {
   createIrisReadinessSummary,
@@ -32,7 +32,6 @@ const preset = args.full
       populationSize: 8,
       initialMutations: 20,
       threadCount: 1,
-      taskCount: 8,
     }
 
 console.log(`Iris demo matrix (${args.full ? 'full' : 'smoke'})`)
@@ -82,7 +81,6 @@ for (let run = 0; run < args.runCount; run++) {
       ? {}
       : { initialMutations: args.initialMutations }),
     ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
-    ...(args.taskCount == null ? {} : { taskCount: args.taskCount }),
     ...(args.pageSize == null ? {} : { pageSize: args.pageSize }),
     stopOnTarget: args.full && !args.fixedWork,
   })
@@ -136,7 +134,6 @@ if (args.reportPath != null) {
           populationSize: args.populationSize ?? preset.populationSize,
           initialMutations: args.initialMutations ?? preset.initialMutations,
           threadCount: args.threadCount ?? null,
-          taskCount: args.taskCount ?? null,
           pageSize: args.pageSize ?? null,
           fixedWork: args.fixedWork,
         },

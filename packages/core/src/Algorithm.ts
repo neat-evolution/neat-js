@@ -10,17 +10,11 @@ export interface Algorithm<Ctx extends AlgorithmContext> {
   id: string
   /** Human-readable display name. */
   name: string
-  /** ESM package/module used to hydrate this algorithm in workers. */
-  moduleSpecifier: string
   defaultOptions: GenomeOptionsOf<Ctx>
   createConfig: ConfigFactory<Ctx>
   createGenome: GenomeFactory<Ctx>
   createPhenotype: PhenotypeFactory<GenomeTypeOf<Ctx>, Ctx>
   createState: StateFactory<Ctx>
-
-  /** Whether this algorithm uses CPPN activation arrays (vs single activation function).
-   *  NEAT: false. CPPN/HyperNEAT/ES-HyperNEAT/DES-HyperNEAT: true. */
-  usesCPPNActivations: boolean
 
   /** Whether worker-reproducer needs custom state for this algorithm.
    *  Only DES-HyperNEAT: true. All others: false. */

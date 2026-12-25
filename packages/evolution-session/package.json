@@ -27,14 +27,14 @@
         "default": "./dist/cjs/index.js"
       }
     },
-    "./xor-task": {
+    "./algorithms": {
       "import": {
-        "types": "./dist/esm/xorTask.d.ts",
-        "default": "./dist/esm/xorTask.js"
+        "types": "./dist/esm/algorithms.d.ts",
+        "default": "./dist/esm/algorithms.js"
       },
       "require": {
-        "types": "./dist/cjs/xorTask.d.ts",
-        "default": "./dist/cjs/xorTask.js"
+        "types": "./dist/cjs/algorithms.d.ts",
+        "default": "./dist/cjs/algorithms.js"
       }
     }
   },
@@ -57,9 +57,7 @@
     "@neat-evolution/des-hyperneat": "workspace:*",
     "@neat-evolution/environment": "workspace:*",
     "@neat-evolution/es-hyperneat": "workspace:*",
-    "@neat-evolution/evaluation-runtime": "workspace:^",
     "@neat-evolution/evaluation-schedule": "workspace:^",
-    "@neat-evolution/evaluator": "workspace:*",
     "@neat-evolution/evolution": "workspace:*",
     "@neat-evolution/executor": "workspace:*",
     "@neat-evolution/hyperneat": "workspace:*",
@@ -71,6 +69,7 @@
     "@neat-evolution/worker-runtime": "workspace:*"
   },
   "devDependencies": {
+    "@neat-evolution/evaluator": "workspace:^",
     "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },

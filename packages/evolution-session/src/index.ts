@@ -1,6 +1,8 @@
-export * from './builtInAlgorithms.js'
+export {
+  type Champion,
+  championExecutor,
+  type SavedGenome,
+} from './champion.js'
+export type { EvolutionCheckpoint, IgnoredCheckpoint } from './checkpoint.js'
 export * from './EvolutionSession.js'
-export * from './EvolutionSessionCheckpoint.js'
-export * from './EvolutionSessionConfig.js'
-export * from './organismUtils.js'
-export * from './runIndependentEvolutionExperiment.js'
+export * from './serveWorker.js'

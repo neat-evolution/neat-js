@@ -8,7 +8,6 @@ export interface EvolutionOptions<
   P extends Population<any> = Population<any>,
   O extends Organism<any> = Organism<any>,
 > {
-  threadCount: number
   iterations: number
   initialMutations: number
   secondsLimit: number
@@ -26,19 +25,12 @@ export interface EvolutionOptions<
   signal?: AbortSignal
   telemetry?: MetricSink
   quiet?: boolean
-  /** Absolute generation offset used for deterministic continuation. */
-  iterationOffset?: number
-  /** Called immediately before a generation mutates population state. */
-  onIterationStart?: (population: P, iteration: number) => void
-  /** Called after every successfully evaluated generation. */
-  onIterationComplete?: (population: P, iteration: number) => void
 }
 
 export const defaultEvolutionOptions: EvolutionOptions<
   Population<any>,
   Organism<any>
 > = {
-  threadCount: 0,
   iterations: 100,
   initialMutations: 100,
   secondsLimit: 0,

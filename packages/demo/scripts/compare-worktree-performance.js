@@ -31,9 +31,7 @@ function parseArgs(argv) {
     secondsLimit: 30,
     earlyStop: true,
     earlyStopPatience: null,
-    earlyStopMinThreshold: 0,
     threadCount: 4,
-    taskCount: 100,
     memorySampleMs: 250,
     progressLogMs: 15000,
     quietTraining: true,
@@ -69,12 +67,8 @@ function parseArgs(argv) {
       options.earlyStop = args[++i] !== 'false'
     } else if (arg === '--earlyStopPatience' && args[i + 1]) {
       options.earlyStopPatience = Number(args[++i])
-    } else if (arg === '--earlyStopMinThreshold' && args[i + 1]) {
-      options.earlyStopMinThreshold = Number(args[++i])
     } else if (arg === '--threadCount' && args[i + 1]) {
       options.threadCount = Number(args[++i])
-    } else if (arg === '--taskCount' && args[i + 1]) {
-      options.taskCount = Number(args[++i])
     } else if (arg === '--memorySampleMs' && args[i + 1]) {
       options.memorySampleMs = Number(args[++i])
     } else if (arg === '--progress-log-ms' && args[i + 1]) {
@@ -106,16 +100,9 @@ function parseArgs(argv) {
       ? Math.floor(options.earlyStopPatience)
       : options.iterations
   )
-  options.earlyStopMinThreshold = Number.isFinite(options.earlyStopMinThreshold)
-    ? options.earlyStopMinThreshold
-    : 0
   options.threadCount = Math.max(
     1,
     Number.isFinite(options.threadCount) ? Math.floor(options.threadCount) : 4
-  )
-  options.taskCount = Math.max(
-    1,
-    Number.isFinite(options.taskCount) ? Math.floor(options.taskCount) : 100
   )
   options.memorySampleMs = Math.max(
     50,
@@ -435,9 +422,7 @@ function renderMarkdownReport(state) {
     `- seconds limit: ${state.config.secondsLimit}`,
     `- early stop: ${state.config.earlyStop}`,
     `- early stop patience: ${state.config.earlyStopPatience}`,
-    `- early stop min threshold: ${state.config.earlyStopMinThreshold}`,
     `- thread count: ${state.config.threadCount}`,
-    `- task count: ${state.config.taskCount}`,
     `- memory sample ms: ${state.config.memorySampleMs}`,
     '',
     '## Distribution Summary',
@@ -501,9 +486,7 @@ function buildMethodState(options, method, outputDir) {
       secondsLimit: options.secondsLimit,
       earlyStop: options.earlyStop,
       earlyStopPatience: options.earlyStopPatience,
-      earlyStopMinThreshold: options.earlyStopMinThreshold,
       threadCount: options.threadCount,
-      taskCount: options.taskCount,
       memorySampleMs: options.memorySampleMs,
       ...(Number.isFinite(options.initialMutations)
         ? { initialMutations: options.initialMutations }
@@ -535,9 +518,7 @@ function renderIndexReport(indexState) {
     `Seconds limit: ${indexState.config.secondsLimit}`,
     `Early stop: ${indexState.config.earlyStop}`,
     `Early stop patience: ${indexState.config.earlyStopPatience}`,
-    `Early stop min threshold: ${indexState.config.earlyStopMinThreshold}`,
     `Thread count: ${indexState.config.threadCount}`,
-    `Task count: ${indexState.config.taskCount}`,
     '',
     '| Method | Current elapsed ms | Baseline elapsed ms | Mean delta | Median delta | Current peak RSS MB | Baseline peak RSS MB |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -598,12 +579,8 @@ async function runTarget(repoRootToUse, runLabel, options, outputPath) {
     String(options.earlyStop),
     '--earlyStopPatience',
     String(options.earlyStopPatience),
-    '--earlyStopMinThreshold',
-    String(options.earlyStopMinThreshold),
     '--threadCount',
     String(options.threadCount),
-    '--taskCount',
-    String(options.taskCount),
     '--memorySampleMs',
     String(options.memorySampleMs),
     '--progress-log-ms',
@@ -632,9 +609,7 @@ async function main() {
       secondsLimit: options.secondsLimit,
       earlyStop: options.earlyStop,
       earlyStopPatience: options.earlyStopPatience,
-      earlyStopMinThreshold: options.earlyStopMinThreshold,
       threadCount: options.threadCount,
-      taskCount: options.taskCount,
       memorySampleMs: options.memorySampleMs,
       methods: options.methods,
       ...(Number.isFinite(options.initialMutations)

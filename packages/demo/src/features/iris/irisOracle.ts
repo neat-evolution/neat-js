@@ -1,60 +1,55 @@
 import { join } from 'node:path'
-import type {
-  AlgorithmContext,
-  AnyGenome,
-  EvaluationTelemetryRecord,
-} from '@neat-evolution/core'
 import {
   DatasetEnvironment,
   defaultDatasetOptions,
   loadDataset,
   oneHotAccuracy,
 } from '@neat-evolution/dataset-environment'
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
+import type { Population } from '@neat-evolution/evolution'
 import {
-  createIndependentWorkerEvaluationConfig,
-  createModuleEvaluationTaskConfig,
-  EvolutionSession,
-  type IndependentExperimentGeneration,
-  type IndependentExperimentSummary,
-  runIndependentEvolutionExperiment,
-} from '@neat-evolution/evolution-session'
-import { createRNG } from '@neat-evolution/utils'
+  type AlgorithmName,
+  algorithms,
+} from '@neat-evolution/evolution-session/algorithms'
 import {
   combineWorkerEvaluationPerformance,
   compactWorkerEvaluationPerformance,
   type WorkerEvaluationPerformanceAggregate,
-  type WorkerEvaluationPerformanceSummary,
+  WorkerEvaluator,
 } from '@neat-evolution/worker-evaluator'
-import { createDemoAlgorithmConfig, type Methods } from '../../demo.js'
-import type { DemoAlgorithm } from '../harness/demoMatrix.js'
+import { createDatasetWorker } from '../../workers.js'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
+import {
+  type IndependentExperimentGeneration,
+  type IndependentExperimentSummary,
+  runIndependentExperiment,
+} from '../harness/runIndependentExperiment.js'
 import {
   readSpeciesGenerationTelemetry,
   type SpeciesStabilitySummary,
   summarizeSpeciesStability,
 } from '../harness/speciesTelemetry.js'
 import {
-  createIrisAlgorithmOptions,
+  createIrisGenomeOptions,
   type IrisAlgorithmProfileName,
-} from './irisAlgorithmOptions.js'
+} from './irisGenomeOptions.js'
 
 export interface IrisOracleRunOptions {
   /** Defaults to `generated/iris` in the working directory. */
   datasetPath?: string
-  algorithm: DemoAlgorithm
+  algorithm: AlgorithmName
   seed?: string
   iterations?: number
   populationSize?: number
   initialMutations?: number
   threadCount?: number
-  taskCount?: number
   pageSize?: number
   profile?: IrisAlgorithmProfileName
   stopOnTarget?: boolean
 }
 
 export interface IrisOracleCompletedResult extends IndependentExperimentSummary {
-  algorithm: DemoAlgorithm
+  algorithm: AlgorithmName
   status: 'completed'
   heldOutFitness: number
   heldOutAccuracy: number
@@ -104,7 +99,7 @@ export interface IrisDatasetManifest {
 }
 
 export interface IrisOracleFailedResult {
-  algorithm: DemoAlgorithm
+  algorithm: AlgorithmName
   status: 'failed'
   error: string
 }
@@ -124,7 +119,6 @@ export async function runIrisOracleCase(
   const maxGenerations = options.iterations ?? 100
   const seed = options.seed ?? 'demo:iris'
   const profile = options.profile ?? 'project-21'
-  const method = options.algorithm as Methods
   const dataset = await loadDataset({
     ...defaultDatasetOptions,
     dataset: options.datasetPath ?? join(process.cwd(), 'generated', 'iris'),
@@ -162,75 +156,50 @@ export async function runIrisOracleCase(
     targetAccuracy: IRIS_TARGET_ACCURACY,
     minimumTargetGeneration: 1,
   }
-  const algorithmOverride = createIrisAlgorithmOptions(method, profile)
-  const baseAlgorithm = createDemoAlgorithmConfig(
-    method,
-    dataset.dimensions.outputs
-  ).algorithm
-  const session = new EvolutionSession({
-    algorithm: {
-      ...baseAlgorithm,
-      ...algorithmOverride,
-    },
-    task: createModuleEvaluationTaskConfig({
-      descriptor: environment,
-      moduleSpecifier: '@neat-evolution/dataset-environment',
-    }),
-    population: { options: { populationSize } },
-    evolution: {
-      iterations: maxGenerations,
+  const experiment = await runIndependentExperiment({
+    session: {
+      algorithm: algorithms[options.algorithm],
+      environment,
+      createWorker: createDatasetWorker,
+      ...(options.threadCount == null ? {} : { threads: options.threadCount }),
+      schedule: new IndependentEvaluationSchedule({
+        seedMode: 'shared',
+        ...(options.pageSize == null ? {} : { pageSize: options.pageSize }),
+      }),
+      genomeOptions: createIrisGenomeOptions(options.algorithm, profile),
+      population: { populationSize },
       initialMutations,
-      quiet: true,
+      seed: `${seed}:evolution:${options.algorithm}`,
     },
-    evaluation: createIndependentWorkerEvaluationConfig({
-      seedMode: 'shared',
-      ...(options.threadCount == null
-        ? {}
-        : { threadCount: options.threadCount }),
-      ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
-      ...(options.pageSize == null ? {} : { pageSize: options.pageSize }),
-    }),
-    rng: createRNG(`${seed}:evolution:${options.algorithm}`),
-  })
-
-  const experiment = await runIndependentEvolutionExperiment<
-    AlgorithmContext,
-    { fitness: number; accuracy: number },
-    IrisSpeciesGeneration
-  >({
-    session,
     maxGenerations,
     targetFitness: IRIS_TARGET_FITNESS,
     minimumTargetGeneration: 1,
     ...(options.stopOnTarget == null
       ? {}
       : { stopOnTarget: options.stopOnTarget }),
-    label: 'Iris',
-    createGeneration: (generation, best, activeSession) => {
-      const population = activeSession.currentPopulation
-      if (population == null) {
-        throw new Error('Iris species telemetry requires an active population')
+    createGeneration: (generation, population): IrisSpeciesGeneration => {
+      const { evaluator } = population
+      if (!(evaluator instanceof WorkerEvaluator)) {
+        throw new Error('Iris reports need the evaluator of a session')
       }
-      const species = readSpeciesGenerationTelemetry(population)
-      const validationAccuracy = readSelectionAccuracy(
-        population.evaluator,
-        best.genome
-      )
-      const evaluationPerformance = readEvaluationPerformance(
-        population.evaluator
-      )
+      const evaluationPerformance = evaluator.getLastPerformanceSummary()
+      if (evaluationPerformance == null) {
+        throw new Error('Iris evaluation did not report worker performance')
+      }
+      const validationAccuracy = readSelectionAccuracy(evaluator, population)
       return {
         ...generation,
-        ...species,
+        ...readSpeciesGenerationTelemetry(population),
         targetReached:
           generation.targetReached &&
           validationAccuracy >= IRIS_TARGET_ACCURACY,
         validationAccuracy,
-        evaluationPerformance,
+        evaluationPerformance: compactWorkerEvaluationPerformance(
+          evaluationPerformance
+        ),
       }
     },
-    evaluateChampion: ({ champion, session: activeSession }) => {
-      const executor = activeSession.organismToExecutor(champion)
+    evaluateChampion: (executor) => {
       const predictions = executor.forwardBatch(dataset.testInputs)
       return {
         fitness: environment.computeFitness(dataset.testTargets, predictions),
@@ -254,21 +223,13 @@ export async function runIrisOracleCase(
   }
 }
 
-interface EvaluationTelemetryReader {
-  getTelemetry(
-    genome: AnyGenome
-  ): readonly EvaluationTelemetryRecord[] | undefined
-}
-
-interface WorkerPerformanceReader {
-  getLastPerformanceSummary(): WorkerEvaluationPerformanceSummary | undefined
-}
-
-function readSelectionAccuracy(evaluator: unknown, genome: AnyGenome): number {
-  if (!isEvaluationTelemetryReader(evaluator)) {
-    throw new Error('Iris selection accuracy requires evaluator telemetry')
-  }
-  for (const record of evaluator.getTelemetry(genome) ?? []) {
+function readSelectionAccuracy(
+  evaluator: WorkerEvaluator,
+  population: Population
+): number {
+  const genome = population.best()?.genome
+  const records = genome == null ? [] : (evaluator.getTelemetry(genome) ?? [])
+  for (const record of records) {
     const selection = record.values['dataset-selection']
     if (!isRecord(selection)) continue
     const accuracy = selection.accuracy
@@ -277,19 +238,6 @@ function readSelectionAccuracy(evaluator: unknown, genome: AnyGenome): number {
     }
   }
   throw new Error('Iris evaluation did not report selection accuracy')
-}
-
-function readEvaluationPerformance(
-  evaluator: unknown
-): WorkerEvaluationPerformanceAggregate {
-  if (!isWorkerPerformanceReader(evaluator)) {
-    throw new Error('Iris evaluation requires worker performance telemetry')
-  }
-  const summary = evaluator.getLastPerformanceSummary()
-  if (summary == null) {
-    throw new Error('Iris evaluation did not report worker performance')
-  }
-  return compactWorkerEvaluationPerformance(summary)
 }
 
 function summarizePerformance(
@@ -312,32 +260,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isEvaluationTelemetryReader(
-  value: unknown
-): value is EvaluationTelemetryReader {
-  return (
-    isRecord(value) &&
-    'getTelemetry' in value &&
-    typeof value.getTelemetry === 'function'
-  )
-}
-
-function isWorkerPerformanceReader(
-  value: unknown
-): value is WorkerPerformanceReader {
-  return (
-    isRecord(value) &&
-    'getLastPerformanceSummary' in value &&
-    typeof value.getLastPerformanceSummary === 'function'
-  )
-}
-
 export async function runIrisOracleMatrix(
   options: Omit<IrisOracleRunOptions, 'algorithm'> & {
-    algorithms: readonly DemoAlgorithm[]
+    algorithms: readonly AlgorithmName[]
   }
 ): Promise<IrisOracleResult[]> {
-  return runExperimentMatrix<DemoAlgorithm, IrisOracleResult>({
+  return runExperimentMatrix<AlgorithmName, IrisOracleResult>({
     algorithms: options.algorithms,
     run: (algorithm) => runIrisOracleCase({ ...options, algorithm }),
     failure: (algorithm, error): IrisOracleFailedResult => ({

@@ -20,13 +20,10 @@ function parseArgs(argv) {
     initialMutations: null,
     secondsLimit: 20,
     threadCount: defaultThreadCount,
-    taskCount: 100,
     pageSize: null,
     memorySampleMs: 1000,
     progressLogMs: 30000,
-    evolveLogTimeIntervalMs: 15000,
     quietTraining: false,
-    verbose: false,
   }
 
   for (let i = 0; i < args.length; i++) {
@@ -45,22 +42,16 @@ function parseArgs(argv) {
       options.secondsLimit = Number(args[++i])
     } else if (arg === '--threadCount' && args[i + 1]) {
       options.threadCount = Number(args[++i])
-    } else if (arg === '--taskCount' && args[i + 1]) {
-      options.taskCount = Number(args[++i])
     } else if (arg === '--pageSize' && args[i + 1]) {
       options.pageSize = Number(args[++i])
     } else if (arg === '--memorySampleMs' && args[i + 1]) {
       options.memorySampleMs = Number(args[++i])
     } else if (arg === '--progress-log-ms' && args[i + 1]) {
       options.progressLogMs = Number(args[++i])
-    } else if (arg === '--evolve-log-time-interval-ms' && args[i + 1]) {
-      options.evolveLogTimeIntervalMs = Number(args[++i])
     } else if (arg === '--quiet-training') {
       options.quietTraining = true
     } else if (arg === '--verbose-training') {
       options.quietTraining = false
-    } else if (arg === '--verbose') {
-      options.verbose = true
     }
   }
 
@@ -88,10 +79,6 @@ function parseArgs(argv) {
       ? options.threadCount
       : defaultThreadCount
   )
-  options.taskCount = Math.max(
-    1,
-    Number.isFinite(options.taskCount) ? options.taskCount : 100
-  )
   if (Number.isFinite(options.pageSize)) {
     options.pageSize = Math.max(1, Math.floor(options.pageSize))
   } else {
@@ -104,12 +91,6 @@ function parseArgs(argv) {
   options.progressLogMs = Math.max(
     1000,
     Number.isFinite(options.progressLogMs) ? options.progressLogMs : 30000
-  )
-  options.evolveLogTimeIntervalMs = Math.max(
-    0,
-    Number.isFinite(options.evolveLogTimeIntervalMs)
-      ? options.evolveLogTimeIntervalMs
-      : 15000
   )
 
   return options
@@ -222,17 +203,14 @@ async function withMaybeSilencedTrainingLogs(quietTraining, fn) {
 async function run() {
   const options = parseArgs(process.argv.slice(2))
   logPhase('loading demo module')
-  const { demo, Methods } = await import('../dist/esm/demo.js')
+  const { demo } = await import('../dist/esm/demo.js')
   logPhase('demo module loaded')
 
   mkdirSync(dirname(options.profileOutput), { recursive: true })
   mkdirSync(dirname(options.memorySummaryOutput), { recursive: true })
 
   const threadCount = options.threadCount
-  const taskCount = options.taskCount
-  const method = Object.values(Methods).includes(options.method)
-    ? options.method
-    : Methods.ES_HyperNEAT
+  const { method } = options
 
   const memorySamples = [createMemorySnapshot()]
   const memoryInterval = setInterval(() => {
@@ -250,7 +228,7 @@ async function run() {
   console.log(
     `method=${method} iterations=${options.iterations} initialMutations=${
       options.initialMutations ?? '(default)'
-    } secondsLimit=${options.secondsLimit} threadCount=${threadCount} taskCount=${taskCount} pageSize=${
+    } secondsLimit=${options.secondsLimit} threadCount=${threadCount} pageSize=${
       options.pageSize ?? 'auto'
     }`
   )
@@ -272,23 +250,24 @@ async function run() {
       async () => {
         return await demo({
           method,
-          evolution: {
-            iterations: options.iterations,
+          limits: {
+            generations: options.iterations,
             secondsLimit: options.secondsLimit,
-            logTimeIntervalMs: options.evolveLogTimeIntervalMs,
-            ...(Number.isFinite(options.initialMutations)
-              ? { initialMutations: options.initialMutations }
-              : {}),
           },
-          evaluation: {
-            schedule: new IndependentEvaluationSchedule(
-              options.pageSize == null ? {} : { pageSize: options.pageSize }
-            ),
-            options: {
-              taskCount,
-              threadCount,
-              verbose: options.verbose,
-            },
+          session: {
+            threads: options.threadCount,
+            ...(options.pageSize == null
+              ? {}
+              : {
+                  schedule: new IndependentEvaluationSchedule({
+                    pageSize: options.pageSize,
+                  }),
+                }),
+            ...(options.initialMutations == null
+              ? {}
+              : { initialMutations: options.initialMutations }),
+            onGeneration: ({ number, champion }) =>
+              console.log(`generation ${number} fitness ${champion.fitness}`),
           },
         })
       }
@@ -320,7 +299,6 @@ async function run() {
             iterations: options.iterations,
             secondsLimit: options.secondsLimit,
             threadCount,
-            taskCount,
             pageSize: options.pageSize,
             memorySampleMs: options.memorySampleMs,
             ...(Number.isFinite(options.initialMutations)

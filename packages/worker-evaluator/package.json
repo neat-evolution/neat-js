@@ -51,7 +51,6 @@
     "@neat-evolution/worker-runtime": "workspace:^"
   },
   "devDependencies": {
-    "@neat-evolution/evaluation-runtime": "workspace:^",
     "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },

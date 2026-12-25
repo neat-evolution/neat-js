@@ -1,4 +1,3 @@
-export * from './ErasedAlgorithmDefinition.js'
 export * from './EvolutionOptions.js'
 export * from './evolve.js'
 export type { AnyOrganism } from './Organism.js'

@@ -14,9 +14,7 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   PopulationCreator<DESHyperNEATContext> = {
   id: 'des-hyperneat',
   name: 'DES-HyperNEAT',
-  moduleSpecifier: '@neat-evolution/des-hyperneat',
   defaultOptions: defaultDESHyperNEATGenomeOptions,
-  usesCPPNActivations: true,
   enableCustomState: true,
   createConfig,
   createGenome,

@@ -40,8 +40,7 @@ export function esmBuild(entry: string[]): PackConfig {
 
 /**
  * The build of every published package: `dist/esm` and `dist/cjs`, each with its own
- * declarations. Files are called `.js` in both, because the worker packages find their worker
- * script by URL, next to the file that starts it.
+ * declarations. Files are called `.js` in both.
  */
 export function libraryBuild(entry: string[]): PackConfig[] {
   return [

@@ -6,13 +6,10 @@ fitness.
 
 ## Environment contracts
 
-`EnvironmentConfig` contains only `description` and `toFactoryOptions()`. It is
-sufficient on a main thread when workers reconstruct the full environment.
-
-`Environment` adds local evaluation methods:
-
 ```typescript
-interface Environment<EFO> extends EnvironmentConfig<EFO> {
+interface Environment<EFO> {
+  description: { inputs: number; outputs: number }
+  toFactoryOptions(): EFO
   isAsync: boolean
   evaluate(executor, context?): number
   evaluateAsync?(executor, context?): Promise<number>
@@ -22,6 +19,9 @@ interface Environment<EFO> extends EnvironmentConfig<EFO> {
   evaluateGroupAsync?(executors, context?): Promise<number[]>
 }
 ```
+
+A worker makes the environment again: it calls the app's factory with what `toFactoryOptions()`
+returned, so that must be plain data.
 
 Most environments need only `evaluate`. Set `isAsync` to use the async methods
 instead; `evaluateAsync` is then required.

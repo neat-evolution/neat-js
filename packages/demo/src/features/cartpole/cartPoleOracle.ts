@@ -1,19 +1,16 @@
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import {
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
+  type AlgorithmName,
+  algorithms,
+} from '@neat-evolution/evolution-session/algorithms'
+import { createRNG } from '@neat-evolution/utils'
+import { createCartPoleWorker } from '../../workers.js'
+import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
 import {
-  type BuiltInEvolutionAlgorithmName,
-  createIndependentWorkerEvaluationConfig,
-  createModuleEvaluationTaskConfig,
-  EvolutionSession,
   type IndependentExperimentGeneration,
   type IndependentExperimentSummary,
-  runIndependentEvolutionExperiment,
-  SUPPORTED_EVOLUTION_ALGORITHMS,
-} from '@neat-evolution/evolution-session'
-import { createRNG } from '@neat-evolution/utils'
-import { runExperimentMatrix } from '../harness/runExperimentMatrix.js'
+  runIndependentExperiment,
+} from '../harness/runIndependentExperiment.js'
 import {
   CART_POLE_STABILITY_TEST_FITNESS,
   CART_POLE_STABILITY_TRAINING_FITNESS,
@@ -22,20 +19,15 @@ import {
   type CartPoleFitnessProfile,
   type CartPoleStartProfile,
 } from './CartPole.js'
-import { createCartPoleAlgorithmOptions } from './cartPoleAlgorithmOptions.js'
 import { runCartPoleBaselines } from './cartPoleBaselines.js'
 import {
   CartPoleEnvironment,
   type CartPoleFactoryOptions,
 } from './CartPoleEnvironment.js'
+import { createCartPoleGenomeOptions } from './cartPoleGenomeOptions.js'
 
-export const CART_POLE_ORACLE_ALGORITHMS = [
-  ...SUPPORTED_EVOLUTION_ALGORITHMS,
-] as const
-
-export type CartPoleOracleAlgorithm = BuiltInEvolutionAlgorithmName
 export interface CartPoleOracleRunOptions {
-  algorithm: CartPoleOracleAlgorithm
+  algorithm: AlgorithmName
   seed?: string
   iterations?: number
   populationSize?: number
@@ -46,12 +38,11 @@ export interface CartPoleOracleRunOptions {
   startProfile?: CartPoleStartProfile
   maxEpisodeSteps?: number
   threadCount?: number
-  taskCount?: number
   stopOnTarget?: boolean
 }
 
 export interface CartPoleOracleCompletedResult extends IndependentExperimentSummary {
-  algorithm: CartPoleOracleAlgorithm
+  algorithm: AlgorithmName
   seed: string
   status: 'completed'
   populationSize: number
@@ -77,7 +68,7 @@ export interface CartPoleOracleCompletedResult extends IndependentExperimentSumm
 }
 
 export interface CartPoleOracleFailedResult {
-  algorithm: CartPoleOracleAlgorithm
+  algorithm: AlgorithmName
   seed: string
   status: 'failed'
   error: string
@@ -91,7 +82,7 @@ export interface CartPoleOracleMatrixOptions extends Omit<
   CartPoleOracleRunOptions,
   'algorithm'
 > {
-  algorithms?: readonly CartPoleOracleAlgorithm[]
+  algorithms?: readonly AlgorithmName[]
 }
 
 export async function runCartPoleOracleCase(
@@ -123,44 +114,25 @@ export async function runCartPoleOracleCase(
     startSource: 'evaluation',
     normalizeFitness: true,
   }
-  const environment = new CartPoleEnvironment(environmentOptions)
-  const session = new EvolutionSession({
-    algorithm: createCartPoleAlgorithmOptions(options.algorithm),
-    task: createModuleEvaluationTaskConfig({
-      descriptor: environment,
-      moduleSpecifier: '@neat-evolution/demo/cartpole-environment',
-    }),
-    population: {
-      options: {
-        ...defaultPopulationOptions,
-        populationSize,
-      },
-    },
-    evolution: {
-      ...defaultEvolutionOptions,
-      iterations: maxGenerations,
-      initialMutations,
-      quiet: true,
-    },
-    evaluation: createIndependentWorkerEvaluationConfig({
-      seedMode: 'shared',
-      ...(options.threadCount == null
-        ? {}
-        : { threadCount: options.threadCount }),
-      ...(options.taskCount == null ? {} : { taskCount: options.taskCount }),
-    }),
-    rng: createRNG(`${seed}:evolution:${options.algorithm}`),
-  })
-
   const targetFitness =
     fitnessProfile === 'stability' ? CART_POLE_STABILITY_TRAINING_FITNESS : 1
-  const experiment = await runIndependentEvolutionExperiment({
-    session,
+  const experiment = await runIndependentExperiment({
+    session: {
+      algorithm: algorithms[options.algorithm],
+      environment: new CartPoleEnvironment(environmentOptions),
+      createWorker: createCartPoleWorker,
+      ...(options.threadCount == null ? {} : { threads: options.threadCount }),
+      // Every network of a generation starts from the same states.
+      schedule: new IndependentEvaluationSchedule({ seedMode: 'shared' }),
+      genomeOptions: createCartPoleGenomeOptions(options.algorithm),
+      population: { populationSize },
+      initialMutations,
+      seed: `${seed}:evolution:${options.algorithm}`,
+    },
     maxGenerations,
     targetFitness,
     stopOnTarget,
-    label: 'CartPole',
-    evaluateChampion: ({ champion, session: activeSession }) => {
+    evaluateChampion: (championExecutor) => {
       const testEnvironment = new CartPoleEnvironment({
         episodes: testEpisodes,
         maxEpisodeSteps,
@@ -169,7 +141,6 @@ export async function runCartPoleOracleCase(
         startProfile,
         normalizeFitness: true,
       })
-      const championExecutor = activeSession.organismToExecutor(champion)
       const testFitness = testEnvironment.evaluate(championExecutor, {
         rng: createRNG(`${seed}:test-champion`),
       })
@@ -275,9 +246,9 @@ export async function runCartPoleOracleCase(
 export async function runCartPoleOracleMatrix(
   options: CartPoleOracleMatrixOptions = {}
 ): Promise<CartPoleOracleResult[]> {
-  const algorithms = options.algorithms ?? CART_POLE_ORACLE_ALGORITHMS
-  return runExperimentMatrix<CartPoleOracleAlgorithm, CartPoleOracleResult>({
-    algorithms,
+  return runExperimentMatrix<AlgorithmName, CartPoleOracleResult>({
+    algorithms:
+      options.algorithms ?? (Object.keys(algorithms) as AlgorithmName[]),
     run: (algorithm) => runCartPoleOracleCase({ ...options, algorithm }),
     failure: (algorithm, error): CartPoleOracleFailedResult => ({
       algorithm,

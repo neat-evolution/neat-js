@@ -1,59 +1,175 @@
 # @neat-evolution/evolution-session
 
-High-level ownership of a persistent evolutionary run.
+Runs an evolution from its first population to a champion, in workers, in Node and in browsers. The
+session owns the population, the workers, the seed, progress, stopping and what to save.
 
-`EvolutionSession` owns the population, worker-backed evaluator and reproducer,
-RNG, evolution lifecycle, serialization, and resource shutdown. Its
-configuration separates the task, evaluation schedule, and backend:
+An app brings three things: an algorithm, an [environment](../environment/README.md) that scores a
+network, and one small worker file.
+
+## The worker file
+
+Write one worker file per environment. This is all of it:
 
 ```ts
-import { EvolutionSession } from '@neat-evolution/evolution-session'
+// train.worker.ts
+import { serveWorker } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+
+import { createEnvironment } from './environment.ts'
+
+serveWorker({ algorithms: [NEATAlgorithm], createEnvironment })
+```
+
+`createEnvironment` receives what `environment.toFactoryOptions()` returned on the main thread.
+`algorithms` lists every algorithm that a session may use with this file.
+
+## A run
+
+```ts
+// main.ts
+import { Worker } from 'node:worker_threads'
+
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+
+import { createEnvironment } from './environment.ts'
 
 const session = new EvolutionSession({
-  algorithm: { name: 'NEAT' },
-  task: {
-    kind: 'module',
-    descriptor: task,
-    moduleSpecifier: '@example/xor-task',
-  },
-  evaluation: {
-    schedule: { kind: 'independent' },
-    backend: {
-      kind: 'workers',
-      threadCount: 4,
-    },
-  },
+  algorithm: NEATAlgorithm,
+  environment: createEnvironment(),
+  createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
+  onGeneration: ({ number, best }) => console.log(number, best.fitness),
 })
 
-try {
-  const best = await session.evolve()
-} finally {
-  await session.terminate()
+const reason = await session.evolve({ generations: 100, patience: 20 })
+console.log(reason) // 'finished', 'patience', 'time' or 'stopped'
+
+const best = session.checkpoint?.best
+if (best != null) {
+  console.log(championExecutor(NEATAlgorithm, best).forward([1, 0]))
 }
 ```
 
-All discriminants, module specifiers, task shape, worker counts, and timeouts are
-validated before worker construction. Set `executorModuleSpecifier` on the
-backend to use another executor module, for example a browser-bundled URL.
-
-## Checkpoint and resume
-
-Checkpoints are available only after a complete population evaluation while the
-session is idle:
+A browser app leaves out the import of `Worker`, and says that its worker is a module:
 
 ```ts
-const checkpoint = session.createCheckpoint()
-await session.terminate()
-
-const resumed = new EvolutionSession({
-  ...sessionOptions,
-  checkpoint,
-  // Do not also provide rng; the checkpoint owns deterministic RNG state.
-})
-await resumed.evolve({ iterations: 10 })
+const createWorker = () =>
+  new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' })
 ```
 
-The versioned checkpoint includes population/config/state, stable algorithm and
-task identity, the next absolute evolution iteration, and the root RNG seed.
-Restoration rejects an incompatible algorithm, task, version, or
-explicit replacement RNG before constructing workers.
+Write `new Worker(new URL(…, import.meta.url))` in one piece, in the app. Bundlers look for exactly
+that. The types of `createWorker` accept a worker of Node and a worker of the web.
+
+**Without `createWorker`** the session runs in the calling thread. It gives the same networks, and
+it lets a page draw between two pages of genomes, but a slow environment still holds the page up.
+
+| Option             | Default                                        | What it does                                      |
+| ------------------ | ---------------------------------------------- | ------------------------------------------------- |
+| `algorithm`        |                                                | the algorithm object, such as `NEATAlgorithm`     |
+| `environment`      |                                                | the task                                          |
+| `createWorker`     | none                                           | starts one worker                                 |
+| `threads`          | one less than the cores                        | how many workers score and breed                  |
+| `schedule`         | each genome alone                              | which genomes are scored together                 |
+| `config`           | the algorithm's                                | mutation settings                                 |
+| `genomeOptions`    | the algorithm's, and yours are merged over it  | genome and network settings                       |
+| `population`       | `defaultPopulationOptions`, merged the same way | population settings                               |
+| `initialMutations` | 100                                            | mutations of the first population                 |
+| `seed`             | a random one                                   | the same seed and settings give the same networks |
+| `telemetry`        | none                                           | a sink for metrics of the environment             |
+| `checkpoint`       | none                                           | what was saved earlier                            |
+| `onGeneration`     | none                                           | called after each generation                      |
+
+`onGeneration` receives the generation's `number` (the first population is 1), its `champion`, the
+`best` network of the whole run, the number of `species` and `elapsedMs`. The next generation waits
+for it, so it may save something first.
+
+## Stop and go on
+
+`evolve()` runs until a limit: `generations` more, `secondsLimit`, or `patience`, which is how many
+generations the best network may go without being beaten. Without a limit it runs until `stop()`.
+
+`await session.stop()` takes effect at once. The unfinished generation is dropped, and another
+`evolve()` goes on from the last finished one. Workers live only while `evolve()` runs, so there is
+nothing else to close.
+
+When the environment or a worker fails, `evolve()` rejects with the first error and closes the
+workers. The checkpoint still has the last finished generation.
+
+There is no time limit on the work, because a laptop may sleep. An environment that never returns
+looks like a run without progress, and `stop()` ends it.
+
+## Save and continue
+
+`session.checkpoint` is the last finished generation as plain data. It goes through JSON, or into
+IndexedDB as it is. Give a new session whatever is in storage:
+
+```ts
+// save.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+
+import { EvolutionSession } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+
+import { environment } from './environment.ts'
+
+const file = new URL('./run.json', import.meta.url)
+
+const session = new EvolutionSession({
+  algorithm: NEATAlgorithm,
+  environment,
+  checkpoint: existsSync(file)
+    ? JSON.parse(readFileSync(file, 'utf8'))
+    : undefined,
+})
+if (session.ignoredCheckpoint != null) {
+  console.warn(`Starting again. ${session.ignoredCheckpoint.message}`)
+}
+
+process.once('SIGINT', () => void session.stop())
+await session.evolve({ generations: 10 })
+writeFileSync(file, JSON.stringify(session.checkpoint))
+console.log(session.checkpoint?.generation)
+```
+
+A run that was saved and continued gives the same networks as one that never stopped. The checkpoint
+brings its own seed, population settings and genome settings. Those options are then not used.
+
+A checkpoint that cannot be continued never throws. The session starts fresh, and
+`session.ignoredCheckpoint` says why in `reason`, with a sentence for a log in `message`:
+
+| `reason`      | The stored value                                                                    |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `version`     | was made by another version of this library. There is no conversion.                 |
+| `damaged`     | is not a checkpoint, or a part is missing or changed. A string was never parsed.    |
+| `algorithm`   | was made by another algorithm. This is most likely a mistake, so it is also logged. |
+| `environment` | was made for another number of inputs or outputs.                                   |
+
+`undefined` and `null` mean that nothing was stored, and give no reason. Until the first generation
+is done, `session.checkpoint` is `undefined`, so do not write that over a save you want to keep.
+
+## The champion
+
+A champion is one network as plain data: its algorithm, generation, fitness and genome. Store it, send
+it, and turn it into a network with `championExecutor(algorithm, champion)`. Both `champion` and
+`best` are in each checkpoint.
+
+## Tournaments
+
+Pass a [schedule](../evaluation-schedule/README.md) that scores groups of genomes. When it keeps state
+between generations, such as ratings, give it `save()` and `restore()`. Its state is then part of the
+checkpoint, and a dropped generation leaves no trace in it.
+
+## Let a person choose the algorithm
+
+```ts
+import { algorithms, type AlgorithmName } from '@neat-evolution/evolution-session/algorithms'
+
+const names = Object.keys(algorithms) as AlgorithmName[]
+```
+
+This entry imports all five algorithms, so use it only when the app needs them. Its worker file then
+has `serveWorker({ algorithms: Object.values(algorithms), createEnvironment })`.
+
+## License
+
+MIT. See [LICENSE](../../LICENSE).
