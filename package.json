@@ -40,9 +40,9 @@
   },
   "packageManager": "yarn@4.18.1",
   "devDependencies": {
-    "@commitlint/cli": "^20.1.0",
-    "@commitlint/config-conventional": "^20.0.0",
-    "@commitlint/config-workspace-scopes": "^20.0.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@commitlint/config-workspace-scopes": "^21.3.0",
     "@manypkg/cli": "^0.25.1",
     "@types/node": "^24",
     "@vitest/coverage-v8": "5.1.2",
