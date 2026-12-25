@@ -8,9 +8,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { connect, createServer } from 'node:net'
+import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
+import { stripVTControlCharacters } from 'node:util'
 
 const repo = resolve(import.meta.dirname, '../..')
 const examples = join(repo, 'examples')
@@ -101,16 +102,14 @@ export async function serve(folder: string, example: Example, mode: Mode) {
   let output = ''
   server.stdout.on('data', (data) => (output += data))
   server.stderr.on('data', (data) => (output += data))
-  // Only connect. A request for the page would warm the server up before the browser comes.
-  while (!(await listens(port))) {
+  const url = `http://127.0.0.1:${port}/`
+  // Wait for the address in the output. Asking the server for the page would warm it up before the
+  // browser comes, and a connection may reach a socket that only tests if the port is free.
+  while (!stripVTControlCharacters(output).includes(url)) {
     if (server.exitCode != null) throw new Error(`No server: ${output}`)
-    await setTimeout(100)
+    await setTimeout(50)
   }
-  return {
-    url: `http://127.0.0.1:${port}/`,
-    output: () => output,
-    close: () => close(server),
-  }
+  return { url, output: () => output, close: () => close(server) }
 }
 
 async function close(server: ChildProcess): Promise<void> {
@@ -166,20 +165,9 @@ async function freePort(): Promise<number> {
   await once(server, 'listening')
   const address = server.address()
   server.close()
+  await once(server, 'close')
   if (address == null || typeof address === 'string') {
     throw new Error('No free port')
   }
   return address.port
-}
-
-async function listens(port: number): Promise<boolean> {
-  const socket = connect(port, '127.0.0.1')
-  try {
-    await once(socket, 'connect')
-    return true
-  } catch {
-    return false
-  } finally {
-    socket.destroy()
-  }
 }
