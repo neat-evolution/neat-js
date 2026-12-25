@@ -50,16 +50,6 @@ if (best != null) {
 }
 ```
 
-A browser app leaves out the import of `Worker`, and says that its worker is a module:
-
-```ts
-const createWorker = () =>
-  new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' })
-```
-
-Write `new Worker(new URL(…, import.meta.url))` in one piece, in the app. Bundlers look for exactly
-that. The types of `createWorker` accept a worker of Node and a worker of the web.
-
 **Without `createWorker`** the session runs in the calling thread. It gives the same networks, and
 it lets a page draw between two pages of genomes, but a slow environment still holds the page up.
 
@@ -146,6 +136,41 @@ A checkpoint that cannot be continued never throws. The session starts fresh, an
 
 `undefined` and `null` mean that nothing was stored, and give no reason. Until the first generation
 is done, `session.checkpoint` is `undefined`, so do not write that over a save you want to keep.
+
+## In a browser
+
+The same code runs in a page. Only the worker line differs. It needs no import, and it says that the
+file is a module:
+
+```ts
+const createWorker = () =>
+  new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' })
+```
+
+- **Write that line in the app, in one piece.** Bundlers look for exactly
+  `new Worker(new URL('…', import.meta.url))` and then build the worker file.
+- **Import no page code in the worker file**, and none in the files it imports.
+- **Import in the task what the worker needs.** The page imports the task too, so the development
+  server of Vite sees those packages at its start. A package that only the worker file imports is
+  found later, and then the page loads a second time.
+
+Vite and Astro need no settings for this: nothing in `optimizeDeps`, `worker` or `manualChunks`.
+[examples/vite](../../examples/vite/) is a whole app, and
+[examples/astro](../../examples/astro/) has two trainers on one page.
+
+Known limits:
+
+- Vite builds each worker as a bundle of its own, so a visitor downloads code that the page and a
+  worker share twice ([vitejs/vite#16719](https://github.com/vitejs/vite/issues/16719)). In the Vite
+  example the page has 82 kB of code (24 kB with gzip) and the worker 54 kB (16 kB).
+- Before Vite 8, `new URL('./file', import.meta.url)` inside an installed package breaks when Vite
+  bundles that package for its development server
+  ([vitejs/vite#8427](https://github.com/vitejs/vite/issues/8427)). That is why this library ships no
+  worker files. Your own packages have the same problem if they start a worker.
+
+Every pull request tests Vite 8.4.4 and Astro 7.5.2 with Solid in Chromium, in development and as a
+production build. The same examples ran by hand on Vite 6.4.1 and 7.3.8 and on Astro 5.16.3, on
+2026-12-25. Other browsers and bundlers were not tried.
 
 ## The champion
 

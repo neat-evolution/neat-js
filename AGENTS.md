@@ -41,7 +41,8 @@ Run from the repo root. Do not `cd` into a package: the working folder carries o
 | `yarn lint`                  | the linter alone                                                  |
 | `yarn check`                 | the gate: format, lint, types, ML vocabulary, workspaces          |
 | `yarn check:repo`            | `check` plus package exports and change files                     |
-| `yarn test`                  | every test                                                        |
+| `yarn test`                  | every test in `packages/`                                         |
+| `yarn test:browser`          | the examples in Chromium ([examples](examples/README.md))         |
 | `yarn coverage`, `yarn demo` | tests with coverage; the Iris demo (its README has a first step)  |
 
 `check`, `lint` and `test` build first, because packages import each other's `dist/`. While
@@ -120,6 +121,7 @@ what each one imports today, and the path of one generation through them.
 
 ```text
 packages/      the library, one folder per package, and the private demo
+examples/      two browser apps and the test that runs them in Chromium; not workspaces
 scripts/       checks that `yarn check` and `yarn check:repo` run
 change/        change files that wait for the next release
 docs/          decisions and the package map; a guide to one package is in that package
