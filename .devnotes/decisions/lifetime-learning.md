@@ -60,11 +60,11 @@ undo what a short lifetime of learning had gained. The one large difference come
 baseline: the learned score of 589 is no better than evolution without crossover reached with no
 weight updates at all (603).
 
-ES-HyperNEAT had an earlier problem. In an earlier three-seed study of the same size, random play
-scored 445, evolution alone 230, and the arms with the PPO network between 50 and 138. Some evolved
-networks had no connections, so there was nothing for the gradient to change. Giving the critic its own network, or its own evolved genome,
-did not fix this in later runs of one to three seeds. The combined actor and critic genomes were
-removed too.
+ES-HyperNEAT had an earlier problem. In a three-seed study of the same size, random play scored 445,
+evolution alone 230, and the arms with the PPO network between 50 and 138. Some evolved networks had
+no connections, so there was nothing for the gradient to change. Giving the critic its own network,
+or its own evolved genome, did not fix this in later runs of one to three seeds. The combined actor
+and critic genomes were removed too.
 
 ## Why it was removed
 

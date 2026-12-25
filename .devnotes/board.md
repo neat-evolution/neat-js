@@ -17,9 +17,8 @@ In rough order. Each item was checked against the code when it was written.
 
 It should take a task and an algorithm and just run. Today:
 
-- **Independent evaluation in workers calls `process.memoryUsage()`**
-  (`worker-evaluator/src/worker/handleEvaluateIndependentBatch.ts`). Browsers have no `process`, so
-  the default schedule fails there unless a bundler supplies one. No test runs in a real browser.
+- **No test runs in a real browser.** The default schedule once failed there because worker code used
+  a Node global. That is fixed and has a unit test, but only a browser run would catch the next one.
 - **Workers are the only backend.** A small run, a test or a page that cannot start workers has no
   option. `LocalEvaluator` and the local reproducer already exist, so this is mostly wiring.
 - **A task must be a module that a worker can import.** With a local backend, an app could pass the
