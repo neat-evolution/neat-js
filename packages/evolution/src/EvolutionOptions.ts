@@ -1,42 +1,29 @@
 import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
 
-import type { Organism } from './Organism.ts'
 import type { Population } from './Population.ts'
 
-export interface EvolutionOptions<
-  P extends Population<any> = Population<any>,
-  O extends Organism<any> = Organism<any>,
-> {
-  iterations: number
+/** Options for `evolve()`, the plain loop. An `EvolutionSession` has its own. */
+export interface EvolutionOptions<P extends Population<any> = Population<any>> {
+  /** Stop after this many generations. 0 is no limit. */
+  generations: number
+  /** Start no new generation after this many seconds. 0 is no limit. */
   secondsLimit: number
+  /** Stop when the best network is this many generations old. 0 is no limit. */
+  patience: number
+  /** Print progress every this many generations. 0 prints nothing. */
   logInterval: number
-  logTimeIntervalMs: number
-  earlyStop: boolean
-  earlyStopPatience: number
-  earlyStopMinThreshold: number
-  afterEvaluate?: (population: P, iteration: number) => void
-  afterEvaluateInterval?: number
-  handleNewBest?: (organism: O, iteration: number) => void
-  afterEvolve?: (population: P, iteration: number) => void
-  afterEvolveInterval?: number
+  /** Called after each generation was scored. The first one is 0. */
+  afterEvaluate?: (population: P, generation: number) => void
+  /** Makes a run repeatable. Random by default. */
   rng?: RNG
   signal?: AbortSignal
   telemetry?: MetricSink
-  quiet?: boolean
 }
 
-export const defaultEvolutionOptions: EvolutionOptions<
-  Population<any>,
-  Organism<any>
-> = {
-  iterations: 100,
+export const defaultEvolutionOptions: EvolutionOptions = {
+  generations: 100,
   secondsLimit: 0,
+  patience: 0,
   logInterval: 10,
-  logTimeIntervalMs: 0,
-  earlyStop: false,
-  earlyStopPatience: 10,
-  earlyStopMinThreshold: 0,
-  afterEvaluateInterval: 1,
-  afterEvolveInterval: 1,
 }

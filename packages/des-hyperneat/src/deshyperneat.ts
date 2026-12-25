@@ -15,7 +15,9 @@ import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
 export const deshyperneat = async (
   createReproducer: DESHyperNEATReproducerFactory,
   evaluator: Evaluator,
-  evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
+  evolutionOptions: Partial<
+    EvolutionOptions<ReturnType<typeof createPopulation>>
+  >,
   neatConfigOptions: Partial<NEATConfigOptions>,
   cppnConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,

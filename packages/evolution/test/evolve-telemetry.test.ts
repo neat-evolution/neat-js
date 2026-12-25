@@ -69,14 +69,9 @@ describe('evolve telemetry recording', () => {
       },
     }
 
-    const options: EvolutionOptions = {
-      iterations: 3,
-      secondsLimit: 0,
+    const options: Partial<EvolutionOptions> = {
+      generations: 3,
       logInterval: 10,
-      logTimeIntervalMs: 0,
-      earlyStop: false,
-      earlyStopPatience: 10,
-      earlyStopMinThreshold: 0,
       telemetry,
     }
 
@@ -145,14 +140,10 @@ describe('evolve telemetry recording', () => {
       }
     }
 
-    const options: EvolutionOptions = {
-      iterations: 100,
-      secondsLimit: 0,
+    const options: Partial<EvolutionOptions> = {
+      generations: 100,
       logInterval: 10,
-      logTimeIntervalMs: 0,
-      earlyStop: true,
-      earlyStopPatience: 1,
-      earlyStopMinThreshold: 0,
+      patience: 1,
       telemetry,
     }
 
@@ -166,55 +157,7 @@ describe('evolve telemetry recording', () => {
     expect(summary.stopReason).toBe('early-stop')
   })
 
-  it('uses min threshold independently from the historical best and records the stopping generation', async () => {
-    const population = createMockPopulation()
-    const recorded: Array<{ metric: string; value: unknown }> = []
-    const fitnesses = [10, 10.5, 10.6, 20]
-    let evalCount = 0
-    population.evaluate = async () => {
-      const fitness = fitnesses[evalCount] ?? 20
-      evalCount++
-      const speciesEntry = population.species.get(0)
-      if (speciesEntry == null) return
-      for (const organism of speciesEntry.organisms) {
-        organism.fitness = fitness
-      }
-    }
-
-    const options: EvolutionOptions = {
-      iterations: fitnesses.length,
-      secondsLimit: 0,
-      logInterval: 0,
-      logTimeIntervalMs: 0,
-      earlyStop: true,
-      earlyStopPatience: 2,
-      earlyStopMinThreshold: 1,
-      telemetry: {
-        wants() {
-          return true
-        },
-        record(metric: string, value: unknown) {
-          recorded.push({ metric, value })
-        },
-        toJSON() {
-          return { wantedMetrics: ['generation', 'run-summary'] }
-        },
-      },
-    }
-
-    await evolve(population as never, options)
-
-    const generations = recorded.filter(({ metric }) => metric === 'generation')
-    const summary = recorded.find(({ metric }) => metric === 'run-summary')
-      ?.value as RunSummaryRecord
-    expect(generations).toHaveLength(3)
-    expect(summary.totalIterations).toBe(3)
-    expect(summary.stopReason).toBe('early-stop')
-    expect(summary.bestFitness).toBe(10.6)
-    expect(summary.bestIteration).toBe(2)
-  })
-
-  it('treats an improvement equal to the minimum threshold as significant', async () => {
+  it('stops when the best network is two generations old', async () => {
     const population = createMockPopulation()
     const recorded: Array<{ metric: string; value: unknown }> = []
     const fitnesses = [10, 11, 11, 11, 50]
@@ -230,13 +173,9 @@ describe('evolve telemetry recording', () => {
     }
 
     await evolve(population as never, {
-      iterations: fitnesses.length,
-      secondsLimit: 0,
+      generations: fitnesses.length,
       logInterval: 0,
-      logTimeIntervalMs: 0,
-      earlyStop: true,
-      earlyStopPatience: 2,
-      earlyStopMinThreshold: 1,
+      patience: 2,
       telemetry: {
         wants() {
           return true
@@ -277,14 +216,9 @@ describe('evolve telemetry recording', () => {
     const controller = new AbortController()
     controller.abort()
 
-    const options: EvolutionOptions = {
-      iterations: 10,
-      secondsLimit: 0,
+    const options: Partial<EvolutionOptions> = {
+      generations: 10,
       logInterval: 10,
-      logTimeIntervalMs: 0,
-      earlyStop: false,
-      earlyStopPatience: 10,
-      earlyStopMinThreshold: 0,
       telemetry,
       signal: controller.signal,
     }
@@ -300,17 +234,31 @@ describe('evolve telemetry recording', () => {
     expect(summary.totalIterations).toBe(0)
   })
 
+  it('stops at the time limit', async () => {
+    const summaries: unknown[] = []
+    const startTime = Date.now()
+
+    await evolve(createMockPopulation() as never, {
+      generations: 0,
+      secondsLimit: 0.02,
+      logInterval: 0,
+      telemetry: {
+        wants: (metric) => metric === 'run-summary',
+        record: (_, value) => void summaries.push(value),
+        toJSON: () => ({ wantedMetrics: ['run-summary'] }),
+      },
+    })
+
+    expect(summaries).toMatchObject([{ stopReason: 'timeout' }])
+    expect(Date.now() - startTime).toBeLessThan(1000)
+  })
+
   it('does not record when telemetry is not provided', async () => {
     const population = createMockPopulation()
 
-    const options: EvolutionOptions = {
-      iterations: 2,
-      secondsLimit: 0,
+    const options: Partial<EvolutionOptions> = {
+      generations: 2,
       logInterval: 10,
-      logTimeIntervalMs: 0,
-      earlyStop: false,
-      earlyStopPatience: 10,
-      earlyStopMinThreshold: 0,
     }
 
     // Should not throw

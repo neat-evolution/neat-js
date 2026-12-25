@@ -15,7 +15,9 @@ import {
 export const cppn = async (
   createReproducer: CPPNReproducerFactory,
   evaluator: Evaluator,
-  evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
+  evolutionOptions: Partial<
+    EvolutionOptions<ReturnType<typeof createPopulation>>
+  >,
   neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: CPPNGenomeOptions
