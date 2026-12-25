@@ -1,107 +1,84 @@
 # Lifetime learning removed
 
-**Decision:** the library evolves networks and does not train them. Backpropagation, optimizers,
-PPO and other reinforcement learning, and the writing of learned weights back into genomes were
-removed before any release.
+**Decision:** this library evolves networks. It does not train them. Training was built, tested and
+taken out before any release.
 
-## What was tried
+## The idea
 
-*Lifetime learning* trains each network with gradients while it is being evaluated. With
-*Lamarckian* inheritance the learned weights are written back into the genome and passed on. With
-*Baldwinian* inheritance they affect fitness but are then discarded.
+Evolution makes random changes to a network and keeps the versions that score well. Training adjusts
+the weights of one network, step by step, to reduce its mistakes. The idea was to do both: give each
+network a short burst of training while it was being scored.
 
-For the HyperNEAT family, gradients went through the generated network into the CPPN that produced
-it. The generated network was then rebuilt from the changed CPPN and scored again.
+There were two choices for what happens to the trained weights afterwards:
 
-Two tasks were used: Iris classification with plain gradient descent, and Asteroids with PPO.
+- **Lamarckian:** the children inherit them.
+- **Baldwinian:** training raises the parent's score, but the children start from the untrained
+  weights.
 
-## Results on Iris: it helped, at a cost
+## What happened on Iris
 
-Paired runs, each pair sharing a seed and data split. "Learned" is Lamarckian.
+Iris is a small task: sort 150 flowers into three species from four measurements. Training helped.
+Each network was scored on flowers it had not seen, and the children inherited the trained weights.
 
-| Algorithm | Pairs | Held-out accuracy, evolution only | Learned | Median run time, evolution only | Learned |
+| Algorithm | Pairs of runs | Correct, evolution only | Correct, with training | Time, evolution only | Time, with training |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| NEAT | 20 | 83.7% | 95.8% | 0.19 s | 11.69 s |
-| CPPN | 20 | 91.2% | 96.2% | 0.21 s | 0.88 s |
-| HyperNEAT | 20 | 86.7% | 94.7% | 0.28 s | 2.42 s |
-| ES-HyperNEAT | 30 | 90.3% | 96.0% | 12.14 s | 52.26 s |
-| DES-HyperNEAT | 10 | 92.0% | 95.7% | 1.62 s | 1.39 s |
+| NEAT | 20 | 84% | 96% | 0.2 s | 11.7 s |
+| CPPN | 20 | 91% | 96% | 0.2 s | 0.9 s |
+| HyperNEAT | 20 | 87% | 95% | 0.3 s | 2.4 s |
+| ES-HyperNEAT | 30 | 90% | 96% | 12.1 s | 52.3 s |
+| DES-HyperNEAT | 10 | 92% | 96% | 1.6 s | 1.4 s |
 
-For ES-HyperNEAT the mean paired gain was 5.7 points (95% interval 3.2 to 8.1). For DES-HyperNEAT
-it was 3.7 points (-0.4 to 7.7), so that gain is not established.
+It was not a fair race, though:
 
-Limits:
+- **Training usually got more time.** Both sides ran for up to the same number of generations, but
+  four of the five algorithms took 4 to 60 times longer with training. Nobody checked how well
+  evolution would do with that extra time.
+- **Nothing was compared with plain training.** The usual way to solve a task like this is to train
+  one ordinary network, with no evolution. These runs do not show that mixing the two is better.
+- **The DES-HyperNEAT gain could be luck.** Ten pairs were too few to be sure.
 
-- Pairs had the same limit on generations, not the same computing time. No equal-time comparison
-  was made.
-- The rows used different settings, and NEAT ran with one worker thread. Do not compare rows.
-- Iris has 150 examples and four inputs. It showed that the gradients and inheritance worked. It
-  does not show that evolving and training together beats training alone.
+Each algorithm used its own settings, so compare the numbers within a row, not between rows.
 
-## Results on Asteroids: no reliable gain
+## What happened on Asteroids
 
-PPO worked without evolution. On a fixed network, over 20 seeds not used for tuning, the selected
-policy scored 1,126 on held-out games against 666 for its untrained start. The mean gain was 460
-(95% interval 220 to 757): ten seeds improved, nine kept the untrained policy, and one got worse.
-It is not evidence that the game was solved.
+Asteroids is much harder, and training made no clear difference there.
 
-Inside evolution the gain did not carry over. These are direct NEAT results from three seeds, with a
-population of 8 and generations 0 to 5:
+Training worked without evolution. A network with a fixed shape went from 666 points to 1,126 on
+average, over 20 runs. That is better, but still far from playing well.
 
-| Setup | Held-out score, no weight updates | Lamarckian | Difference |
-| --- | ---: | ---: | ---: |
-| Normal crossover and mutation | 539.7 | 545.3 | +5.6 |
-| No crossover | 602.7 | 559.0 | -43.7 |
-| No crossover, gentler mutation | 587.3 | 575.3 | -12.0 |
-| No crossover or mutation of offspring | 436.7 | 589.3 | +152.6 |
+Inside evolution the gain disappeared. NEAT scored 540 without training and 545 with it, over three
+runs. The likely reason is that the random changes made to each child undid what its parent had just
+learned, but three runs are too few to prove it.
 
-Three seeds cannot settle this. The pattern suggests that ordinary mutation was large enough to
-undo what a short lifetime of learning had gained. The one large difference comes from a weak
-baseline: the learned score of 589 is no better than evolution without crossover reached with no
-weight updates at all (603).
-
-ES-HyperNEAT had an earlier problem. In a three-seed study of the same size, random play scored 445,
-evolution alone 230, and the arms with the PPO network between 50 and 138. Some evolved networks had
-no connections, so there was nothing for the gradient to change. Giving the critic its own network,
-or its own evolved genome, did not fix this in later runs of one to three seeds. The combined actor
-and critic genomes were removed too.
+ES-HyperNEAT did worse with training than without: at most 138 points, against 230. Pressing buttons
+at random scored 445. Some of its networks had no connections at all, so there was nothing to train.
 
 ## Why it was removed
 
-The cost was spread through the library, and the gain was not shown on Asteroids, the harder task.
-Genomes and phenotypes had to track which parameter owned which gradient, evaluation results had to
-carry weight updates, and all five algorithms had to accept them. That affected users who only
-wanted evolution.
+Training touched almost everything. Every network had to remember which weight came from which gene,
+every score had to carry weight changes with it, and all five algorithms had to support both. People
+who only wanted evolution paid for that too, and on the harder task there was no clear gain to show
+for it.
 
-## What would justify bringing it back
+## When to try again
 
-A suggested bar:
+When there is a real task where training during evolution beats both evolution alone and ordinary
+training, given the same amount of time. Use at least 20 pairs of runs, so the result is not luck.
+It should also live in its own package, outside `core` and the five algorithms.
 
-1. A task that matters to a user, where the learned version wins at equal computing time and also
-   beats ordinary training of a fixed network.
-2. At least 20 paired seeds that were not used for tuning.
-3. For Lamarckian learning, a gain that survives normal crossover and mutation.
-4. For the HyperNEAT family, connected networks that beat random play before any learning.
-5. A design that stays outside `core` and the five algorithm packages.
-
-The removed code is in the git history before the commits "park reinforcement learning and learning
-demos", "remove composite genomes" and "remove lifetime learning and genome weight inheritance".
+The old code is in the git history, before the commit "remove lifetime learning and genome weight
+inheritance" and the two before it.
 
 ## Related work
 
 - Whiteson and Stone, [Evolutionary Function Approximation for Reinforcement
-  Learning](https://www.jmlr.org/papers/v7/whiteson06a.html), JMLR 7, 2006. NEAT+Q evolves networks
-  that learn by Q-learning. Lamarckian inheritance did better on mountain car and worse on server
-  job scheduling than discarding the learned weights (section 5.5).
+  Learning](https://www.jmlr.org/papers/v7/whiteson06a.html), 2006. NEAT networks that also learn
+  while they are scored. Inheriting the learned weights helped on one task and hurt on another.
 - Fernando et al., [Convolution by Evolution: Differentiable Pattern Producing
-  Networks](https://arxiv.org/abs/1606.02580), 2016. The structure of a CPPN-like network is evolved
-  and its weights are learned. On an image reconstruction task, in batches of 10 runs, Lamarckian
-  inheritance had the lowest mean error (0.021), then Baldwinian (0.037), then no learning (0.079).
-
-So inheriting learned weights helped on some published tasks and hurt on another.
+  Networks](https://arxiv.org/abs/1606.02580), 2016. Evolves the shape of a network similar to a CPPN
+  and trains its weights. Inheriting the trained weights worked best.
 
 ## Where the numbers come from
 
-The ES-HyperNEAT and DES-HyperNEAT Iris figures were recomputed from the saved run reports. The
-others come from summaries written when the runs were made; their raw reports were not kept. None of
-the reports are in this repository.
+The ES-HyperNEAT and DES-HyperNEAT results on Iris were recalculated from the saved runs. The rest
+come from summaries written at the time, because the full results were not kept.

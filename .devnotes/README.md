@@ -9,7 +9,7 @@ README. How to build, test and commit is in [development.md](../development.md).
 
 | Decision | In one line |
 | --- | --- |
-| [Lifetime learning removed](decisions/lifetime-learning.md) | Gradient learning inside a genome's evaluation was built, measured and taken out. |
+| [Lifetime learning removed](decisions/lifetime-learning.md) | Networks used to train while they were being scored. It was tested and taken out. |
 | [Seeded randomness](decisions/seeded-randomness.md) | Every random draw comes from a generator that is passed in. |
 | [Evaluation schedules](decisions/evaluation-schedules.md) | A schedule decides who is evaluated together, and results are applied only when complete. |
 | [One worker runtime](decisions/worker-runtime.md) | One package owns workers, where there used to be three. |
