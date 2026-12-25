@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { binaryAccuracy, categoricalAccuracy } from '../src/metric/index.js'
 

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: genome operations take an RNG. Add substrate node biases (`useBias`), `createDESHyperNEATDevelopmentProfile` and `PopulationCreator`.",
+  "packageName": "@neat-evolution/des-hyperneat",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

@@ -39,6 +39,8 @@ import {
 } from './irisAlgorithmOptions.js'
 
 export interface IrisOracleRunOptions {
+  /** Defaults to `generated/iris` in the working directory. */
+  datasetPath?: string
   algorithm: DemoAlgorithm
   seed?: string
   iterations?: number
@@ -51,8 +53,7 @@ export interface IrisOracleRunOptions {
   stopOnTarget?: boolean
 }
 
-export interface IrisOracleCompletedResult
-  extends IndependentExperimentSummary {
+export interface IrisOracleCompletedResult extends IndependentExperimentSummary {
   algorithm: DemoAlgorithm
   status: 'completed'
   heldOutFitness: number
@@ -76,8 +77,7 @@ export interface IrisSpeciesGeneration extends IndependentExperimentGeneration {
   evaluationPerformance: WorkerEvaluationPerformanceAggregate
 }
 
-export interface IrisPerformanceSummary
-  extends WorkerEvaluationPerformanceAggregate {
+export interface IrisPerformanceSummary extends WorkerEvaluationPerformanceAggregate {
   evaluatedGenerations: number
 }
 
@@ -127,7 +127,7 @@ export async function runIrisOracleCase(
   const method = options.algorithm as Methods
   const dataset = await loadDataset({
     ...defaultDatasetOptions,
-    dataset: join(process.cwd(), 'generated', 'iris'),
+    dataset: options.datasetPath ?? join(process.cwd(), 'generated', 'iris'),
     validationFraction: 0.2,
     testFraction: 0.2,
     stratify: true,

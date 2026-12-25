@@ -8,7 +8,7 @@ import {
   toNodeKey,
 } from '@neat-evolution/core'
 import { createExecutor } from '@neat-evolution/executor'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import {
   createConfig,
@@ -91,13 +91,11 @@ const getReferenceLinks = (reference: RustReferenceCase): BiasedLink[] => {
   const biasAt = (x: number, y: number): number =>
     reference.nodes.find((node) => node[0] === x && node[1] === y)?.[2] ?? 0
   return reference.links
-    .map(
-      ([x0, y0, x1, y1, weight]): BiasedLink => [
-        biasAt(x0, y0),
-        biasAt(x1, y1),
-        weight,
-      ]
-    )
+    .map(([x0, y0, x1, y1, weight]): BiasedLink => [
+      biasAt(x0, y0),
+      biasAt(x1, y1),
+      weight,
+    ])
     .sort(compareNumbers)
 }
 
@@ -111,13 +109,11 @@ const getDevelopedLinks = (
   )
   return phenotype.actions
     .filter(isPhenotypeLinkAction)
-    .map(
-      ([, from, to, weight]): BiasedLink => [
-        biases.get(from) ?? 0,
-        biases.get(to) ?? 0,
-        weight,
-      ]
-    )
+    .map(([, from, to, weight]): BiasedLink => [
+      biases.get(from) ?? 0,
+      biases.get(to) ?? 0,
+      weight,
+    ])
     .sort(compareNumbers)
 }
 

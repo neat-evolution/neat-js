@@ -6,7 +6,7 @@ import {
   NEATGenome,
 } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 describe('Genome Distance Benchmark', async () => {
   const config = createConfig({ neat: defaultNEATConfigOptions })
@@ -26,11 +26,9 @@ describe('Genome Distance Benchmark', async () => {
     await genome2.mutationAddLink(rng)
   }
 
-  bench(
-    'NEATGenome.distance',
-    () => {
+  test('NEATGenome.distance', async ({ bench }) => {
+    await bench('NEATGenome.distance', () => {
       genome1.distance(genome2)
-    },
-    { iterations: 100 }
-  )
+    }).run({ iterations: 100 })
+  })
 })

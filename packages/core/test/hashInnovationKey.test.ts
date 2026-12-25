@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { NodeType, toNodeKey } from '../src/index.js'
 import {
   hashInnovationKey,

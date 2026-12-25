@@ -3,7 +3,7 @@ import type {
   EvaluationTelemetryRecord,
   GenomeEntry,
 } from '@neat-evolution/core'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { EvaluationAccumulator } from '../src/EvaluationAccumulator.js'
 

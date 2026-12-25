@@ -103,9 +103,10 @@ export function deserializeError(serialized: unknown): Error {
   }
 
   const { name, message, stack, cause, ...rest } = serialized as SerializedError
-  const error = new Error(message, {
-    ...(cause !== undefined ? { cause: deserializeError(cause) } : {}),
-  })
+  const error = new Error(
+    message,
+    cause !== undefined ? { cause: deserializeError(cause) } : {}
+  )
   error.name = name || 'Error'
   if (stack !== undefined) error.stack = stack
   Object.assign(error, rest)

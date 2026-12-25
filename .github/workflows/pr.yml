@@ -3,70 +3,45 @@ name: Continuous Integration
 on:
   pull_request:
 
+# Everything installs from npmjs.com, so no package registry permission or token is needed.
 permissions:
   contents: read
-  packages: read
 
 jobs:
   build-test-lint:
     runs-on: ubuntu-latest
-    env:
-      # Yarn 4 reads auth token from this env var for npm scopes
-      YARN_NPM_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-    - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the change file check compares with main
 
-    - name: Enable Corepack
-      run: corepack enable
+      # Yarn comes from .yarn/releases (yarnPath), Vite+ from the lockfile
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: yarn
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v6
-      with:
-        node-version-file: .node-version
-        cache: 'yarn'
-        registry-url: "https://npm.pkg.github.com"
-        scope: "@neat-evolution"
+      - name: Install dependencies
+        run: yarn install --immutable --refresh-lockfile
 
-    - name: Get yarn cache directory
-      run: echo "LOOKUP_YARN_CACHE_FOLDER=$(yarn config get cacheFolder)" >> $GITHUB_ENV
+      - name: Build
+        run: yarn build
 
-    - name: Cache TurboRepo
-      uses: actions/cache@v4
-      with:
-        path: |
-          .turbo
-          ${{ env.LOOKUP_YARN_CACHE_FOLDER }}
-          node_modules
-        key: ${{ runner.os }}-turbo-${{ hashFiles('**/yarn.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-turbo-
+      - name: Check formatting
+        run: yarn fmt:check
 
-    - name: Install dependencies
-      run: yarn install --immutable --refresh-lockfile
+      - name: Check lint, types, ML vocabulary and workspaces
+        run: yarn check
 
-    - name: Build
-      run: yarn turbo build
+      - name: Check package exports
+        run: yarn check:package-exports
 
-    - name: Check package exports
-      run: yarn check:package-exports
+      - name: Test
+        run: yarn test
 
-    - name: Check ML vocabulary boundaries
-      run: yarn check:ml-vocabulary
+      - name: Check canonical CartPole acceptance
+        run: yarn workspace @neat-evolution/demo cartpole:acceptance
 
-    - name: Type-check
-      run: yarn turbo check
-
-    - name: Lint
-      run: yarn turbo lint
-
-    - name: Test
-      run: yarn turbo test
-
-    - name: Check canonical CartPole acceptance
-      run: yarn workspace @neat-evolution/demo cartpole:acceptance
-
-    - name: Check packages (manypkg)
-      run: yarn check:manypkg
-
-    - name: Check change files (beachball)
-      run: yarn check:beachball
+      - name: Check change files (beachball)
+        run: yarn check:beachball

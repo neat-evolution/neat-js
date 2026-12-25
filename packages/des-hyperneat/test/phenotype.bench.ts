@@ -1,4 +1,4 @@
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 import { createPhenotype } from '../src/index.js'
 import { testCases } from './fixtures/genotype_actions/index.js'
@@ -9,7 +9,9 @@ if (testCase == null) {
 }
 
 describe('DES-HyperNEAT phenotype benchmark', () => {
-  bench('creates a historical Rust fixture phenotype', () => {
-    createPhenotype(testCase.genome)
+  test('creates a historical Rust fixture phenotype', async ({ bench }) => {
+    await bench('creates a historical Rust fixture phenotype', () => {
+      createPhenotype(testCase.genome)
+    }).run()
   })
 })

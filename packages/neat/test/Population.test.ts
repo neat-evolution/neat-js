@@ -25,7 +25,7 @@ import {
   type MockInstance,
   test,
   vi,
-} from 'vitest'
+} from 'vite-plus/test'
 
 import {
   createConfig,

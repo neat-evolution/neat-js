@@ -3,7 +3,7 @@ import {
   type FitnessData,
 } from '@neat-evolution/evaluator'
 import { createRNG } from '@neat-evolution/utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { Population } from '../src/Population.js'
 
@@ -95,15 +95,15 @@ describe('Population.evaluate', () => {
       ] as FitnessData[],
       message: 'Fitness must be finite for species 0, organism 0',
     },
-  ])('rejects $label results without partially committing fitness', async ({
-    results,
-    message,
-  }) => {
-    const { organisms, population, transactionEvents } =
-      createEvaluationHarness(results)
+  ])(
+    'rejects $label results without partially committing fitness',
+    async ({ results, message }) => {
+      const { organisms, population, transactionEvents } =
+        createEvaluationHarness(results)
 
-    await expect(evaluateHarness(population)).rejects.toThrow(message)
-    expect(organisms.map(({ fitness }) => fitness)).toEqual([7, 8])
-    expect(transactionEvents).toEqual({ commits: 0, aborts: 1 })
-  })
+      await expect(evaluateHarness(population)).rejects.toThrow(message)
+      expect(organisms.map(({ fitness }) => fitness)).toEqual([7, 8])
+      expect(transactionEvents).toEqual({ commits: 0, aborts: 1 })
+    }
+  )
 })

@@ -22,10 +22,10 @@ node .claude/skills/neat-publish/scripts/verify.js
 The default per-package verification commands are run in order:
 
 ```bash
-yarn turbo run check --filter=<workspace-name>
-yarn turbo run format --filter=<workspace-name>
-yarn turbo run build --filter=<workspace-name>
-yarn turbo run test --filter=<workspace-name>
+yarn workspace <workspace-name> run check
+yarn workspace <workspace-name> run format
+yarn workspace <workspace-name> run build
+yarn workspace <workspace-name> run test
 ```
 
 ## Common Usage
@@ -100,7 +100,7 @@ Example:
     {
       "package": "@neat-evolution/des-hyperneat",
       "task": "check",
-      "command": "yarn turbo run check --filter=@neat-evolution/des-hyperneat",
+      "command": "yarn workspace @neat-evolution/des-hyperneat run check",
       "exitCode": 2
     }
   ]
@@ -109,6 +109,6 @@ Example:
 
 ## Notes
 
-- This is intentionally package-oriented. It runs separate `turbo` calls per target workspace rather than one large monorepo check.
+- This is intentionally package-oriented. It runs separate `yarn workspace` calls per target workspace rather than one large monorepo check.
 - That keeps failures isolated and gives a direct repro command for each problem.
-- Shared dependency builds may still be repeated across concurrent runs. This is a tradeoff for clearer per-package reporting.
+- It runs `yarn build` once first, so the package scripts, which build what they need, find it cached.

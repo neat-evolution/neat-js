@@ -28,7 +28,7 @@ export async function getLatestWorkflowRun(workflow, branch) {
     `--branch=${branch}`,
     '--limit=1',
     '--json',
-    'databaseId,status,conclusion',
+    'databaseId,status,conclusion,createdAt',
   ])
   if (result.success && result.stdout) {
     try {
@@ -39,6 +39,7 @@ export async function getLatestWorkflowRun(workflow, branch) {
           id: run.databaseId,
           status: /** @type {WorkflowStatus} */ (run.status),
           conclusion: /** @type {WorkflowConclusion} */ (run.conclusion),
+          createdAt: run.createdAt,
         }
       }
     } catch {
@@ -148,7 +149,18 @@ export async function watchWorkflowRun(runId) {
 }
 
 /**
- * Wait for a new release workflow run to start after merge.
+ * Start the release workflow on main. It never starts by itself.
+ * @returns {Promise<{success: boolean, error?: string}>}
+ */
+export async function startReleaseRun() {
+  const result = await gh(['workflow', 'run', 'release.yml', '--ref', 'main'])
+  return result.success
+    ? { success: true }
+    : { success: false, error: result.stderr }
+}
+
+/**
+ * Wait for a new release workflow run to show up after it was started.
  * @param {number | undefined} previousRunId
  * @returns {Promise<number | null>}
  */

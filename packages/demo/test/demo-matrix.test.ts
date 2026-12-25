@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import { parseDemoMatrixArgs } from '../src/features/harness/demoMatrix.js'
 
 describe('demo matrix CLI', () => {

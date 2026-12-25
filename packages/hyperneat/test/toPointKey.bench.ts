@@ -1,4 +1,4 @@
-import { bench, describe, expect } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { type Point, toPointKey } from '../src/Point.js'
 
@@ -23,34 +23,38 @@ const toTemplatePointKey = (point: Point): string => {
 }
 
 describe('toPointKey', () => {
-  bench('toBinaryPointKey', () => {
-    const point: Point = [1, 2]
-    const key = toBinaryPointKey(point)
-    expect(key).toBe(65538)
-  })
-  bench('toJSONPointKey', () => {
-    const point: Point = [1, 2]
-    const key = toJSONPointKey(point)
-    expect(key).toBe('[1,2]')
-  })
-  bench('toJoinPointKey', () => {
-    const point: Point = [1, 2]
-    const key = toJoinPointKey(point)
-    expect(key).toBe('1,2')
-  })
-  bench('toPlusPointKey', () => {
-    const point: Point = [1, 2]
-    const key = toPlusPointKey(point)
-    expect(key).toBe('1,2')
-  })
-  bench('toTemplatePointKey', () => {
-    const point: Point = [1, 2]
-    const key = toTemplatePointKey(point)
-    expect(key).toBe('1,2')
-  })
-  bench('toPointKey', () => {
-    const point: Point = [1, 2]
-    const key = toPointKey(point)
-    expect(key).toBe('1,2')
+  test('compares implementations', async ({ bench }) => {
+    await bench.compare(
+      bench('toBinaryPointKey', () => {
+        const point: Point = [1, 2]
+        const key = toBinaryPointKey(point)
+        expect(key).toBe(65538)
+      }),
+      bench('toJSONPointKey', () => {
+        const point: Point = [1, 2]
+        const key = toJSONPointKey(point)
+        expect(key).toBe('[1,2]')
+      }),
+      bench('toJoinPointKey', () => {
+        const point: Point = [1, 2]
+        const key = toJoinPointKey(point)
+        expect(key).toBe('1,2')
+      }),
+      bench('toPlusPointKey', () => {
+        const point: Point = [1, 2]
+        const key = toPlusPointKey(point)
+        expect(key).toBe('1,2')
+      }),
+      bench('toTemplatePointKey', () => {
+        const point: Point = [1, 2]
+        const key = toTemplatePointKey(point)
+        expect(key).toBe('1,2')
+      }),
+      bench('toPointKey', () => {
+        const point: Point = [1, 2]
+        const key = toPointKey(point)
+        expect(key).toBe('1,2')
+      })
+    )
   })
 })

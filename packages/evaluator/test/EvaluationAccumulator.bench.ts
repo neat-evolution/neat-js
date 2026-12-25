@@ -4,7 +4,7 @@ import type {
   EvaluationTelemetryRecord,
   GenomeEntry,
 } from '@neat-evolution/core'
-import { bench, describe } from 'vitest'
+import { describe, test } from 'vite-plus/test'
 
 import { EvaluationAccumulator } from '../src/EvaluationAccumulator.js'
 
@@ -24,15 +24,18 @@ const withTelemetry: EvaluationOutcome[] = entries.map((_, index) => ({
 const telemetry = new WeakMap<AnyGenome, readonly EvaluationTelemetryRecord[]>()
 
 describe('evaluation transaction fixed-work overhead', () => {
-  bench('stages and commits 256 results', () => {
-    const accumulator = new EvaluationAccumulator(telemetry)
-    accumulator.stage(entries, fitnessOnly)
-    accumulator.commit()
-  })
-
-  bench('stages and commits 256 results with telemetry', () => {
-    const accumulator = new EvaluationAccumulator(telemetry)
-    accumulator.stage(entries, withTelemetry)
-    accumulator.commit()
+  test('compares variants', async ({ bench }) => {
+    await bench.compare(
+      bench('stages and commits 256 results', () => {
+        const accumulator = new EvaluationAccumulator(telemetry)
+        accumulator.stage(entries, fitnessOnly)
+        accumulator.commit()
+      }),
+      bench('stages and commits 256 results with telemetry', () => {
+        const accumulator = new EvaluationAccumulator(telemetry)
+        accumulator.stage(entries, withTelemetry)
+        accumulator.commit()
+      })
+    )
   })
 })

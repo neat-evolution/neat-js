@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: creating, mutating and crossing genomes takes an RNG, so genomes and node activations repeat from a seed. Add `pickActivation`, `defaultHiddenActivations` and `PopulationCreator`. Creating links and nodes is faster.",
+  "packageName": "@neat-evolution/cppn",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

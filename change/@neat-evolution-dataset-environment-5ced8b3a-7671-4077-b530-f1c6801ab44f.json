@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: evaluation takes a `StaticExecutor` and an evaluation context, and `argmax` is no longer exported. Add repeatable training, validation and test splits with stratified sampling and standardized inputs. Losses come from ml-core.",
+  "packageName": "@neat-evolution/dataset-environment",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

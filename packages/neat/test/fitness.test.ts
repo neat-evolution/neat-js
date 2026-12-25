@@ -4,7 +4,7 @@ import {
   loadDataset,
 } from '@neat-evolution/dataset-environment'
 import { createExecutor } from '@neat-evolution/executor'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { createPhenotype } from '../src/createPhenotype.js'
 import type { NEATGenome } from '../src/NEATGenome.js'
@@ -45,12 +45,13 @@ describe('Genome fitness fixtures', () => {
     environment = new DatasetEnvironment(dataset)
   })
 
-  test.each(
-    formattedTestCases
-  )('%s', async (_name: string, a: NEATGenome, expected: number) => {
-    const phenotype = createPhenotype(a)
-    const executor = createExecutor(phenotype)
-    const fitness = await environment.evaluate(executor)
-    expect(fitness).toBe(expected)
-  })
+  test.each(formattedTestCases)(
+    '%s',
+    async (_name: string, a: NEATGenome, expected: number) => {
+      const phenotype = createPhenotype(a)
+      const executor = createExecutor(phenotype)
+      const fitness = await environment.evaluate(executor)
+      expect(fitness).toBe(expected)
+    }
+  )
 })

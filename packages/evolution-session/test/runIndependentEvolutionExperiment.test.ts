@@ -1,5 +1,5 @@
 import type { NEATContext } from '@neat-evolution/neat'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 import {
   EvolutionSession,
   runIndependentEvolutionExperiment,

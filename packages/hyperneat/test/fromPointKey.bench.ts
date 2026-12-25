@@ -1,4 +1,4 @@
-import { bench, describe, expect } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { fromPointKey, type Point, toPointKey } from '../src/Point.js'
 
@@ -53,32 +53,36 @@ const fromPointKeyManualParseInt = (key: string): Point => {
 
 const key = toPointKey([1, 2])
 describe('fromPointKey', () => {
-  bench('fromPointKey', () => {
-    const point = fromPointKey(key)
-    expect(point).toEqual([1, 2])
-  })
-  bench('fromPointKeySplit', () => {
-    const point = fromPointKeySplit(key)
-    expect(point).toEqual([1, 2])
-  })
-  bench('fromPointKeyRegExp', () => {
-    const point = fromPointKeyRegExp(key)
-    expect(point).toEqual([1, 2])
-  })
-  bench('fromPointKeySubstring', () => {
-    const point = fromPointKeySubstring(key)
-    expect(point).toEqual([1, 2])
-  })
-  bench('fromPointKeyManual', () => {
-    const point = fromPointKeyManual(key)
-    expect(point).toEqual([1, 2])
-  })
-  bench('fromPointKeyManualCharCode', () => {
-    const point = fromPointKeyManualCharCode(key)
-    expect(point).toEqual([1, 2])
-  })
-  bench('fromPointKeyManualParseInt', () => {
-    const point = fromPointKeyManualParseInt(key)
-    expect(point).toEqual([1, 2])
+  test('compares implementations', async ({ bench }) => {
+    await bench.compare(
+      bench('fromPointKey', () => {
+        const point = fromPointKey(key)
+        expect(point).toEqual([1, 2])
+      }),
+      bench('fromPointKeySplit', () => {
+        const point = fromPointKeySplit(key)
+        expect(point).toEqual([1, 2])
+      }),
+      bench('fromPointKeyRegExp', () => {
+        const point = fromPointKeyRegExp(key)
+        expect(point).toEqual([1, 2])
+      }),
+      bench('fromPointKeySubstring', () => {
+        const point = fromPointKeySubstring(key)
+        expect(point).toEqual([1, 2])
+      }),
+      bench('fromPointKeyManual', () => {
+        const point = fromPointKeyManual(key)
+        expect(point).toEqual([1, 2])
+      }),
+      bench('fromPointKeyManualCharCode', () => {
+        const point = fromPointKeyManualCharCode(key)
+        expect(point).toEqual([1, 2])
+      }),
+      bench('fromPointKeyManualParseInt', () => {
+        const point = fromPointKeyManualParseInt(key)
+        expect(point).toEqual([1, 2])
+      })
+    )
   })
 })

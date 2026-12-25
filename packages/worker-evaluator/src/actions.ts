@@ -54,8 +54,7 @@ export interface EvaluateEntriesPayload {
   seed?: string | undefined
 }
 
-export interface EvaluateIndependentBatchPayload
-  extends EvaluateEntriesPayload {
+export interface EvaluateIndependentBatchPayload extends EvaluateEntriesPayload {
   seeds?: Array<string | undefined>
 }
 

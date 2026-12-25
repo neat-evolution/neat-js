@@ -114,8 +114,10 @@ export interface EvolutionSessionEvaluationOptions {
   telemetry?: MetricSink
 }
 
-export interface IndependentWorkerEvaluationOptions
-  extends Omit<WorkerEvaluationBackendConfig, 'kind'> {
+export interface IndependentWorkerEvaluationOptions extends Omit<
+  WorkerEvaluationBackendConfig,
+  'kind'
+> {
   pageSize?: number
   seedMode?: IndependentScheduleConfig['seedMode']
   telemetry?: MetricSink

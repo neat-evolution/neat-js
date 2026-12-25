@@ -4,7 +4,7 @@ import {
   type Phenotype,
   PhenotypeActionType,
 } from '@neat-evolution/core'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vite-plus/test'
 
 import { createExecutor } from '../src/index.js'
 
