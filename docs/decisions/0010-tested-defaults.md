@@ -35,19 +35,21 @@ each group has two parents. Good networks from different groups never meet.
 | Species | 8 | 1 |
 | Copies of the best networks | three settings | one, `elites` |
 
-Median score on examples that the networks did not learn from, for NEAT, after 10,000 networks were
-scored in each run. 1 is perfect in each task.
+Score for NEAT after 10,000 networks were scored in each run. Iris, the pole, the game and the ring are
+scored on examples that the networks did not learn from. XOR and the puzzle have no other examples. 1 is
+perfect in each task. Each number is the median of 24 runs, with the lowest and highest run behind it.
 
-| Task | Inputs, outputs | Before, 24 runs | Now, 12 runs or more |
+| Task | Inputs, outputs | Before | Now |
 | --- | --- | --- | --- |
-| XOR | 2, 1 | 0.78, none solved | 1.00, all solved |
-| Iris | 4, 3 | 0.68 | 0.90 |
-| Pole on a cart | 4, 2 | 0.64 | 0.85 |
-| Small game with falling rocks | 42, 3 | 0.28 | 0.87 |
-| Which eighth of a ring sees the most | 48, 8 | 0.17 (chance is 0.125) | 0.48 |
+| XOR | 2, 1 | 0.77 (0.76 to 0.79), none solved | 1.00 (1.00 to 1.00), all solved |
+| Puzzle: two inputs pick one of four others | 6, 1 | 0.69 (0.63 to 0.73) | 0.84 (0.67 to 0.98) |
+| Iris | 4, 3 | 0.68 (0.65 to 0.70) | 0.88 (0.36 to 0.97) |
+| Pole on a cart | 4, 2 | 0.71 (0.20 to 0.87) | 0.86 (0.75 to 0.87) |
+| Small game with falling rocks | 42, 3 | 0.28 (0.16 to 0.69) | 0.88 (0.77 to 0.93) |
+| Which eighth of a ring sees the most | 48, 8 | 0.17 (0.11 to 0.23), chance is 0.125 | 0.50 (0.42 to 0.56) |
 
-The two columns come from different seeds. The ranges of single runs do not overlap in Iris and the last
-two tasks. The changes were chosen on seeds 1 to 12, and the column "Now" uses later seeds. All
+Both columns use the same 24 seeds, which no earlier comparison had used. In 21 to 24 of the 24 seeds
+the new defaults did better. One Iris run ended at 0.36, below every run of the old defaults. All
 numbers here and in the settings page come from one plain loop. A session names its random streams
 differently, so the same seed gives other networks there.
 
@@ -75,9 +77,11 @@ differently, so the same seed gives other networks there.
 - A network that was saved before this change gives other answers now, because its inputs are no longer
   bent. Train it again.
 - Large inputs need care. Before, an activation function also held each input within a limit. The CartPole
-  demo has two speeds, which have no limit. Its networks scored 0.918 with the speeds as they are, 0.922
-  with only the speeds sent through tanh, and 0.923 before all the changes (40 runs each). So the task
-  does that now. Removing links and the number of species made no difference to that score.
+  demo has two speeds, which have no limit. That demo had chosen tanh for its hidden nodes, and before the
+  changes tanh then bent its inputs too. Of 40 runs, 35 solved it before, 30 with the new defaults alone,
+  and 36 since the task sends its two speeds through tanh itself. Removing links was not the cause.
+- **No defaults are the best for every task.** These are a little worse than others on the puzzle with 6
+  inputs, and they do much better with many inputs.
 - A first network with many inputs and outputs is large. With 48 inputs and 8 outputs it has 384 links.
 
 ## What this does not show

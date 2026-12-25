@@ -46,6 +46,9 @@ const session = new EvolutionSession({
 5. **`population.speciesTarget`**: with `3`, networks of different kinds live side by side. That is the
    other thing to try on a puzzle. With 42 and 48 inputs it was worse than `1` in every comparison.
 
+No defaults are the best for every task. These did well on all six of our tasks, and on a puzzle with 6
+inputs other settings did better.
+
 To see whether a setting helps, run both with at least 12 seeds. The difference between two seeds is
 often larger than what a setting does. The demo package has [a command for
 that](../packages/demo/README.md#does-a-setting-help).
@@ -76,7 +79,7 @@ probability goes from 0 (never) to 1 (always).
 | `mutateLinkWeightSize` | `0.5` | a weight moves by a random step, at most this big | 0.1 to 1 | 0.25 is slower on XOR, 1 is worse with 48 inputs |
 | `mutateBiasProbability` | `0.2` | the chance that a mutation moves the bias of one hidden node or output | 0 to 0.5 | with 0 no run solved XOR, 0.5 is the same |
 | `mutateBiasSize` | `0.5` | a bias moves by a random step, at most this big | 0.1 to 1 | 0.1 is the same |
-| `addLinkProbability` | `0.2` | the chance that a mutation adds a link | 0.1 to 0.5 | 0.05 is slower on XOR and the puzzle with 6 inputs |
+| `addLinkProbability` | `0.2` | the chance that a mutation adds a link | 0.1 to 0.5 | 0.05 is slower on XOR and the puzzle with 6 inputs, 0.5 makes no clear difference |
 | `removeLinkProbability` | `0` | the chance that a mutation removes a link. Use it to keep networks small | 0 to 0.05 | with 0.08, the default before, 24 of 100 XOR runs got stuck; with 0, none |
 | `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link | 0.03 to 0.3 | 0.1 is better on the puzzle with 6 inputs, worse on Iris, and the same with 42 and 48 inputs |
 | `removeNodeProbability` | `0` | the chance that a mutation removes a hidden node with its links | 0 to 0.05 | 0.006, the default before, is the same |
