@@ -40,14 +40,16 @@ function smokeEntryPoint(name, exportName, condition) {
     condition === 'import'
       ? ['--input-type=module', '--eval', source]
       : ['--eval', source]
+  runNode(`${specifier} ${condition}`, args)
+}
+
+function runNode(label, args) {
   const result = spawnSync(process.execPath, args, {
     cwd: repositoryRoot,
     encoding: 'utf8',
   })
   if (result.status !== 0) {
-    fail(
-      `${specifier} ${condition} smoke failed: ${(result.stderr || result.stdout).trim()}`
-    )
+    fail(`${label} smoke failed: ${(result.stderr || result.stdout).trim()}`)
   }
 }
 
@@ -109,6 +111,12 @@ for (const packageDirectory of workspaceDirectories) {
   }
 
   console.log(`verified ${manifest.name} (ESM + CJS)`)
+}
+
+// Loading a package does not call it, so also run an evolution
+const evolutionScript = join(import.meta.dirname, 'run-built-evolution.mjs')
+for (const condition of ['import', 'require']) {
+  runNode(`evolution ${condition}`, [evolutionScript, condition])
 }
 
 if (failures.length > 0) {

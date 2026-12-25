@@ -20,6 +20,19 @@ const shared: PackConfig = {
   outExtensions: () => ({ js: '.js', dts: '.d.ts' }),
 }
 
+/**
+ * Makes `import x from 'dep'` work in CommonJS when `dep` is an ES module, such as quick-lru.
+ * Rolldown marks its import helper with `1`, which means "the default is the whole module", as if
+ * every dependency were CommonJS. Without the mark, the helper takes the real default export.
+ */
+const requiredDefaultImports = {
+  name: 'required-default-imports',
+  renderChunk: (code: string) => ({
+    code: code.replaceAll(/(__toESM\(\w+), 1\)/g, '$1)'),
+    map: null,
+  }),
+}
+
 /** ES modules only, in `dist/esm`: one output file per source file. */
 export function esmBuild(entry: string[]): PackConfig {
   return { ...shared, entry, format: 'esm', outDir: 'dist/esm' }
@@ -38,6 +51,7 @@ export function libraryBuild(entry: string[]): PackConfig[] {
       entry,
       format: 'cjs',
       outDir: 'dist/cjs',
+      plugins: [requiredDefaultImports],
       hooks: {
         // The packages are ES modules, so the CommonJS folder has to say what it holds.
         'build:done': async ({ options }) => {
