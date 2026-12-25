@@ -72,9 +72,9 @@
   },
   "devDependencies": {
     "@neat-evolution/evaluation-runtime": "workspace:^",
-    "@vitest/web-worker": "5.0.5",
-    "jsdom": "^27.2.0",
-    "typescript": "~7.0.2",
+    "@vitest/web-worker": "5.1.2",
+    "jsdom": "^29.1.1",
+    "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
   "engines": {

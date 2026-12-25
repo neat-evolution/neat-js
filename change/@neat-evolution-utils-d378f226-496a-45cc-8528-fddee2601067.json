@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Require `pure-rand` ^8.4.2.",
+  "packageName": "@neat-evolution/utils",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

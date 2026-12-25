@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "Upgrade development dependencies.",
+  "packageName": "@neat-evolution/logger",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "none"
+}

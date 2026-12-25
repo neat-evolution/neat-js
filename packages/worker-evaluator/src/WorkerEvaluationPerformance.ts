@@ -31,8 +31,7 @@ export type WorkerEvaluationPerformanceAggregate = Omit<
 export function compactWorkerEvaluationPerformance(
   summary: WorkerEvaluationPerformanceSummary
 ): WorkerEvaluationPerformanceAggregate {
-  const { pageDetails, ...aggregate } = summary
-  void pageDetails
+  const { pageDetails: _pageDetails, ...aggregate } = summary
   return aggregate
 }
 
