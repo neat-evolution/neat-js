@@ -86,6 +86,44 @@ describe('WorkerPool', () => {
     await pool.terminate()
   })
 
+  it('gives a free worker to the owner that has the fewest', async () => {
+    const pool = createPool([
+      new FakeWorker(),
+      new FakeWorker(),
+      new FakeWorker(),
+    ])
+    const [slow, quick] = [{ name: 'slow' }, { name: 'quick' }]
+    const order: string[] = []
+    const acquire = async (owner: { name: string }) => {
+      const worker = await pool.acquire({ owner })
+      order.push(owner.name)
+      return worker
+    }
+    // The slow one was first and has all workers, and more of its work is first in the queue.
+    const [first, second, third] = await Promise.all([
+      acquire(slow),
+      acquire(slow),
+      acquire(slow),
+    ])
+    const waiting = [slow, slow, slow, quick, quick, quick].map(acquire)
+    await vi.waitFor(() => expect(pool.pendingAcquisitions).toBe(6))
+    order.length = 0
+
+    pool.release(first) // slow has 2, quick 0
+    pool.release(second) // slow has 1, quick 1: slow came first
+    await vi.waitFor(() => expect(order).toEqual(['quick', 'slow']))
+    pool.release(third) // slow has 1, quick 1
+    await vi.waitFor(() => expect(order).toEqual(['quick', 'slow', 'slow']))
+    pool.release(second) // slow has 1, quick 1
+    await vi.waitFor(() => expect(order).toHaveLength(4))
+    pool.release(first) // slow has 2, quick 0
+    await vi.waitFor(() =>
+      expect(order).toEqual(['quick', 'slow', 'slow', 'slow', 'quick'])
+    )
+    await pool.terminate()
+    await Promise.allSettled(waiting)
+  })
+
   it('removes a queued acquisition when its signal aborts', async () => {
     const pool = createPool([new FakeWorker()])
     const leased = await pool.acquire()

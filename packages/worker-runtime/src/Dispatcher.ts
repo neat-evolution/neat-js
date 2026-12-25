@@ -69,7 +69,7 @@ export class Dispatcher {
     message: WorkerMessage,
     options?: Pick<CallOptions, 'signal'>
   ): Promise<void> {
-    const worker = await this.pool.acquire(options)
+    const worker = await this.pool.acquire({ ...options, owner: this })
     try {
       this.postMessage(worker, toChannel(message, this.channel))
     } catch (cause) {
@@ -107,7 +107,7 @@ export class Dispatcher {
     message: WorkerMessage<unknown, R>,
     options: CallOptions | undefined
   ): Promise<R> {
-    const worker = await this.pool.acquire(options)
+    const worker = await this.pool.acquire({ ...options, owner: this })
     try {
       if (this.firstMessage != null) {
         const started =
