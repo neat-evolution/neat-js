@@ -1,0 +1,22 @@
+---
+title: Show what the indirect algorithms are for
+status: open
+track: algorithms
+created: 2026-12-25
+updated: 2026-12-25
+---
+
+The maintained demos are Iris and CartPole, with four inputs each. Neither has the spatial layout that
+HyperNEAT and its variants are meant to use, so the demos cannot show whether they are worth their
+cost. Add a small task with real geometry and compare against NEAT at equal computing time.
+
+## Done when
+
+- [ ] A demo has a task where the positions of the inputs matter.
+- [ ] It compares NEAT with HyperNEAT, ES-HyperNEAT and DES-HyperNEAT at equal computing time, over
+      enough seeds to tell a real difference from luck.
+- [ ] The demo README says what was found, with the number of runs.
+
+## Log
+
+- 2026-12-25: filed from the old board.

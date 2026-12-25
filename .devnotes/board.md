@@ -1,53 +1,46 @@
-# Open work
+# Board
 
-In rough order. Each item was checked against the code when it was written.
+Open work, one row per ticket, in rough order within each track. Finished work leaves this page.
+[README.md](README.md) says how tickets and tracks work.
 
-## Make `evolution-session` simple to use in an app
+**Now:** nothing is in progress. Next is
+[261225-session-simple-session](tickets/open/261225-session-simple-session.md), which comes before
+the next release.
 
-This comes before the next release, so that apps only have to move once.
+**Waiting on the owner:** nothing.
 
-It should take a task and an algorithm and just run. Today:
+## [session](tracks/session.md)
 
-- **No test runs in a real browser.** The default schedule once failed there because worker code used
-  a Node global. That is fixed and has a unit test, but only a browser run would catch the next one.
-- **Workers are the only backend.** A small run, a test or a page that cannot start workers has no
-  option. `LocalEvaluator` and the local reproducer already exist, so this is mostly wiring.
-- **A task must be a module that a worker can import.** With a local backend, an app could pass the
-  task object directly.
-- **All five algorithms are always imported**, even if the app uses one. Let the app pass in the
-  algorithm it wants, and move the built-in list to a separate entry point.
-- **A bundled browser app must supply two worker script URLs.** Document a working Vite setup, or
-  provide entry points that bundlers understand.
+| Ticket | What |
+| --- | --- |
+| [261225-session-simple-session](tickets/open/261225-session-simple-session.md) | Make `evolution-session` simple to use in an app |
+| [261225-session-reproducer-tests](tickets/open/261225-session-reproducer-tests.md) | Give `worker-reproducer` its own tests |
+| [261225-session-schedule-page-size](tickets/open/261225-session-schedule-page-size.md) | Free `evaluation-schedule` from `worker-runtime` |
 
-Done when a small browser example runs one algorithm, shows progress, stops, and resumes from a saved
-checkpoint.
+## [algorithms](tracks/algorithms.md)
 
-## Protect behaviour
+| Ticket | What |
+| --- | --- |
+| [261225-algorithms-full-run-test](tickets/open/261225-algorithms-full-run-test.md) | Add a full-run regression test |
+| [261225-algorithms-genome-version](tickets/open/261225-algorithms-genome-version.md) | Mark the version of saved genomes |
+| [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
+| [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |
+| [261225-algorithms-profiler-scripts](tickets/open/261225-algorithms-profiler-scripts.md) | Most profiling commands fail |
+| [261225-algorithms-core-benchmarks](tickets/open/261225-algorithms-core-benchmarks.md) | `core` benchmarks import a package that `core` does not declare |
+| [261225-algorithms-unawaited-mutate](tickets/open/261225-algorithms-unawaited-mutate.md) | A mutation test checks before the mutation is done |
+| [261225-algorithms-unused-link-methods](tickets/open/261225-algorithms-unused-link-methods.md) | Remove two unused methods from `CoreLink` |
 
-- **Add a full-run regression test.** Fixed seeds, all five algorithms, compared with stored results.
-  Existing tests compare one reproduction step, not a whole run.
-- **Mark the version of saved genomes.** Session checkpoints have a version number, but exported
-  genomes and populations do not. The [Gaussian change](decisions/gaussian-formula.md) shows why it
-  matters.
-- **Give `worker-reproducer` its own tests.** Only `evolution-session` tests cover it now.
+## [repo](tracks/repo.md)
 
-## Show what the indirect algorithms are for
+| Ticket | What |
+| --- | --- |
+| [261225-repo-breaking-change-type](tickets/open/261225-repo-breaking-change-type.md) | The change file script marks breaking changes as major |
+| [261225-repo-source-imports](tickets/open/261225-repo-source-imports.md) | Let packages import each other's source |
+| [261225-repo-large-files](tickets/open/261225-repo-large-files.md) | Split the largest source files |
+| [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md) | Remove a root script and a secret that nothing uses |
 
-The maintained demos are Iris and CartPole, with four inputs each. Neither has the spatial layout that
-HyperNEAT and its variants are meant to use, so the demos cannot show whether they are worth their
-cost. Add a small task with real geometry and compare against NEAT at equal computing time.
+## Parked
 
-## Smaller items
-
-- `packages/demo/scripts/perf-compare-target.js` passes a schedule in an old format, so
-  `profile:compare:worktree` fails.
-- Benchmarks in `core/test` import `@neat-evolution/neat`, which `core` does not declare. Move them
-  to a package that can.
-- `evaluation-schedule` depends on `worker-runtime` only for page sizes. Moving those two functions
-  would remove the dependency.
-- `CoreLink._resetData` and `CoreLink.release` are unused.
-
-## Not planned
-
-Gradient learning and reinforcement learning. The conditions for looking again are in
-[lifetime-learning.md](decisions/lifetime-learning.md).
+| Ticket | Waits for |
+| --- | --- |
+| [261225-repo-next-release](tickets/parked/261225-repo-next-release.md): Release the packages | the simple session |
