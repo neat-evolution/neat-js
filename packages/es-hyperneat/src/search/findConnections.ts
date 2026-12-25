@@ -1,7 +1,7 @@
 import type { StaticExecutor } from '@neat-evolution/executor'
-import type { Point } from '@neat-evolution/hyperneat'
+import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
+import type { SearchOptions } from './SearchOptions.ts'
 
 import { QuadPoint } from './QuadPoint.ts'
 
@@ -40,14 +40,13 @@ export function reportCacheStats(): {
  * in 21 bits; the packed key fits in 42 bits — well within JS's
  * 53-bit integer precision.
  */
-const COORD_SCALE = 1048576 // 2^20
-const COORD_RANGE = 2097153 // 2 * COORD_SCALE + 1
+const COORD_RANGE = 2 * POINT_SCALE + 1
 const QUERY_CACHE_MIN_QUERIES = 128
 
 function coordToKey(x: number, y: number): number {
   return (
-    (Math.round(x * COORD_SCALE) + COORD_SCALE) * COORD_RANGE +
-    (Math.round(y * COORD_SCALE) + COORD_SCALE)
+    (Math.round(x * POINT_SCALE) + POINT_SCALE) * COORD_RANGE +
+    (Math.round(y * POINT_SCALE) + POINT_SCALE)
   )
 }
 
@@ -57,7 +56,7 @@ export function findConnectionsPoints(
   y: number,
   cppn: StaticExecutor,
   reverse: boolean,
-  options: ESHyperNEATGenomeOptions
+  options: SearchOptions
 ): PointTarget[] {
   // Pre-allocate input array to avoid repeated allocations
   const cppnInput = new Float64Array(4)

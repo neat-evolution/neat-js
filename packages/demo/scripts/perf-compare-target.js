@@ -222,7 +222,11 @@ async function run() {
           ...(options.seed == null ? {} : { seed: options.seed }),
           ...(options.initialMutations == null
             ? {}
-            : { initialMutations: options.initialMutations }),
+            : {
+                config: {
+                  neat: { initialMutations: options.initialMutations },
+                },
+              }),
         },
       })
     )

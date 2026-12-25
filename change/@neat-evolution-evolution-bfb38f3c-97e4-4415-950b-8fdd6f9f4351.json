@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `evolve()` takes only what you change. `iterations` is `generations`, `patience` replaces the three `earlyStop` options, and `logInterval: 0` prints nothing. Remove `initialMutations`, `logTimeIntervalMs`, `afterEvaluateInterval`, `handleNewBest`, `afterEvolve`, `afterEvolveInterval` and `quiet`. Add `Population.start()`, which makes the first networks ready.",
+  "packageName": "@neat-evolution/evolution",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

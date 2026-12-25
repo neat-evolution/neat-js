@@ -1,4 +1,8 @@
-import { defaultNEATConfigOptions, type InitConfig } from '@neat-evolution/core'
+import {
+  defaultNEATConfigOptions,
+  type InitConfig,
+  type NEATConfigOptions,
+} from '@neat-evolution/core'
 import {
   DatasetEnvironment,
   defaultDatasetOptions,
@@ -97,7 +101,7 @@ describe('Population class', () => {
     expect(population.algorithm.createGenome).toBe(createGenome)
     expect(population.algorithm.createState).toBe(createState)
     expect(population.evaluator).toBe(evaluator)
-    expect(population.populationOptions).toBe(populationOptions)
+    expect(population.populationOptions).toEqual(populationOptions)
     expect(population.configProvider).toBe(configProvider)
     expect(population.genomeOptions).toEqual({
       ...genomeOptions,
@@ -168,6 +172,56 @@ describe('Population class', () => {
         population.populationOptions.populationSize / 2
       )
       expect(speciesCount).toBeGreaterThan(1)
+    })
+  })
+
+  describe('Population.start', () => {
+    const startPopulation = async (neat: Partial<NEATConfigOptions>) => {
+      const population: NEATPopulation = new Population(
+        neatCreateReproducer,
+        evaluator,
+        NEATAlgorithm,
+        createConfig({ neat }),
+        populationOptions,
+        genomeOptions,
+        initConfig
+      )
+      const rounds = vi.fn(async () => {})
+      await population.start(createRNG('start'), rounds)
+      const genomes = Array.from(population.organismValues(), (o) => o.genome)
+      return { population, rounds: rounds.mock.calls.length, genomes }
+    }
+
+    test('links every input to every output, each with its own weight', async () => {
+      const { genomes, rounds } = await startPopulation({})
+      const weights = genomes.flatMap((genome) =>
+        Array.from(genome.links.values(), ({ weight }) => weight)
+      )
+      expect(genomes.every(({ links }) => links.size === 12)).toBe(true)
+      expect(new Set(weights).size).toBe(1200)
+      expect(Math.max(...weights.map(Math.abs))).toBeLessThanOrEqual(0.5)
+      expect(rounds).toBe(0)
+    })
+
+    test('starts with fewer links and with mutations when told to', async () => {
+      const { genomes, rounds } = await startPopulation({
+        initialLinkProbability: 0.25,
+        initialMutations: 5,
+        addLinkProbability: 0,
+        addNodeProbability: 1,
+      })
+      const links = genomes.reduce((sum, { links }) => sum + links.size, 0)
+      expect(links / genomes.length).toBeGreaterThan(3)
+      expect(links / genomes.length).toBeLessThan(12)
+      expect(genomes.some(({ hiddenNodes }) => hiddenNodes.size > 1)).toBe(true)
+      expect(rounds).toBe(5)
+    })
+
+    test('is new until it is scored', async () => {
+      const { population } = await startPopulation({})
+      expect(population.isNew).toBe(true)
+      await population.evaluate(createRNG('test'))
+      expect(population.isNew).toBe(false)
     })
   })
 
@@ -292,23 +346,36 @@ describe('Population class', () => {
       expect(offspringsChanges).toBe(true)
     })
 
-    test('should adjust speciation threshold if speciesTarget is defined', async () => {
-      const options = population.populationOptions
-      const threshold = options.speciationThreshold
-      await population.evolve(createRNG('test'))
-      const newThreshold = options.speciationThreshold
-
-      let expectedThreshold = threshold
-      if (options.speciesTarget > 0) {
-        if (population.species.size < options.speciesTarget) {
-          expectedThreshold -= options.speciationThresholdMoveAmount
-        } else if (population.species.size > options.speciesTarget) {
-          expectedThreshold += options.speciationThresholdMoveAmount
-        }
-        expectedThreshold = Math.max(options.speciationThreshold, 0)
+    test.each([
+      ['falls', 'few', 50, -1],
+      ['rises', 'many', 0, 1],
+    ])(
+      'the species threshold %s when there are too %s species',
+      async (_moves, _count, speciesTarget, direction) => {
+        const before = population.speciationThreshold
+        Object.assign(population.populationOptions, { speciesTarget })
+        await population.evolve(createRNG('test'))
+        expect(Math.sign(population.speciationThreshold - before)).toBe(
+          direction
+        )
       }
+    )
 
-      expect(newThreshold).toBe(expectedThreshold)
+    test('leaves the given settings alone', async () => {
+      const given = { ...defaultPopulationOptions }
+      const own = new Population(
+        neatCreateReproducer,
+        evaluator,
+        NEATAlgorithm,
+        configProvider,
+        given,
+        genomeOptions,
+        initConfig
+      )
+      await own.mutate(createRNG('test'))
+      await own.evaluate(createRNG('test'))
+      await own.evolve(createRNG('test'))
+      expect(given).toEqual(defaultPopulationOptions)
     })
   })
 })

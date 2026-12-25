@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `initialResolution` is `initialSearchDepth` and `maxResolution` is `maxSearchDepth`. Remove `resolution`, `maxVariance`, `relativeVariance`, `medianVariance`, `onlyLeafVariance` and `createESHyperNEATSearchProfile`. Add `SearchOptions`.",
+  "packageName": "@neat-evolution/es-hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

@@ -1,4 +1,5 @@
 import {
+  Activation,
   type Connection,
   Connections,
   isActionEdge,
@@ -20,12 +21,9 @@ import {
   type CPPNGenomeOptions,
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
-import {
-  type ESHyperNEATGenomeOptions,
-  exploreSubstrate,
-} from '@neat-evolution/es-hyperneat'
+import { exploreSubstrate } from '@neat-evolution/es-hyperneat'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
-import type { Point } from '@neat-evolution/hyperneat'
+import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
 import type { DESHyperNEATGenome } from './DESHyperNEATGenome.ts'
 import type { DESHyperNEATLink } from './DESHyperNEATLink.ts'
@@ -48,7 +46,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // from
-  const r = genome.genomeOptions.resolution
+  const r = POINT_SCALE
   const inputNodes = parseNodes(
     genome.genomeOptions.inputConfig,
     r,
@@ -218,7 +216,7 @@ export const createPhenotype: PhenotypeFactory<
           1,
           false,
           true,
-          genome.genomeOptions as ESHyperNEATGenomeOptions,
+          genome.genomeOptions,
           getOrCreatePointIdFromPoint
         )
       } else if (targetType === NodeType.Output) {
@@ -229,7 +227,7 @@ export const createPhenotype: PhenotypeFactory<
           1,
           true,
           true,
-          genome.genomeOptions as ESHyperNEATGenomeOptions,
+          genome.genomeOptions,
           getOrCreatePointIdFromPoint
         )
         if ((genome.getDepth(targetKey) as number) > 0) {
@@ -241,7 +239,7 @@ export const createPhenotype: PhenotypeFactory<
             1,
             false,
             true,
-            genome.genomeOptions as ESHyperNEATGenomeOptions,
+            genome.genomeOptions,
             getOrCreatePointIdFromPoint
           )
           const outputSet = outputNodesHash[targetId] as Set<number>
@@ -316,7 +314,7 @@ export const createPhenotype: PhenotypeFactory<
               depth,
               false,
               false,
-              genome.genomeOptions as ESHyperNEATGenomeOptions,
+              genome.genomeOptions,
               getOrCreatePointIdFromPoint
             )
           } else if (nodeType === NodeType.Output) {
@@ -327,7 +325,7 @@ export const createPhenotype: PhenotypeFactory<
               depth,
               true,
               false,
-              genome.genomeOptions as ESHyperNEATGenomeOptions,
+              genome.genomeOptions,
               getOrCreatePointIdFromPoint
             )
           } else {
@@ -446,8 +444,9 @@ export const createPhenotype: PhenotypeFactory<
     } else {
       const [nodePointId] = action
       const index = nodeMapping.get(nodePointId) as number
+      const isInput = flattenedInputIds.has(nodePointId)
       let bias = 0
-      if (useBias && !flattenedInputIds.has(nodePointId)) {
+      if (useBias && !isInput) {
         const topologyNodeKey = topologyNodeKeyByNodePointId?.get(nodePointId)
         const pointId = pointIdByNodePointId?.get(nodePointId)
         const point =
@@ -465,16 +464,16 @@ export const createPhenotype: PhenotypeFactory<
         ])[1] as number
         bias = cppnBias + (genome.getNodeByKey(topologyNodeKey)?.bias ?? 0)
       }
-      actions.push([
-        PhenotypeActionType.Activation,
-        index,
-        bias,
-        index < firstOutputId
-          ? genome.genomeOptions.hiddenActivation
-          : groupedOutputActivation
-            ? resolveOutputActivation(outputActivation, index - firstOutputId)
-            : outputActivation,
-      ])
+      let activation = genome.genomeOptions.hiddenActivation
+      if (isInput) {
+        activation = Activation.None // The network reads its inputs as they are.
+      } else if (index >= firstOutputId) {
+        activation = resolveOutputActivation(
+          outputActivation,
+          index - firstOutputId
+        )
+      }
+      actions.push([PhenotypeActionType.Activation, index, bias, activation])
     }
   }
 

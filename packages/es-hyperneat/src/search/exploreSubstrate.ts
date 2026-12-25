@@ -1,8 +1,8 @@
 import type { Connection } from '@neat-evolution/core'
 import type { StaticExecutor } from '@neat-evolution/executor'
-import type { Point } from '@neat-evolution/hyperneat'
+import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 
-import type { ESHyperNEATGenomeOptions } from '../ESHyperNEATGenomeOptions.ts'
+import type { SearchOptions } from './SearchOptions.ts'
 
 import { findConnectionsPoints } from './findConnections.ts'
 
@@ -14,7 +14,7 @@ export function exploreSubstrate<K extends number>(
   depth: number,
   reverse: boolean,
   allowConnectionsToInput: boolean,
-  options: ESHyperNEATGenomeOptions,
+  options: SearchOptions,
   keyOf: (point: Point) => K
 ): [Point[][], Array<Connection<K, number>>] {
   const outputSet = new Set<K>()
@@ -29,7 +29,7 @@ export function exploreSubstrate<K extends number>(
   }
   const nodes: Point[][] = [inputs]
   const connections: Array<Connection<K, number>> = []
-  const resolutionReciprocal = 1 / options.resolution
+  const resolutionReciprocal = 1 / POINT_SCALE
 
   for (let d = 0; d < depth; d++) {
     const discoveries: Array<Connection<K, number>> = []
@@ -51,8 +51,8 @@ export function exploreSubstrate<K extends number>(
         const targetPoint = target.node
         // Use Math.trunc to match Rust's `as i64` truncation toward zero
         const targetNode: Point = [
-          Math.trunc(targetPoint[0] * options.resolution),
-          Math.trunc(targetPoint[1] * options.resolution),
+          Math.trunc(targetPoint[0] * POINT_SCALE),
+          Math.trunc(targetPoint[1] * POINT_SCALE),
         ]
         const targetKey = keyOf(targetNode)
         if (!visited.has(targetKey)) {

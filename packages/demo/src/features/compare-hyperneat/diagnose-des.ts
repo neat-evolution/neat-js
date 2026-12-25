@@ -128,7 +128,6 @@ function inspectPopulation(population: {
 const sharedOverrides = {
   hiddenActivation: Activation.Tanh,
   outputActivation: [[3, Activation.Softmax]] as const,
-  weightThreshold: 0.1,
 }
 
 // --- Run one variant ---
@@ -152,7 +151,7 @@ async function runVariant(
     environment,
     createWorker: createDatasetWorker,
     genomeOptions: { ...sharedOverrides, ...genomeOptions },
-    initialMutations,
+    config: { neat: { initialMutations } },
     onGeneration: () => {
       const { population } = session
       const row = population == null ? null : inspectPopulation(population)

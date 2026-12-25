@@ -1,6 +1,6 @@
 ---
 title: Release the packages
-status: open
+status: closed
 track: repo
 created: 2026-12-25
 updated: 2026-12-25
@@ -53,8 +53,8 @@ longer has them.
 
 ## Done when
 
-- [ ] The `Release` workflow has run from `main` and the new versions are in the registry.
-- [ ] A new project can install `evolution-session` from the registry and run it.
+- [x] The `Release` workflow has run from `main` and the new versions are in the registry.
+- [x] A new project can install `evolution-session` from the registry and run it.
 
 ## Log
 
@@ -65,3 +65,6 @@ longer has them.
   the files instead of publishing them. The versions are in the table. A project outside the repo
   installed those files, its types were right with `bundler` and `NodeNext`, and 82 seeded runs gave
   the same networks as before. The real registry and its tokens were not part of the practice.
+- 2026-12-25: completed. The release workflow ran from `main`. Its commit and the tags of all 21
+  packages are there, and `change/` is empty. The session that updated the main user of this library reports that it
+  runs on these versions.

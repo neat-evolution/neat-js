@@ -76,17 +76,16 @@ First the task. It scores one network at a time, and here it teaches them XOR:
 // environment.ts
 import type { Environment } from '@neat-evolution/environment'
 
-/** The third input is always on, because the networks have no bias by default. */
 const cases = [
-  { input: [0, 0, 1], expected: 0 },
-  { input: [0, 1, 1], expected: 1 },
-  { input: [1, 0, 1], expected: 1 },
-  { input: [1, 1, 1], expected: 0 },
+  { input: [0, 0], expected: 0 },
+  { input: [0, 1], expected: 1 },
+  { input: [1, 0], expected: 1 },
+  { input: [1, 1], expected: 0 },
 ]
 
 export function createEnvironment(): Environment<null> {
   return {
-    description: { inputs: 3, outputs: 1 },
+    description: { inputs: 2, outputs: 1 },
     isAsync: false,
     toFactoryOptions: () => null,
     evaluate: (executor) => {
@@ -128,12 +127,12 @@ const session = new EvolutionSession({
   environment: createEnvironment(),
   createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
 })
-await session.evolve({ generations: 500 })
+await session.evolve({ generations: 100 })
 
 const best = session.checkpoint?.best
 if (best != null) {
   const network = championExecutor(NEATAlgorithm, best)
-  console.log(best.fitness, network.forward([1, 0, 1]), network.forward([1, 1, 1]))
+  console.log(best.fitness, network.forward([1, 0]), network.forward([1, 1]))
 }
 ```
 
@@ -142,6 +141,9 @@ In a browser only the line with the worker differs, and Vite and Astro need no s
 stopping, and saving a run to go on later. [examples/vite](examples/vite/) is a whole browser app.
 
 ### Customization Options
+
+Every setting has a default. [Settings](docs/settings.md) says which few to try first, and lists all of
+them.
 
 A task can also play networks against each other, or load a dataset. See the READMEs of
 [environment](packages/environment/README.md),

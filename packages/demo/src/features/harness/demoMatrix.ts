@@ -11,7 +11,6 @@ export interface DemoMatrixArgs {
   fixedWork: boolean
   generations?: number
   populationSize?: number
-  initialMutations?: number
   episodes?: number
   testEpisodes?: number
   maxEpisodeSteps?: number
@@ -73,9 +72,6 @@ export function parseDemoMatrixArgs(
       index++
     } else if (arg === '--population' && next) {
       args.populationSize = parsePositiveInteger(next, 'population')
-      index++
-    } else if (arg === '--initial-mutations' && next) {
-      args.initialMutations = parseNonNegativeInteger(next, 'initial mutations')
       index++
     } else if (arg === '--episodes' && next) {
       args.episodes = parsePositiveInteger(next, 'episodes')

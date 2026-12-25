@@ -14,6 +14,7 @@ change landed in the code.
 | [0007: Manual releases](0007-manual-releases.md) | Merging to `main` publishes nothing. |
 | [0008: Sessions take objects](0008-sessions-take-objects.md) | An app passes objects and starts its own worker file. Nothing is loaded by name or path. |
 | [0009: ES modules, Node 24](0009-es-modules-node-24.md) | No CommonJS build and no support for an older Node. |
+| [0010: Tested defaults](0010-tested-defaults.md) | A default setting is one that did well in our own runs. |
 
 ## Adding one
 

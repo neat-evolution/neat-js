@@ -1,13 +1,12 @@
 import type { NEATConfigOptions } from '@neat-evolution/core'
-import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 import type {
+  Population,
   PopulationFactory,
   PopulationFactoryOptions,
   PopulationOptions,
   ReproducerFactory,
 } from '@neat-evolution/evolution'
-import { Population } from '@neat-evolution/evolution'
 
 import { NEATAlgorithm } from './NEATAlgorithm.ts'
 import type { NEATContext } from './NEATContext.ts'
@@ -20,7 +19,7 @@ export type NEATReproducerFactory = ReproducerFactory<NEATPopulation>
 export const createPopulation: PopulationFactory<NEATContext> = (
   createReproducer: NEATReproducerFactory,
   evaluator: Evaluator,
-  neatConfigOptions: NEATConfigOptions,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: NEATGenomeOptions,
   populationFactoryOptions?: PopulationFactoryOptions<
@@ -31,21 +30,12 @@ export const createPopulation: PopulationFactory<NEATContext> = (
     NEATContext['Genome']['FactoryOptions'],
     NEATContext['Genome']['Options']
   >
-): NEATPopulation => {
-  const configProvider = NEATAlgorithm.createConfig({
-    neat: neatConfigOptions ?? defaultNEATConfigOptions,
-  })
-  const initConfig = evaluator.environment.description
-  const population: NEATPopulation = new Population<NEATContext>(
+): NEATPopulation =>
+  NEATAlgorithm.createPopulation(
     createReproducer,
     evaluator,
-    NEATAlgorithm,
-    configProvider,
+    { neat: neatConfigOptions },
     populationOptions,
     genomeOptions,
-    initConfig,
     populationFactoryOptions
   )
-
-  return population
-}

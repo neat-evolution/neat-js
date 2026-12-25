@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 
+import { Activation } from '@neat-evolution/core'
 import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
 import { NEATAlgorithm } from '@neat-evolution/neat'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
@@ -10,7 +11,6 @@ import { createEnvironment } from './fixtures/xor.ts'
 const settings = {
   environment: createEnvironment(),
   population: { populationSize: 10 },
-  initialMutations: 1,
   seed: 'test',
 }
 
@@ -65,7 +65,7 @@ describe('a stored checkpoint', () => {
 
     expect(session.ignoredCheckpoint).toEqual({
       reason: 'version',
-      message: 'The checkpoint has version 1. This release reads version 2.',
+      message: 'The checkpoint has version 1. This release reads version 3.',
     })
     expect(warn).not.toHaveBeenCalled()
     await expectFreshRun(session as never)
@@ -76,7 +76,7 @@ describe('a stored checkpoint', () => {
     ['a number', () => 7],
     ['an empty object', () => ({})],
     ['a list', () => [1, 2]],
-    ['an object with only a version', () => ({ version: 2 })],
+    ['an object with only a version', () => ({ version: 3 })],
     [
       'a truncated object',
       ({ version, algorithm, environment, checksum }) => ({
@@ -109,6 +109,7 @@ describe('a stored checkpoint', () => {
     const other = new EvolutionSession({
       ...settings,
       algorithm: HyperNEATAlgorithm,
+      genomeOptions: { outputActivation: Activation.Sigmoid },
     })
     await other.evolve({ generations: 1 })
     const session = createSession(other.checkpoint)

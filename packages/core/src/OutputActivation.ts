@@ -1,4 +1,4 @@
-import type { Activation } from './Activation.ts'
+import { Activation } from './Activation.ts'
 
 /** A group of consecutive outputs sharing an activation function. */
 export type OutputActivationGroup = readonly [
@@ -60,6 +60,29 @@ export function resolveOutputActivationGroups(
   }
 
   return groups
+}
+
+/**
+ * Throws when the activation of the outputs cannot work for a task. Softmax makes a group of outputs
+ * add up to 1, so a group of one is always 1 and no network can learn anything.
+ */
+export function assertOutputActivation(
+  option: string,
+  spec: OutputActivationSpec,
+  outputCount: number
+): void {
+  let index = 0
+  for (const [count, activation] of resolveOutputActivationGroups(
+    spec,
+    outputCount
+  )) {
+    if (count === 1 && activation === Activation.Softmax) {
+      throw new Error(
+        `Output ${index} would always be 1, because \`${option}\` gives it a softmax of its own. Softmax needs two or more outputs. Set \`${option}\` in the genome options to another activation, such as Activation.Sigmoid.`
+      )
+    }
+    index += count
+  }
 }
 
 /** Resolve the activation for a specific output index. */

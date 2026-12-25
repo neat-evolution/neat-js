@@ -102,14 +102,12 @@ The `core` package exposes several important components:
   distance via `0.5 * tanh(|delta|)`.
 - **`CoreGenome<...>`**: The central class representing a neural network's
   genetic blueprint. It manages nodes (inputs, hidden, outputs) and links, and
-  provides methods for mutation (including `mutateNodeBias()` for hidden and
-  output nodes), crossover, and genetic distance calculation.
+  provides methods for the first links, mutation, crossover, and genetic distance calculation.
 - **`GenomeOptions`**: The base type that all algorithm-specific genome options
   extend (e.g., `NEATGenomeOptions`, `CPPNGenomeOptions`).
-- **`NEATConfigOptions`**: An interface defining configurable parameters for the
-  NEAT algorithm, such as probabilities for structural mutations and weights for
-  genetic distance calculation. `defaultNEATConfigOptions` provides a standard
-  set of these parameters.
+- **`NEATConfigOptions`**: How networks start and how a mutation changes them.
+  `defaultNEATConfigOptions` has the defaults, and
+  [Settings](../../docs/settings.md) explains them.
 - **`NodeFactoryOptions`**: Includes `type`, `id`, and `bias?: number` for
   constructing nodes with an initial bias value.
 - **`Phenotype`**: The decoded network ready for execution: its node count, input

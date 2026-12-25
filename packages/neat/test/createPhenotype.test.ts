@@ -3,7 +3,10 @@ import {
   defaultNEATConfigOptions,
   type InitConfig,
   isPhenotypeLinkAction,
+  NodeType,
+  toNodeKey,
 } from '@neat-evolution/core'
+import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { beforeEach, describe, expect, test } from 'vite-plus/test'
 
@@ -79,6 +82,29 @@ describe('createPhenotype', () => {
     expect(phenotype.inputs.length).toBe(4)
     expect(phenotype.outputs.length).toBe(3)
     expect(phenotype.actions.length).toBeGreaterThan(0)
+  })
+
+  test('reads the inputs as they are', () => {
+    const genome = createGenome(
+      createConfig({ neat: defaultNEATConfigOptions }),
+      createState(),
+      {
+        ...defaultNEATGenomeOptions,
+        hiddenActivation: Activation.Sigmoid,
+        outputActivation: Activation.None,
+      },
+      { inputs: 1, outputs: 1 },
+      {
+        hiddenNodes: [],
+        links: [
+          [toNodeKey(NodeType.Input, 0), toNodeKey(NodeType.Output, 0), 3, 0],
+        ],
+      }
+    )
+    const network = createExecutor(createPhenotype(genome))
+
+    expect(Array.from(network.forward([0]))).toEqual([0])
+    expect(Array.from(network.forward([-2]))).toEqual([-6])
   })
 
   test('preserves adjacent output activation group boundaries', () => {

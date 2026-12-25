@@ -1,4 +1,5 @@
 import {
+  Activation,
   Connections,
   isActionEdge,
   type PhenotypeAction,
@@ -14,7 +15,7 @@ import type {
 } from '@neat-evolution/cppn'
 import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
 import { createExecutor } from '@neat-evolution/executor'
-import { type Point, parseNodes } from '@neat-evolution/hyperneat'
+import { POINT_SCALE, type Point, parseNodes } from '@neat-evolution/hyperneat'
 
 import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 import { exploreSubstrate } from './search/exploreSubstrate.ts'
@@ -29,13 +30,13 @@ export const createPhenotype: PhenotypeFactory<
   }
   const inputNodes = parseNodes(
     genome.genomeOptions.inputConfig,
-    genome.genomeOptions.resolution,
+    POINT_SCALE,
     initConfig.inputs,
     -1.0
   )
   const outputNodes = parseNodes(
     genome.genomeOptions.outputConfig,
-    genome.genomeOptions.resolution,
+    POINT_SCALE,
     initConfig.outputs,
     1.0
   )
@@ -155,22 +156,26 @@ export const createPhenotype: PhenotypeFactory<
     } else {
       const nodeIndex = nodeMapping.get(action[0]) as number
       const point = pointById.get(action[0]) as Point
-      const normalizedX = point[0] / genome.genomeOptions.resolution
-      const normalizedY = point[1] / genome.genomeOptions.resolution
+      const normalizedX = point[0] / POINT_SCALE
+      const normalizedY = point[1] / POINT_SCALE
       const isInput = inputNodeKeys.has(action[0])
       const bias = isInput
         ? 0
         : (cppn.forward([0.0, 0.0, normalizedX, normalizedY])[1] as number)
+      let activation = genome.genomeOptions.hiddenActivation
+      if (isInput) {
+        activation = Activation.None // The network reads its inputs as they are.
+      } else if (nodeIndex >= firstOutputId) {
+        activation = resolveOutputActivation(
+          genome.genomeOptions.outputActivation,
+          nodeIndex - firstOutputId
+        )
+      }
       actions.push([
         PhenotypeActionType.Activation,
         nodeIndex,
         bias,
-        nodeIndex < firstOutputId
-          ? genome.genomeOptions.hiddenActivation
-          : resolveOutputActivation(
-              genome.genomeOptions.outputActivation,
-              nodeIndex - firstOutputId
-            ),
+        activation,
       ])
     }
   }

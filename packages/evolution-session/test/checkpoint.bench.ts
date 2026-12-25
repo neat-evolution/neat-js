@@ -10,7 +10,6 @@ describe('checkpoint of 32 NEAT organisms', () => {
       algorithm: NEATAlgorithm,
       environment: createEnvironment(),
       population: { populationSize: 32 },
-      initialMutations: 1,
       seed: 'checkpoint-benchmark',
     })
     await session.evolve({ generations: 1 })

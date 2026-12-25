@@ -1,26 +1,44 @@
-// FIXME: Rename this to CoreOptions
+/** How networks start and how they change. All probabilities are from 0 to 1. */
 export interface NEATConfigOptions {
-  addNodeProbability: number
-  addLinkProbability: number
+  /** The chance that a new network has a link from an input to an output, for each pair. */
+  initialLinkProbability: number
+  /** How often a new network is mutated before it is scored for the first time. */
+  initialMutations: number
+  /** A new link gets a random weight, at most this far from 0. */
   initialLinkWeightSize: number
+
+  /** The chance that a mutation moves weights. */
   mutateLinkWeightProbability: number
+  /** The share of the weights that then move. One always does. */
+  mutateLinkWeightShare: number
+  /** A weight moves by a random step, at most this big. */
   mutateLinkWeightSize: number
-  removeNodeProbability: number
+  /** The chance that a mutation moves the bias of one hidden node or output. */
+  mutateBiasProbability: number
+  /** A bias moves by a random step, at most this big. */
+  mutateBiasSize: number
+
+  /** The chance that a mutation adds a link. */
+  addLinkProbability: number
+  /** The chance that a mutation removes a link. */
   removeLinkProbability: number
-  onlyHiddenNodeDistance: boolean
-  linkDistanceWeight: number
-  mutateOnlyOneLink: boolean
+  /** The chance that a mutation puts a new hidden node in the middle of a link. */
+  addNodeProbability: number
+  /** The chance that a mutation removes a hidden node with its links. */
+  removeNodeProbability: number
 }
 
 export const defaultNEATConfigOptions: NEATConfigOptions = {
-  addNodeProbability: 0.03,
-  addLinkProbability: 0.2,
+  initialLinkProbability: 1,
+  initialMutations: 0,
   initialLinkWeightSize: 0.5,
   mutateLinkWeightProbability: 0.9,
+  mutateLinkWeightShare: 0.1,
   mutateLinkWeightSize: 0.5,
-  removeNodeProbability: 0.006,
-  removeLinkProbability: 0.08,
-  onlyHiddenNodeDistance: true,
-  linkDistanceWeight: 0.5,
-  mutateOnlyOneLink: true,
+  mutateBiasProbability: 0.2,
+  mutateBiasSize: 0.5,
+  addLinkProbability: 0.2,
+  removeLinkProbability: 0,
+  addNodeProbability: 0.03,
+  removeNodeProbability: 0,
 }

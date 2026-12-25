@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: remove `youngAgeLimit`, `youngSpeciesFitnessMultiplier`, `stagnantSpeciesFitnessMultiplier`, `mutateOffspring` and `interspeciesTournamentSize`. `tournamentSize` counts for every parent.",
+  "packageName": "@neat-evolution/evolution",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

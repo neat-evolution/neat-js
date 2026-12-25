@@ -52,7 +52,7 @@ export function registerReproducer(
         organismState
       )
       try {
-        if (mutationSeed != null) await organism.mutate(createRNG(mutationSeed))
+        await organism.mutate(createRNG(mutationSeed))
       } finally {
         await Promise.all(stateUpdates.splice(0))
       }

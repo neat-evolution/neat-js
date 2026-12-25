@@ -15,8 +15,10 @@ import type { NEATGenomeOptions } from './NEATGenomeOptions.ts'
 export const neat = async (
   createReproducer: NEATReproducerFactory,
   evaluator: Evaluator,
-  evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
-  neatConfigOptions: NEATConfigOptions,
+  evolutionOptions: Partial<
+    EvolutionOptions<ReturnType<typeof createPopulation>>
+  >,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: NEATGenomeOptions
 ) => {

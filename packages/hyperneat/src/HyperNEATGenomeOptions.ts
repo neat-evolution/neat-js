@@ -16,27 +16,29 @@ export type IOConfig = 'line' | Point[]
 
 export interface HyperNEATGenomeOptions
   extends GenomeOptions, CPPNGenomeOptions {
+  /** A painted weight below this makes no link. */
   weightThreshold: number
   hiddenActivation: Activation
   outputActivation: OutputActivationSpec
   initConfig?: InitConfig
+  /** Where the inputs are. */
   inputConfig: IOConfig
+  /** Where the outputs are. */
   outputConfig: IOConfig
+  /** How many nodes each hidden layer has. */
   hiddenLayerSizes: number[]
+  /** The hidden layers as lists of points, instead of `hiddenLayerSizes`. */
   hiddenLayers: Point[][] | null
-  /** ES-HyperNEAT */
-  resolution: number
 }
 
 export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
   ...defaultCPPNGenomeOptions,
   weightThreshold: 0.1,
-  hiddenActivation: Activation.None,
+  hiddenActivation: Activation.GELU,
   outputActivation: Activation.Softmax,
   inputConfig: 'line',
   outputConfig: 'line',
-  hiddenLayerSizes: [4, 4],
+  hiddenLayerSizes: [8],
   hiddenLayers: null,
-  resolution: 1048576,
 }

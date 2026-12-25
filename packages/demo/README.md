@@ -39,7 +39,7 @@ The acceptance gate requires at least five of six robust test solves, a mean
 test stability of at least `0.900`, and a lead of at least `0.200` over every
 matched random-action control.
 
-Useful options: `--generations`, `--population`, `--initial-mutations`,
+Useful options: `--generations`, `--population`,
 `--episodes`, `--test-episodes`, `--steps`, `--fitness`, `--starts`, `--seed`, and `--threads`.
 
 ## Iris
@@ -50,6 +50,28 @@ yarn workspace @neat-evolution/demo iris --algorithm all --generations 50
 
 Evolves classifiers on the Iris dataset. `--runs N` repeats each algorithm with
 matched seeds, and `--report PATH` writes a JSON report.
+
+## Does a setting help?
+
+```sh
+yarn workspace @neat-evolution/demo compare-settings sectors dodge \
+  '{"population":{"populationSize":200}}' '{"config":{"neat":{"addNodeProbability":0.2}}}'
+```
+
+This trains with the defaults and with each of your settings, on the same 12 seeds and with the same
+number of evaluations. It then scores the last champion of each run on examples that it did not learn
+from. There are four small tasks, and one run takes a few seconds:
+
+| Task | Inputs, outputs | What it is |
+| --- | --- | --- |
+| `xor` | 2, 1 | needs a hidden node and a bias |
+| `iris` | 4, 3 | flowers, with 60 of the 150 held back |
+| `sectors` | 48, 8 | which eighth of a ring of sensors sees the most; chance is 0.125 |
+| `dodge` | 42, 3 | a small game with falling rocks, new ones in every generation |
+
+A setting is an [`EvolutionSession` option](../evolution-session/README.md) as JSON: `config`,
+`genomeOptions` or `population`, and `algorithm` by its name. `--seeds`, `--evaluations` and
+`--threads` change the rest. [Settings](../../docs/settings.md) explains each setting.
 
 ## Comparisons
 

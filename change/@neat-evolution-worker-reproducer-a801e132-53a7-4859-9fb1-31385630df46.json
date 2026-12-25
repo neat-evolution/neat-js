@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Follow the settings of `evolution`: offspring are always mutated.",
+  "packageName": "@neat-evolution/worker-reproducer",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

@@ -15,8 +15,10 @@ import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 export const eshyperneat = async (
   createReproducer: ESHyperNEATReproducerFactory,
   evaluator: Evaluator,
-  evolutionOptions: EvolutionOptions<ReturnType<typeof createPopulation>>,
-  neatConfigOptions: NEATConfigOptions,
+  evolutionOptions: Partial<
+    EvolutionOptions<ReturnType<typeof createPopulation>>
+  >,
+  neatConfigOptions: Partial<NEATConfigOptions>,
   populationOptions: PopulationOptions,
   genomeOptions: ESHyperNEATGenomeOptions
 ) => {

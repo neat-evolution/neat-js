@@ -12,6 +12,7 @@ import {
   cartPoleFitnessReward,
 } from '../src/features/cartpole/CartPole.ts'
 import {
+  CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION,
   CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN,
   summarizeCartPoleAcceptance,
 } from '../src/features/cartpole/cartPoleAcceptance.ts'
@@ -169,6 +170,36 @@ describe('CartPole-v1 oracle environment', () => {
     expect(telemetry.get('cartpole.terminationRate')).toBe(0)
   })
 
+  test('gives networks the speeds through tanh, because they have no limit', () => {
+    const simulator = new CartPole(1)
+    const [position, speed, angle, angularSpeed] = simulator.reset(
+      createRNG('large speeds:episode:0'),
+      'wide'
+    )
+    const read: number[][] = []
+    const executor = {
+      forward: (inputs: Float64Array) => {
+        read.push(Array.from(inputs))
+        return new Float64Array([1, 0])
+      },
+      forwardBatch: () => [],
+    } as StaticExecutor
+    new CartPoleEnvironment({
+      episodes: 1,
+      maxEpisodeSteps: 1,
+      seed: 'large speeds',
+      startProfile: 'wide',
+    }).evaluate(executor)
+    expect(read).toEqual([
+      [
+        position,
+        Math.tanh(speed ?? NaN),
+        angle,
+        Math.tanh(angularSpeed ?? NaN),
+      ],
+    ])
+  })
+
   test('pins useful random and expert baselines', () => {
     const baselines = runCartPoleBaselines({
       episodes: 32,
@@ -185,7 +216,6 @@ describe('CartPole-v1 oracle environment', () => {
       seed: 'project-27:ordinary-reproduction',
       iterations: 2,
       populationSize: 8,
-      initialMutations: 20,
       episodes: 2,
       testEpisodes: 2,
       maxEpisodeSteps: 16,
@@ -220,6 +250,12 @@ describe('CartPole-v1 oracle environment', () => {
         : result
     )
     expect(summarizeCartPoleAcceptance(unreliable).passed).toBe(false)
+
+    const slow = passing.map((result) => ({
+      ...result,
+      firstTargetGeneration: CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION + 1,
+    }))
+    expect(summarizeCartPoleAcceptance(slow).passed).toBe(false)
   })
 })
 
@@ -234,7 +270,6 @@ function createCompletedOracleResult(
     seed,
     status: 'completed',
     populationSize: 100,
-    initialMutations: 100,
     trainingEpisodes: 100,
     testEpisodes: 1_000,
     fitnessProfile: 'stability',

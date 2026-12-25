@@ -43,6 +43,7 @@ export interface PopulationFactoryOptions<
 > {
   state: SD
   nextId: number
+  speciationThreshold: number
   species: Array<PopulationDataSpeciesEntry<CD, SD, HND, LD, GFO, GO>>
   extinctSpecies: Array<PopulationDataSpeciesEntry<CD, SD, HND, LD, GFO, GO>>
 }

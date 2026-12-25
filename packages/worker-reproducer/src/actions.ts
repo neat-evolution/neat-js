@@ -8,8 +8,7 @@ export interface OrganismPayload {
 }
 
 export interface OffspringPayload extends OrganismPayload {
-  /** Left out when offspring are not mutated. */
-  mutationSeed?: string
+  mutationSeed: string
 }
 
 export interface CPPNStateRedirectPayload {

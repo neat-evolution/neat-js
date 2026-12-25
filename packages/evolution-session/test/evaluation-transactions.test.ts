@@ -86,8 +86,8 @@ describe('five-family evaluation transaction matrix', () => {
         ...algorithm.defaultOptions,
         outputActivation: Activation.Linear,
         // Let small ES and DES genomes develop networks whose scores differ.
-        initialResolution: 2,
-        maxResolution: 3,
+        initialSearchDepth: 2,
+        maxSearchDepth: 3,
         iterationLevel: 1,
         varianceThreshold: 0.05,
         divisionThreshold: 0.05,

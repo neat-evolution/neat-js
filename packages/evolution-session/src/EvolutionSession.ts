@@ -2,7 +2,7 @@ import type {
   Algorithm,
   AlgorithmContext,
   AnyGenome,
-  ConfigDataOf,
+  ConfigFactoryOptionsOf,
   GenomeOptionsOf,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
@@ -76,14 +76,12 @@ export interface EvolutionSessionOptions<
   threads?: number
   /** Which genomes are scored together. Each one alone by default. */
   schedule?: EvaluationSchedule
-  /** Settings for mutation. The algorithm has defaults. */
-  config?: ConfigDataOf<Ctx>
+  /** Settings for mutation, merged over the algorithm's defaults: `{ neat: { … } }`. */
+  config?: ConfigFactoryOptionsOf<Ctx>
   /** Settings for genomes and networks, merged over the algorithm's defaults. */
   genomeOptions?: Partial<GenomeOptionsOf<Ctx>>
   /** Settings for the population, merged over `defaultPopulationOptions`. */
   population?: Partial<PopulationOptions>
-  /** How often the first population is mutated before it is scored. 100 by default. */
-  initialMutations?: number
   /** Runs with the same seed and settings give the same networks. */
   seed?: string
   /** Receives the metrics that the environment and the schedule record. */
@@ -275,7 +273,8 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         ...(schedule != null ? { schedule } : {}),
         ...(telemetry != null ? { telemetry } : {}),
       }),
-      (saved?.config as ConfigDataOf<Ctx> | undefined) ?? this.options.config,
+      (saved?.config as ConfigFactoryOptionsOf<Ctx> | undefined) ??
+        this.options.config,
       saved?.populationOptions ?? {
         ...defaultPopulationOptions,
         ...this.options.population,
@@ -313,13 +312,10 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       await population.evaluate(generation.derive('evaluation'))
       return
     }
-    const mutations = rng.derive('initial-mutations')
-    const rounds = this.options.initialMutations ?? 100
-    for (let round = 0; round < rounds; round++) {
-      await population.mutate(mutations.derive(`round:${round}`))
+    await population.start(rng.derive('start'), async () => {
       await nextTask() // This part runs in the page, so let it draw.
       if (this.stopping) throw new Error('Stopped')
-    }
+    })
     await population.evaluate(rng.derive('initial-evaluation'))
   }
 

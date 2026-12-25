@@ -20,7 +20,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
 
 ## Now
 
-- Nothing in progress.
+- Nothing. The settings are done
+  ([261225-algorithms-settings](../tickets/closed/261225-algorithms-settings.md)).
 
 ## Backlog
 
@@ -34,6 +35,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
   ([261225-algorithms-iris-data](../tickets/open/261225-algorithms-iris-data.md)).
 - Show what the indirect algorithms are for
   ([261225-algorithms-geometry-task](../tickets/open/261225-algorithms-geometry-task.md)).
+- Find out why DES-HyperNEAT is slow
+  ([261225-algorithms-des-speed](../tickets/open/261225-algorithms-des-speed.md)).
 - Small ones: benchmarks in `core`
   ([261225-algorithms-core-benchmarks](../tickets/open/261225-algorithms-core-benchmarks.md)) and a
   test that does not wait

@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises'
 import type {
-  Activation,
   Connection,
   InitConfig,
   NodeKey,
@@ -8,6 +7,7 @@ import type {
   PhenotypeAction,
 } from '@neat-evolution/core'
 import {
+  Activation,
   defaultNEATConfigOptions,
   NodeType,
   PhenotypeActionType,
@@ -232,8 +232,10 @@ const createDESHyperNEATGenome = (
     cppn: defaultNEATConfigOptions,
   })
   const stateProvider: DESHyperNEATState = createState()
-  const genomeOptions: DESHyperNEATGenomeOptions =
-    defaultDESHyperNEATGenomeOptions
+  const genomeOptions: DESHyperNEATGenomeOptions = {
+    ...defaultDESHyperNEATGenomeOptions,
+    hiddenActivation: Activation.None,
+  }
 
   // capture the real initConfig for createPhenotype later
   genomeOptions.initConfig = { inputs: 4, outputs: 3 }

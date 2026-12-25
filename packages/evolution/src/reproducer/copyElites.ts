@@ -12,16 +12,8 @@ export const copyElites = <Ctx extends AlgorithmContext>(
   const elites: Array<Organism<Ctx>> = []
   for (const id of speciesIds) {
     const species = population.species.get(id) as Species<Ctx>
-    // Steal elites from number of offsprings
-    const elitesTakenFromOffspring = Math.min(
-      population.populationOptions.elitesFromOffspring,
-      Math.floor(species.offsprings)
-    )
-    species.elites += elitesTakenFromOffspring
-    species.offsprings -= elitesTakenFromOffspring
-
     for (let index = 0; index < species.elites; index++) {
-      const organism = species.organisms[index % species.size]
+      const organism = species.organisms[index]
       if (organism == null) throw new Error('Missing elite organism')
       elites.push(organism.asElite())
     }

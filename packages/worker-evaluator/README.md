@@ -66,7 +66,7 @@ await dispatcher.broadcast(
   })
 )
 const rng = createRNG('my-seed')
-await population.mutate(rng.derive('mutate'))
+await population.start(rng.derive('start'))
 await population.evaluate(rng.derive('evaluate'))
 console.log(population.best()?.fitness)
 await dispatcher.terminate()

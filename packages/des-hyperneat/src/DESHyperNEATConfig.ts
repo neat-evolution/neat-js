@@ -1,4 +1,9 @@
-import { CoreConfig, type NEATConfigOptions } from '@neat-evolution/core'
+import {
+  CoreConfig,
+  defaultNEATConfigOptions,
+  type NEATConfigOptions,
+} from '@neat-evolution/core'
+import { INITIAL_MUTATIONS } from '@neat-evolution/hyperneat'
 
 import type { DESHyperNEATConfigData } from './DESHyperNEATConfigData.ts'
 import type { DESHyperNEATConfigFactoryOptions } from './DESHyperNEATConfigFactoryOptions.ts'
@@ -11,9 +16,11 @@ export class DESHyperNEATConfig extends CoreConfig<
 > {
   public readonly cppn: NEATConfigOptions
 
-  constructor(factoryOptions: DESHyperNEATConfigFactoryOptions) {
-    super(factoryOptions)
-    this.cppn = factoryOptions.cppn
+  constructor(factoryOptions?: DESHyperNEATConfigFactoryOptions) {
+    super({
+      neat: { initialMutations: INITIAL_MUTATIONS, ...factoryOptions?.neat },
+    })
+    this.cppn = { ...defaultNEATConfigOptions, ...factoryOptions?.cppn }
   }
 
   override node() {

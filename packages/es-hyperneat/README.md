@@ -107,7 +107,7 @@ functions:
 - **`ESHyperNEATGenomeOptions` and `defaultESHyperNEATGenomeOptions`**: Define
   configurable parameters specific to ES-HyperNEAT, including parameters for the
   search process (e.g., `varianceThreshold`, `divisionThreshold`,
-  `initialResolution`, `maxResolution`), input/output configurations, and activation
+  `initialSearchDepth`, `maxSearchDepth`), input/output configurations, and activation
   functions for hidden and output layers of the substrate.
 - **`exploreSubstrate`, `findConnections` (from `search` directory)**: These are
   core functions that implement the dynamic search process. `exploreSubstrate`
@@ -117,37 +117,10 @@ functions:
   represent points in a quadtree-like structure during the substrate exploration
   process.
 
-## Genome Options
+## Settings
 
-`ESHyperNEATGenomeOptions` extends both `GenomeOptions` and `CPPNGenomeOptions`,
-providing all CPPN and NEAT parameters plus ES-HyperNEAT-specific search
-settings. Key fields and their defaults:
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `varianceThreshold` | `0.2` | Minimum variance for a quadtree region to be explored further |
-| `divisionThreshold` | `0.2` | Minimum weight magnitude for a connection to be included |
-| `bandThreshold` | `0.3` | Band-pruning threshold for connection filtering |
-| `initialResolution` | `4` | Starting resolution for quadtree subdivision |
-| `maxResolution` | `5` | Maximum subdivision depth |
-| `iterationLevel` | `3` | Number of hidden-layer iterations during substrate discovery |
-| `resolution` | `1048576` | Coordinate-space resolution for substrate points |
-| `maxDiscoveries` | `256` | Maximum hidden nodes discovered per exploration |
-| `maxOutgoing` | `32` | Maximum outgoing connections per discovered node |
-| `hiddenActivation` | `Activation.None` | Activation function for hidden substrate nodes |
-| `outputActivation` | `Activation.Softmax` | Activation function for output substrate nodes |
-| `maxVariance` | `false` | Use max instead of average variance in quadtree |
-| `relativeVariance` | `false` | Scale variance relative to parent region |
-| `medianVariance` | `false` | Use median instead of mean for variance |
-| `onlyLeafVariance` | `true` | Only evaluate variance at leaf-level regions |
-
-ES-HyperNEAT inherits the CPPN bias mutation defaults
-(`mutateHiddenBiasProbability: 0.8`, `mutateOutputBiasProbability: 0.8`), which
-means CPPN node biases are mutated during evolution by default.
-
-`createESHyperNEATSearchProfile(inputs, outputs, options)` returns the explicit
-discovery limits, thresholds, layouts, and a stable hash. Experiment reports
-can use this manifest to prevent silent changes to the ES search settings.
+ES-HyperNEAT has settings for how finely it searches for hidden nodes.
+[Settings](../../docs/settings.md#es-hyperneat) explains them, lists the others, and says which to try first.
 
 ## Usage
 

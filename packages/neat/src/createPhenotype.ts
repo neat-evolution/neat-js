@@ -1,4 +1,5 @@
 import {
+  Activation,
   isActionEdge,
   isActionNode,
   type NodeKey,
@@ -66,16 +67,19 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
       ]
     } else {
       const [nodeKey] = action
-      const genomeNode = genome.getNodeByKey(nodeKey)
-      const nodeBias = genomeNode !== undefined ? genomeNode.bias : 0
+      const nodeBias = genome.getNodeByKey(nodeKey)?.bias ?? 0
       const outputIndex = outputIndexByNode.get(nodeKey)
+      let activation = hiddenActivation
+      if (nodeKeyToType(nodeKey) === NodeType.Input) {
+        activation = Activation.None // The network reads its inputs as they are.
+      } else if (outputIndex !== undefined) {
+        activation = resolveOutputActivation(outputActivationSpec, outputIndex)
+      }
       actions[i] = [
         PhenotypeActionType.Activation,
         nodeMapping.get(nodeKey) as number,
         nodeBias,
-        outputIndex !== undefined
-          ? resolveOutputActivation(outputActivationSpec, outputIndex)
-          : hiddenActivation,
+        activation,
       ]
     }
   }

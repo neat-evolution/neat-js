@@ -18,9 +18,7 @@ export const createReproducer = <Ctx extends AlgorithmContext>(
     reproduce: async (speciesIds: number[], rng: RNG) => {
       const organisms: Array<Organism<Ctx>> = []
       for (const child of breed(population, speciesIds, rng)) {
-        if (child.mutationRNG != null) {
-          await child.organism.mutate(child.mutationRNG)
-        }
+        await child.organism.mutate(child.mutationRNG)
         organisms.push(child.organism)
       }
       return organisms as unknown as Organism[]

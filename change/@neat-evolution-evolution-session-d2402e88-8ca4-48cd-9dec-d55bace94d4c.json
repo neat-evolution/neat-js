@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: `config` is merged over the defaults, so name only what you change: `config: { neat: { … } }`. `initialMutations` moved there.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

@@ -2,6 +2,7 @@ import {
   Activation,
   defaultNEATConfigOptions,
   type InitConfig,
+  isPhenotypeActivationAction,
   type LinkKey,
   NodeType,
   PhenotypeActionType,
@@ -33,6 +34,7 @@ const createTestGenome = (
 ): DESHyperNEATGenome => {
   const genomeOptions: DESHyperNEATGenomeOptions = {
     ...defaultDESHyperNEATGenomeOptions,
+    hiddenActivation: Activation.None,
     ...optionOverrides,
     initConfig,
   }
@@ -189,6 +191,21 @@ describe('createPhenotype', () => {
     expect(phenotype.outputs.every((index) => index < phenotype.length)).toBe(
       true
     )
+  })
+
+  test('reads the inputs as they are', () => {
+    const genome = createTestGenome(
+      getConnectedFactoryOptions(),
+      { inputs: 4, outputs: 3 },
+      { hiddenActivation: Activation.Sigmoid }
+    )
+    const { actions, inputs } = createPhenotype(genome)
+
+    for (const action of actions.filter(isPhenotypeActivationAction)) {
+      const isInput = inputs.includes(action[1])
+      if (isInput) expect(action.slice(2)).toEqual([0, Activation.None])
+      else expect(action[3]).not.toBe(Activation.None)
+    }
   })
 
   test('preserves adjacent output activation group boundaries', () => {

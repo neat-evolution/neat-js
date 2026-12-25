@@ -11,7 +11,8 @@ import type { SpeciesOptions } from './SpeciesOptions.ts'
 export interface SpeciesState {
   currentAge: number
   bestFitness: number
-  lifetimeBestFitness: number
+  /** `null` until the first generation has been scored. */
+  lifetimeBestFitness: number | null
   lastImprovement: number
   offsprings: number
   elites: number

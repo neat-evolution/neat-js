@@ -1,29 +1,27 @@
 import { defaultSpeciesOptions, type SpeciesOptions } from './SpeciesOptions.ts'
 
+/** How many networks there are, how they are grouped, and who has children. */
 export interface PopulationOptions extends SpeciesOptions {
+  /** How many networks a generation has. */
   populationSize: number
+  /** How many species the population is sorted into. 1 lets every network mate with every other. */
   speciesTarget: number
-  speciationThresholdMoveAmount: number
+  /** The chance that a child has one parent instead of two. */
   asexualReproductionProbability: number
+  /** The chance that one of the parents comes from any species. */
   interspeciesReproductionProbability: number
+  /** A parent is the best of this many random survivors. Higher is stricter. */
   tournamentSize: number
-  interspeciesTournamentSize: number
-  globalElites: number
-  elitesFromOffspring: number
-  /** Skip mutation after reproduction while preserving initialization mutation. */
-  mutateOffspring: boolean
+  /** How many of its best networks each species copies unchanged, out of its own children. */
+  elites: number
 }
 
 export const defaultPopulationOptions: PopulationOptions = {
   ...defaultSpeciesOptions,
   populationSize: 100,
-  speciesTarget: 8,
-  speciationThresholdMoveAmount: 0.05,
+  speciesTarget: 1,
   asexualReproductionProbability: 0.25,
   interspeciesReproductionProbability: 0.001,
   tournamentSize: 2,
-  interspeciesTournamentSize: 2,
-  globalElites: 1,
-  elitesFromOffspring: 1,
-  mutateOffspring: true,
+  elites: 1,
 }

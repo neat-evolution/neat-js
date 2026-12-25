@@ -41,7 +41,6 @@ export interface IrisOracleRunOptions {
   seed?: string
   iterations?: number
   populationSize?: number
-  initialMutations?: number
   threadCount?: number
   pageSize?: number
   profile?: IrisAlgorithmProfileName
@@ -54,7 +53,6 @@ export interface IrisOracleCompletedResult extends IndependentExperimentSummary 
   heldOutFitness: number
   heldOutAccuracy: number
   populationSize: number
-  initialMutations: number
   profile: IrisAlgorithmProfileName
   selectionAccuracy: number
   datasetManifest: IrisDatasetManifest
@@ -115,7 +113,6 @@ export async function runIrisOracleCase(
   options: IrisOracleRunOptions
 ): Promise<IrisOracleCompletedResult> {
   const populationSize = options.populationSize ?? 100
-  const initialMutations = options.initialMutations ?? 100
   const maxGenerations = options.iterations ?? 100
   const seed = options.seed ?? 'demo:iris'
   const profile = options.profile ?? 'project-21'
@@ -168,7 +165,6 @@ export async function runIrisOracleCase(
       }),
       genomeOptions: createIrisGenomeOptions(options.algorithm, profile),
       population: { populationSize },
-      initialMutations,
       seed: `${seed}:evolution:${options.algorithm}`,
     },
     maxGenerations,
@@ -214,7 +210,6 @@ export async function runIrisOracleCase(
     heldOutFitness: experiment.heldOut.fitness,
     heldOutAccuracy: experiment.heldOut.accuracy,
     populationSize,
-    initialMutations,
     profile,
     selectionAccuracy: experiment.championGeneration.validationAccuracy,
     datasetManifest,

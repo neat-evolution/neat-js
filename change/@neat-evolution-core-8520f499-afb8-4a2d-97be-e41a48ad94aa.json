@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: remove `onlyHiddenNodeDistance` and `linkDistanceWeight`. Links and hidden nodes count for one half each when two networks are compared, as before.",
+  "packageName": "@neat-evolution/core",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

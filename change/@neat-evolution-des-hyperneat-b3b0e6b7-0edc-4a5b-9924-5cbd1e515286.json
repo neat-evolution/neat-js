@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Creating a population no longer writes the size of the task into the given options.",
+  "packageName": "@neat-evolution/des-hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

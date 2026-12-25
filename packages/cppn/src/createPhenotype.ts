@@ -39,45 +39,16 @@ export const createPhenotype: PhenotypeFactory<
     }
   }
 
-  let outputLength = genome.outputs.size
-  if (genome.genomeOptions.padMissingOutputs) {
-    outputLength = 0
-    for (const node of genome.outputs.values()) {
-      outputLength = Math.max(outputLength, node.id + 1)
-    }
-  }
-  const outputs: number[] = new Array(outputLength)
+  const outputNodes = Array.from(genome.outputs.values())
+  outputNodes.sort((a, b) => a.id - b.id)
   const offset = inputLength + hiddenCount
-  if (genome.genomeOptions.padMissingOutputs) {
-    for (let i = 0; i < outputLength; i++) {
-      outputs[i] = i + offset
-      nodeMapping.set(toNodeKey(NodeType.Output, i), i + offset)
-    }
-  } else {
-    const outputNodes = Array.from(genome.outputs.values())
-    outputNodes.sort((a, b) => a.id - b.id)
-    let i = 0
-    for (const node of outputNodes) {
-      outputs[i] = i + offset
-      nodeMapping.set(toNodeKey(NodeType.Output, node.id), i + offset)
-      i++
-    }
-  }
-
+  const outputs: number[] = []
   const outputIndexByNode = new Map<NodeKey, number>()
-  if (genome.genomeOptions.padMissingOutputs) {
-    for (let i = 0; i < outputLength; i++) {
-      outputIndexByNode.set(toNodeKey(NodeType.Output, i), i)
-    }
-  } else {
-    const outputNodes = Array.from(genome.outputs.values())
-    outputNodes.sort((a, b) => a.id - b.id)
-    for (let i = 0; i < outputNodes.length; i++) {
-      const node = outputNodes[i]
-      if (node != null) {
-        outputIndexByNode.set(toNodeKey(NodeType.Output, node.id), i)
-      }
-    }
+  for (const [i, node] of outputNodes.entries()) {
+    const nodeKey = toNodeKey(NodeType.Output, node.id)
+    outputs.push(i + offset)
+    nodeMapping.set(nodeKey, i + offset)
+    outputIndexByNode.set(nodeKey, i)
   }
 
   const outputActivationSpec = genome.genomeOptions.standaloneOutputActivation
@@ -108,7 +79,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   return {
-    length: offset + outputLength,
+    length: offset + outputs.length,
     inputs,
     outputs,
     actions,

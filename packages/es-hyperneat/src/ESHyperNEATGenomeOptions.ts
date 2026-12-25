@@ -9,46 +9,31 @@ import type { CPPNGenomeOptions } from '@neat-evolution/cppn'
 import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
 import type { IOConfig } from '@neat-evolution/hyperneat'
 
+import {
+  defaultSearchOptions,
+  type SearchOptions,
+} from './search/SearchOptions.ts'
+
 export interface ESHyperNEATGenomeOptions
-  extends GenomeOptions, CPPNGenomeOptions {
+  extends GenomeOptions, CPPNGenomeOptions, SearchOptions {
   initConfig?: InitConfig
+  /** Where the inputs are. */
   inputConfig: IOConfig
+  /** Where the outputs are. */
   outputConfig: IOConfig
-  varianceThreshold: number
-  divisionThreshold: number
-  bandThreshold: number
-  initialResolution: number
-  maxResolution: number
+  /** How many more times the search goes on from the hidden points that it found. */
   iterationLevel: number
-  resolution: number
-  maxDiscoveries: number
-  maxOutgoing: number
   hiddenActivation: Activation
   outputActivation: OutputActivationSpec
-  maxVariance: boolean
-  relativeVariance: boolean
-  medianVariance: boolean
-  onlyLeafVariance: boolean
 }
 
 export const defaultESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
   ...defaultCPPNGenomeOptions,
+  ...defaultSearchOptions,
   inputConfig: 'line',
   outputConfig: 'line',
-  varianceThreshold: 0.2,
-  divisionThreshold: 0.2,
-  bandThreshold: 0.3,
-  initialResolution: 4,
-  maxResolution: 5,
   iterationLevel: 3,
-  resolution: 1048576,
-  maxDiscoveries: 256,
-  maxOutgoing: 32,
-  hiddenActivation: Activation.None,
+  hiddenActivation: Activation.Tanh,
   outputActivation: Activation.Softmax,
-  maxVariance: false,
-  relativeVariance: false,
-  medianVariance: false,
-  onlyLeafVariance: true,
 }

@@ -30,6 +30,9 @@ import type { ReproducerFactory } from './reproducer/ReproducerFactory.ts'
 import { Species } from './Species.ts'
 import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.ts'
 
+const FIRST_SPECIATION_THRESHOLD = 0.8
+const SPECIATION_THRESHOLD_STEP = 0.05
+
 export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly evaluator: Evaluator
   public readonly reproducer: Reproducer
@@ -43,7 +46,9 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   private nextId: number
 
-  public readonly populationOptions: PopulationOptions
+  public readonly populationOptions: Readonly<PopulationOptions>
+  /** Genomes that differ by less than this share a species. It moves towards `speciesTarget`. */
+  public speciationThreshold: number
   public readonly genomeOptions: GenomeOptionsOf<Ctx>
   public readonly initConfig: InitConfig
 
@@ -74,7 +79,10 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.extinctSpecies = new QuickLRU({ maxSize: 1000 })
     this.nextId = populationFactoryOptions?.nextId ?? 0
 
-    this.populationOptions = populationOptions
+    this.populationOptions = { ...populationOptions }
+    this.speciationThreshold =
+      populationFactoryOptions?.speciationThreshold ??
+      FIRST_SPECIATION_THRESHOLD
     this.genomeOptions = genomeOptions
     this.initConfig = initConfig
 
@@ -170,7 +178,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   /// Find first species compatible with organism
   compatibleSpecies(organism: Organism<Ctx>): Species<Ctx> | null {
     for (const species of this.species.values()) {
-      if (species.isCompatible(organism)) {
+      if (species.isCompatible(organism, this.speciationThreshold)) {
         return species
       }
     }
@@ -185,12 +193,6 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       species.adjustFitness()
     }
 
-    // Average fitness of all organisms
-    const elites =
-      this.populationOptions.globalElites +
-      this.populationOptions.guaranteedElites * this.species.size
-
-    // Subtract number of guaranteed elites from pop size, reserving these slots for elites.
     let sumAdjustedFitness = 0
     for (const { adjustedFitness } of this.organismValues()) {
       if (adjustedFitness == null) {
@@ -199,7 +201,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       sumAdjustedFitness += adjustedFitness
     }
     const avgFitness =
-      sumAdjustedFitness / (this.populationOptions.populationSize - elites)
+      sumAdjustedFitness / this.populationOptions.populationSize
 
     // Calculate number of new offsprings to produce within each new species
     for (const species of this.species.values()) {
@@ -207,11 +209,10 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     }
 
     // The total size of the next population before making up for floating point precision
-    let sumOffsprings = 0
+    let newPopulationSize = 0
     for (const species of this.species.values()) {
-      sumOffsprings += Math.floor(species.offsprings)
+      newPopulationSize += Math.floor(species.offsprings)
     }
-    let newPopulationSize = sumOffsprings + elites
 
     const speciesIds = Array.from(this.species.keys())
 
@@ -246,35 +247,9 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       const aValue = speciesA.bestFitness ?? -Infinity
       const bValue = speciesB.bestFitness ?? -Infinity
       const compare = aValue < bValue ? 1 : aValue > bValue ? -1 : 0
-      // FIXME: sorting by ascending or descending doesn't seem to matter
       return compare
     })
-    let elitesDistributed = 0
-
-    // Distribute elites
-    while (elitesDistributed < this.populationOptions.globalElites) {
-      for (const speciesId of speciesIds) {
-        const species = this.species.get(speciesId) as Species<Ctx>
-        if (species.elites < species.size) {
-          species.elites++
-          elitesDistributed++
-
-          if (elitesDistributed === this.populationOptions.globalElites) {
-            break
-          }
-        }
-      }
-    }
-
-    let totalOffspringAndElites = 0
-
-    for (const species of this.species.values()) {
-      totalOffspringAndElites += Math.floor(species.offsprings) + species.elites
-    }
-
-    if (totalOffspringAndElites !== this.populationOptions.populationSize) {
-      throw new Error('Wrong number of planned individuals in next population')
-    }
+    this.reserveElites(speciesIds)
 
     // Kill individuals of low performance, not allowed to reproduce
     for (const species of this.species.values()) {
@@ -323,19 +298,63 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       )
     }
 
-    if (this.populationOptions.speciesTarget > 0) {
-      if (this.species.size < this.populationOptions.speciesTarget) {
-        this.populationOptions.speciationThreshold -=
-          this.populationOptions.speciationThresholdMoveAmount
-      } else if (this.species.size > this.populationOptions.speciesTarget) {
-        this.populationOptions.speciationThreshold +=
-          this.populationOptions.speciationThresholdMoveAmount
-      }
-      this.populationOptions.speciationThreshold = Math.max(
-        this.populationOptions.speciationThreshold,
-        0
+    this.moveSpeciationThreshold()
+  }
+
+  /** Set aside the children that are plain copies. The best species comes first in `speciesIds`. */
+  private reserveElites(speciesIds: number[]): void {
+    const { elites } = this.populationOptions
+    const all = speciesIds.map((id) => this.species.get(id) as Species<Ctx>)
+    const [best] = all
+    // The best network of all always stays, even when its species no longer improves.
+    if (best != null && elites > 0 && Math.floor(best.offsprings) === 0) {
+      const largest = all.reduce((a, b) =>
+        b.offsprings > a.offsprings ? b : a
       )
+      largest.offsprings--
+      best.offsprings = 1
     }
+    for (const species of all) {
+      species.elites = Math.min(
+        elites,
+        Math.floor(species.offsprings),
+        species.size
+      )
+      species.offsprings -= species.elites
+    }
+  }
+
+  private moveSpeciationThreshold(): void {
+    const missing = this.populationOptions.speciesTarget - this.species.size
+    this.speciationThreshold = Math.max(
+      this.speciationThreshold - Math.sign(missing) * SPECIATION_THRESHOLD_STEP,
+      0
+    )
+  }
+
+  /**
+   * Make a new population ready for its first evaluation. Every network gets random links, and then
+   * `initialMutations` mutations. `onRound` is called between the rounds.
+   */
+  async start(rng: RNG, onRound?: () => Promise<void>): Promise<void> {
+    let i = 0
+    for (const { genome } of this.organismValues()) {
+      await genome.connect(rng.derive(`connect:${i}`))
+      i++
+    }
+    const { initialMutations } = this.configProvider.neat()
+    for (let round = 0; round < initialMutations; round++) {
+      await onRound?.()
+      await this.mutate(rng.derive(`round:${round}`))
+    }
+  }
+
+  /** Nothing was scored yet, so `start()` comes before `evolve()`. */
+  get isNew(): boolean {
+    for (const { fitness } of this.organismValues()) {
+      if (fitness != null) return false
+    }
+    return true
   }
 
   async mutate(rng: RNG) {
@@ -555,6 +574,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       species: speciesData,
       extinctSpecies: extinctSpeciesData,
       nextId: this.nextId,
+      speciationThreshold: this.speciationThreshold,
     }
   }
 }

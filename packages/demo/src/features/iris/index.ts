@@ -4,8 +4,7 @@ import { availableParallelism } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { parseDemoMatrixArgs } from '../harness/demoMatrix.ts'
 import {
-  createIrisDESHyperNEATDevelopmentProfile,
-  createIrisESHyperNEATSearchProfile,
+  createIrisGenomeOptions,
   createIrisHyperNEATSubstrateProfile,
   parseIrisAlgorithmProfile,
 } from './irisGenomeOptions.ts'
@@ -25,12 +24,10 @@ const preset = args.full
   ? {
       iterations: 500,
       populationSize: 100,
-      initialMutations: 100,
     }
   : {
       iterations: 1,
       populationSize: 8,
-      initialMutations: 20,
       threadCount: 1,
     }
 
@@ -49,17 +46,13 @@ if (args.algorithms.includes('HyperNEAT')) {
     `  HyperNEAT substrate=line(${profile.inputCount}) -> line(${profile.hiddenCount}) -> line(${profile.outputCount}); weight-queries=${profile.linkQueryCount} bias-queries=${profile.nodeQueryCount} coordinate-hash=${profile.hash}`
   )
 }
-if (args.algorithms.includes('ES-HyperNEAT')) {
-  const profile = createIrisESHyperNEATSearchProfile(algorithmProfile)
-  console.log(
-    `  ES-HyperNEAT search=${profile.inputLayout}(${profile.inputCount}) -> ${profile.outputLayout}(${profile.outputCount}); resolution=${profile.initialResolution}..${profile.maxResolution} iterations=${profile.iterationLevel} discoveries<=${profile.maxDiscoveries} outgoing<=${profile.maxOutgoing} thresholds=${profile.varianceThreshold}/${profile.divisionThreshold}/${profile.bandThreshold} search-hash=${profile.hash}`
+for (const algorithm of ['ES-HyperNEAT', 'DES-HyperNEAT'] as const) {
+  if (!args.algorithms.includes(algorithm)) continue
+  const settings = JSON.stringify(
+    createIrisGenomeOptions(algorithm, algorithmProfile),
+    (key, value) => (key.endsWith('Activations') ? undefined : value)
   )
-}
-if (args.algorithms.includes('DES-HyperNEAT')) {
-  const profile = createIrisDESHyperNEATDevelopmentProfile(algorithmProfile)
-  console.log(
-    `  DES-HyperNEAT development=${profile.inputLayout}(${profile.inputCount}) -> ${profile.outputLayout}(${profile.outputCount}); resolution=${profile.initialResolution}..${profile.maxResolution} iterations=${profile.iterationLevel} discoveries<=${profile.maxDiscoveries} outgoing<=${profile.maxOutgoing} depths=${profile.maxInputSubstrateDepth}/${profile.maxHiddenSubstrateDepth}/${profile.maxOutputSubstrateDepth} static=${profile.staticSubstrateDepth} identity=${profile.enableIdentityMapping} bias=${profile.biasComposition} link=${profile.linkComposition} development-hash=${profile.hash}`
-  )
+  console.log(`  ${algorithm} settings=${settings}`)
 }
 const results: Array<{ run: number; seed: string; result: IrisOracleResult }> =
   []
@@ -77,9 +70,6 @@ for (let run = 0; run < args.runCount; run++) {
     ...(args.populationSize == null
       ? {}
       : { populationSize: args.populationSize }),
-    ...(args.initialMutations == null
-      ? {}
-      : { initialMutations: args.initialMutations }),
     ...(args.threadCount == null ? {} : { threadCount: args.threadCount }),
     ...(args.pageSize == null ? {} : { pageSize: args.pageSize }),
     stopOnTarget: args.full && !args.fixedWork,
@@ -132,7 +122,6 @@ if (args.reportPath != null) {
         controls: {
           generations: args.generations ?? preset.iterations,
           populationSize: args.populationSize ?? preset.populationSize,
-          initialMutations: args.initialMutations ?? preset.initialMutations,
           threadCount: args.threadCount ?? null,
           pageSize: args.pageSize ?? null,
           fixedWork: args.fixedWork,

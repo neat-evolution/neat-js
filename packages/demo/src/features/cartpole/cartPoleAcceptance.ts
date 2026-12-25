@@ -20,14 +20,20 @@ export const CART_POLE_ACCEPTANCE_SEEDS = [
 
 export const CART_POLE_ACCEPTANCE_MINIMUM_SOLVE_RATE = 5 / 6
 export const CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN = 0.2
+/**
+ * CartPole is easy, so a broken setting shows in how long a run takes and not in whether it gets there.
+ * With mutation of weights turned off, 31 of 32 runs still got there, but in generation 22 on average
+ * instead of 7. Without this limit the gate would not have noticed.
+ */
+export const CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION = 10
 
 export interface CartPoleAcceptanceOptions {
   seeds?: readonly string[]
   iterations?: number
   populationSize?: number
-  initialMutations?: number
   episodes?: number
   testEpisodes?: number
+  validationEpisodes?: number
   fitnessProfile?: CartPoleFitnessProfile
   startProfile?: CartPoleStartProfile
   threadCount?: number
@@ -68,9 +74,9 @@ export async function runCartPoleAcceptance(
       seed,
       iterations: options.iterations ?? 100,
       populationSize: options.populationSize ?? 100,
-      initialMutations: options.initialMutations ?? 100,
       episodes: options.episodes ?? 100,
       testEpisodes: options.testEpisodes ?? 1_000,
+      validationEpisodes: options.validationEpisodes ?? 1_000,
       fitnessProfile: options.fitnessProfile ?? 'stability',
       startProfile: options.startProfile ?? 'wide',
       ...(options.threadCount == null
@@ -133,7 +139,8 @@ export function summarizeCartPoleAcceptance(
     completed.length === results.length &&
     solveRate >= CART_POLE_ACCEPTANCE_MINIMUM_SOLVE_RATE &&
     meanTestFitness >= CART_POLE_STABILITY_TEST_FITNESS &&
-    minimumTestRandomMargin >= CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN
+    minimumTestRandomMargin >= CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN &&
+    meanSolvedGeneration <= CART_POLE_ACCEPTANCE_MAXIMUM_MEAN_GENERATION
 
   return {
     results: [...results],

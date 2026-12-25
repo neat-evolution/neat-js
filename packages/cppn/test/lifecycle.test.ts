@@ -5,7 +5,6 @@ import {
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
-import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
@@ -43,6 +42,29 @@ const createLifecycleGenome = (
   )
 
 describe('CPPN genome lifecycle', () => {
+  test.each([
+    ['random functions', undefined],
+    ['the ones it was given', Activation.Softmax],
+  ])('the outputs of a new genome use %s', async (_, fixed) => {
+    const genome = createGenome(
+      createConfig(),
+      createState(),
+      {
+        ...defaultCPPNGenomeOptions,
+        ...(fixed && { standaloneOutputActivation: [[30, fixed]] }),
+      },
+      { inputs: 2, outputs: 30 }
+    )
+    await genome.connect(createRNG('connect'))
+
+    const used = new Set(
+      Array.from(genome.outputs.values(), ({ activation }) => activation)
+    )
+    expect(genome.links.size).toBe(60)
+    if (fixed == null) expect(used.size).toBeGreaterThan(10)
+    else expect(used).toEqual(new Set([fixed]))
+  })
+
   test('preserves node activations and biases through factory serialization and clone', () => {
     const genome = createLifecycleGenome(0.25, -0.75)
     const factoryOptions = genome.toFactoryOptions()
@@ -75,42 +97,5 @@ describe('CPPN genome lifecycle', () => {
     expect(child.getBias(output)).toBeCloseTo(-0.2, 14)
     expect(child.getActivation(hidden)).toBe(Activation.Tanh)
     expect(child.getActivation(output)).toBe(Activation.Sine)
-  })
-
-  test('preserves sparse padded outputs through clone and crossover', () => {
-    const output2 = toNodeKey(NodeType.Output, 2)
-    const createSparseGenome = () =>
-      createGenome(
-        createConfig({ neat: defaultNEATConfigOptions }),
-        createState(),
-        { ...defaultCPPNGenomeOptions, padMissingOutputs: true },
-        { inputs: 1, outputs: 3 },
-        {
-          hiddenNodes: [],
-          outputs: [
-            [0, 0.1, Activation.Linear],
-            [2, -0.2, Activation.Linear],
-          ],
-          links: [
-            [input, output, 0.5, toLinkKey(input, output)],
-            [input, output2, -0.25, toLinkKey(input, output2)],
-          ],
-        }
-      )
-    const genome = createSparseGenome()
-    const reference = createPhenotype(genome)
-
-    for (const candidate of [
-      genome.clone(),
-      genome.crossover(createSparseGenome(), 2, 1, createRNG('sparse')),
-    ]) {
-      const phenotype = createPhenotype(candidate)
-      expect(candidate.toFactoryOptions()).toEqual(genome.toFactoryOptions())
-      expect(phenotype.outputs).toEqual([1, 2, 3])
-      expect(phenotype.actions).toEqual(reference.actions)
-      expect(Array.from(createExecutor(phenotype).forward([2]))).toEqual([
-        1.1, 0, -0.7,
-      ])
-    }
   })
 })

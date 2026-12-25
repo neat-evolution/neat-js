@@ -116,7 +116,7 @@ packages/      the library, one folder per package, and the private demo
 examples/      two browser apps and the test that runs them in Chromium; not workspaces
 scripts/       checks that `yarn check` and `yarn check:repo` run
 change/        change files that wait for the next release
-docs/          decisions and the package map; a guide to one package is in that package
+docs/          decisions, settings and the package map; a guide to one package is in that package
 .devnotes/     the board, tracks, tickets and daily log
 .vite-hooks/   the Git hooks
 .operator/     files passed between a person and an agent; Git ignores all but its README

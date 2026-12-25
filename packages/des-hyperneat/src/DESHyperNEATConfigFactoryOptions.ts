@@ -4,5 +4,6 @@ import type {
 } from '@neat-evolution/core'
 
 export interface DESHyperNEATConfigFactoryOptions extends ConfigFactoryOptions {
-  cppn: NEATConfigOptions
+  /** For the small networks inside a genome that paint its weights. */
+  cppn?: Partial<NEATConfigOptions>
 }

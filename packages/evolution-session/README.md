@@ -63,11 +63,13 @@ it lets a page draw between two pages of genomes, but a slow environment still h
 | `config`           | the algorithm's                                | mutation settings                                 |
 | `genomeOptions`    | the algorithm's, and yours are merged over it  | genome and network settings                       |
 | `population`       | `defaultPopulationOptions`, merged the same way | population settings                               |
-| `initialMutations` | 100                                            | mutations of the first population                 |
 | `seed`             | a random one                                   | the same seed and settings give the same networks |
 | `telemetry`        | none                                           | a sink for metrics of the environment             |
 | `checkpoint`       | none                                           | what was saved earlier                            |
 | `onGeneration`     | none                                           | called after each generation                      |
+
+Name only what you change in `config`, `genomeOptions` and `population`: the rest keeps its default.
+[Settings](../../docs/settings.md) says which few to try first, and lists all of them.
 
 `onGeneration` receives the generation's `number` (the first population is 1), its `champion`, the
 `best` network of the whole run, the number of `species` and `elapsedMs`. The next generation waits

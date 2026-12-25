@@ -1,19 +1,12 @@
+/** Who of a species may have children, and when it gets fewer of them. */
 export interface SpeciesOptions {
-  speciationThreshold: number
-  dropoffAge: number
-  youngSpeciesFitnessMultiplier: number
-  youngAgeLimit: number
-  stagnantSpeciesFitnessMultiplier: number
+  /** The share of a species that may have children. At least two networks always may. */
   survivalRatio: number
-  guaranteedElites: number
+  /** A species that did not improve for this many generations gets a fifth of its children. */
+  dropoffAge: number
 }
 
 export const defaultSpeciesOptions: SpeciesOptions = {
-  speciationThreshold: 0.8,
-  dropoffAge: 20,
-  youngSpeciesFitnessMultiplier: 1.01,
-  youngAgeLimit: 20,
-  stagnantSpeciesFitnessMultiplier: 0.2,
   survivalRatio: 0.2,
-  guaranteedElites: 0,
+  dropoffAge: 20,
 }

@@ -117,7 +117,6 @@ console.log()
 const genomeOptions: GenomeOptions = {
   hiddenActivation: Activation.Tanh,
   outputActivation: [[3, Activation.Softmax]],
-  weightThreshold: 0.1,
   ...(args.method === 'HyperNEAT' ? { hiddenLayerSizes: [4] } : {}),
 }
 

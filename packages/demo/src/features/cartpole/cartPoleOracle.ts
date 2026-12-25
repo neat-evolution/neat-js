@@ -3,7 +3,7 @@ import {
   type AlgorithmName,
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
-import { createRNG } from '@neat-evolution/utils'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import { createCartPoleWorker } from '../../workers.ts'
 import { runExperimentMatrix } from '../harness/runExperimentMatrix.ts'
 import {
@@ -31,9 +31,13 @@ export interface CartPoleOracleRunOptions {
   seed?: string
   iterations?: number
   populationSize?: number
-  initialMutations?: number
   episodes?: number
   testEpisodes?: number
+  /**
+   * A network that reaches the target also has to pass the limits of the test on this many other
+   * starts. Evolution goes on until one does. 0 skips this.
+   */
+  validationEpisodes?: number
   fitnessProfile?: CartPoleFitnessProfile
   startProfile?: CartPoleStartProfile
   maxEpisodeSteps?: number
@@ -46,7 +50,6 @@ export interface CartPoleOracleCompletedResult extends IndependentExperimentSumm
   seed: string
   status: 'completed'
   populationSize: number
-  initialMutations: number
   trainingEpisodes: number
   testEpisodes: number
   fitnessProfile: CartPoleFitnessProfile
@@ -91,11 +94,11 @@ export async function runCartPoleOracleCase(
   const seed = options.seed ?? 'project-05a-cartpole-v1'
   const episodes = options.episodes ?? 100
   const testEpisodes = options.testEpisodes ?? 1_000
+  const validationEpisodes = options.validationEpisodes ?? 0
   const maxEpisodeSteps =
     options.maxEpisodeSteps ?? CART_POLE_V1_MAX_EPISODE_STEPS
   const maxGenerations = options.iterations ?? 100
   const populationSize = options.populationSize ?? 100
-  const initialMutations = options.initialMutations ?? 100
   const fitnessProfile = options.fitnessProfile ?? 'v1'
   const startProfile = options.startProfile ?? 'v1'
   const stopOnTarget = options.stopOnTarget ?? true
@@ -104,6 +107,39 @@ export async function runCartPoleOracleCase(
   }
   if (!Number.isInteger(maxGenerations) || maxGenerations < 0) {
     throw new Error('CartPole generations must be a non-negative integer')
+  }
+  /** Scores a network on starts that evolution never saw. Each set of starts has its own name. */
+  const score = (
+    executor: StaticExecutor,
+    starts: 'validation' | 'test',
+    startCount: number
+  ) => {
+    const run = (
+      fitness: CartPoleFitnessProfile,
+      start: CartPoleStartProfile
+    ) =>
+      new CartPoleEnvironment({
+        episodes: startCount,
+        maxEpisodeSteps,
+        seed: `${seed}:${starts}`,
+        fitnessProfile: fitness,
+        startProfile: start,
+        normalizeFitness: true,
+      }).evaluate(executor)
+    const fitness = run(fitnessProfile, startProfile)
+    const survivalReturn =
+      fitnessProfile === 'v1' ? fitness : run('v1', startProfile)
+    const v1Return = startProfile === 'v1' ? survivalReturn : run('v1', 'v1')
+    return {
+      fitness,
+      survivalReturn,
+      v1Return,
+      solved:
+        maxEpisodeSteps === CART_POLE_V1_MAX_EPISODE_STEPS &&
+        v1Return >= 1 &&
+        survivalReturn >= CART_POLE_STRESS_SURVIVAL_FITNESS &&
+        fitness >= CART_POLE_STABILITY_TEST_FITNESS,
+    }
   }
   const environmentOptions: CartPoleFactoryOptions = {
     episodes,
@@ -126,50 +162,19 @@ export async function runCartPoleOracleCase(
       schedule: new IndependentEvaluationSchedule({ seedMode: 'shared' }),
       genomeOptions: createCartPoleGenomeOptions(options.algorithm),
       population: { populationSize },
-      initialMutations,
       seed: `${seed}:evolution:${options.algorithm}`,
     },
     maxGenerations,
     targetFitness,
     stopOnTarget,
+    ...(validationEpisodes > 0
+      ? {
+          confirmTarget: (championExecutor: StaticExecutor) =>
+            score(championExecutor, 'validation', validationEpisodes).solved,
+        }
+      : {}),
     evaluateChampion: (championExecutor) => {
-      const testEnvironment = new CartPoleEnvironment({
-        episodes: testEpisodes,
-        maxEpisodeSteps,
-        seed: `${seed}:test`,
-        fitnessProfile,
-        startProfile,
-        normalizeFitness: true,
-      })
-      const testFitness = testEnvironment.evaluate(championExecutor, {
-        rng: createRNG(`${seed}:test-champion`),
-      })
-      const testSurvivalReturn =
-        fitnessProfile === 'v1'
-          ? testFitness
-          : new CartPoleEnvironment({
-              episodes: testEpisodes,
-              maxEpisodeSteps,
-              seed: `${seed}:test`,
-              fitnessProfile: 'v1',
-              startProfile,
-              normalizeFitness: true,
-            }).evaluate(championExecutor, {
-              rng: createRNG(`${seed}:test-survival-champion`),
-            })
-      const testV1Return =
-        fitnessProfile === 'v1' && startProfile === 'v1'
-          ? testFitness
-          : new CartPoleEnvironment({
-              episodes: testEpisodes,
-              maxEpisodeSteps,
-              seed: `${seed}:test`,
-              fitnessProfile: 'v1',
-              startProfile: 'v1',
-              normalizeFitness: true,
-            }).evaluate(championExecutor, {
-              rng: createRNG(`${seed}:test-v1-champion`),
-            })
+      const test = score(championExecutor, 'test', testEpisodes)
       const testBaselines = runCartPoleBaselines({
         episodes: testEpisodes,
         maxEpisodeSteps,
@@ -197,16 +202,10 @@ export async function runCartPoleOracleCase(
               fitnessProfile: 'v1',
               startProfile,
             })
-      const testSolved =
-        maxEpisodeSteps === CART_POLE_V1_MAX_EPISODE_STEPS &&
-        testV1Return >= 1 &&
-        testSurvivalReturn >= CART_POLE_STRESS_SURVIVAL_FITNESS &&
-        testFitness >= CART_POLE_STABILITY_TEST_FITNESS
-
       return {
-        testFitness,
-        testSurvivalReturn,
-        testV1Return,
+        testFitness: test.fitness,
+        testSurvivalReturn: test.survivalReturn,
+        testV1Return: test.v1Return,
         testRandomBaselineFitness:
           testBaselines.randomMeanReturn / maxEpisodeSteps,
         testSurvivalRandomBaselineReturn:
@@ -219,7 +218,7 @@ export async function runCartPoleOracleCase(
           testSurvivalBaselines.expertMeanReturn / maxEpisodeSteps,
         testV1ExpertBaselineReturn:
           testV1Baselines.expertMeanReturn / maxEpisodeSteps,
-        testSolved,
+        testSolved: test.solved,
       }
     },
   })
@@ -229,7 +228,6 @@ export async function runCartPoleOracleCase(
     seed,
     status: 'completed',
     populationSize,
-    initialMutations,
     trainingEpisodes: episodes,
     testEpisodes,
     fitnessProfile,

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: the settings given to `createConfig` and `neat()` are merged over the defaults, so name only what you change.",
+  "packageName": "@neat-evolution/neat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}
