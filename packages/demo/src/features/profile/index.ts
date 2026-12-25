@@ -280,7 +280,6 @@ async function runLocal(): Promise<{
     algorithm as unknown as AnyAlgorithm,
     environment
   )
-  await evaluator.initGenomeFactory()
 
   const population = algorithm.createPopulation(
     createReproducer as never,

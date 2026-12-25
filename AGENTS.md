@@ -110,9 +110,10 @@ what each one imports today, and the path of one generation through them.
 - **Imports:** relative imports end in `.js`. Tests import from `vite-plus/test`.
 - **Exports point at `dist/`** in ES modules (`dist/esm`) and CommonJS (`dist/cjs`), each with its
   own types. `yarn check:package-exports` checks them.
-- **Worker scripts are loaded by URL.** Keep `./workerEvaluatorScript` and
-  `./workerReproducerScript` as exports, next to the file that starts them. Browser apps import
-  them with Vite's `?worker&url`, so code that runs in a worker must not need Node.
+- **The library ships no worker files.** An app writes its own and starts it with
+  `new Worker(new URL('./x.worker.ts', import.meta.url))`. Bundlers find the file only when that is
+  written in the app. A worker receives its code as objects, never as a module path.
+- **Code that runs in a worker or a page must not need Node.**
 - **Runs repeat from a seed.** Take the RNG as an argument; do not call `Math.random()`.
 
 ## Layout

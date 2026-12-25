@@ -51,6 +51,11 @@ export class Dispatcher {
     )
   }
 
+  /** How many calls can run at once. */
+  public get threadCount(): number {
+    return this.pool.threadCount
+  }
+
   public async send(
     message: WorkerMessage,
     options?: Pick<CallOptions, 'signal'>

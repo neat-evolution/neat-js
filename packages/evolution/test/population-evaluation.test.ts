@@ -30,7 +30,6 @@ function createEvaluationHarness(results: readonly FitnessData[]) {
   }
   const population = {
     evaluator,
-    evaluatorReady: Promise.resolve(),
     species: new Map([[0, { organisms }]]),
     *genomeEntries() {
       yield [0, 0, genomes[0]]

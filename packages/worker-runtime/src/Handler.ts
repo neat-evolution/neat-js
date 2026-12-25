@@ -90,6 +90,12 @@ export class HandlerBase {
     this.handlers.delete(type)
   }
 
+  /** Send a message to the main thread without waiting for an answer. */
+  public send(message: WorkerMessage): void {
+    this.throwIfClosed()
+    this.postMessage(message)
+  }
+
   public async call<T>(
     message: WorkerMessage,
     options?: CallOptions

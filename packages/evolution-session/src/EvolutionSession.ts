@@ -1,7 +1,6 @@
 import type {
   Algorithm,
   AlgorithmContext,
-  AnyErasedAlgorithm,
   ConfigDataOf,
   ConfigFactoryOptionsOf,
   GenomeFactoryOptionsOf,
@@ -16,12 +15,10 @@ import type {
   EnvironmentConfig,
 } from '@neat-evolution/environment'
 import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
-import type { Evaluator } from '@neat-evolution/evaluator'
 import type {
   EvolutionOptions,
   PopulationCreator,
   PopulationOptions,
-  Reproducer,
 } from '@neat-evolution/evolution'
 import {
   defaultEvolutionOptions,
@@ -37,17 +34,14 @@ import type { StaticExecutor } from '@neat-evolution/executor'
 import { createExecutor } from '@neat-evolution/executor'
 import type { MetricSink } from '@neat-evolution/telemetry'
 import { createRNG, type RNG } from '@neat-evolution/utils'
+import { WorkerEvaluator } from '@neat-evolution/worker-evaluator'
+import { WorkerReproducer } from '@neat-evolution/worker-reproducer'
 import {
-  createEvaluator as createWorkerEvaluator,
-  type WorkerEvaluator,
-  type WorkerEvaluatorOptions,
-} from '@neat-evolution/worker-evaluator'
-import {
-  createReproducerFactory as createWorkerReproducerFactory,
-  type Terminable,
-  type WorkerReproducerOptions,
-} from '@neat-evolution/worker-reproducer'
-import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
+  Dispatcher,
+  hardwareConcurrency,
+  Worker,
+  WorkerPool,
+} from '@neat-evolution/worker-runtime'
 import {
   EVOLUTION_SESSION_CHECKPOINT_VERSION,
   type EvolutionSessionCheckpoint,
@@ -57,6 +51,7 @@ import type {
   WorkerEvaluationBackendConfig,
 } from './EvolutionSessionConfig.js'
 import { createEvolutionSessionConfig } from './EvolutionSessionConfig.js'
+import { startWorker } from './startWorker.js'
 
 const DEFAULT_EXECUTOR_MODULE_SPECIFIER = '@neat-evolution/executor'
 type SessionOperation = 'idle' | 'initializing' | 'evolving' | 'terminating'
@@ -87,7 +82,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   private readonly initialEvolutionIteration: number
   private readonly initialPopulationInitialized: boolean
 
-  private readonly terminables = new Set<Terminable>()
+  private dispatcher: Dispatcher | undefined
   private population: Population<Ctx> | undefined
   private initialized = false
   private populationInitialized: boolean
@@ -145,19 +140,36 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       return
     }
 
-    const result = this.createWorkerFactories()
-
-    const evaluator: Evaluator = result.evaluator
-    const createReproducer: (population: Population<Ctx>) => Reproducer =
-      result.createReproducer
-
+    const dispatcher = this.createDispatcher()
+    const environment = this.task as Environment
     this.population = this.algorithm.createPopulation(
-      createReproducer,
-      evaluator,
-      this.configData as ConfigDataOf<Ctx>,
+      (population) => new WorkerReproducer(population, { dispatcher }),
+      new WorkerEvaluator(environment, {
+        dispatcher,
+        schedule: this.schedule,
+        ...(this.telemetry != null ? { telemetry: this.telemetry } : {}),
+      }),
+      this.configData,
       this.populationOptions,
       this.genomeOptions,
       this.populationFactoryOptions
+    )
+    await dispatcher.broadcast(
+      startWorker({
+        algorithmModuleSpecifier:
+          this.backend.algorithmModuleSpecifier ??
+          this.algorithm.moduleSpecifier,
+        executorModuleSpecifier:
+          this.backend.executorModuleSpecifier ??
+          DEFAULT_EXECUTOR_MODULE_SPECIFIER,
+        taskModuleSpecifier: this.taskModuleSpecifier,
+        taskData: environment.toFactoryOptions(),
+        enableCustomState: this.algorithm.enableCustomState,
+        config: this.population.configProvider.toJSON(),
+        genomeOptions: this.population.genomeOptions,
+        initConfig: this.population.initConfig,
+        ...(this.telemetry != null ? { metrics: this.telemetry.toJSON() } : {}),
+      })
     )
 
     this.initialized = true
@@ -250,15 +262,13 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   /** Tear down workers and release resources. */
   async terminate(): Promise<void> {
-    if (!this.initialized && this.terminables.size === 0) return
+    if (!this.initialized && this.dispatcher == null) return
     await this.runExclusive('terminating', () => this.terminateInternal())
   }
 
   private async terminateInternal(): Promise<void> {
-    for (const terminable of this.terminables) {
-      await terminable.terminate()
-    }
-    this.terminables.clear()
+    await this.dispatcher?.terminate()
+    this.dispatcher = undefined
     this.initialized = false
     this.populationInitialized = this.initialPopulationInitialized
     this.checkpointSafe = this.initialPopulationInitialized
@@ -370,85 +380,41 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     return this.organismToExecutor(best)
   }
 
-  private createWorkerFactories() {
-    const backend = this.backend
-    const algorithmModuleSpecifier =
-      backend.algorithmModuleSpecifier ?? this.algorithm.moduleSpecifier
-    const executorModuleSpecifier =
-      backend.executorModuleSpecifier ?? DEFAULT_EXECUTOR_MODULE_SPECIFIER
-    const threadCount =
-      backend.threadCount ?? Math.max(1, hardwareConcurrency - 1)
-    const taskCount = backend.taskCount ?? this.populationOptions.populationSize
-
-    const reproducerOptions: WorkerReproducerOptions = {
-      algorithmModuleSpecifier,
+  private createDispatcher(): Dispatcher {
+    const {
+      callTimeoutMs,
+      startupTimeoutMs,
+      shutdownTimeoutMs,
+      threadCount = Math.max(1, hardwareConcurrency - 1),
+    } = this.backend
+    const pool = new WorkerPool({
+      createWorker: () =>
+        new Worker(
+          new URL(
+            import.meta.url.endsWith('.ts')
+              ? '../dist/esm/moduleWorker.js'
+              : './moduleWorker.js',
+            import.meta.url
+          ),
+          { type: 'module' }
+        ),
       threadCount,
-      enableCustomState: this.algorithm.enableCustomState,
-    }
-    if (this.signal != null) reproducerOptions.signal = this.signal
-    if (backend.callTimeoutMs != null) {
-      reproducerOptions.callTimeoutMs = backend.callTimeoutMs
-    }
-    if (backend.startupTimeoutMs != null) {
-      reproducerOptions.startupTimeoutMs = backend.startupTimeoutMs
-    }
-    if (backend.shutdownTimeoutMs != null) {
-      reproducerOptions.shutdownTimeoutMs = backend.shutdownTimeoutMs
-    }
-    if (backend.reproducerWorkerScriptUrl != null) {
-      reproducerOptions.workerScriptUrl = backend.reproducerWorkerScriptUrl
-    }
-    if (backend.verbose != null) {
-      reproducerOptions.verbose = backend.verbose
-    }
-
-    const reproducerFactory = createWorkerReproducerFactory<Population<Ctx>>(
-      reproducerOptions,
-      this.terminables
+      ...(startupTimeoutMs != null ? { startupTimeoutMs } : {}),
+      ...(shutdownTimeoutMs != null ? { shutdownTimeoutMs } : {}),
+    })
+    const dispatcher = new Dispatcher(
+      pool,
+      callTimeoutMs != null ? { callTimeoutMs } : {}
     )
-
-    const evaluatorOptions: WorkerEvaluatorOptions = {
-      algorithmModuleSpecifier,
-      taskModuleSpecifier: this.taskModuleSpecifier,
-      executorModuleSpecifier,
-      taskCount,
-      threadCount,
-      schedule: this.schedule,
+    this.dispatcher = dispatcher
+    const abort = (): void => {
+      void dispatcher
+        .terminate({ mode: 'cancel', reason: this.signal?.reason })
+        .catch(() => undefined)
     }
-    if (this.signal != null) evaluatorOptions.signal = this.signal
-    if (backend.callTimeoutMs != null) {
-      evaluatorOptions.callTimeoutMs = backend.callTimeoutMs
-    }
-    if (backend.startupTimeoutMs != null) {
-      evaluatorOptions.startupTimeoutMs = backend.startupTimeoutMs
-    }
-    if (backend.shutdownTimeoutMs != null) {
-      evaluatorOptions.shutdownTimeoutMs = backend.shutdownTimeoutMs
-    }
-    if (backend.evaluatorWorkerScriptUrl != null) {
-      evaluatorOptions.workerScriptUrl = backend.evaluatorWorkerScriptUrl
-    }
-    if (backend.verbose != null) {
-      evaluatorOptions.verbose = backend.verbose
-    }
-    if (this.telemetry != null) {
-      evaluatorOptions.telemetry = this.telemetry
-    }
-    const algorithm = this.algorithm as unknown as AnyErasedAlgorithm
-    // WorkerEvaluator only uses toFactoryOptions() from the environment —
-    // safe to cast EnvironmentConfig to Environment for the constructor
-    const environment = this.task as Environment
-    const workerEvaluator: WorkerEvaluator = createWorkerEvaluator(
-      algorithm,
-      environment,
-      evaluatorOptions
-    )
-    this.terminables.add(workerEvaluator)
-
-    return {
-      evaluator: workerEvaluator as Evaluator,
-      createReproducer: reproducerFactory,
-    }
+    if (this.signal?.aborted === true) abort()
+    else this.signal?.addEventListener('abort', abort, { once: true })
+    return dispatcher
   }
 
   private async runExclusive<T>(

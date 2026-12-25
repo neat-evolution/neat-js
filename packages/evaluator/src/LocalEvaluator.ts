@@ -54,9 +54,6 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     if (options.telemetry != null) this.telemetry = options.telemetry
   }
 
-  /** Nothing to prepare: genomes are scored where they already are. */
-  async initGenomeFactory(): Promise<void> {}
-
   getTelemetry(
     genome: AnyGenome
   ): readonly EvaluationTelemetryRecord[] | undefined {

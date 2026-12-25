@@ -26,16 +26,6 @@
         "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
       }
-    },
-    "./workerReproducerScript": {
-      "import": {
-        "types": "./dist/esm/workerReproducerScript.d.ts",
-        "default": "./dist/esm/workerReproducerScript.js"
-      },
-      "require": {
-        "types": "./dist/cjs/workerReproducerScript.d.ts",
-        "default": "./dist/cjs/workerReproducerScript.js"
-      }
     }
   },
   "files": [
@@ -48,7 +38,7 @@
     "check": "yarn build && vp check",
     "format": "yarn build && vp check --fix",
     "lint": "yarn build && vp lint",
-    "test": "yarn build && vp test --passWithNoTests"
+    "test": "yarn build && vp test"
   },
   "dependencies": {
     "@neat-evolution/core": "workspace:^",
@@ -57,6 +47,12 @@
     "@neat-evolution/worker-runtime": "workspace:^"
   },
   "devDependencies": {
+    "@neat-evolution/cppn": "workspace:^",
+    "@neat-evolution/des-hyperneat": "workspace:^",
+    "@neat-evolution/es-hyperneat": "workspace:^",
+    "@neat-evolution/evaluator": "workspace:^",
+    "@neat-evolution/hyperneat": "workspace:^",
+    "@neat-evolution/neat": "workspace:^",
     "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },

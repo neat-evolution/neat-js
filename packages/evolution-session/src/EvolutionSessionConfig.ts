@@ -39,12 +39,9 @@ export interface WorkerEvaluationBackendConfig {
   executorModuleSpecifier?: string
   threadCount?: number
   taskCount?: number
-  evaluatorWorkerScriptUrl?: URL | string
-  reproducerWorkerScriptUrl?: URL | string
   callTimeoutMs?: number
   startupTimeoutMs?: number
   shutdownTimeoutMs?: number
-  verbose?: boolean
 }
 
 export type EvaluationBackendConfig = WorkerEvaluationBackendConfig

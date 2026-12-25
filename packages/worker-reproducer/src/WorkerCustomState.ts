@@ -1,103 +1,45 @@
-import type { LinkKey, NEATState, State, StateData } from '@neat-evolution/core'
+import type { LinkKey, NEATState, State } from '@neat-evolution/core'
 
-import { StateType } from './actions.js'
-import type { ReproducerHandlerContext } from './worker/ThreadContext.js'
-import { type SetCPPNStateRedirectFn, WorkerState } from './WorkerState.js'
+import { WorkerState } from './WorkerState.js'
 
+/** Tells the main thread that `key` uses the CPPN state of `oldKey` from now on. */
+export type CloneCPPNState = (key: LinkKey, oldKey: LinkKey) => void
+
+/** Stands in for the state that keeps one CPPN state for each link, as DES-HyperNEAT does. */
 export class WorkerCustomState implements State<undefined> {
-  public readonly isSingleState: boolean
-  public readonly singleCPPNState: WorkerState<
-    null,
-    null,
-    null,
-    null,
-    StateData
-  >
+  private readonly singleCPPNState = new WorkerState()
+  private readonly uniqueCPPNStates = new Map<LinkKey, NEATState>()
 
-  public readonly uniqueCPPNStates: Map<
-    LinkKey,
-    WorkerState<null, null, null, null, StateData>
-  >
+  constructor(private readonly cloneCPPNState: CloneCPPNState) {}
 
-  protected readonly setCPPNStateRedirectFn: SetCPPNStateRedirectFn
-
-  protected readonly context: ReproducerHandlerContext
-
-  constructor(
-    isSingleState: boolean = false,
-    setCPPNStateRedirectFn: SetCPPNStateRedirectFn,
-    context: ReproducerHandlerContext
-  ) {
-    this.isSingleState = isSingleState
-    this.setCPPNStateRedirectFn = setCPPNStateRedirectFn
-    this.context = context
-
-    this.singleCPPNState = new WorkerState(
-      setCPPNStateRedirectFn,
-      context,
-      StateType.SINGLE_CPPN_STATE,
-      null,
-      false,
-      undefined
-    )
-
-    this.uniqueCPPNStates = new Map<
-      LinkKey,
-      WorkerState<null, null, null, null, StateData>
-    >()
-  }
-
-  // getKey -- parrots key
   getKey(key: LinkKey): LinkKey {
     return key
   }
 
-  // getState -- same as getOrCreateState
   getState(key: LinkKey, singleCPPNState: boolean): NEATState | undefined {
     return this.getOrCreateState(key, singleCPPNState)
   }
 
-  // getOrCreateState -- returns a WorkerState instance by key; creates if missing
   getOrCreateState(key: LinkKey, singleCPPNState: boolean): NEATState {
-    if (singleCPPNState) {
-      return this.singleCPPNState
-    }
+    if (singleCPPNState) return this.singleCPPNState
     let state = this.uniqueCPPNStates.get(key)
     if (state == null) {
-      state = new WorkerState(
-        this.setCPPNStateRedirectFn,
-        this.context,
-        StateType.UNIQUE_CPPN_STATES,
-        key,
-        false,
-        undefined
-      )
+      state = new WorkerState()
       this.uniqueCPPNStates.set(key, state)
     }
     return state
   }
 
-  // setState -- we handle this gracefully in the main thread
   setState(key: LinkKey, state: NEATState): void {
-    if (!this.uniqueCPPNStates.has(key)) {
-      if (!(state instanceof WorkerState)) {
-        throw new Error('Invalid state')
-      } else {
-        this.uniqueCPPNStates.set(key, state)
-      }
-    }
+    if (this.uniqueCPPNStates.has(key)) return
+    if (!(state instanceof WorkerState)) throw new Error('Invalid state')
+    this.uniqueCPPNStates.set(key, state)
   }
 
-  // cloneState -- needs wacky async behavior to communicate with main thread
   cloneState(key: LinkKey, oldKey: LinkKey): void {
-    // communicate with the main thread; we don't wait for a response at all
-    this.setCPPNStateRedirectFn(key, oldKey, this.context)
-
-    // save a reference to the old state if it exists; ensures that setState is a noop
+    this.cloneCPPNState(key, oldKey)
     const oldState = this.uniqueCPPNStates.get(oldKey)
-    if (oldState != null) {
-      this.uniqueCPPNStates.set(key, oldState)
-    }
+    if (oldState != null) this.uniqueCPPNStates.set(key, oldState)
   }
 
   toJSON(): undefined {

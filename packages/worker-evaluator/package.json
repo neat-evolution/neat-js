@@ -26,26 +26,6 @@
         "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
       }
-    },
-    "./workerEvaluatorScript": {
-      "import": {
-        "types": "./dist/esm/workerEvaluatorScript.d.ts",
-        "default": "./dist/esm/workerEvaluatorScript.js"
-      },
-      "require": {
-        "types": "./dist/cjs/workerEvaluatorScript.d.ts",
-        "default": "./dist/cjs/workerEvaluatorScript.js"
-      }
-    },
-    "./worker": {
-      "import": {
-        "types": "./dist/esm/worker/index.d.ts",
-        "default": "./dist/esm/worker/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/worker/index.d.ts",
-        "default": "./dist/cjs/worker/index.js"
-      }
     }
   },
   "files": [
@@ -72,8 +52,6 @@
   },
   "devDependencies": {
     "@neat-evolution/evaluation-runtime": "workspace:^",
-    "@vitest/web-worker": "5.1.2",
-    "jsdom": "^29.1.1",
     "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
