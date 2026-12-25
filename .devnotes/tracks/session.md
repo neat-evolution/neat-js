@@ -18,7 +18,9 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 ## Now
 
-- Nothing in progress. `evolution-session` was rebuilt on 2026-12-25
+- Several sessions on one set of workers
+  ([261225-session-shared-workers](../tickets/open/261225-session-shared-workers.md)).
+- `evolution-session` was rebuilt on 2026-12-25
   ([261225-session-simple-session](../tickets/closed/261225-session-simple-session.md)), and goes out
   with the next release.
 

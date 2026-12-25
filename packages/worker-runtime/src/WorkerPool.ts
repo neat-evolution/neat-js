@@ -7,7 +7,7 @@ import {
 } from './errors.ts'
 import { listenToWorker } from './listenToWorker.ts'
 import { isWorkerMessage } from './messages.ts'
-import type { AppWorker } from './types.ts'
+import type { AppWorker, WorkerMessage } from './types.ts'
 
 export const WORKER_READY = '__WORKER_READY__'
 export const WORKER_ERROR = 'WORKER_ERROR'
@@ -57,6 +57,11 @@ interface Waiter {
   abortHandler: (() => void) | undefined
 }
 
+export type WorkerMessageListener = (
+  message: WorkerMessage,
+  worker: AppWorker
+) => void
+
 export type WorkerFailureListener = (
   worker: AppWorker | undefined,
   error: Error
@@ -95,6 +100,7 @@ export class WorkerPool {
   private readonly idleWorkers: AppWorker[] = []
   private readonly waiters: Waiter[] = []
   private readonly failureListeners = new Set<WorkerFailureListener>()
+  private readonly messageListeners = new Set<WorkerMessageListener>()
   private readonly readyPromise: Promise<void>
 
   private runtimeState:
@@ -241,6 +247,12 @@ export class WorkerPool {
     return () => this.failureListeners.delete(listener)
   }
 
+  /** Called with what any worker sends. Call the returned function to stop. */
+  public addMessageListener(listener: WorkerMessageListener): () => void {
+    this.messageListeners.add(listener)
+    return () => this.messageListeners.delete(listener)
+  }
+
   public getWorkers(): AppWorker[] {
     return this.records.map(({ worker }) => worker)
   }
@@ -326,6 +338,10 @@ export class WorkerPool {
           record.resolveReady()
         } else if (message.type === WORKER_ERROR) {
           fail(deserializeError(message.payload))
+        } else {
+          for (const listener of this.messageListeners) {
+            listener(message, worker)
+          }
         }
       }),
       listenToWorker(worker, 'error', (event) => fail(errorFromEvent(event))),

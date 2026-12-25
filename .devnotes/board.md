@@ -3,7 +3,7 @@
 Open work, one row per ticket, in rough order within each track. Finished work leaves this page.
 [README.md](README.md) says how tickets and tracks work.
 
-**Now:** nothing.
+**Now:** [261225-session-shared-workers](tickets/open/261225-session-shared-workers.md).
 
 **Waiting on the owner:** [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md),
 one command.
@@ -12,6 +12,7 @@ one command.
 
 | Ticket | What |
 | --- | --- |
+| [261225-session-shared-workers](tickets/open/261225-session-shared-workers.md) | Train several populations at once |
 | [261225-session-schedule-page-size](tickets/open/261225-session-schedule-page-size.md) | Free `evaluation-schedule` from `worker-runtime` |
 
 ## [algorithms](tracks/algorithms.md)

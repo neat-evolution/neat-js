@@ -28,6 +28,20 @@ export function createMessage<
   return creator
 }
 
+/** The same message, for one dispatcher. */
+export function toChannel(
+  message: WorkerMessage,
+  channel: string
+): WorkerMessage {
+  return { ...message, meta: { ...message.meta, channel } }
+}
+
+/** What `toChannel` got. */
+export function withoutChannel(message: WorkerMessage): WorkerMessage {
+  const { channel: _, ...meta } = message.meta ?? {}
+  return { ...message, meta }
+}
+
 export function isWorkerMessage(value: unknown): value is WorkerMessage {
   return (
     value != null &&
