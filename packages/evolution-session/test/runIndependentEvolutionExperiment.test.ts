@@ -11,7 +11,7 @@ function createSession(): EvolutionSession<NEATContext> {
     algorithm: { name: 'NEAT' },
     task: {
       kind: 'module',
-      descriptor: createEnvironment(null),
+      descriptor: createEnvironment(),
       moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
     },
     population: { options: { populationSize: 2 } },

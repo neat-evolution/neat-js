@@ -1,7 +1,5 @@
 import type { Algorithm, InitConfig } from '@neat-evolution/core'
 import { defaultNEATConfigOptions } from '@neat-evolution/core'
-import type { CPPNGenome, CPPNGenomeOptions } from '@neat-evolution/cppn'
-import { applyGenomeUpdate as applyCPPNGenomeUpdate } from '@neat-evolution/cppn'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import {
@@ -26,15 +24,6 @@ export const ESHyperNEATAlgorithm: Algorithm<ESHyperNEATContext> &
   createGenome,
   createPhenotype,
   createState: () => createNEATState(),
-
-  applyGenomeUpdate(genome, update) {
-    applyCPPNGenomeUpdate(
-      genome as unknown as CPPNGenome<CPPNGenomeOptions>,
-      update,
-      '@neat-evolution/es-hyperneat',
-      { kind: 'root-cppn' }
-    )
-  },
 
   createPopulation(
     createReproducer,

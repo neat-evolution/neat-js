@@ -2,7 +2,6 @@ import type { Algorithm } from '@neat-evolution/core'
 import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import { createConfig } from './createConfig.js'
 import { createGenome } from './createGenome.js'
 import { createPhenotype } from './createPhenotype.js'
@@ -22,7 +21,6 @@ export const NEATAlgorithm: Algorithm<NEATContext> &
   createGenome,
   createPhenotype,
   createState,
-  applyGenomeUpdate,
 
   createPopulation(
     createReproducer,

@@ -4,7 +4,6 @@ import {
   type Activation,
   type Connection,
   defaultNEATConfigOptions,
-  directPhenotypeParameterOwnership,
   type InitConfig,
   NodeType,
   type Phenotype,
@@ -243,7 +242,6 @@ export const testCases: TestCase[] = rawTestCases.map(
       inputs: phenotypeData.inputs,
       outputs: phenotypeData.outputs,
       actions: createActions(phenotypeData.actions),
-      parameterOwnership: directPhenotypeParameterOwnership,
     }
     const cppn = createExecutor(phenotype)
     const pointIdByX = new Map<number, Map<number, number>>()

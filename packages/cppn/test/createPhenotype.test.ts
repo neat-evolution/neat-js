@@ -2,19 +2,13 @@ import {
   Activation,
   defaultNEATConfigOptions,
   NodeType,
-  ownedParameterKey,
-  PhenotypeActionType,
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
-import {
-  createExecutor,
-  createTrainableExecutor,
-} from '@neat-evolution/executor'
+import { createExecutor } from '@neat-evolution/executor'
 import { describe, expect, test } from 'vitest'
 
 import {
-  CPPNAlgorithm,
   createConfig,
   createGenome,
   createPhenotype,
@@ -124,7 +118,7 @@ describe('createPhenotype', () => {
     ])
   })
 
-  test('applies an explicit grouped output schema for standalone policies', () => {
+  test('applies an explicit grouped output schema for standalone CPPNs', () => {
     const input = toNodeKey(NodeType.Input, 0)
     const outputs = [0, 1, 2].map((id) => toNodeKey(NodeType.Output, id))
     const genome = createGenome(
@@ -160,211 +154,5 @@ describe('createPhenotype', () => {
     expect(output[0]).toBeCloseTo(0.2689414214, 9)
     expect(output[1]).toBeCloseTo(0.7310585786, 9)
     expect(output[2]).toBe(3)
-  })
-
-  test('round-trips accumulated CPPN bias training through writeback', () => {
-    const input = toNodeKey(NodeType.Input, 0)
-    const output = toNodeKey(NodeType.Output, 0)
-    const genome = createGenome(
-      createConfig({ neat: defaultNEATConfigOptions }),
-      createState(),
-      { ...defaultCPPNGenomeOptions },
-      { inputs: 1, outputs: 1 },
-      {
-        hiddenNodes: [],
-        outputs: [[0, 0.3, Activation.Linear]],
-        links: [[input, output, 0.5, toLinkKey(input, output)]],
-      }
-    )
-    const phenotype = createPhenotype(genome)
-    const executor = createTrainableExecutor(phenotype)
-    const inputActionIndex = phenotype.actions.findIndex(
-      (action) =>
-        action[0] === PhenotypeActionType.Activation &&
-        action[1] === phenotype.inputs[0]
-    )
-    expect(phenotype.parameterOwnership.kind).toBe('direct')
-    if (phenotype.parameterOwnership.kind !== 'direct') {
-      throw new Error('Expected direct CPPN parameter ownership')
-    }
-    expect(
-      phenotype.parameterOwnership.parameterIds?.[inputActionIndex]
-    ).toBeUndefined()
-
-    for (const value of [1, 2]) {
-      executor.forward([value])
-      executor.backward(new Float64Array([1]), 0.1)
-    }
-
-    const parameterActions = executor.getParameterActions()
-    const trainedBias = parameterActions.find(
-      (action) =>
-        action[0] === PhenotypeActionType.Activation &&
-        action[1] === phenotype.outputs[0]
-    )?.[2]
-    expect(trainedBias).toBeCloseTo(0.1, 12)
-
-    const update = executor.getGenomeUpdate?.()
-    if (update == null) throw new Error('Expected a CPPN genome update')
-    expect(
-      update.parameters.some(
-        ({ parameterId }) =>
-          parameterId.kind === 'node-bias' && parameterId.nodeKey === input
-      )
-    ).toBe(false)
-    CPPNAlgorithm.applyGenomeUpdate(genome, update)
-    expect(genome.getBias(output)).toBeCloseTo(trainedBias as number, 12)
-
-    const probe = [0.75]
-    expect(
-      createExecutor(createPhenotype(genome)).forward(probe)[0]
-    ).toBeCloseTo(executor.forward(probe)[0] as number, 12)
-  })
-
-  test('matches standalone classifier genome gradients and inherits the fresh candidate', () => {
-    const input0 = toNodeKey(NodeType.Input, 0)
-    const input1 = toNodeKey(NodeType.Input, 1)
-    const hidden = toNodeKey(NodeType.Hidden, 0)
-    const output0 = toNodeKey(NodeType.Output, 0)
-    const output1 = toNodeKey(NodeType.Output, 1)
-    const genome = createGenome(
-      createConfig({ neat: defaultNEATConfigOptions }),
-      createState(),
-      {
-        ...defaultCPPNGenomeOptions,
-        standaloneOutputActivation: [[2, Activation.Softmax]],
-      },
-      { inputs: 2, outputs: 2 },
-      {
-        hiddenNodes: [[0, 0.15, Activation.Tanh]],
-        outputs: [
-          [0, 0.1, Activation.Linear],
-          [1, -0.2, Activation.Linear],
-        ],
-        links: [
-          [input0, hidden, 0.4, toLinkKey(input0, hidden)],
-          [input1, hidden, -0.3, toLinkKey(input1, hidden)],
-          [hidden, output0, 0.2, toLinkKey(hidden, output0)],
-          [hidden, output1, -0.5, toLinkKey(hidden, output1)],
-        ],
-      }
-    )
-    const source = genome.toFactoryOptions()
-    const inputValues = [0.7, -0.25]
-    const targetClass = 1
-    const executor = createTrainableExecutor(createPhenotype(genome))
-    const prediction = executor.forward(inputValues)
-    executor.accumulateBackward(
-      new Float64Array([0, -1 / (prediction[targetClass] as number)])
-    )
-    const analytic = executor.getOwnedGradients()
-    const owned = executor.getOwnedParameters()
-    const analyticByKey = new Map(
-      analytic.map((parameter) => [
-        ownedParameterKey(parameter.ownerId, parameter.parameterId),
-        parameter.value,
-      ])
-    )
-    const ownedKeys = owned.map((parameter) =>
-      ownedParameterKey(parameter.ownerId, parameter.parameterId)
-    )
-
-    expect(owned).toHaveLength(7)
-    expect(new Set(ownedKeys).size).toBe(owned.length)
-    expect(new Set(analyticByKey.keys())).toEqual(new Set(ownedKeys))
-    expect(
-      owned.some(
-        ({ parameterId }) =>
-          parameterId.kind === 'node-bias' &&
-          (parameterId.nodeKey === input0 || parameterId.nodeKey === input1)
-      )
-    ).toBe(false)
-
-    const epsilon = 1e-6
-    const loss = (candidate: typeof genome): number => {
-      const outputPrediction = createExecutor(
-        createPhenotype(candidate)
-      ).forward(inputValues)
-      return -Math.log(outputPrediction[targetClass] as number)
-    }
-    for (const parameter of owned) {
-      const setParameter = (candidate: typeof genome, value: number): void => {
-        const id = parameter.parameterId
-        if (id.kind === 'link-weight') {
-          const link = candidate.links.get(
-            toLinkKey(id.fromNodeKey, id.toNodeKey)
-          )
-          if (link == null) throw new Error('Expected CPPN link parameter')
-          link.weight = value
-          candidate.connections.setEdge(id.fromNodeKey, id.toNodeKey, value)
-          return
-        }
-        if (id.kind === 'node-bias') {
-          const node = candidate.getNodeByKey(id.nodeKey)
-          if (node == null) throw new Error('Expected CPPN node parameter')
-          node.bias = value
-          return
-        }
-        throw new Error('Unexpected standalone CPPN parameter kind')
-      }
-      const plus = genome.clone()
-      const minus = genome.clone()
-      setParameter(plus, parameter.value + epsilon)
-      setParameter(minus, parameter.value - epsilon)
-      const numerical = (loss(plus) - loss(minus)) / (2 * epsilon)
-      const key = ownedParameterKey(parameter.ownerId, parameter.parameterId)
-      expect(analyticByKey.get(key) ?? 0, key).toBeCloseTo(numerical, 5)
-    }
-
-    const initialLoss = -Math.log(prediction[targetClass] as number)
-    executor.applyGradients(0.05)
-    const learnedPrediction = executor.forward(inputValues)
-    const learnedLoss = -Math.log(learnedPrediction[targetClass] as number)
-    expect(learnedLoss).toBeLessThan(initialLoss)
-    expect(executor.hasParameterChanges?.()).toBe(true)
-
-    const candidate = executor.createRedevelopedCandidate()
-    expect(candidate.executor.forward(inputValues)).toEqual(learnedPrediction)
-    expect(genome.toFactoryOptions()).toEqual(source)
-    expect(genome.revision).toBe(0)
-
-    CPPNAlgorithm.applyGenomeUpdate(genome, candidate.update)
-    const committedPrediction = createExecutor(createPhenotype(genome)).forward(
-      inputValues
-    )
-    expect(committedPrediction).toEqual(learnedPrediction)
-
-    const inherited = genome.clone()
-    expect(inherited.toFactoryOptions()).toEqual(genome.toFactoryOptions())
-    expect(
-      createExecutor(createPhenotype(inherited)).forward(inputValues)
-    ).toEqual(learnedPrediction)
-  })
-
-  test('keeps standalone CPPN content unchanged after a zero-rate backward pass', () => {
-    const input = toNodeKey(NodeType.Input, 0)
-    const output = toNodeKey(NodeType.Output, 0)
-    const genome = createGenome(
-      createConfig({ neat: defaultNEATConfigOptions }),
-      createState(),
-      { ...defaultCPPNGenomeOptions },
-      { inputs: 1, outputs: 1 },
-      {
-        hiddenNodes: [],
-        outputs: [[0, 0.3, Activation.Linear]],
-        links: [[input, output, 0.5, toLinkKey(input, output)]],
-      }
-    )
-    const before = genome.toFactoryOptions()
-    const executor = createTrainableExecutor(createPhenotype(genome))
-    const prediction = executor.forward([0.75])
-
-    executor.accumulateBackward(new Float64Array([1]))
-    executor.applyGradients(0)
-
-    expect(executor.hasParameterChanges?.()).toBe(false)
-    expect(executor.forward([0.75])).toEqual(prediction)
-    expect(genome.toFactoryOptions()).toEqual(before)
-    expect(genome.revision).toBe(0)
   })
 })

@@ -1,10 +1,10 @@
+import { createBoundContext } from '@neat-evolution/evaluator'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type { EvaluateGroupPayload, EvaluateGroupResult } from '../actions.js'
-import { createBoundContext } from './createBoundContext.js'
-import { createCachedExecutorEntry } from './createCachedExecutorEntry.js'
+import { createWorkerExecutor } from './createWorkerExecutor.js'
 import type { ThreadContext } from './ThreadContext.js'
 
 export type HandleEvaluateGroupFn = (
@@ -24,20 +24,13 @@ export const handleEvaluateGroup: HandleEvaluateGroupFn = async (
     throw new Error('genomeFactoryConfig not initialized')
   }
 
-  const boundContext = createBoundContext({
-    telemetry: context.telemetry,
-    rng: createRNG(seed),
-  })
-  const executors: StaticExecutor[] = genomeOptions.map((options, index) => {
-    const { executor } = createCachedExecutorEntry(options, context, {
-      // A group participant owns one executor lifecycle. Reusing by serialized
-      // genome value can collapse distinct participants and leaks trainable
-      // lifetime state across interactions.
-      cache: false,
-    })
-    boundContext.executorMap.set(executor, index)
-    return executor
-  })
+  const executors: StaticExecutor[] = genomeOptions.map((options) =>
+    createWorkerExecutor(options, context)
+  )
+  const boundContext = createBoundContext(
+    { telemetry: context.telemetry, rng: createRNG(seed) },
+    executors
+  )
   const { environment } = context.threadInfo
 
   let fitnessScores: number[]

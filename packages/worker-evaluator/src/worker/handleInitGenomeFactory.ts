@@ -26,7 +26,6 @@ export const handleInitGenomeFactory: HandleInitGenomeFn = async (
     genomeOptions,
     initConfig,
   }
-  context.executorCache = undefined
 
   if (context.send == null) {
     throw new Error('send not properly added to context')

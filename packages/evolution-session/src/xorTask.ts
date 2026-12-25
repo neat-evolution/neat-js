@@ -1,17 +1,6 @@
 import type { Environment } from '@neat-evolution/environment'
-import type {
-  EnvironmentRuntimeOptions,
-  PartialEvaluationContext,
-} from '@neat-evolution/evaluation-runtime'
-import {
-  isTrainableExecutor,
-  type StaticExecutor,
-} from '@neat-evolution/executor'
-
-export interface XOREnvironmentOptions {
-  training: 'baldwinian' | 'lamarckian'
-  learningRate?: number
-}
+import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
+import type { StaticExecutor } from '@neat-evolution/executor'
 
 /**
  * Minimal XOR environment for testing.
@@ -26,57 +15,32 @@ const testCases = [
 
 function evaluate(
   executor: StaticExecutor,
-  context?: PartialEvaluationContext,
-  options?: XOREnvironmentOptions | null
+  context?: PartialEvaluationContext
 ): number {
   let totalError = 0
   for (const { input, expected } of testCases) {
     const output = executor.forward(input)
-    const error = (output[0] ?? 0) - expected
-    totalError += Math.abs(error)
+    totalError += Math.abs((output[0] ?? 0) - expected)
   }
-  if (options != null) {
-    if (!isTrainableExecutor(executor)) {
-      throw new Error('XOR training requires a trainable executor')
-    }
-    // This environment is also the transaction-routing fixture. A fixed,
-    // non-zero probe gradient guarantees that every trainable algorithm emits
-    // an observable writeback; symmetric XOR gradients can cancel exactly for
-    // an unconnected initial genome.
-    executor.backward(new Float64Array([1]), options.learningRate ?? 1e-3)
-  }
-  if (options?.training === 'lamarckian') {
-    context?.scheduleWriteback?.(executor)
-  }
-  if (options != null) {
-    context?.recordTelemetry?.(executor, 'xor.training', options.training)
-  }
-  return 1 - totalError / testCases.length
+  const fitness = 1 - totalError / testCases.length
+  context?.recordTelemetry?.(executor, 'xor.fitness', fitness)
+  return fitness
 }
 
-export function createEnvironment(
-  factoryOptions: XOREnvironmentOptions | null,
-  _runtimeOptions?: EnvironmentRuntimeOptions
-): Environment<XOREnvironmentOptions | null> {
+export function createEnvironment(): Environment<null> {
   return {
     description: { inputs: 2, outputs: 1 },
     isAsync: false,
-    toFactoryOptions: () => factoryOptions,
-    evaluate: (executor, context) =>
-      evaluate(executor, context, factoryOptions),
-    evaluateAsync: async (executor, context) =>
-      evaluate(executor, context, factoryOptions),
+    toFactoryOptions: () => null,
+    evaluate,
+    evaluateAsync: async (executor, context) => evaluate(executor, context),
     evaluateBatch: (executors, contexts) =>
-      executors.map((executor, index) =>
-        evaluate(executor, contexts?.[index], factoryOptions)
-      ),
+      executors.map((executor, index) => evaluate(executor, contexts?.[index])),
     evaluateBatchAsync: async (executors, contexts) =>
-      executors.map((executor, index) =>
-        evaluate(executor, contexts?.[index], factoryOptions)
-      ),
+      executors.map((executor, index) => evaluate(executor, contexts?.[index])),
     evaluateGroup: (executors, context) =>
-      executors.map((executor) => evaluate(executor, context, factoryOptions)),
+      executors.map((executor) => evaluate(executor, context)),
     evaluateGroupAsync: async (executors, context) =>
-      executors.map((executor) => evaluate(executor, context, factoryOptions)),
+      executors.map((executor) => evaluate(executor, context)),
   }
 }

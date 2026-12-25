@@ -5,7 +5,7 @@ import {
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
-import { createTrainableExecutor } from '@neat-evolution/executor'
+import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 
@@ -31,7 +31,6 @@ const createLifecycleGenome = (): NEATGenome =>
       ...defaultNEATGenomeOptions,
       hiddenActivation: Activation.Linear,
       outputActivation: Activation.Linear,
-      useBias: true,
     },
     { inputs: 1, outputs: 1 },
     {
@@ -83,7 +82,6 @@ const createGroupedLifecycleGenome = (): NEATGenome => {
       ...defaultNEATGenomeOptions,
       hiddenActivation: Activation.Linear,
       outputActivation: groupedOutputActivation,
-      useBias: true,
     },
     { inputs: 1, outputs: 4 },
     {
@@ -122,31 +120,6 @@ const createLinkPruningGenome = (): NEATGenome => {
 }
 
 describe('NEAT genome lifecycle', () => {
-  test('preserves and advances inherited parameter revisions', async () => {
-    const genome = createLifecycleGenome()
-    expect(genome.revision).toBe(0)
-
-    await genome.mutate(createRNG('revision'))
-    expect(genome.revision).toBe(1)
-    expect(genome.clone().revision).toBe(1)
-
-    const hydrated = createGenome(
-      genome.config,
-      createState(),
-      genome.genomeOptions,
-      genome.initConfig,
-      genome.toFactoryOptions()
-    )
-    expect(hydrated.revision).toBe(1)
-
-    genome.commitUpdateRevision(1, 2)
-    expect(genome.revision).toBe(2)
-    expect(() => genome.commitUpdateRevision(1, 2)).toThrow(/Stale genome/)
-    expect(
-      genome.crossover(hydrated, 2, 1, createRNG('revision-crossover')).revision
-    ).toBe(0)
-  })
-
   test('preserves nonzero node biases through factory serialization and clone', () => {
     const genome = createLifecycleGenome()
     setBiases(genome, 0.375, -0.625)
@@ -192,23 +165,21 @@ describe('NEAT genome lifecycle', () => {
       createRNG('grouped-lifecycle')
     )
     const referencePhenotype = createPhenotype(genome)
-    const referenceOutput = createTrainableExecutor(referencePhenotype).forward(
-      [0.5]
-    )
+    const referenceOutput = createExecutor(referencePhenotype).forward([0.5])
 
     for (const candidate of [cloned, crossed]) {
       expect(candidate.toFactoryOptions()).toEqual(genome.toFactoryOptions())
       const phenotype = createPhenotype(candidate)
       expect(phenotype.actions).toEqual(referencePhenotype.actions)
       expect(phenotype.outputActivationGroups).toEqual(groupedOutputActivation)
-      const candidateOutput = createTrainableExecutor(phenotype).forward([0.5])
+      const candidateOutput = createExecutor(phenotype).forward([0.5])
       expect(Array.from(candidateOutput)).toEqual(Array.from(referenceOutput))
     }
   })
 
   test('removes a link from both representations without changing the other output', () => {
     const genome = createLinkPruningGenome()
-    const before = createTrainableExecutor(createPhenotype(genome)).forward([2])
+    const before = createExecutor(createPhenotype(genome)).forward([2])
 
     genome.mutationRemoveLink(createRNG('remove-link'))
 
@@ -223,7 +194,7 @@ describe('NEAT genome lifecycle', () => {
     const remainingOutput =
       remainingLink.to === toNodeKey(NodeType.Output, 0) ? 0 : 1
     const removedOutput = remainingOutput === 0 ? 1 : 0
-    const after = createTrainableExecutor(createPhenotype(genome)).forward([2])
+    const after = createExecutor(createPhenotype(genome)).forward([2])
 
     expect(after[remainingOutput]).toBeCloseTo(
       before[remainingOutput] as number,
@@ -254,9 +225,7 @@ describe('NEAT genome lifecycle', () => {
     expect(genome.links.size).toBe(1)
     expect(genome.links.has(toLinkKey(input, output))).toBe(true)
     expect(genome.connections.hasConnection(input, output)).toBe(true)
-    const outputValue = createTrainableExecutor(
-      createPhenotype(genome)
-    ).forward([2])[0]
+    const outputValue = createExecutor(createPhenotype(genome)).forward([2])[0]
     expect(outputValue).toBeCloseTo(0.5, 14)
   })
 })

@@ -6,7 +6,6 @@ import {
   createEvolutionSessionConfig,
   createIndependentWorkerEvaluationConfig,
   createModuleEvaluationTaskConfig,
-  createModuleLearnerConfig,
   deserializeOrganism,
   EVOLUTION_SESSION_CHECKPOINT_VERSION,
   EvolutionSession,
@@ -19,7 +18,7 @@ import {
 import { createEnvironment } from '../src/xorTask.js'
 
 describe('EvolutionSession', () => {
-  const environment = createEnvironment(null)
+  const environment = createEnvironment()
   const slotConfig: EvolutionSessionOptions<NEATContext> = {
     algorithm: {
       name: 'NEAT',
@@ -172,7 +171,7 @@ describe('EvolutionSession', () => {
       }
     })
 
-    test('normalizes separate backend, schedule, and learner contracts', () => {
+    test('normalizes separate backend and schedule contracts', () => {
       const config = createEvolutionSessionConfig({
         ...slotConfig,
         evaluation: {
@@ -182,26 +181,11 @@ describe('EvolutionSession', () => {
           },
           schedule: { kind: 'independent', pageSize: 3 },
         },
-        learner: {
-          kind: 'module',
-          moduleSpecifier: '@neat-evolution/rl-core/experimental/actor-critic',
-          inheritance: 'lamarckian',
-          options: {
-            learningRate: 0.1,
-          },
-        },
       })
 
       expect(config.backend).toEqual({
         kind: 'workers',
-        executorModuleSpecifier: '@neat-evolution/executor/backprop',
         threadCount: 2,
-      })
-      expect(config.learner).toEqual({
-        kind: 'module',
-        moduleSpecifier: '@neat-evolution/rl-core/experimental/actor-critic',
-        inheritance: 'lamarckian',
-        options: { learningRate: 0.1 },
       })
       expect(config.schedule).toBeInstanceOf(IndependentEvaluationSchedule)
       expect((config.schedule as IndependentEvaluationSchedule).pageSize).toBe(
@@ -209,58 +193,25 @@ describe('EvolutionSession', () => {
       )
     })
 
-    test('defaults learned independent work to one organism per lane', () => {
-      const learned = createEvolutionSessionConfig({
-        ...slotConfig,
-        learner: createModuleLearnerConfig({
-          moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
-          inheritance: 'lamarckian',
-          options: { optimizer: { kind: 'sgd', learningRate: 0.1 }, epochs: 1 },
-        }),
-      })
-      const vanilla = createEvolutionSessionConfig(slotConfig)
-
-      expect((learned.schedule as IndependentEvaluationSchedule).pageSize).toBe(
-        1
-      )
+    test('leaves the independent page size to the schedule by default', () => {
+      const config = createEvolutionSessionConfig(slotConfig)
       expect(
-        (vanilla.schedule as IndependentEvaluationSchedule).pageSize
+        (config.schedule as IndependentEvaluationSchedule).pageSize
       ).toBeUndefined()
     })
 
-    test('constructs and validates module learners before session creation', () => {
-      expect(
-        createModuleLearnerConfig({
-          moduleSpecifier: '@neat-evolution/rl-core/ppo',
-          inheritance: 'baldwinian',
-          options: { config: { epochs: 4 } },
-        })
-      ).toEqual({
-        kind: 'module',
-        moduleSpecifier: '@neat-evolution/rl-core/ppo',
-        inheritance: 'baldwinian',
-        options: { config: { epochs: 4 } },
-      })
-    })
-
-    test('preserves an explicit custom executor for a learner', () => {
+    test('preserves an explicit custom executor', () => {
       const config = createEvolutionSessionConfig({
         ...slotConfig,
-        learner: createModuleLearnerConfig({
-          moduleSpecifier: 'custom-learner',
-          inheritance: 'lamarckian',
-        }),
         evaluation: {
           backend: {
             kind: 'workers',
-            executorModuleSpecifier: 'custom-trainable-executor',
+            executorModuleSpecifier: 'custom-executor',
           },
         },
       })
 
-      expect(config.backend.executorModuleSpecifier).toBe(
-        'custom-trainable-executor'
-      )
+      expect(config.backend.executorModuleSpecifier).toBe('custom-executor')
     })
 
     test.each([
@@ -274,30 +225,6 @@ describe('EvolutionSession', () => {
           evaluation: { backend: { kind: 'workers', threadCount: 0 } },
         },
         'threadCount',
-      ],
-      [
-        {
-          ...slotConfig,
-          learner: {
-            kind: 'module',
-            moduleSpecifier: '@neat-evolution/rl-core/ppo',
-            inheritance: 'lamarckian',
-            options: { inheritance: 'baldwinian' },
-          },
-        },
-        'derived from learner.inheritance',
-      ],
-      [
-        {
-          ...slotConfig,
-          learner: {
-            kind: 'module',
-            moduleSpecifier: '@neat-evolution/rl-core/ppo',
-            inheritance: 'baldwinian',
-            options: { callback: () => {} },
-          },
-        },
-        'structured-cloneable',
       ],
     ])('rejects invalid composition before initialization', (value, message) => {
       expect(() => createEvolutionSessionConfig(value as never)).toThrow(
@@ -711,7 +638,6 @@ describe('EvolutionSession', () => {
           algorithmId: name === 'NEAT' ? 'neat' : 'hyperneat',
           nextEvolutionIteration: 1,
           populationInitialized: true,
-          optimizerStateLifetime: 'evaluation-local-reset',
         })
 
         const resumeOptions = { ...baseOptions }
@@ -733,70 +659,6 @@ describe('EvolutionSession', () => {
         await uninterrupted.terminate()
       }
     }, 30_000)
-
-    test('resumes with the same learner configuration', async () => {
-      const learner = {
-        kind: 'module' as const,
-        moduleSpecifier: '@neat-evolution/evaluation-runtime/backprop',
-        inheritance: 'lamarckian' as const,
-        options: {
-          optimizer: { kind: 'sgd' as const, learningRate: 0.001 },
-          epochs: 1,
-        },
-      }
-      const task = createEnvironment({
-        training: 'lamarckian',
-        learningRate: 0.001,
-      })
-      const source = new EvolutionSession({
-        algorithm: { name: 'NEAT' },
-        task: {
-          kind: 'module',
-          descriptor: task,
-          moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-        },
-        learner,
-        evaluation: {
-          backend: {
-            kind: 'workers',
-            executorModuleSpecifier: '@neat-evolution/executor/backprop',
-            threadCount: 1,
-          },
-        },
-        population: { options: { populationSize: 2 } },
-        evolution: { iterations: 1, initialMutations: 0, quiet: true },
-      })
-
-      try {
-        await source.evolve()
-        const checkpoint = source.createCheckpoint()
-        const resumed = new EvolutionSession({
-          algorithm: { name: 'NEAT' },
-          task: {
-            kind: 'module',
-            descriptor: task,
-            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-          },
-          learner,
-          evaluation: {
-            backend: {
-              kind: 'workers',
-              executorModuleSpecifier: '@neat-evolution/executor/backprop',
-              threadCount: 1,
-            },
-          },
-          evolution: { iterations: 1, initialMutations: 0, quiet: true },
-          checkpoint,
-        })
-        try {
-          await resumed.evolve({ iterations: 1 })
-        } finally {
-          await resumed.terminate()
-        }
-      } finally {
-        await source.terminate()
-      }
-    })
 
     test('rejects incompatible checkpoint identities before initialization', async () => {
       const source = createManager({

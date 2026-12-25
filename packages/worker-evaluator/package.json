@@ -59,22 +59,18 @@
   "dependencies": {
     "@neat-evolution/core": "workspace:^",
     "@neat-evolution/environment": "workspace:^",
-    "@neat-evolution/evaluation-runtime": "workspace:^",
     "@neat-evolution/evaluation-schedule": "workspace:^",
     "@neat-evolution/evaluator": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/telemetry": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "@neat-evolution/worker-runtime": "workspace:^",
-    "@swc/helpers": "^0.5.19",
-    "quick-lru": "^7.3.0"
+    "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
     "@heygrady/tsconfig-bases": "^1.0.7",
-    "@neat-evolution/dataset-environment": "workspace:^",
-    "@neat-evolution/evolution": "workspace:^",
-    "@neat-evolution/neat": "workspace:^",
+    "@neat-evolution/evaluation-runtime": "workspace:^",
     "@swc/cli": "^0.7.9",
     "@swc/core": "^1.15.3",
     "@typescript/native-preview": "7.0.0-dev.20260220.1",

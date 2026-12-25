@@ -7,8 +7,7 @@ import {
   toNodeKey,
 } from '@neat-evolution/core'
 import type { CPPNGenomeFactoryOptions } from '@neat-evolution/cppn'
-import { defaultBackpropHiddenActivations } from '@neat-evolution/cppn'
-import { createTrainableExecutor } from '@neat-evolution/executor'
+import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 
@@ -18,7 +17,6 @@ import {
   createPhenotype,
   createState,
   type DESHyperNEATGenome,
-  defaultBackpropDESHyperNEATGenomeOptions,
   defaultDESHyperNEATGenomeOptions,
   splitLink,
   topologyInitConfig,
@@ -57,8 +55,6 @@ const createLifecycleGenome = (
     maxInputSubstrateDepth: 1,
     maxOutputSubstrateDepth: 1,
     outputActivation,
-    enableBackprop: true,
-    cppnLearningRate: 0.0123,
   }
   const cppn = createCPPNFactoryOptions(cppnBias)
 
@@ -89,22 +85,6 @@ const createLifecycleGenome = (
 }
 
 describe('DES-HyperNEAT genome lifecycle', () => {
-  test('backprop defaults use the complete safe CPPN palette and mutable biases', () => {
-    expect(defaultBackpropDESHyperNEATGenomeOptions.hiddenActivations).toEqual(
-      defaultBackpropHiddenActivations
-    )
-    expect(defaultBackpropDESHyperNEATGenomeOptions.outputActivations).toEqual(
-      defaultBackpropHiddenActivations
-    )
-    expect(
-      defaultBackpropDESHyperNEATGenomeOptions.mutateHiddenBiasProbability
-    ).toBeGreaterThan(0)
-    expect(
-      defaultBackpropDESHyperNEATGenomeOptions.mutateOutputBiasProbability
-    ).toBeGreaterThan(0)
-    expect(defaultBackpropDESHyperNEATGenomeOptions.useBias).toBe(true)
-  })
-
   test('preserves topology biases, depths, and nested CPPNs through factory serialization and clone', () => {
     const genome = createLifecycleGenome(-0.75, 0.375, 0.5)
     const factoryOptions = genome.toFactoryOptions()
@@ -193,26 +173,16 @@ describe('DES-HyperNEAT genome lifecycle', () => {
       createRNG('grouped-lifecycle')
     )
     const referencePhenotype = createPhenotype(genome)
-    const referenceOutput = createTrainableExecutor(referencePhenotype).forward(
-      [0.25, 0.5]
-    )
+    const referenceOutput = createExecutor(referencePhenotype).forward([
+      0.25, 0.5,
+    ])
 
     for (const candidate of [cloned, crossed]) {
       expect(candidate.toFactoryOptions()).toEqual(genome.toFactoryOptions())
-      expect(candidate.genomeOptions.enableBackprop).toBe(true)
-      expect(candidate.genomeOptions.cppnLearningRate).toBe(0.0123)
       const phenotype = createPhenotype(candidate)
       expect(phenotype.actions).toEqual(referencePhenotype.actions)
       expect(phenotype.outputActivationGroups).toEqual(groupedOutputActivation)
-      expect(phenotype.coordinateMap?.linkCoords).toEqual(
-        referencePhenotype.coordinateMap?.linkCoords
-      )
-      expect(phenotype.coordinateMap?.nodeCoords).toEqual(
-        referencePhenotype.coordinateMap?.nodeCoords
-      )
-      const candidateOutput = createTrainableExecutor(phenotype).forward([
-        0.25, 0.5,
-      ])
+      const candidateOutput = createExecutor(phenotype).forward([0.25, 0.5])
       expect(Array.from(candidateOutput)).toEqual(Array.from(referenceOutput))
     }
   })
@@ -229,6 +199,6 @@ describe('DES-HyperNEAT genome lifecycle', () => {
     expect(phenotype.inputs).toEqual([0, 1])
     expect(phenotype.outputs).toEqual([2])
     expect(phenotype.actions).toEqual([])
-    expect(createTrainableExecutor(phenotype).forward([0.25, 0.5])[0]).toBe(0)
+    expect(createExecutor(phenotype).forward([0.25, 0.5])[0]).toBe(0)
   })
 })

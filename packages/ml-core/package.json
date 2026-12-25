@@ -28,16 +28,6 @@
       "types": "./dist/types/metric/index.d.ts",
       "import": "./dist/esm/metric/index.js",
       "require": "./dist/cjs/metric/index.js"
-    },
-    "./schedule": {
-      "types": "./dist/types/schedule/index.d.ts",
-      "import": "./dist/esm/schedule/index.js",
-      "require": "./dist/cjs/schedule/index.js"
-    },
-    "./statistics": {
-      "types": "./dist/types/statistics/index.d.ts",
-      "import": "./dist/esm/statistics/index.js",
-      "require": "./dist/cjs/statistics/index.js"
     }
   },
   "files": [
@@ -55,6 +45,9 @@
     "lint": "biome lint",
     "test": "vitest --passWithNoTests --run",
     "check": "tsgo --noEmit"
+  },
+  "dependencies": {
+    "@swc/helpers": "^0.5.19"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",

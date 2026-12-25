@@ -1,11 +1,9 @@
 import {
-  directGenomeParameterOwnership,
   isActionEdge,
   isActionNode,
   type NodeKey,
   NodeType,
   nodeKeyToType,
-  type ParameterId,
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
@@ -14,7 +12,6 @@ import {
   resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
-import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import type { NEATContext } from './NEATContext.js'
 import type { NEATGenome } from './NEATGenome.js'
 
@@ -57,16 +54,10 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
   const hiddenActivation = genome.genomeOptions.hiddenActivation
   const outputActivationSpec = genome.genomeOptions.outputActivation
   const actions: PhenotypeAction[] = new Array(order.length)
-  const parameterIds: Array<ParameterId | undefined> = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
     if (isActionEdge(action)) {
       const [from, to, weight] = action
-      parameterIds[i] = {
-        kind: 'link-weight',
-        fromNodeKey: from,
-        toNodeKey: to,
-      }
       actions[i] = [
         PhenotypeActionType.Link,
         nodeMapping.get(from) as number,
@@ -75,12 +66,6 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
       ]
     } else {
       const [nodeKey] = action
-      if (
-        genome.genomeOptions.useBias === true &&
-        nodeKeyToType(nodeKey) !== NodeType.Input
-      ) {
-        parameterIds[i] = { kind: 'node-bias', nodeKey }
-      }
       const genomeNode = genome.getNodeByKey(nodeKey)
       const nodeBias = genomeNode !== undefined ? genomeNode.bias : 0
       const outputIndex = outputIndexByNode.get(nodeKey)
@@ -100,20 +85,6 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
     inputs,
     outputs,
     actions,
-    parameterOwnership: {
-      ...directGenomeParameterOwnership(
-        '@neat-evolution/neat',
-        genome.revision,
-        parameterIds
-      ),
-      adapter: {
-        createRedevelopedPhenotype(update) {
-          const candidate = genome.clone()
-          applyGenomeUpdate(candidate, update)
-          return createPhenotype(candidate)
-        },
-      },
-    },
     ...(typeof outputActivationSpec === 'string'
       ? {}
       : {
@@ -122,6 +93,5 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
             outputs.length
           ),
         }),
-    trainableBiases: genome.genomeOptions.useBias === true,
   }
 }

@@ -1,14 +1,6 @@
 export type NumericVector = ArrayLike<number>
 
-export interface ValueAndGradient {
-  value: number
-  gradient: Float64Array
-}
-
-export interface ProbabilityLossOptions {
+export interface CategoricalLossOptions {
   epsilon?: number
-}
-
-export interface CategoricalLossOptions extends ProbabilityLossOptions {
   requireNormalizedTargets?: boolean
 }

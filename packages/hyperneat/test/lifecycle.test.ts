@@ -1,5 +1,5 @@
 import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
-import { createTrainableExecutor } from '@neat-evolution/executor'
+import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 
@@ -34,8 +34,6 @@ const createLifecycleGenome = () =>
       hiddenActivation: Activation.Linear,
       outputActivation,
       weightThreshold: 0.1,
-      enableBackprop: true,
-      cppnLearningRate: 0.0123,
     },
     { inputs: 4, outputs: 2 },
     {
@@ -59,15 +57,11 @@ describe('HyperNEAT genome lifecycle', () => {
       createRNG('lifecycle')
     )
     const referencePhenotype = createPhenotype(genome)
-    const referenceOutput = createTrainableExecutor(referencePhenotype).forward(
-      [0.5]
-    )
+    const referenceOutput = createExecutor(referencePhenotype).forward([0.5])
 
     for (const candidate of [cloned, crossed]) {
       expect(candidate.toFactoryOptions()).toEqual(genome.toFactoryOptions())
       expect(candidate.genomeOptions.outputActivation).toEqual(outputActivation)
-      expect(candidate.genomeOptions.enableBackprop).toBe(true)
-      expect(candidate.genomeOptions.cppnLearningRate).toBe(0.0123)
       expect(candidate.genomeOptions.inputConfig).toEqual([[0, -1]])
       expect(candidate.genomeOptions.outputConfig).toEqual([
         [-1, 1],
@@ -78,14 +72,8 @@ describe('HyperNEAT genome lifecycle', () => {
       const phenotype = createPhenotype(candidate)
       expect(phenotype.actions).toEqual(referencePhenotype.actions)
       expect(phenotype.outputActivationGroups).toEqual(outputActivation)
-      expect(phenotype.coordinateMap?.linkCoords).toEqual(
-        referencePhenotype.coordinateMap?.linkCoords
-      )
-      expect(phenotype.coordinateMap?.nodeCoords).toEqual(
-        referencePhenotype.coordinateMap?.nodeCoords
-      )
 
-      const output = createTrainableExecutor(phenotype).forward([0.5])
+      const output = createExecutor(phenotype).forward([0.5])
       expect(output).toHaveLength(referenceOutput.length)
       for (let i = 0; i < output.length; i++) {
         expect(output[i]).toBeCloseTo(referenceOutput[i] as number, 14)

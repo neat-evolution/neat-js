@@ -1,4 +1,3 @@
-import type { GenomeUpdate } from './GenomeUpdate.js'
 import type { Algorithm, AlgorithmContext, Genome } from './index.js'
 
 export type AnyAlgorithm<Ctx extends AlgorithmContext = AlgorithmContext> =
@@ -29,22 +28,11 @@ export interface EvaluationTelemetryRecord<
   values: TTelemetry
 }
 
-/** Scores and exact learned candidate produced by a phased evaluation. */
-export interface LearningEvaluation {
-  onlineAdaptationScore: number
-  learnedFixedTopologyScore?: number
-  redevelopedFinalScore: number
-  candidateId: string
-  candidateUpdate: GenomeUpdate
-}
-
 /** Result produced by an environment for one executor before parent correlation. */
 export interface EvaluationOutcome<
   TTelemetry extends EvaluationTelemetry = EvaluationTelemetry,
 > {
   fitness: number
-  learning?: LearningEvaluation
-  writeback?: GenomeUpdate
   telemetry?: TTelemetry
 }
 

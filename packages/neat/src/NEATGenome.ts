@@ -125,7 +125,6 @@ export class NEATGenome extends CoreGenome<NEATContext> {
       links,
     }
     if (outputs.length > 0) result.outputs = outputs
-    if (this.revision !== 0) result.revision = this.revision
     return result
   }
 }

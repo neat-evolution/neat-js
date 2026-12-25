@@ -7,7 +7,4 @@ export interface EvaluatorFactoryOptions<G extends AnyGenome = AnyGenome> {
   runtimeConfig?: RuntimeConfig
   schedule?: EvaluationSchedule<G>
   telemetry?: MetricSink
-
-  /** @deprecated Local evaluation is now a supported transactional backend. */
-  unsafeLocalEvaluation?: boolean
 }

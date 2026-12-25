@@ -14,7 +14,6 @@
   ],
   "scripts": {
     "build": "TURBO_NO_UPDATE_NOTIFIER=1 turbo run build --output-logs=errors-only",
-    "benchmark:optimizer-footprint": "node ./scripts/measure-optimizer-footprint.mjs",
     "change": "beachball change --no-commit && git commit -a -m \"chore: add change files\"",
     "check": "TURBO_NO_UPDATE_NOTIFIER=1 turbo run check --output-logs=errors-only",
     "check:package-exports": "node ./scripts/check-package-exports.mjs",

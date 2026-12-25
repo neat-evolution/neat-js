@@ -7,7 +7,6 @@ import {
 } from '@neat-evolution/core'
 import {
   type CPPNGenomeOptions,
-  defaultBackpropCPPNGenomeOptions,
   defaultCPPNGenomeOptions,
 } from '@neat-evolution/cppn'
 
@@ -18,7 +17,6 @@ export type IOConfig = 'line' | Point[]
 export interface HyperNEATGenomeOptions
   extends GenomeOptions,
     CPPNGenomeOptions {
-  enableBackprop?: boolean
   weightThreshold: number
   hiddenActivation: Activation
   outputActivation: OutputActivationSpec
@@ -29,11 +27,6 @@ export interface HyperNEATGenomeOptions
   hiddenLayers: Point[][] | null
   /** ES-HyperNEAT */
   resolution: number
-  /**
-   * Multiplier applied to the optimizer/executor learning rate at the CPPN
-   * boundary. Defaults to 1.
-   */
-  cppnLearningRate?: number
 }
 
 export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
@@ -47,11 +40,4 @@ export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
   hiddenLayerSizes: [4, 4],
   hiddenLayers: null,
   resolution: 1048576,
-}
-
-/** HyperNEAT defaults whose generator activations support repeated gradients. */
-export const defaultBackpropHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
-  ...defaultHyperNEATGenomeOptions,
-  ...defaultBackpropCPPNGenomeOptions,
-  enableBackprop: true,
 }

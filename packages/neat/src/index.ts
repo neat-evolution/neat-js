@@ -1,4 +1,3 @@
-export * from './applyGenomeUpdate.js'
 export * from './createConfig.js'
 export * from './createGenome.js'
 export * from './createLink.js'

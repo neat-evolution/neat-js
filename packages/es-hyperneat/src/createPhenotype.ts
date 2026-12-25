@@ -1,14 +1,6 @@
 import {
   Connections,
-  createDirectGenomeUpdate,
-  indirectGenomeParameterOwnership,
-  inferenceOnlyPhenotypeParameterOwnership,
   isActionEdge,
-  type LinkCoord,
-  type NodeCoord,
-  ownedParameterContentSignature,
-  ownedParameterValuesFromActions,
-  type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
@@ -20,15 +12,8 @@ import type {
   CPPNGenome,
   CPPNGenomeOptions,
 } from '@neat-evolution/cppn'
-import {
-  applyGenomeUpdate as applyCPPNGenomeUpdate,
-  createPhenotype as createCPPNPhenotype,
-} from '@neat-evolution/cppn'
-import {
-  type CPPNTrainingController,
-  createCPPNTrainingController,
-  createExecutor,
-} from '@neat-evolution/executor'
+import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
+import { createExecutor } from '@neat-evolution/executor'
 import { type Point, parseNodes } from '@neat-evolution/hyperneat'
 
 import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.js'
@@ -160,49 +145,22 @@ export const createPhenotype: PhenotypeFactory<
     i++
   }
 
-  const enableBackprop = genome.genomeOptions.enableBackprop === true
-  const cppnLearningRateScale = genome.genomeOptions.cppnLearningRate ?? 1
-  if (!Number.isFinite(cppnLearningRateScale) || cppnLearningRateScale < 0) {
-    throw new RangeError('cppnLearningRate must be finite and non-negative')
-  }
-  const resolution = genome.genomeOptions.resolution
   const actions: PhenotypeAction[] = []
-  const linkCoords: LinkCoord[] | undefined = enableBackprop ? [] : undefined
-  const nodeCoords: NodeCoord[] | undefined = enableBackprop ? [] : undefined
-  let actionIndex = 0
 
   for (const action of connections.sortTopologically()) {
     if (isActionEdge(action)) {
       const fromIndex = nodeMapping.get(action[0]) as number
       const toIndex = nodeMapping.get(action[1]) as number
-      // Coordinate tracking (backprop only)
-      if (linkCoords != null) {
-        const fromPoint = pointById.get(action[0])
-        const toPoint = pointById.get(action[1])
-        if (fromPoint !== undefined && toPoint !== undefined) {
-          linkCoords.push({
-            actionIndex,
-            x0: fromPoint[0] / resolution,
-            y0: fromPoint[1] / resolution,
-            x1: toPoint[0] / resolution,
-            y1: toPoint[1] / resolution,
-          })
-        }
-      }
       actions.push([PhenotypeActionType.Link, fromIndex, toIndex, action[2]])
-      actionIndex++
     } else {
       const nodeIndex = nodeMapping.get(action[0]) as number
       const point = pointById.get(action[0]) as Point
-      const normalizedX = point[0] / resolution
-      const normalizedY = point[1] / resolution
+      const normalizedX = point[0] / genome.genomeOptions.resolution
+      const normalizedY = point[1] / genome.genomeOptions.resolution
       const isInput = inputNodeKeys.has(action[0])
       const bias = isInput
         ? 0
         : (cppn.forward([0.0, 0.0, normalizedX, normalizedY])[1] as number)
-      if (nodeCoords != null && !isInput) {
-        nodeCoords.push({ actionIndex, x: normalizedX, y: normalizedY })
-      }
       actions.push([
         PhenotypeActionType.Activation,
         nodeIndex,
@@ -214,23 +172,14 @@ export const createPhenotype: PhenotypeFactory<
               nodeIndex - firstOutputId
             ),
       ])
-      actionIndex++
     }
   }
 
-  const result: Phenotype = {
+  return {
     length: nodes.size,
     inputs,
     outputs,
     actions,
-    parameterOwnership: enableBackprop
-      ? indirectGenomeParameterOwnership(
-          '@neat-evolution/es-hyperneat',
-          genome.revision
-        )
-      : inferenceOnlyPhenotypeParameterOwnership(
-          'ES-HyperNEAT requires enableBackprop for generator ownership metadata'
-        ),
     ...(typeof genome.genomeOptions.outputActivation === 'string'
       ? {}
       : {
@@ -240,116 +189,4 @@ export const createPhenotype: PhenotypeFactory<
           ),
         }),
   }
-
-  // Backprop infrastructure — only when enableBackprop is true
-  if (enableBackprop && linkCoords != null && nodeCoords != null) {
-    result.coordinateMap = { linkCoords, nodeCoords, cppnPhenotype }
-    let controller: CPPNTrainingController | undefined
-    const cppnOwnership = cppnPhenotype.parameterOwnership
-    if (cppnOwnership.kind !== 'direct') {
-      throw new Error('ES-HyperNEAT root CPPN does not expose parameter IDs')
-    }
-    const sourceParameterContentSignature = ownedParameterContentSignature(
-      ownedParameterValuesFromActions(
-        cppnPhenotype.actions,
-        { kind: 'root-cppn' },
-        cppnOwnership.parameterIds
-      )
-    )
-    const createUpdate = (generatorActions: PhenotypeAction[]) =>
-      createDirectGenomeUpdate(
-        {
-          length: cppnPhenotype.length,
-          inputs: cppnPhenotype.inputs,
-          outputs: cppnPhenotype.outputs,
-          actions: generatorActions,
-        },
-        '@neat-evolution/es-hyperneat',
-        genome.revision,
-        { kind: 'root-cppn' },
-        cppnOwnership.parameterIds,
-        sourceParameterContentSignature
-      )
-    const getController = (): CPPNTrainingController => {
-      controller ??= createCPPNTrainingController(
-        cppnPhenotype,
-        actions,
-        linkCoords,
-        nodeCoords
-      )
-      return controller
-    }
-
-    if (result.parameterOwnership.kind !== 'indirect') {
-      throw new Error('Expected ES-HyperNEAT indirect parameter ownership')
-    }
-    result.parameterOwnership.adapter = {
-      getOwnedParameters() {
-        return ownedParameterValuesFromActions(
-          controller?.getParameterActions() ?? cppnPhenotype.actions,
-          { kind: 'root-cppn' },
-          cppnOwnership.parameterIds
-        )
-      },
-      reduceGradients(gradients) {
-        return getController()
-          .reduceGradients(gradients)
-          .map(({ parameterId, value }) => ({
-            ownerId: { kind: 'root-cppn' },
-            parameterId,
-            value,
-          }))
-      },
-      applyOwnedGradients(gradients, learningRate) {
-        return getController().applyOwnedGradients(
-          gradients.map(({ ownerId, parameterId, value }) => {
-            if (ownerId.kind !== 'root-cppn') {
-              throw new Error(
-                `ES-HyperNEAT cannot apply gradients owned by ${ownerId.kind}`
-              )
-            }
-            return {
-              ownerId: cppnOwnership.ownerId,
-              parameterId,
-              value,
-            }
-          }),
-          learningRate * cppnLearningRateScale
-        )
-      },
-      createGenomeUpdate() {
-        return createUpdate(
-          controller?.getParameterActions() ?? cppnPhenotype.actions
-        )
-      },
-      createRedevelopedPhenotype() {
-        const update = createUpdate(
-          controller?.getParameterActions() ?? cppnPhenotype.actions
-        )
-        const candidate = genome.clone()
-        applyCPPNGenomeUpdate(
-          candidate as unknown as CPPNGenome<CPPNGenomeOptions>,
-          update,
-          '@neat-evolution/es-hyperneat',
-          { kind: 'root-cppn' }
-        )
-        return { phenotype: createPhenotype(candidate), update }
-      },
-      getDevelopmentMetrics() {
-        return (
-          controller?.getDevelopmentMetrics() ?? {
-            generatorVersion: 0,
-            materializedVersion: 0,
-            initialMaterializationCount: 1,
-            numericRefreshCount: 0,
-            numericRefreshCacheHitCount: 0,
-            zeroGradientUpdateCount: 0,
-            zeroDisplacementUpdateCount: 0,
-          }
-        )
-      },
-    }
-  }
-
-  return result
 }

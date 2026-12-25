@@ -6,7 +6,6 @@ import {
   createConfig as createNEATConfig,
   createState as createNEATState,
 } from '@neat-evolution/neat'
-import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import type { CPPNContext } from './CPPNContext.js'
 import { defaultCPPNGenomeOptions } from './CPPNGenomeOptions.js'
 import { createGenome } from './createGenome.js'
@@ -24,7 +23,6 @@ export const CPPNAlgorithm: Algorithm<CPPNContext> &
   createGenome,
   createPhenotype,
   createState: () => createNEATState(),
-  applyGenomeUpdate,
 
   createPopulation(
     createReproducer,

@@ -9,7 +9,6 @@ import type {
   StateDataOf,
 } from '@neat-evolution/core'
 import type { EnvironmentConfig } from '@neat-evolution/environment'
-import type { LearningInheritance } from '@neat-evolution/evaluation-runtime'
 import {
   type EvaluationSchedule,
   IndependentEvaluationSchedule,
@@ -80,17 +79,6 @@ export function createModuleEvaluationTaskConfig(
   return task
 }
 
-export interface ModuleLearnerConfig<
-  TOptions extends Record<string, unknown> = Record<string, unknown>,
-> {
-  kind: 'module'
-  moduleSpecifier: string
-  inheritance: LearningInheritance
-  options?: TOptions
-}
-
-export type LearnerConfig = ModuleLearnerConfig
-
 export interface IndependentScheduleConfig {
   kind: 'independent'
   pageSize?: number
@@ -150,8 +138,8 @@ export function createIndependentWorkerEvaluationConfig(
     },
     ...(telemetry == null ? {} : { telemetry }),
   }
-  normalizeSchedule(evaluation.schedule, false)
-  normalizeBackend(evaluation.backend, undefined)
+  normalizeSchedule(evaluation.schedule)
+  normalizeBackend(evaluation.backend)
   return evaluation
 }
 
@@ -160,7 +148,6 @@ export interface EvolutionSessionOptions<
 > {
   algorithm: EvolutionSessionAlgorithmOptions<Ctx>
   task: EvaluationTaskConfig
-  learner?: LearnerConfig
   population?: EvolutionSessionPopulationOptions<Ctx>
   evolution?: Partial<EvolutionOptions>
   evaluation?: EvolutionSessionEvaluationOptions
@@ -175,7 +162,6 @@ export interface NormalizedEvolutionSessionConfig<
   algorithm: Algorithm<Ctx> & PopulationCreator<Ctx>
   task: EnvironmentConfig
   taskModuleSpecifier: string
-  learner?: ModuleLearnerConfig
   schedule: EvaluationSchedule
   backend: WorkerEvaluationBackendConfig
   evolutionOptions?: Partial<EvolutionOptions>
@@ -217,18 +203,6 @@ function assertModuleSpecifier(
   }
 }
 
-function assertStructuredCloneable(value: unknown, label: string): void {
-  const clone = globalThis.structuredClone as
-    | ((input: unknown) => unknown)
-    | undefined
-  if (clone == null) return
-  try {
-    clone(value)
-  } catch {
-    throw new TypeError(`${label} must be structured-cloneable worker data`)
-  }
-}
-
 function assertPositiveInteger(value: unknown, label: string): void {
   if (!Number.isInteger(value) || (value as number) <= 0) {
     throw new RangeError(`${label} must be a positive integer`)
@@ -263,72 +237,14 @@ function validateTask(task: EvaluationTaskConfig): void {
   assertPositiveInteger(outputs, 'task.descriptor.description.outputs')
 }
 
-function validateLearner(learner: LearnerConfig | undefined): void {
-  if (learner == null) return
-  if (learner.kind !== 'module') {
-    throw new TypeError('learner.kind must be "module"')
-  }
-  assertModuleSpecifier(learner.moduleSpecifier, 'learner.moduleSpecifier')
-  if (
-    learner.inheritance !== 'baldwinian' &&
-    learner.inheritance !== 'lamarckian'
-  ) {
-    throw new TypeError(
-      'learner.inheritance must be "baldwinian" or "lamarckian"'
-    )
-  }
-  if (
-    learner.options != null &&
-    (typeof learner.options !== 'object' || Array.isArray(learner.options))
-  ) {
-    throw new TypeError('learner.options must be an object')
-  }
-  if (
-    learner.options != null &&
-    ('inheritance' in learner.options || 'isLamarckian' in learner.options)
-  ) {
-    throw new TypeError(
-      'learner runtime inheritance is derived from learner.inheritance'
-    )
-  }
-  if (learner.options != null) {
-    assertStructuredCloneable(learner.options, 'learner.options')
-  }
-}
-
-/** Construct and validate one worker-hydratable learner module contract. */
-export function createModuleLearnerConfig<
-  TOptions extends Record<string, unknown> = Record<string, unknown>,
->(
-  config: Omit<ModuleLearnerConfig<TOptions>, 'kind'>
-): ModuleLearnerConfig<TOptions> {
-  const learner: ModuleLearnerConfig<TOptions> = {
-    kind: 'module',
-    ...config,
-  }
-  validateLearner(learner)
-  return learner
-}
-
 function normalizeSchedule(
-  config: EvaluationScheduleConfig | undefined,
-  hasLearner: boolean
+  config: EvaluationScheduleConfig | undefined
 ): EvaluationSchedule {
   if (config == null || config.kind === 'independent') {
-    return new IndependentEvaluationSchedule(
-      config == null
-        ? hasLearner
-          ? { pageSize: 1 }
-          : {}
-        : {
-            ...(config.pageSize == null
-              ? hasLearner
-                ? { pageSize: 1 }
-                : {}
-              : { pageSize: config.pageSize }),
-            ...(config.seedMode == null ? {} : { seedMode: config.seedMode }),
-          }
-    )
+    return new IndependentEvaluationSchedule({
+      ...(config?.pageSize == null ? {} : { pageSize: config.pageSize }),
+      ...(config?.seedMode == null ? {} : { seedMode: config.seedMode }),
+    })
   }
   if (config.kind === 'custom') {
     if (
@@ -347,8 +263,7 @@ function normalizeSchedule(
 }
 
 function normalizeBackend(
-  backend: EvaluationBackendConfig | undefined,
-  learner: LearnerConfig | undefined
+  backend: EvaluationBackendConfig | undefined
 ): WorkerEvaluationBackendConfig {
   const normalized: WorkerEvaluationBackendConfig = backend ?? {
     kind: 'workers',
@@ -386,12 +301,7 @@ function normalizeBackend(
       assertPositiveFinite(value, `evaluation.backend.${label}`)
     }
   }
-  return {
-    ...normalized,
-    ...(normalized.executorModuleSpecifier == null && learner != null
-      ? { executorModuleSpecifier: '@neat-evolution/executor/backprop' }
-      : {}),
-  }
+  return { ...normalized }
 }
 
 function resolveAlgorithmDefinition<
@@ -430,7 +340,6 @@ export function createEvolutionSessionConfig<
     throw new Error('EvolutionSession requires an algorithm')
   }
   validateTask(config.task)
-  validateLearner(config.learner)
 
   const algorithmDefinition = resolveAlgorithmDefinition(config.algorithm)
   const algorithm = resolveAlgorithm(config.algorithm)
@@ -444,17 +353,6 @@ export function createEvolutionSessionConfig<
     assertCheckpointCompatibility(checkpoint, {
       algorithmId: algorithm.id,
       taskModuleSpecifier: config.task.moduleSpecifier,
-      ...(config.learner == null
-        ? {}
-        : {
-            learner: {
-              moduleSpecifier: config.learner.moduleSpecifier,
-              inheritance: config.learner.inheritance,
-              ...(config.learner.options == null
-                ? {}
-                : { options: config.learner.options }),
-            },
-          }),
     })
   }
 
@@ -484,12 +382,8 @@ export function createEvolutionSessionConfig<
         : {}),
     task: config.task.descriptor,
     taskModuleSpecifier: config.task.moduleSpecifier,
-    ...(config.learner != null ? { learner: { ...config.learner } } : {}),
-    schedule: normalizeSchedule(
-      config.evaluation?.schedule,
-      config.learner != null
-    ),
-    backend: normalizeBackend(config.evaluation?.backend, config.learner),
+    schedule: normalizeSchedule(config.evaluation?.schedule),
+    backend: normalizeBackend(config.evaluation?.backend),
     ...(config.evolution != null ? { evolutionOptions: config.evolution } : {}),
     ...(checkpoint != null
       ? { populationOptions: checkpoint.population.populationOptions }

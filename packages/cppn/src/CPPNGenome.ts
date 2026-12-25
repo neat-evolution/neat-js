@@ -254,7 +254,6 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
       outputs,
       links,
     }
-    if (this.revision !== 0) result.revision = this.revision
     return result
   }
 }

@@ -24,30 +24,15 @@ export interface WorkerEvaluatorOptions {
   schedule?: EvaluationSchedule
 
   /**
-   * @deprecated Mutable executor reuse is disabled until executors expose an
-   * explicit lifecycle reset contract. This option is currently ignored.
-   */
-  executorCacheMaxSize?: number
-
-  /**
    * URL to the worker script. Required for Vite compatibility.
    * In Vite, use: new URL('./path/to/workerEvaluatorScript.js', import.meta.url)
    * directly at the call site to ensure proper bundling.
    */
   workerScriptUrl?: URL | string
 
-  /** Optional sink for evaluation and learner metrics.
+  /** Optional sink for evaluation metrics.
    *  Workers hydrate its config and bridge bounded record batches back. */
   telemetry?: MetricSink
-
-  /** Map of runtime-option fields to module specifiers for worker hydration.
-   *  Each entry is dynamically imported on the worker and injected into
-   *  EnvironmentRuntimeOptions under the given field name. */
-  runtimeModuleSpecifiers?: Record<string, string>
-
-  /** Serializable runtime data merged into EnvironmentRuntimeOptions on workers.
-   *  Use for factory options and config blobs (functions go via runtimeModuleSpecifiers). */
-  runtimeData?: Record<string, unknown>
 
   /** Enable verbose logging */
   verbose?: boolean

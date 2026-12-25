@@ -1,6 +1,5 @@
 import {
   Activation,
-  directPhenotypeParameterOwnership,
   type OutputActivationGroup,
   type Phenotype,
   PhenotypeActionType,
@@ -27,7 +26,6 @@ const createGroupedSoftmaxPhenotype = (): Phenotype & {
     [PhenotypeActionType.Activation, 7, 1000, Activation.Softmax],
     [PhenotypeActionType.Activation, 8, 5, Activation.Linear],
   ],
-  parameterOwnership: directPhenotypeParameterOwnership,
   outputActivationGroups: [
     [2, Activation.Softmax],
     [2, Activation.Softmax],

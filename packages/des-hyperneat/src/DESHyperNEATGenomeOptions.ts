@@ -2,7 +2,6 @@ import type { GenomeOptions, InitConfig } from '@neat-evolution/core'
 import { defaultGenomeOptions } from '@neat-evolution/core'
 import {
   type CPPNGenomeOptions,
-  defaultBackpropCPPNGenomeOptions,
   defaultCPPNGenomeOptions,
 } from '@neat-evolution/cppn'
 import {
@@ -17,7 +16,6 @@ export interface DESHyperNEATGenomeOptions
   extends GenomeOptions,
     CPPNGenomeOptions,
     Omit<ESHyperNEATGenomeOptions, 'inputConfig' | 'outputConfig'> {
-  enableBackprop?: boolean
   singleCPPNState: boolean
   initConfig?: InitConfig
   inputConfig: IOConfig
@@ -40,11 +38,6 @@ export interface DESHyperNEATGenomeOptions
    * @default false
    */
   useBias?: boolean
-  /**
-   * Multiplier applied to the optimizer/executor learning rate when training
-   * owning CPPNs and topology parameters. Defaults to 1.
-   */
-  cppnLearningRate?: number
 }
 
 export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
@@ -65,11 +58,3 @@ export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
   enableIdentityMapping: true,
   staticSubstrateDepth: -1,
 }
-
-export const defaultBackpropDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions =
-  {
-    ...defaultDESHyperNEATGenomeOptions,
-    ...defaultBackpropCPPNGenomeOptions,
-    enableBackprop: true,
-    useBias: true,
-  }

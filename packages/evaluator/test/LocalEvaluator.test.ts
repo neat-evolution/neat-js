@@ -1,9 +1,7 @@
 import {
   Activation,
   type AnyGenome,
-  directGenomeParameterOwnership,
   type GenomeEntry,
-  type GenomeUpdate,
   type Phenotype,
   PhenotypeActionType,
   toFitnessData,
@@ -11,57 +9,29 @@ import {
 import type { Environment } from '@neat-evolution/environment'
 import type { PartialEvaluationContext } from '@neat-evolution/evaluation-runtime'
 import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
-import {
-  isTrainableExecutor,
-  type StaticExecutor,
-} from '@neat-evolution/executor'
+import type { StaticExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vitest'
 
 import { LocalEvaluator } from '../src/LocalEvaluator.js'
 import type { AnyAlgorithm } from '../src/types.js'
-import { RuntimeTask } from './runtimeTask.js'
-
-interface TestGenome {
-  name: string
-  applied: number
-  clone(): TestGenome
-}
-
-function createGenome(name: string): TestGenome {
-  return {
-    name,
-    applied: 0,
-    clone() {
-      return createGenome(`${name}:clone`)
-    },
-  }
-}
 
 const phenotype: Phenotype = {
   length: 2,
   inputs: [0],
   outputs: [1],
-  parameterOwnership: directGenomeParameterOwnership('test', 0, [
-    { kind: 'link-weight', fromNodeKey: 0, toNodeKey: 1 },
-    { kind: 'node-bias', nodeKey: 1 },
-  ]),
   actions: [
     [PhenotypeActionType.Link, 0, 1, 0.5],
     [PhenotypeActionType.Activation, 1, 0, Activation.Linear],
   ],
 }
 
-function createAlgorithm() {
-  const applied: string[] = []
-  const algorithm = {
-    createPhenotype: () => phenotype,
-    applyGenomeUpdate(genome: TestGenome, _update: GenomeUpdate) {
-      genome.applied++
-      applied.push(genome.name)
-    },
-  } as unknown as AnyAlgorithm
-  return { algorithm, applied }
+const algorithm = {
+  createPhenotype: () => phenotype,
+} as unknown as AnyAlgorithm
+
+function createGenome(name: string): AnyGenome {
+  return { name } as unknown as AnyGenome
 }
 
 function createEnvironment(options?: { groupCalls?: { count: number } }) {
@@ -69,12 +39,7 @@ function createEnvironment(options?: { groupCalls?: { count: number } }) {
     executor: StaticExecutor,
     context?: PartialEvaluationContext
   ): number => {
-    if (!isTrainableExecutor(executor)) {
-      throw new Error('Expected trainable executor')
-    }
     const output = executor.forward(new Float64Array([1]))
-    executor.backward(new Float64Array([1]), 0.1)
-    context?.scheduleWriteback?.(executor)
     context?.recordTelemetry?.(executor, 'mode', 'independent')
     return output[0] ?? 0
   }
@@ -89,12 +54,6 @@ function createEnvironment(options?: { groupCalls?: { count: number } }) {
     evaluateGroup(executors, context) {
       if (options?.groupCalls != null) options.groupCalls.count++
       return executors.map((executor, index) => {
-        if (!isTrainableExecutor(executor)) {
-          throw new Error('Expected trainable executor')
-        }
-        executor.forward(new Float64Array([1]))
-        executor.backward(new Float64Array([index + 1]), 0.1)
-        context?.scheduleWriteback?.(executor)
         context?.recordTelemetry?.(executor, 'participant', index)
         return index + 1
       })
@@ -103,12 +62,8 @@ function createEnvironment(options?: { groupCalls?: { count: number } }) {
   } satisfies Environment<Record<string, never>>
 }
 
-function entriesFor(genomes: TestGenome[]): GenomeEntry[] {
-  return genomes.map((genome, index) => [
-    0,
-    index,
-    genome as unknown as AnyGenome,
-  ])
+function entriesFor(genomes: AnyGenome[]): GenomeEntry[] {
+  return genomes.map((genome, index) => [0, index, genome])
 }
 
 async function collect(
@@ -122,85 +77,45 @@ async function collect(
 }
 
 describe('LocalEvaluator', () => {
-  test('rehydrates local task runtime options through explicit modules', async () => {
-    const { algorithm } = createAlgorithm()
-    const evaluator = new LocalEvaluator<{ label: string }>(
-      algorithm,
-      new RuntimeTask({ label: 'original' }),
-      {
-        runtimeConfig: {
-          taskModuleSpecifier: new URL('./runtimeTask.ts', import.meta.url)
-            .href,
-          executorModuleSpecifier: '@neat-evolution/executor/backprop',
-          runtimeData: { marker: 'hydrated' },
-        },
-      }
-    )
-
-    await evaluator.initGenomeFactory()
-
-    expect(evaluator.environment).toBeInstanceOf(RuntimeTask)
-    expect((evaluator.environment as RuntimeTask).options).toEqual({
-      label: 'original',
-    })
-    expect((evaluator.environment as RuntimeTask).runtimeOptions).toMatchObject(
-      {
-        marker: 'hydrated',
-      }
-    )
-  })
-
-  test('rejects local runtime hydration without a task module', async () => {
-    const { algorithm } = createAlgorithm()
+  test('uses the executor module named in the runtime config', async () => {
     const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
       runtimeConfig: {
-        runtimeData: { marker: 'misconfigured' },
+        executorModuleSpecifier: '@neat-evolution/utils',
       },
     })
 
     await expect(evaluator.initGenomeFactory()).rejects.toThrow(
-      'runtimeConfig.taskModuleSpecifier is required'
+      '@neat-evolution/utils must export createExecutor'
     )
   })
 
   test('default independent schedule stages until explicit commit', async () => {
     const first = createGenome('first')
     const second = createGenome('second')
-    const { algorithm, applied } = createAlgorithm()
-    const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
-      runtimeConfig: {
-        executorModuleSpecifier: '@neat-evolution/executor/backprop',
-      },
-    })
+    const evaluator = new LocalEvaluator(algorithm, createEnvironment())
     await evaluator.initGenomeFactory()
 
     const { fitness, transaction } = await collect(
       evaluator,
       entriesFor([first, second])
     )
-    expect(fitness).toHaveLength(2)
-    expect([first.applied, second.applied]).toEqual([0, 0])
-    expect(
-      evaluator.getTelemetry(first as unknown as AnyGenome)
-    ).toBeUndefined()
+    expect(fitness).toEqual([
+      [0, 0, 0.5],
+      [0, 1, 0.5],
+    ])
+    expect(evaluator.getTelemetry(first)).toBeUndefined()
 
     transaction.commit()
-    expect([first.applied, second.applied]).toEqual([1, 1])
-    expect(applied).toEqual(['first:clone', 'second:clone', 'first', 'second'])
-    expect(
-      evaluator.getTelemetry(first as unknown as AnyGenome)?.[0]?.values
-    ).toEqual({ mode: 'independent' })
+    expect(evaluator.getTelemetry(first)?.[0]?.values).toEqual({
+      mode: 'independent',
+    })
+    expect(evaluator.getTelemetry(second)).toHaveLength(1)
   })
 
-  test('early iterator return aborts every staged update', async () => {
+  test('early iterator return aborts every staged result', async () => {
     const first = createGenome('first')
     const second = createGenome('second')
-    const { algorithm, applied } = createAlgorithm()
-    const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
-      runtimeConfig: {
-        executorModuleSpecifier: '@neat-evolution/executor/backprop',
-      },
-    })
+    const evaluator = new LocalEvaluator(algorithm, createEnvironment())
     await evaluator.initGenomeFactory()
     const transaction = evaluator.evaluate(
       entriesFor([first, second]),
@@ -210,20 +125,17 @@ describe('LocalEvaluator', () => {
     for await (const _result of transaction) break
 
     expect(transaction.state).toBe('aborted')
-    expect([first.applied, second.applied]).toEqual([0, 0])
-    expect(applied).toEqual([])
+    expect(evaluator.getTelemetry(first)).toBeUndefined()
 
     const retry = await collect(evaluator, entriesFor([first, second]))
     retry.transaction.commit()
-    expect([first.applied, second.applied]).toEqual([1, 1])
-    expect(applied).toEqual(['first:clone', 'second:clone', 'first', 'second'])
+    expect(evaluator.getTelemetry(first)).toHaveLength(1)
   })
 
-  test('semantic group calls the environment once and preserves ownership', async () => {
+  test('semantic group calls the environment once and correlates participants', async () => {
     const groupCalls = { count: 0 }
     const first = createGenome('first')
     const second = createGenome('second')
-    const { algorithm } = createAlgorithm()
     const schedule: EvaluationSchedule = {
       async *evaluate(context, entries) {
         const results = await context.evaluateGroup(Array.from(entries))
@@ -233,57 +145,42 @@ describe('LocalEvaluator', () => {
     const evaluator = new LocalEvaluator(
       algorithm,
       createEnvironment({ groupCalls }),
-      {
-        schedule,
-        runtimeConfig: {
-          executorModuleSpecifier: '@neat-evolution/executor/backprop',
-        },
-      }
+      { schedule }
     )
     await evaluator.initGenomeFactory()
 
-    const { transaction } = await collect(
+    const { fitness, transaction } = await collect(
       evaluator,
       entriesFor([first, second])
     )
     transaction.commit()
 
     expect(groupCalls.count).toBe(1)
-    expect([first.applied, second.applied]).toEqual([1, 1])
-    expect(
-      evaluator.getTelemetry(second as unknown as AnyGenome)?.[0]?.values
-    ).toEqual({ participant: 1 })
+    expect(fitness).toEqual([
+      [0, 0, 1],
+      [0, 1, 2],
+    ])
+    expect(evaluator.getTelemetry(second)?.[0]?.values).toEqual({
+      participant: 1,
+    })
   })
 
-  test('a finalizer failure aborts before writeback capture', async () => {
+  test('a non-finite score aborts the transaction', async () => {
     const genome = createGenome('failure')
-    const { algorithm, applied } = createAlgorithm()
     const environment = createEnvironment()
-    const evaluate = environment.evaluate
-    environment.evaluate = (executor, context) => {
-      const fitness = evaluate(executor, context)
-      context?.scheduleEvaluationFinalizer?.(executor, () => {
-        throw new Error('finalizer failed')
-      })
-      return fitness
-    }
-    const evaluator = new LocalEvaluator(algorithm, environment, {
-      runtimeConfig: {
-        executorModuleSpecifier: '@neat-evolution/executor/backprop',
-      },
-    })
+    environment.evaluate = () => Number.NaN
+    const evaluator = new LocalEvaluator(algorithm, environment)
     await evaluator.initGenomeFactory()
 
     const transaction = evaluator.evaluate(
       entriesFor([genome]),
-      createRNG('finalizer-failure')
+      createRNG('non-finite')
     )
     await expect(async () => {
       for await (const _result of transaction) {
         // consume
       }
-    }).rejects.toThrow('finalizer failed')
+    }).rejects.toThrow('Fitness must be finite')
     expect(transaction.state).toBe('aborted')
-    expect(applied).toEqual([])
   })
 })

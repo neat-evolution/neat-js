@@ -14,24 +14,3 @@ export interface StaticExecutor {
 }
 
 export type Executor = StaticExecutor
-
-import type { TrainableExecutor } from './features/backprop/TrainableExecutor.js'
-
-export function isTrainableExecutor(
-  executor: unknown
-): executor is TrainableExecutor {
-  return (
-    typeof executor === 'object' &&
-    executor !== null &&
-    'backward' in executor &&
-    'getParameterActions' in executor &&
-    'getOwnedParameters' in executor &&
-    'getWeightGradients' in executor &&
-    'getOwnedGradients' in executor &&
-    'applyOwnedGradients' in executor &&
-    'accumulateBackward' in executor &&
-    'applyGradients' in executor &&
-    'createRedevelopedCandidate' in executor &&
-    'getDevelopmentMetrics' in executor
-  )
-}

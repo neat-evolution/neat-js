@@ -134,7 +134,7 @@ export async function runIrisOracleCase(
     standardizeInputs: true,
     seed: `${seed}:dataset`,
   })
-  const environment = new DatasetEnvironment(dataset, undefined, {
+  const environment = new DatasetEnvironment(dataset, {
     selectionSplit: 'validation',
   })
   const preparation = dataset.preparation

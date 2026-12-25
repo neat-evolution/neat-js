@@ -1,5 +1,4 @@
 export { createConfig, createLink, createState } from '@neat-evolution/neat'
-export * from './applyGenomeUpdate.js'
 export * from './CPPNAlgorithm.js'
 export * from './CPPNContext.js'
 export * from './CPPNGenome.js'

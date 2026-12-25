@@ -49,13 +49,11 @@ import {
 } from '@neat-evolution/worker-reproducer'
 import { hardwareConcurrency } from '@neat-evolution/worker-runtime'
 import {
-  EVALUATION_LOCAL_OPTIMIZER_STATE,
   EVOLUTION_SESSION_CHECKPOINT_VERSION,
   type EvolutionSessionCheckpoint,
 } from './EvolutionSessionCheckpoint.js'
 import type {
   EvolutionSessionOptions,
-  ModuleLearnerConfig,
   WorkerEvaluationBackendConfig,
 } from './EvolutionSessionConfig.js'
 import { createEvolutionSessionConfig } from './EvolutionSessionConfig.js'
@@ -67,7 +65,6 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   private readonly algorithm: Algorithm<Ctx> & PopulationCreator<Ctx>
   private readonly task: EnvironmentConfig
   private readonly taskModuleSpecifier: string
-  private readonly learner: ModuleLearnerConfig | undefined
   private readonly schedule: EvaluationSchedule
   private readonly evolutionOptions: EvolutionOptions
   private readonly populationOptions: PopulationOptions
@@ -110,7 +107,6 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.algorithm = resolvedConfig.algorithm
     this.task = resolvedConfig.task
     this.taskModuleSpecifier = resolvedConfig.taskModuleSpecifier
-    this.learner = resolvedConfig.learner
     this.schedule = resolvedConfig.schedule
     this.evolutionOptions = {
       ...defaultEvolutionOptions,
@@ -121,17 +117,9 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       ...resolvedConfig.populationOptions,
     }
     this.configData = resolvedConfig.configData
-    const baseGenomeOptions =
+    this.genomeOptions =
       resolvedConfig.genomeOptions ??
       ({ ...resolvedConfig.algorithm.defaultOptions } as GenomeOptionsOf<Ctx>)
-    // Agent-backed evaluation requires gradient ownership in created genomes.
-    this.genomeOptions =
-      resolvedConfig.learner != null
-        ? ({
-            ...baseGenomeOptions,
-            enableBackprop: true,
-          } as GenomeOptionsOf<Ctx>)
-        : baseGenomeOptions
     this.populationFactoryOptions = resolvedConfig.populationFactoryOptions
     this.backend = resolvedConfig.backend
     this.rng = resolvedConfig.rng ?? createRNG()
@@ -305,18 +293,6 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       version: EVOLUTION_SESSION_CHECKPOINT_VERSION,
       algorithmId: this.algorithm.id,
       taskModuleSpecifier: this.taskModuleSpecifier,
-      ...(this.learner == null
-        ? {}
-        : {
-            learner: {
-              moduleSpecifier: this.learner.moduleSpecifier,
-              inheritance: this.learner.inheritance,
-              ...(this.learner.options == null
-                ? {}
-                : { options: this.learner.options }),
-            },
-          }),
-      optimizerStateLifetime: EVALUATION_LOCAL_OPTIMIZER_STATE,
       rngSeed: this.rng.toSeed(),
       nextEvolutionIteration: this.nextEvolutionIteration,
       populationInitialized: true,
@@ -454,17 +430,6 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     }
     if (backend.verbose != null) {
       evaluatorOptions.verbose = backend.verbose
-    }
-    if (this.learner != null) {
-      evaluatorOptions.runtimeModuleSpecifiers = {
-        createAgent: this.learner.moduleSpecifier,
-      }
-      evaluatorOptions.runtimeData = {
-        agentOptions: {
-          ...(this.learner.options ?? {}),
-          inheritance: this.learner.inheritance,
-        },
-      }
     }
     if (this.telemetry != null) {
       evaluatorOptions.telemetry = this.telemetry

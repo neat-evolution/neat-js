@@ -1,6 +1,5 @@
 import {
   Activation,
-  directPhenotypeParameterOwnership,
   type Phenotype,
   PhenotypeActionType,
 } from '@neat-evolution/core'
@@ -9,7 +8,6 @@ export const phenotype: Phenotype = {
   length: 9,
   inputs: [0, 1, 2, 3],
   outputs: [6, 7, 8],
-  parameterOwnership: directPhenotypeParameterOwnership,
   actions: [
     [PhenotypeActionType.Activation, 2, 0, Activation.Sigmoid],
     [PhenotypeActionType.Link, 2, 6, -0.814641636378147],

@@ -22,7 +22,7 @@ import {
 import { createEnvironment } from '../src/xorTask.js'
 
 const evaluator: Evaluator = {
-  environment: createEnvironment(null) as Environment,
+  environment: createEnvironment() as Environment,
   async initGenomeFactory() {},
   evaluate() {
     throw new Error('Reproduction parity does not evaluate')

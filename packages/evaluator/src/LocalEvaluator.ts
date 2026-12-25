@@ -8,7 +8,6 @@ import type {
   InitConfig,
 } from '@neat-evolution/core'
 import type { Environment } from '@neat-evolution/environment'
-import type { EnvironmentRuntimeOptions } from '@neat-evolution/evaluation-runtime'
 import {
   type EvaluationSchedulerContext,
   IndependentEvaluationSchedule,
@@ -31,7 +30,7 @@ const DEFAULT_EXECUTOR_MODULE_SPECIFIER = '@neat-evolution/executor'
 export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   public readonly algorithm: AnyAlgorithm
   public readonly enableAsync = true
-  public environment: Environment<EFO>
+  public readonly environment: Environment<EFO>
 
   private executorFactory: ExecutorFactory | undefined
   private readonly runtimeConfig: RuntimeConfig | undefined
@@ -67,45 +66,6 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
       throw new Error(`${moduleSpecifier} must export createExecutor`)
     }
     this.executorFactory = mod.createExecutor as ExecutorFactory
-
-    const runtimeData = this.runtimeConfig?.runtimeData
-    const runtimeModuleSpecifiers = this.runtimeConfig?.runtimeModuleSpecifiers
-    if (runtimeData == null && runtimeModuleSpecifiers == null) return
-
-    const taskModuleSpecifier = this.runtimeConfig?.taskModuleSpecifier
-    if (taskModuleSpecifier == null || taskModuleSpecifier.length === 0) {
-      throw new Error(
-        'runtimeConfig.taskModuleSpecifier is required for local runtime hydration'
-      )
-    }
-
-    const runtimeOptions: EnvironmentRuntimeOptions = {}
-    if (runtimeData != null) Object.assign(runtimeOptions, runtimeData)
-    if (runtimeModuleSpecifiers != null) {
-      for (const [field, runtimeModuleSpecifier] of Object.entries(
-        runtimeModuleSpecifiers
-      )) {
-        const hydratedModule = await import(
-          /* @vite-ignore */ runtimeModuleSpecifier
-        )
-        const hydratedValue = hydratedModule.default ?? hydratedModule[field]
-        if (hydratedValue == null) {
-          throw new Error(
-            `${runtimeModuleSpecifier} must export default or ${field}`
-          )
-        }
-        runtimeOptions[field] = hydratedValue
-      }
-    }
-
-    const taskModule = await import(/* @vite-ignore */ taskModuleSpecifier)
-    if (typeof taskModule.createEnvironment !== 'function') {
-      throw new Error(`${taskModuleSpecifier} must export createEnvironment`)
-    }
-    this.environment = taskModule.createEnvironment(
-      this.environment.toFactoryOptions(),
-      runtimeOptions
-    ) as Environment<EFO>
   }
 
   getTelemetry(
@@ -116,11 +76,7 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
 
   evaluate(genomeEntries: GenomeEntries, rng: RNG) {
     const entries = Array.from(genomeEntries)
-    const accumulator = new EvaluationAccumulator(
-      this.algorithm,
-      entries,
-      this.telemetryByGenome
-    )
+    const accumulator = new EvaluationAccumulator(this.telemetryByGenome)
     const context = this.createEvaluationContext(accumulator, rng)
     const schedule = this.schedule
 
@@ -195,11 +151,10 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
   ): Promise<EvaluationOutcome> {
     const [executor] = this.createExecutors([entry])
     if (executor == null) throw new Error('Failed to create executor')
-    const context = createBoundContext({
-      telemetry: this.telemetry,
-      rng: createRNG(seed),
-    })
-    context.executorMap.set(executor, 0)
+    const context = createBoundContext(
+      { telemetry: this.telemetry, rng: createRNG(seed) },
+      [executor]
+    )
     const fitness = this.environment.isAsync
       ? await this.environment.evaluateAsync(executor, context)
       : this.environment.evaluate(executor, context)
@@ -214,13 +169,10 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
     seed?: string
   ): Promise<EvaluationOutcome[]> {
     const executors = this.createExecutors(entries)
-    const context = createBoundContext({
-      telemetry: this.telemetry,
-      rng: createRNG(seed),
-    })
-    executors.forEach((executor, index) => {
-      context.executorMap.set(executor, index)
-    })
+    const context = createBoundContext(
+      { telemetry: this.telemetry, rng: createRNG(seed) },
+      executors
+    )
 
     let fitnessScores: number[]
     if (this.environment.isAsync) {
@@ -252,18 +204,19 @@ export class LocalEvaluator<EFO> implements Evaluator<EFO> {
       )
     }
     const executors = this.createExecutors(entries)
-    const contexts = executors.map((executor, index) => {
-      const context = createBoundContext({
-        telemetry: this.telemetry,
-        rng: createRNG(
-          explicitSeeds == null
-            ? `${typeof seeds === 'string' ? seeds : ''}:independent:${index}`
-            : explicitSeeds[index]
-        ),
-      })
-      context.executorMap.set(executor, 0)
-      return context
-    })
+    const contexts = executors.map((executor, index) =>
+      createBoundContext(
+        {
+          telemetry: this.telemetry,
+          rng: createRNG(
+            explicitSeeds == null
+              ? `${typeof seeds === 'string' ? seeds : ''}:independent:${index}`
+              : explicitSeeds[index]
+          ),
+        },
+        [executor]
+      )
+    )
 
     let fitnessScores: number[]
     if (this.environment.isAsync) {

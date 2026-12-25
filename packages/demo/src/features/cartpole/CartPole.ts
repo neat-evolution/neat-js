@@ -132,7 +132,7 @@ function randomSymmetric(rng: RNG, magnitude: number): number {
 /**
  * Dense training feedback for stable, centered control. Each surviving step is
  * worth at most one point. Angle dominates the cost; position and both
- * velocities prevent a barely surviving, oscillatory policy from receiving a
+ * velocities prevent a barely surviving, oscillatory controller from receiving a
  * perfect score. The bounded velocity terms avoid inventing hard limits for
  * Gymnasium's unbounded velocity observations.
  */

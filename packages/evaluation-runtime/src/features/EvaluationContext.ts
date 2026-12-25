@@ -1,19 +1,6 @@
+import type { StaticExecutor } from '@neat-evolution/executor'
 import type { MetricSink } from '@neat-evolution/telemetry'
 import type { RNG } from '@neat-evolution/utils'
-import type {
-  EvaluationAgentFactory,
-  EvaluationAgentOptions,
-} from './EvaluationAgentFactory.js'
-import type { EvaluationContext } from './EvaluationContext.js'
-
-export interface EnvironmentRuntimeOptions<
-  TAgentFactory = EvaluationAgentFactory<unknown>,
-  TAgentOptions = EvaluationAgentOptions,
-> {
-  createAgent?: TAgentFactory
-  agentOptions?: TAgentOptions
-  [key: string]: unknown
-}
 
 /** Minimal evaluation context: just RNG + optional telemetry. Available everywhere. */
 export interface BaseEvaluationContext {
@@ -21,9 +8,19 @@ export interface BaseEvaluationContext {
   telemetry?: MetricSink
 }
 
+/** Transport-neutral lifecycle available during one task evaluation. */
+export interface EvaluationContext extends BaseEvaluationContext {
+  /** Record one structured-cloneable telemetry value for an executor. */
+  recordTelemetry(
+    executor: StaticExecutor,
+    metric: string,
+    value: unknown
+  ): void
+}
+
 /**
  * Evaluation tasks always receive deterministic RNG. Lifecycle hooks are
- * optional so the same task can run with inference-only and trainable agents.
+ * optional so the same task can run outside an evaluator.
  */
 export type PartialEvaluationContext = BaseEvaluationContext &
   Partial<Omit<EvaluationContext, keyof BaseEvaluationContext>>

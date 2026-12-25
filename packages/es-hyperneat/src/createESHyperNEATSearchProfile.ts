@@ -16,7 +16,7 @@ export interface ESHyperNEATSearchProfile {
   hash: string
 }
 
-/** Stable identity for the ES discovery policy used by one experiment. */
+/** Stable identity for the ES discovery settings used by one experiment. */
 export function createESHyperNEATSearchProfile(
   inputs: number,
   outputs: number,

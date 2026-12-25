@@ -29,7 +29,6 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
   public readonly state: StateTypeOf<Ctx>
   public readonly genomeOptions: GenomeOptionsOf<Ctx>
   public readonly initConfig: InitConfig
-  public revision: number
 
   public readonly inputs: Map<NodeKey, NodeTypeOf<Ctx>>
   public readonly hiddenNodes: Map<NodeKey, NodeTypeOf<Ctx>>
@@ -58,10 +57,6 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     this.createNode = createNode
     this.createLink = createLink
     this.createGenome = createGenome
-    this.revision = factoryOptions?.revision ?? 0
-    if (!Number.isSafeInteger(this.revision) || this.revision < 0) {
-      throw new Error('Genome revision must be a nonnegative safe integer')
-    }
 
     this.inputs = new Map<NodeKey, NodeTypeOf<Ctx>>()
     this.hiddenNodes = new Map<NodeKey, NodeTypeOf<Ctx>>()
@@ -155,25 +150,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     )
 
     await this.mutateAdditional(rng)
-    this.revision++
   }
 
   protected async mutateAdditional(_rng: RNG): Promise<void> {}
-
-  commitUpdateRevision(
-    sourceRevision: number,
-    successorRevision: number
-  ): void {
-    if (this.revision !== sourceRevision) {
-      throw new Error(
-        `Stale genome update revision ${sourceRevision}; expected ${this.revision}`
-      )
-    }
-    if (successorRevision !== sourceRevision + 1) {
-      throw new Error('Genome update must advance exactly one revision')
-    }
-    this.revision = successorRevision
-  }
 
   protected mutateNodeBias(
     nodes: Map<NodeKey, NodeTypeOf<Ctx>>,

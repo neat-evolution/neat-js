@@ -65,7 +65,6 @@ describe('Rust NEAT parity', () => {
     expect(phenotype.length).toBe(6)
     expect(phenotype.inputs).toEqual([0, 1, 2])
     expect(phenotype.outputs).toEqual([4, 5])
-    expect(phenotype.trainableBiases).toBe(false)
 
     const links = phenotype.actions
       .filter(isPhenotypeLinkAction)

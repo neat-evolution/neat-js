@@ -1,11 +1,9 @@
 import {
-  directGenomeParameterOwnership,
   isActionEdge,
   isActionNode,
   type NodeKey,
   NodeType,
   nodeKeyToType,
-  type ParameterId,
   type Phenotype,
   type PhenotypeAction,
   PhenotypeActionType,
@@ -14,7 +12,6 @@ import {
   resolveOutputActivationGroups,
   toNodeKey,
 } from '@neat-evolution/core'
-import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import type { CPPNContext } from './CPPNContext.js'
 import type { CPPNGenome } from './CPPNGenome.js'
 import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
@@ -85,16 +82,10 @@ export const createPhenotype: PhenotypeFactory<
 
   const outputActivationSpec = genome.genomeOptions.standaloneOutputActivation
   const actions: PhenotypeAction[] = new Array(order.length)
-  const parameterIds: Array<ParameterId | undefined> = new Array(order.length)
   for (let i = 0; i < order.length; i++) {
     const action = order[i] as (typeof order)[number]
     if (isActionEdge(action)) {
       const [from, to, weight] = action
-      parameterIds[i] = {
-        kind: 'link-weight',
-        fromNodeKey: from,
-        toNodeKey: to,
-      }
       actions[i] = [
         PhenotypeActionType.Link,
         nodeMapping.get(from) as number,
@@ -103,9 +94,6 @@ export const createPhenotype: PhenotypeFactory<
       ]
     } else {
       const [node] = action
-      if (nodeKeyToType(node) !== NodeType.Input) {
-        parameterIds[i] = { kind: 'node-bias', nodeKey: node }
-      }
       const phenotypeNode = genome.getNodeByKey(node) as CPPNNode
       const outputIndex = outputIndexByNode.get(node)
       actions[i] = [
@@ -124,20 +112,6 @@ export const createPhenotype: PhenotypeFactory<
     inputs,
     outputs,
     actions,
-    parameterOwnership: {
-      ...directGenomeParameterOwnership(
-        '@neat-evolution/cppn',
-        genome.revision,
-        parameterIds
-      ),
-      adapter: {
-        createRedevelopedPhenotype(update) {
-          const candidate = genome.clone()
-          applyGenomeUpdate(candidate, update)
-          return createPhenotype(candidate)
-        },
-      },
-    },
     ...(outputActivationSpec == null || typeof outputActivationSpec === 'string'
       ? {}
       : {

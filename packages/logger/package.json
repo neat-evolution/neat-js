@@ -46,6 +46,9 @@
     "benchmark": "vitest bench --run --passWithNoTests",
     "check": "tsgo --noEmit"
   },
+  "dependencies": {
+    "@swc/helpers": "^0.5.19"
+  },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
     "@heygrady/tsconfig-bases": "^1.0.7",

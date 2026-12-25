@@ -1,4 +1,4 @@
-import type { FitnessData, GenomeEntry } from '@neat-evolution/evaluator'
+import type { FitnessData, GenomeEntry } from '@neat-evolution/core'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test, vi } from 'vitest'
 

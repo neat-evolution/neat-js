@@ -62,7 +62,6 @@ const createReferenceGenome = () => {
     maxHiddenSubstrateDepth: 1,
     hiddenActivation: Activation.None,
     outputActivation: Activation.None,
-    enableBackprop: true,
     useBias: false,
   }
   const input = toNodeKey(NodeType.Input, 0)
@@ -86,21 +85,10 @@ const createReferenceGenome = () => {
   )
 }
 
-type CoordinateLink = [
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  weight: number,
-]
-
-const compareCoordinateLinks = (a: CoordinateLink, b: CoordinateLink): number =>
-  a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]
-
 // Generated from the original Rust production DES-HyperNEAT Developer at
 // 431d3bf. The 2→1 environment is deliberately different from the historical
-// 4→3 fixture corpus. Coordinate topology is stable even when Rust HashSet
-// iteration changes incidental hidden-node indexes.
+// 4→3 fixture corpus. Each input reaches the output through its own hidden node;
+// paths are compared because Rust HashSet iteration changes hidden-node indexes.
 describe('Rust DES-HyperNEAT parity', () => {
   test('develops and executes a non-historical environment shape', () => {
     const phenotype = createPhenotype(createReferenceGenome())
@@ -108,40 +96,19 @@ describe('Rust DES-HyperNEAT parity', () => {
     expect(phenotype.length).toBe(7)
     expect(phenotype.inputs).toEqual([0, 1])
     expect(phenotype.outputs).toEqual([6])
-    expect(phenotype.trainableBiases).toBe(false)
-    expect(phenotype.coordinateMap?.nodeCoords).toEqual([])
 
-    const linkCoords = phenotype.coordinateMap?.linkCoords
-    if (linkCoords == null) {
-      throw new Error('Expected DES-HyperNEAT link coordinates')
-    }
-    const links = linkCoords
-      .map((coord): CoordinateLink => {
-        const action = phenotype.actions[coord.actionIndex]
-        if (action == null || !isPhenotypeLinkAction(action)) {
-          throw new Error('Expected a link action for every link coordinate')
-        }
-        return [coord.x0, coord.y0, coord.x1, coord.y1, action[3]]
-      })
-      .sort(compareCoordinateLinks)
-    const expectedLinks = (
-      [
-        [-1, 0, 0.875, 0.875, -7.225],
-        [-0.875, -0.875, 0, 0, -2.1125],
-        [0.875, 0.875, 0, 0, 2.2625],
-        [1, 0, -0.875, -0.875, 7.525],
-      ] satisfies CoordinateLink[]
-    ).sort(compareCoordinateLinks)
-    expect(links).toHaveLength(expectedLinks.length)
-    for (let i = 0; i < links.length; i++) {
-      const actual = links[i] as CoordinateLink
-      const expected = expectedLinks[i] as CoordinateLink
-      for (let valueIndex = 0; valueIndex < actual.length; valueIndex++) {
-        expect(actual[valueIndex]).toBeCloseTo(
-          expected[valueIndex] as number,
-          14
-        )
-      }
+    const links = phenotype.actions.filter(isPhenotypeLinkAction)
+    expect(links).toHaveLength(4)
+    const expectedPaths = [
+      [-7.225, 2.2625],
+      [7.525, -2.1125],
+    ] as const
+    for (const [input, [toHidden, toOutput]] of expectedPaths.entries()) {
+      const first = links.find((link) => link[1] === input)
+      const second = links.find((link) => link[1] === first?.[2])
+      expect(first?.[3]).toBeCloseTo(toHidden, 14)
+      expect(second?.[3]).toBeCloseTo(toOutput, 14)
+      expect(second?.[2]).toBe(6)
     }
 
     const activations = phenotype.actions.filter(isPhenotypeActivationAction)

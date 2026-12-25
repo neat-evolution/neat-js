@@ -284,8 +284,8 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
         node.depth,
       ]
       // Preserve the three-field Rust-compatible shape for positive zero, but
-      // retain negative zero because revisioned parameter identities compare
-      // exact IEEE-754 content across worker and clone boundaries.
+      // retain negative zero so genomes stay exact across worker and clone
+      // boundaries.
       if (!Object.is(node.bias, 0)) data.push(node.bias)
       return data
     }
@@ -320,7 +320,6 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
       outputs,
       links,
     }
-    if (this.revision !== 0) result.revision = this.revision
     return result
   }
 }

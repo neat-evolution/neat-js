@@ -1,7 +1,6 @@
 import type { Algorithm } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-import { applyGenomeUpdate } from './applyGenomeUpdate.js'
 import { createConfig } from './createConfig.js'
 import { createGenome } from './createGenome.js'
 import { createPhenotype } from './createPhenotype.js'
@@ -22,8 +21,6 @@ export const DESHyperNEATAlgorithm: Algorithm<DESHyperNEATContext> &
   createGenome,
   createPhenotype,
   createState,
-
-  applyGenomeUpdate,
 
   createPopulation(
     createReproducer,

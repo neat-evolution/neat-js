@@ -15,7 +15,7 @@ export type MetricName<TMetrics extends object> = Extract<
   string
 >
 
-/** Typed destination for metrics produced by evolution and learners. */
+/** Typed destination for metrics produced during evolution. */
 export interface MetricSink<TMetrics extends object = Record<string, unknown>> {
   wants<K extends MetricName<TMetrics>>(metric: K): boolean
   record<K extends MetricName<TMetrics>>(metric: K, value: TMetrics[K]): void

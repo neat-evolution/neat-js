@@ -7,7 +7,6 @@ import type {
 } from '@neat-evolution/core'
 import {
   defaultNEATConfigOptions,
-  directPhenotypeParameterOwnership,
   NodeType,
   PhenotypeActionType,
   toNodeKey,
@@ -203,7 +202,6 @@ export const testCases: TestCase[] = rawTestCases.map(
         inputs: phenotype.inputs,
         outputs: phenotype.outputs,
         actions: createActions(phenotype.actions),
-        parameterOwnership: directPhenotypeParameterOwnership,
       },
     }
   }

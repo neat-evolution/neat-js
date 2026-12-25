@@ -26,14 +26,8 @@ export interface InitPayload {
   executorModuleSpecifier: string
   taskModuleSpecifier: string
   taskData: unknown
-  executorCacheMaxSize?: number
   /** Serialized metric-sink config used for buffered worker delivery. */
   metricSinkConfig?: MetricSinkConfig
-  /** Map of runtime-option fields to module specifiers for worker hydration. */
-  runtimeModuleSpecifiers?: Record<string, string>
-  /** Serializable runtime data merged into EnvironmentRuntimeOptions on workers.
-   *  Use for factory options and config blobs (functions go via runtimeModuleSpecifiers). */
-  runtimeData?: Record<string, unknown>
 }
 
 export interface InitGenomeFactoryPayload<
@@ -50,9 +44,7 @@ export interface EvaluateGenomePayload {
   seed?: string | undefined
 }
 
-/** Enriched result from worker genome evaluation.
- *  Vanilla evaluation returns only `fitness`. When training plugins are active,
- *  the worker may also return writeback data and telemetry. */
+/** Position-correlated outcome of one worker genome evaluation. */
 export interface EvaluateGenomeResult {
   outcome: EvaluationOutcome
 }

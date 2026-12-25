@@ -3,137 +3,61 @@ import type {
   EvaluationTelemetryRecord,
   GenomeEntry,
 } from '@neat-evolution/core'
-import { createGenomeUpdate, genomeUpdateIdentity } from '@neat-evolution/core'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 
 import { EvaluationAccumulator } from '../src/EvaluationAccumulator.js'
-import type { AnyAlgorithm } from '../src/types.js'
-
-interface RecordingGenome {
-  name: string
-  isClone: boolean
-  clone(): RecordingGenome
-}
-
-function createGenome(name: string): RecordingGenome {
-  return {
-    name,
-    isClone: false,
-    clone() {
-      return {
-        ...this,
-        isClone: true,
-      }
-    },
-  }
-}
-
-function asGenome(genome: RecordingGenome): AnyGenome {
-  return genome as unknown as AnyGenome
-}
 
 function createHarness() {
-  const first = createGenome('first')
-  const second = createGenome('second')
-  const entries: GenomeEntry[] = [
-    [0, 0, asGenome(first)],
-    [0, 1, asGenome(second)],
-  ]
-  const applyGenomeUpdate = vi.fn()
-  const algorithm = { applyGenomeUpdate } as unknown as AnyAlgorithm
+  const genome = {} as unknown as AnyGenome
+  const entry: GenomeEntry = [3, 7, genome]
   const telemetry = new WeakMap<
     AnyGenome,
     readonly EvaluationTelemetryRecord[]
   >()
-  const accumulator = new EvaluationAccumulator(algorithm, entries, telemetry)
-  return { accumulator, entries, first, second, telemetry, applyGenomeUpdate }
+  return {
+    accumulator: new EvaluationAccumulator(telemetry),
+    entry,
+    genome,
+    telemetry,
+  }
 }
 
-const writeback = (key: number) =>
-  createGenomeUpdate({
-    algorithm: 'test',
-    sourceRevision: 0,
-    structuralSignature: `structure:${key}`,
-    parameters: [],
-  })
-
 describe('EvaluationAccumulator', () => {
-  test('commits writebacks once in population order after clone preflight', () => {
-    const { accumulator, entries, first, second, applyGenomeUpdate } =
-      createHarness()
-    accumulator.stage(
-      [entries[1] as GenomeEntry],
-      [{ fitness: 2, writeback: writeback(2) }]
-    )
-    accumulator.stage(
-      [entries[0] as GenomeEntry],
-      [{ fitness: 1, writeback: writeback(1) }]
-    )
-
-    accumulator.commit()
-
-    expect(
-      applyGenomeUpdate.mock.calls.map(([genome]) => ({
-        name: (genome as RecordingGenome).name,
-        isClone: (genome as RecordingGenome).isClone,
-      }))
-    ).toEqual([
-      { name: 'first', isClone: true },
-      { name: 'second', isClone: true },
-      { name: 'first', isClone: false },
-      { name: 'second', isClone: false },
+  test('correlates outcomes to their population position', () => {
+    const { accumulator, entry } = createHarness()
+    expect(accumulator.stage([entry], [{ fitness: 2 }])).toEqual([
+      { speciesIndex: 3, organismIndex: 7, fitness: 2 },
     ])
-    expect(
-      applyGenomeUpdate.mock.calls.filter(
-        ([genome]) => genome === first || genome === second
-      )
-    ).toHaveLength(2)
   })
 
-  test('rejects ambiguous duplicate Lamarckian updates before mutation', () => {
-    const { accumulator, entries, applyGenomeUpdate } = createHarness()
-    const firstEntry = entries[0]
-    if (firstEntry == null) throw new Error('Missing fixture entry')
-    accumulator.stage([firstEntry], [{ fitness: 1, writeback: writeback(1) }])
-
+  test('rejects misaligned and non-finite outcomes', () => {
+    const { accumulator, entry } = createHarness()
+    expect(() => accumulator.stage([entry], [])).toThrow(
+      'Expected 1 evaluation outcomes, received 0'
+    )
     expect(() =>
-      accumulator.stage([firstEntry], [{ fitness: 2, writeback: writeback(2) }])
-    ).toThrow('cannot be merged safely')
-    accumulator.abort()
-    expect(applyGenomeUpdate).not.toHaveBeenCalled()
-  })
-
-  test('rejects a writeback for a genome outside the transaction', () => {
-    const { accumulator, applyGenomeUpdate } = createHarness()
-    const outsider: GenomeEntry = [0, 2, asGenome(createGenome('outsider'))]
-
-    expect(() =>
-      accumulator.stage([outsider], [{ fitness: 3, writeback: writeback(3) }])
-    ).toThrow('outside the evaluation transaction')
-    accumulator.abort()
-    expect(applyGenomeUpdate).not.toHaveBeenCalled()
+      accumulator.stage([entry], [{ fitness: Number.POSITIVE_INFINITY }])
+    ).toThrow('Fitness must be finite for species 3, organism 7')
   })
 
   test('publishes ordered telemetry only on commit and preserves it after abort', () => {
-    const { accumulator, entries, first, telemetry } = createHarness()
-    const firstEntry = entries[0]
-    if (firstEntry == null) throw new Error('Missing fixture entry')
+    const { accumulator, entry, genome, telemetry } = createHarness()
     const later = accumulator.beginEvaluation()
     const earlier = accumulator.beginEvaluation()
     accumulator.stage(
-      [firstEntry],
+      [entry],
       [{ fitness: 1, telemetry: { phase: 'later' } }],
       later
     )
     accumulator.stage(
-      [firstEntry],
+      [entry],
       [{ fitness: 2, telemetry: { phase: 'earlier' } }],
       earlier
     )
 
-    expect(telemetry.get(asGenome(first))).toBeUndefined()
+    expect(telemetry.get(genome)).toBeUndefined()
     accumulator.commit()
-    expect(telemetry.get(asGenome(first))).toEqual([
+    expect(telemetry.get(genome)).toEqual([
       {
         evaluationIndex: 0,
         participantIndex: 0,
@@ -146,63 +70,18 @@ describe('EvaluationAccumulator', () => {
       },
     ])
 
-    const retry = new EvaluationAccumulator(
-      { applyGenomeUpdate: vi.fn() } as unknown as AnyAlgorithm,
-      entries,
-      telemetry
-    )
-    retry.stage([firstEntry], [{ fitness: 3, telemetry: { phase: 'aborted' } }])
+    const retry = new EvaluationAccumulator(telemetry)
+    retry.stage([entry], [{ fitness: 3, telemetry: { phase: 'aborted' } }])
     retry.abort()
-    expect(telemetry.get(asGenome(first))?.at(-1)?.values).toEqual({
+    expect(telemetry.get(genome)?.at(-1)?.values).toEqual({
       phase: 'earlier',
     })
   })
 
-  test('a preflight failure prevents every inherited genome mutation', () => {
-    const { accumulator, entries, first, second, applyGenomeUpdate } =
-      createHarness()
-    applyGenomeUpdate.mockImplementation((genome: RecordingGenome) => {
-      if (genome.isClone && genome.name === 'second') {
-        throw new Error('invalid topology update')
-      }
-    })
-    accumulator.stage(
-      [entries[0] as GenomeEntry],
-      [{ fitness: 1, writeback: writeback(1) }]
-    )
-    accumulator.stage(
-      [entries[1] as GenomeEntry],
-      [{ fitness: 2, writeback: writeback(2) }]
-    )
-
-    expect(() => accumulator.commit()).toThrow('invalid topology update')
-    expect(
-      applyGenomeUpdate.mock.calls.some(
-        ([genome]) => genome === first || genome === second
-      )
-    ).toBe(false)
-  })
-
-  test('rejects fitness or writeback that does not match the learned candidate', () => {
-    const { accumulator, entries } = createHarness()
-    const firstEntry = entries[0]
-    if (firstEntry == null) throw new Error('Missing fixture entry')
-    const candidateUpdate = writeback(1)
-    const learning = {
-      onlineAdaptationScore: 2,
-      redevelopedFinalScore: 3,
-      candidateId: genomeUpdateIdentity(candidateUpdate),
-      candidateUpdate,
-    }
-
-    expect(() =>
-      accumulator.stage([firstEntry], [{ fitness: 2, learning }])
-    ).toThrow('Canonical fitness must equal')
-    expect(() =>
-      accumulator.stage(
-        [firstEntry],
-        [{ fitness: 3, learning, writeback: writeback(2) }]
-      )
-    ).toThrow('writeback does not match')
+  test('rejects work after it is closed', () => {
+    const { accumulator, entry } = createHarness()
+    accumulator.commit()
+    expect(() => accumulator.stage([entry], [{ fitness: 1 }])).toThrow('closed')
+    expect(() => accumulator.commit()).toThrow('closed')
   })
 })

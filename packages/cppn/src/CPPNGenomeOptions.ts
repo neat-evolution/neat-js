@@ -6,13 +6,12 @@ import {
 
 import {
   type CPPNNodeOptions,
-  defaultBackpropCPPNNodeOptions,
   defaultCPPNNodeOptions,
 } from './CPPNNodeOptions.js'
 
 export interface CPPNGenomeOptions extends GenomeOptions, CPPNNodeOptions {
   /**
-   * Optional explicit output schema for standalone policy/classifier CPPNs.
+   * Optional explicit output schema for standalone CPPNs such as classifiers.
    * Omit it for the normal independent scalar generator-channel semantics.
    */
   standaloneOutputActivation?: OutputActivationSpec
@@ -35,10 +34,4 @@ export const defaultCPPNGenomeOptions: CPPNGenomeOptions = {
   mutateOutputBiasSize: 0.03,
   mutateOutputActivationProbability: 0.1,
   padMissingOutputs: false,
-}
-
-/** CPPN defaults for direct or generator learning with scalar backpropagation. */
-export const defaultBackpropCPPNGenomeOptions: CPPNGenomeOptions = {
-  ...defaultCPPNGenomeOptions,
-  ...defaultBackpropCPPNNodeOptions,
 }

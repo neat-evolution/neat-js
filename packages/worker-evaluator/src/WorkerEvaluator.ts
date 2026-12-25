@@ -61,9 +61,6 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
   public readonly threadCount: number
   public readonly taskModuleSpecifier: string
   public readonly executorModuleSpecifier: string
-  public readonly executorCacheMaxSize: number
-  public readonly runtimeModuleSpecifiers: Record<string, string> | undefined
-  public readonly runtimeData: Record<string, unknown> | undefined
   public readonly initPromise: Promise<void>
 
   private readonly pool: WorkerPool
@@ -101,9 +98,6 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     this.threadCount = options.threadCount
     this.executorModuleSpecifier = options.executorModuleSpecifier
     this.taskModuleSpecifier = options.taskModuleSpecifier
-    this.executorCacheMaxSize = options.executorCacheMaxSize ?? 0
-    this.runtimeModuleSpecifiers = options.runtimeModuleSpecifiers
-    this.runtimeData = options.runtimeData
     this.telemetry = options.telemetry
     this.callOptions = {
       ...(options.callTimeoutMs != null
@@ -175,11 +169,6 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
       executorModuleSpecifier: this.executorModuleSpecifier,
       taskModuleSpecifier: this.taskModuleSpecifier,
       taskData: this.environment.toFactoryOptions(),
-      executorCacheMaxSize: this.executorCacheMaxSize,
-      ...(this.runtimeModuleSpecifiers
-        ? { runtimeModuleSpecifiers: this.runtimeModuleSpecifiers }
-        : {}),
-      ...(this.runtimeData ? { runtimeData: this.runtimeData } : {}),
     }
 
     // Serialize sink config and register one handler for buffered worker metrics.
@@ -250,11 +239,7 @@ export class WorkerEvaluator<EFO = unknown> implements Evaluator<EFO> {
     const entries = Array.from(genomeEntries)
     const startedAt = performance.now()
     const pagePerformance: WorkerEvaluationPageSummary[] = []
-    const accumulator = new EvaluationAccumulator(
-      this.algorithm,
-      entries,
-      this.telemetryByGenome
-    )
+    const accumulator = new EvaluationAccumulator(this.telemetryByGenome)
     const context = this.createEvaluationContext(
       accumulator,
       rng,

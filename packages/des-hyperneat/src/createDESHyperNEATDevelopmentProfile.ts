@@ -29,7 +29,7 @@ export interface DESHyperNEATDevelopmentProfile {
   hash: string
 }
 
-/** Stable identity for one complete DES development and ownership policy. */
+/** Stable identity for one complete set of DES development settings. */
 export function createDESHyperNEATDevelopmentProfile(
   inputs: number,
   outputs: number,

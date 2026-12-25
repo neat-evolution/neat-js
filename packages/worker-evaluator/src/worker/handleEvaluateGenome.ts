@@ -1,10 +1,10 @@
+import { createBoundContext } from '@neat-evolution/evaluator'
 import { createRNG } from '@neat-evolution/utils'
 import type { WorkerContext } from '@neat-evolution/worker-runtime'
 
 import type { EvaluateGenomePayload, EvaluateGenomeResult } from '../actions.js'
 
-import { createBoundContext } from './createBoundContext.js'
-import { createCachedExecutorEntry } from './createCachedExecutorEntry.js'
+import { createWorkerExecutor } from './createWorkerExecutor.js'
 import type { ThreadContext } from './ThreadContext.js'
 
 export type HandleEvaluateGenomeFn = (
@@ -24,23 +24,12 @@ export const handleEvaluateGenome: HandleEvaluateGenomeFn = async (
     throw new Error('genomeFactoryConfig not initialized')
   }
 
-  const rng = createRNG(seed)
   const { environment } = context.threadInfo
-
-  // Create a bound context for this evaluation
-  const boundContext = createBoundContext({
-    telemetry: context.telemetry,
-    rng,
-  })
-
-  const { executor } = createCachedExecutorEntry(
-    genomeFactoryOptions,
-    context,
-    { cache: false }
+  const executor = createWorkerExecutor(genomeFactoryOptions, context)
+  const boundContext = createBoundContext(
+    { telemetry: context.telemetry, rng: createRNG(seed) },
+    [executor]
   )
-
-  // Register executor in the bound context for writeback correlation
-  boundContext.executorMap.set(executor, 0)
 
   // evaluate the genome
   let fitness: number

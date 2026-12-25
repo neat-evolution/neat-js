@@ -1,4 +1,4 @@
-import type { FitnessData, GenomeEntries } from '@neat-evolution/evaluator'
+import type { FitnessData, GenomeEntries } from '@neat-evolution/core'
 import { describe, expectTypeOf, test } from 'vitest'
 
 import type {

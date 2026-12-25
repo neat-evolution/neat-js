@@ -978,7 +978,6 @@ __metadata:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
-    "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
@@ -1007,7 +1006,6 @@ __metadata:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
-    "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/ml-core": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
@@ -1052,7 +1050,6 @@ __metadata:
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
-    "@tsconfig/node22": "npm:^22.0.5"
     "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
     "@vitest/coverage-v8": "npm:^4.0.14"
     concurrently: "npm:^9.2.1"
@@ -1074,7 +1071,6 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
-    "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/es-hyperneat": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
@@ -1105,7 +1101,6 @@ __metadata:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
-    "@neat-evolution/utils": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1128,7 +1123,6 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
-    "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
@@ -1155,10 +1149,7 @@ __metadata:
   dependencies:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
-    "@neat-evolution/core": "workspace:*"
     "@neat-evolution/executor": "workspace:*"
-    "@neat-evolution/ml-core": "workspace:*"
-    "@neat-evolution/optimizer": "workspace:*"
     "@neat-evolution/telemetry": "workspace:*"
     "@neat-evolution/utils": "workspace:*"
     "@swc/cli": "npm:^0.7.9"
@@ -1211,6 +1202,7 @@ __metadata:
     "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/telemetry": "workspace:^"
+    "@neat-evolution/utils": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
     "@swc/helpers": "npm:^0.5.19"
@@ -1233,7 +1225,6 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:*"
     "@neat-evolution/cppn": "workspace:*"
-    "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/des-hyperneat": "workspace:*"
     "@neat-evolution/environment": "workspace:*"
     "@neat-evolution/es-hyperneat": "workspace:*"
@@ -1319,7 +1310,6 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/cppn": "workspace:^"
-    "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
@@ -1347,6 +1337,7 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
+    "@swc/helpers": "npm:^0.5.19"
     "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
     "@vitest/coverage-v8": "npm:^4.0.14"
     concurrently: "npm:^9.2.1"
@@ -1358,7 +1349,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/ml-core@workspace:*, @neat-evolution/ml-core@workspace:^, @neat-evolution/ml-core@workspace:packages/ml-core":
+"@neat-evolution/ml-core@workspace:^, @neat-evolution/ml-core@workspace:packages/ml-core":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/ml-core@workspace:packages/ml-core"
   dependencies:
@@ -1366,6 +1357,7 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
+    "@swc/helpers": "npm:^0.5.19"
     "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
     "@vitest/coverage-v8": "npm:^4.0.14"
     concurrently: "npm:^9.2.1"
@@ -1415,26 +1407,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/optimizer@workspace:*, @neat-evolution/optimizer@workspace:packages/optimizer":
-  version: 0.0.0-use.local
-  resolution: "@neat-evolution/optimizer@workspace:packages/optimizer"
-  dependencies:
-    "@biomejs/biome": "npm:2.4.4"
-    "@heygrady/tsconfig-bases": "npm:^1.0.7"
-    "@neat-evolution/core": "workspace:*"
-    "@neat-evolution/ml-core": "workspace:*"
-    "@swc/cli": "npm:^0.7.9"
-    "@swc/core": "npm:^1.15.3"
-    "@swc/helpers": "npm:^0.5.19"
-    "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
-    "@vitest/coverage-v8": "npm:^4.0.14"
-    concurrently: "npm:^9.2.1"
-    rimraf: "npm:^6.1.2"
-    typescript: "npm:^5.9.3"
-    vitest: "npm:^4.0.14"
-  languageName: unknown
-  linkType: soft
-
 "@neat-evolution/telemetry@workspace:*, @neat-evolution/telemetry@workspace:^, @neat-evolution/telemetry@workspace:packages/telemetry":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/telemetry@workspace:packages/telemetry"
@@ -1443,6 +1415,7 @@ __metadata:
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@swc/cli": "npm:^0.7.9"
     "@swc/core": "npm:^1.15.3"
+    "@swc/helpers": "npm:^0.5.19"
     "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
     "@vitest/coverage-v8": "npm:^4.0.14"
     concurrently: "npm:^9.2.1"
@@ -1482,14 +1455,11 @@ __metadata:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
-    "@neat-evolution/dataset-environment": "workspace:^"
     "@neat-evolution/environment": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
-    "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
-    "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
@@ -1503,7 +1473,6 @@ __metadata:
     jsdom: "npm:^27.2.0"
     lint-staged: "npm:^16.2.7"
     nodemon: "npm:^3.1.11"
-    quick-lru: "npm:^7.3.0"
     rimraf: "npm:^6.1.2"
     typescript: "npm:^5.9.3"
     vitest: "npm:^4.0.14"
@@ -1517,9 +1486,7 @@ __metadata:
     "@biomejs/biome": "npm:2.4.4"
     "@heygrady/tsconfig-bases": "npm:^1.0.7"
     "@neat-evolution/core": "workspace:^"
-    "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
-    "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
     "@swc/cli": "npm:^0.7.9"
@@ -1527,7 +1494,6 @@ __metadata:
     "@swc/helpers": "npm:^0.5.19"
     "@typescript/native-preview": "npm:7.0.0-dev.20260220.1"
     "@vitest/coverage-v8": "npm:^4.0.14"
-    "@vitest/web-worker": "npm:^4.0.14"
     concurrently: "npm:^9.2.1"
     lint-staged: "npm:^16.2.7"
     nodemon: "npm:^3.1.11"
@@ -2006,13 +1972,6 @@ __metadata:
   version: 2.0.0
   resolution: "@tootallnate/once@npm:2.0.0"
   checksum: 10/ad87447820dd3f24825d2d947ebc03072b20a42bfc96cbafec16bff8bbda6c1a81fcb0be56d5b21968560c5359a0af4038a68ba150c3e1694fe4c109a063bed8
-  languageName: node
-  linkType: hard
-
-"@tsconfig/node22@npm:^22.0.5":
-  version: 22.0.5
-  resolution: "@tsconfig/node22@npm:22.0.5"
-  checksum: 10/2e21177946aa0bcd705e8303cd0844eb66d2abc1ceb9ca7bd7762443676e599bb11e7f7b257c027d8dec9d1c62cda114d1a3df5e38699c6b4943e6acadac261d
   languageName: node
   linkType: hard
 

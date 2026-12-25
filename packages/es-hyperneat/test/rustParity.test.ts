@@ -44,7 +44,6 @@ const createReferenceGenome = (inputs: number, outputs: number) => {
       maxOutgoing: 2,
       hiddenActivation: Activation.None,
       outputActivation: Activation.None,
-      enableBackprop: true,
     },
     { inputs: 4, outputs: 2 },
     {
@@ -76,55 +75,50 @@ type CoordinateNode = [
   bias: number,
   activation: Activation,
 ]
+/** A link named by the biases of its endpoints, which are unique per point. */
+type BiasedLink = [fromBias: number, toBias: number, weight: number]
 
-const compareCoordinateLinks = (a: CoordinateLink, b: CoordinateLink): number =>
-  a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]
-
-const compareCoordinateNodes = (a: CoordinateNode, b: CoordinateNode): number =>
-  a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
-
-const sortedCoordinateLinks = (...links: CoordinateLink[]): CoordinateLink[] =>
-  links.sort(compareCoordinateLinks)
-
-const sortedCoordinateNodes = (...nodes: CoordinateNode[]): CoordinateNode[] =>
-  nodes.sort(compareCoordinateNodes)
-
-const getCoordinateLinks = (
-  phenotype: ReturnType<typeof createPhenotype>
-): CoordinateLink[] => {
-  const linkCoords = phenotype.coordinateMap?.linkCoords
-  if (linkCoords == null)
-    throw new Error('Expected ES-HyperNEAT link coordinates')
-
-  return linkCoords
-    .map((coord): CoordinateLink => {
-      const action = phenotype.actions[coord.actionIndex]
-      if (action == null || !isPhenotypeLinkAction(action)) {
-        throw new Error('Expected a link action for every link coordinate')
-      }
-      return [coord.x0, coord.y0, coord.x1, coord.y1, action[3]]
-    })
-    .sort(compareCoordinateLinks)
+const compareNumbers = (a: readonly number[], b: readonly number[]): number => {
+  for (let i = 0; i < a.length; i++) {
+    const difference = (a[i] as number) - (b[i] as number)
+    // Developed values may differ in the last bits.
+    if (Math.abs(difference) > 1e-9) return difference
+  }
+  return 0
 }
 
-const getCoordinateNodes = (
-  phenotype: ReturnType<typeof createPhenotype>
-): CoordinateNode[] => {
-  const nodeCoords = phenotype.coordinateMap?.nodeCoords
-  if (nodeCoords == null)
-    throw new Error('Expected ES-HyperNEAT node coordinates')
+const getReferenceLinks = (reference: RustReferenceCase): BiasedLink[] => {
+  const biasAt = (x: number, y: number): number =>
+    reference.nodes.find((node) => node[0] === x && node[1] === y)?.[2] ?? 0
+  return reference.links
+    .map(
+      ([x0, y0, x1, y1, weight]): BiasedLink => [
+        biasAt(x0, y0),
+        biasAt(x1, y1),
+        weight,
+      ]
+    )
+    .sort(compareNumbers)
+}
 
-  return nodeCoords
-    .map((coord): CoordinateNode => {
-      const action = phenotype.actions[coord.actionIndex]
-      if (action == null || !isPhenotypeActivationAction(action)) {
-        throw new Error(
-          'Expected an activation action for every node coordinate'
-        )
-      }
-      return [coord.x, coord.y, action[2], action[3]]
-    })
-    .sort(compareCoordinateNodes)
+const getDevelopedLinks = (
+  phenotype: ReturnType<typeof createPhenotype>
+): BiasedLink[] => {
+  const biases = new Map(
+    phenotype.actions
+      .filter(isPhenotypeActivationAction)
+      .map((action) => [action[1], action[2]])
+  )
+  return phenotype.actions
+    .filter(isPhenotypeLinkAction)
+    .map(
+      ([, from, to, weight]): BiasedLink => [
+        biases.get(from) ?? 0,
+        biases.get(to) ?? 0,
+        weight,
+      ]
+    )
+    .sort(compareNumbers)
 }
 
 interface RustReferenceCase {
@@ -138,8 +132,8 @@ interface RustReferenceCase {
 }
 
 // Generated from the original Rust production ES-HyperNEAT Developer at
-// 431d3bf. Hidden node indexes originate in a Rust HashSet, so the stable
-// coordinate topology is compared instead of incidental numeric ordering.
+// 431d3bf. Hidden node indexes originate in a Rust HashSet, so nodes are
+// matched by their developed bias instead of incidental numeric ordering.
 // External input biases are normalized to zero per the P01-009 correction.
 const rustReferenceCases: RustReferenceCase[] = [
   {
@@ -147,7 +141,7 @@ const rustReferenceCases: RustReferenceCase[] = [
     inputs: 1,
     outputs: 1,
     length: 6,
-    links: sortedCoordinateLinks(
+    links: [
       [0, -1, 0.875, 0.625, -5.725],
       [0, -1, 0.875, 0.875, -6.225],
       [-0.875, -0.875, 0, 1, -6.225],
@@ -155,15 +149,15 @@ const rustReferenceCases: RustReferenceCase[] = [
       [0.875, 0.625, -0.875, -0.875, 8.4],
       [0.875, 0.625, -0.875, -0.625, 7.9],
       [0.875, 0.875, -0.875, -0.875, 8.9],
-      [0.875, 0.875, -0.875, -0.625, 8.4]
-    ),
-    nodes: sortedCoordinateNodes(
+      [0.875, 0.875, -0.875, -0.625, 8.4],
+    ],
+    nodes: [
       [-0.875, -0.875, -0.06875, Activation.None],
       [-0.875, -0.625, -0.13125, Activation.None],
       [0, 1, -0.45, Activation.None],
       [0.875, 0.625, -0.26875, Activation.None],
-      [0.875, 0.875, -0.33125, Activation.None]
-    ),
+      [0.875, 0.875, -0.33125, Activation.None],
+    ],
     probes: [
       [[0.25], [361.85121875]],
       [[-0.5], [-540.04515625]],
@@ -174,17 +168,17 @@ const rustReferenceCases: RustReferenceCase[] = [
     inputs: 2,
     outputs: 1,
     length: 5,
-    links: sortedCoordinateLinks(
+    links: [
       [1, -1, -0.875, -0.875, 5.525],
       [1, -1, -0.875, -0.625, 5.025],
       [-0.875, -0.875, 0, 1, -6.225],
-      [-0.875, -0.625, 0, 1, -5.725]
-    ),
-    nodes: sortedCoordinateNodes(
+      [-0.875, -0.625, 0, 1, -5.725],
+    ],
+    nodes: [
       [-0.875, -0.875, -0.06875, Activation.None],
       [-0.875, -0.625, -0.13125, Activation.None],
-      [0, 1, -0.45, Activation.None]
-    ),
+      [0, 1, -0.45, Activation.None],
+    ],
     probes: [
       [[0.25, 0.5], [-30.85125]],
       [[-0.5, -0.25], [16.519687500000003]],
@@ -209,11 +203,12 @@ describe('Rust ES-HyperNEAT parity', () => {
       )
     )
 
-    const links = getCoordinateLinks(phenotype)
-    expect(links).toHaveLength(reference.links.length)
+    const links = getDevelopedLinks(phenotype)
+    const expectedLinks = getReferenceLinks(reference)
+    expect(links).toHaveLength(expectedLinks.length)
     for (let i = 0; i < links.length; i++) {
-      const actual = links[i] as CoordinateLink
-      const expected = reference.links[i] as CoordinateLink
+      const actual = links[i] as BiasedLink
+      const expected = expectedLinks[i] as BiasedLink
       for (let valueIndex = 0; valueIndex < actual.length; valueIndex++) {
         expect(actual[valueIndex]).toBeCloseTo(
           expected[valueIndex] as number,
@@ -222,22 +217,22 @@ describe('Rust ES-HyperNEAT parity', () => {
       }
     }
 
-    const nodes = getCoordinateNodes(phenotype)
-    expect(nodes).toHaveLength(reference.nodes.length)
-    for (let i = 0; i < nodes.length; i++) {
-      const actual = nodes[i] as CoordinateNode
-      const expected = reference.nodes[i] as CoordinateNode
-      expect(actual[0]).toBeCloseTo(expected[0], 14)
-      expect(actual[1]).toBeCloseTo(expected[1], 14)
-      expect(actual[2]).toBeCloseTo(expected[2], 14)
-      expect(actual[3]).toBe(expected[3])
-    }
-
     const inputNodes = new Set(phenotype.inputs)
     const inputActivations = phenotype.actions
       .filter(isPhenotypeActivationAction)
       .filter((action) => inputNodes.has(action[1]))
     expect(inputActivations.every((action) => action[2] === 0)).toBe(true)
+
+    const nodes = phenotype.actions
+      .filter(isPhenotypeActivationAction)
+      .filter((action) => !inputNodes.has(action[1]))
+      .sort((a, b) => a[2] - b[2])
+    const expectedNodes = [...reference.nodes].sort((a, b) => a[2] - b[2])
+    expect(nodes).toHaveLength(expectedNodes.length)
+    for (let i = 0; i < nodes.length; i++) {
+      expect(nodes[i]?.[2]).toBeCloseTo(expectedNodes[i]?.[2] as number, 14)
+      expect(nodes[i]?.[3]).toBe(expectedNodes[i]?.[3])
+    }
 
     const executor = createExecutor(phenotype)
     for (const [input, expected] of reference.probes) {

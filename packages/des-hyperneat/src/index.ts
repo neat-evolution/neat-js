@@ -1,4 +1,3 @@
-export * from './applyGenomeUpdate.js'
 export * from './CustomState.js'
 export * from './CustomStateData.js'
 export * from './createConfig.js'
