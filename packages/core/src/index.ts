@@ -39,7 +39,6 @@ export * from './node/NodeRef.ts'
 export * from './node/NodeType.ts'
 export * from './node/nodeKeyToRef.ts'
 export * from './node/nodeRefToKey.ts'
-export * from './node/toNodeRef.ts'
 export * from './OutputActivation.ts'
 // src/phenotype/
 export * from './phenotype/Phenotype.ts'

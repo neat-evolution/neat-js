@@ -106,8 +106,7 @@ functions:
   connections and biases are determined by the CPPN. It defines the input,
   hidden, and output layers, and how the CPPN is queried to establish
   connections, weights, and biases.
-- **`Point` and `PointKey`**: Types and utility functions for representing 2D
-  coordinates on the substrate and converting them to unique string keys.
+- **`Point`**: The type of a 2D coordinate on the substrate.
 - **`SubstrateAction`**: Defines actions that can be performed on the substrate,
   such as activating a node or creating a link, along with their spatial
   coordinates.

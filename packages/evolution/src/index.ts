@@ -1,6 +1,5 @@
 export * from './EvolutionOptions.ts'
 export * from './evolve.ts'
-export type { AnyOrganism } from './Organism.ts'
 export * from './Organism.ts'
 export * from './OrganismData.ts'
 export * from './OrganismFactoryOptions.ts'

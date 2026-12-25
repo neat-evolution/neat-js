@@ -59,7 +59,4 @@ export interface Link<Ctx extends AlgorithmContext> extends LinkRef {
     StateLinkDataOf<Ctx>
   >
   toFactoryOptions: () => LinkFactoryOptionsOf<Ctx>
-
-  /** Return this link to an object pool for reuse. No-op if pooling is not supported. */
-  release: () => void
 }

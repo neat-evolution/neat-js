@@ -6,14 +6,6 @@ permissions:
   packages: write
   # To be able to push to the repo
   contents: write
-  # To update the pr description with canary info
-  pull-requests: write
-  # For pr-check to create a status
-  statuses: write
-  # Needed to create PR statuses/checks
-  checks: write
-  # To post comments on PRs
-  issues: write
 
 on:
   # Publishing is a deliberate step: run it by hand from main
@@ -47,8 +39,6 @@ jobs:
           git config user.name "Release Bot"
           git config user.email "github@heygrady.net"
           git remote set-url origin "https://github-actions:${{ secrets.GITHUB_TOKEN }}@github.com/neat-evolution/neat-js"
-        env:
-          BEACHBALL_GH_TOKEN: ${{ secrets.BEACHBALL_GH_TOKEN }}
 
       - name: Install dependencies
         run: yarn install --immutable --refresh-lockfile

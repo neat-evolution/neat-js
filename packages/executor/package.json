@@ -37,7 +37,6 @@
     "@neat-evolution/ml-core": "workspace:^"
   },
   "devDependencies": {
-    "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
   "engines": {

@@ -4,7 +4,7 @@ export const quickSelectMedian = (arr: number[]): number => {
   return quickSelect(arr, k, 0, len - 1)
 }
 
-export const quickSelect = (
+const quickSelect = (
   arr: number[],
   k: number,
   left: number,

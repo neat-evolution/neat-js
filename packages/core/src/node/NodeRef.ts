@@ -6,5 +6,3 @@ export interface NodeRef {
   type: NodeType
   id: NodeId
 }
-
-export type NodeRefTuple = [type: NodeType, id: NodeId]

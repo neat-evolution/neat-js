@@ -25,12 +25,6 @@ export interface SubstrateLinkAction {
 
 export type SubstrateAction = SubstrateActivationAction | SubstrateLinkAction
 
-export function isSubstrateActivationAction(
-  action: SubstrateAction
-): action is SubstrateActivationAction {
-  return action.type === SubstrateActionType.Activation
-}
-
 export function isSubstrateLinkAction(
   action: SubstrateAction
 ): action is SubstrateLinkAction {

@@ -35,8 +35,6 @@ Not here: running an evolution inside an app. That is [session](session.md).
 - Show what the indirect algorithms are for
   ([261225-algorithms-geometry-task](../tickets/open/261225-algorithms-geometry-task.md)).
 - Small ones: benchmarks in `core`
-  ([261225-algorithms-core-benchmarks](../tickets/open/261225-algorithms-core-benchmarks.md)), a test
-  that does not wait
-  ([261225-algorithms-unawaited-mutate](../tickets/open/261225-algorithms-unawaited-mutate.md)) and
-  unused methods
-  ([261225-algorithms-unused-link-methods](../tickets/open/261225-algorithms-unused-link-methods.md)).
+  ([261225-algorithms-core-benchmarks](../tickets/open/261225-algorithms-core-benchmarks.md)) and a
+  test that does not wait
+  ([261225-algorithms-unawaited-mutate](../tickets/open/261225-algorithms-unawaited-mutate.md)).

@@ -1,21 +1,21 @@
 ---
-title: Remove a root script and a secret that nothing uses
+title: Remove a secret that nothing uses
 status: open
 track: repo
 created: 2026-12-25
 updated: 2026-12-25
 ---
 
-- The root `work-session` script runs a file in a folder outside this repository, so it fails for
-  anyone else.
-- `release.yml` passes the secret `BEACHBALL_GH_TOKEN` to a step that never reads it. Publishing uses
-  `GITHUB_TOKEN`.
+The repository has a secret `BEACHBALL_GH_TOKEN` that nothing reads. Publishing uses `GITHUB_TOKEN`.
+Only the owner can remove it: `gh secret delete BEACHBALL_GH_TOKEN`.
 
 ## Done when
 
-- [ ] The script is gone from `package.json`.
-- [ ] The secret is gone from `release.yml` and from the repository settings.
+- [x] The secret is gone from `release.yml`.
+- [ ] The secret is gone from the repository settings.
 
 ## Log
 
 - 2026-12-25: filed.
+- 2026-12-25: removed the root scripts that ran nothing in this repository, and the secret from
+  `release.yml`.

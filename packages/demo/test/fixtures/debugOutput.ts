@@ -7,10 +7,10 @@ import {
   type NodeKey,
   type NodeRef,
   NodeType,
-  nodeRefsToLinkKey,
   nodeRefToKey,
   type Phenotype,
   PhenotypeActionType,
+  toLinkKey,
   type PhenotypeActivationAction,
   type PhenotypeLinkAction,
 } from '@neat-evolution/core'
@@ -83,7 +83,7 @@ function actionStringToLinkRef(
     if (fromRef == null || toRef == null) {
       return null
     }
-    const linkKey = nodeRefsToLinkKey(fromRef, toRef)
+    const linkKey = toLinkKey(nodeRefToKey(fromRef), nodeRefToKey(toRef))
     const link = linksMap.get(linkKey)
     return [fromRef, toRef, link?.[2] ?? 0]
   }
@@ -167,7 +167,7 @@ for (const line of lines) {
         const id = Number(to.slice(1))
         hiddenNodes.push(id)
       }
-      const linkKey = nodeRefsToLinkKey(fromNode, toNode)
+      const linkKey = toLinkKey(nodeRefToKey(fromNode), nodeRefToKey(toNode))
       const genomeDataLink: NEATLinkData = [
         nodeRefToKey(fromNode),
         nodeRefToKey(toNode),
@@ -199,7 +199,7 @@ for (const line of lines) {
       if (fromRef == null || toRef == null) {
         throw new Error('Invalid connection.')
       }
-      const linkKey = nodeRefsToLinkKey(fromRef, toRef)
+      const linkKey = toLinkKey(nodeRefToKey(fromRef), nodeRefToKey(toRef))
       const link = linksMap.get(linkKey)
       genomeConnections.push([
         nodeRefToKey(fromRef),

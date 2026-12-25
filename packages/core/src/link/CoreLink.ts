@@ -17,7 +17,6 @@ import type { LinkFactoryOptions } from './LinkFactoryOptions.ts'
 import { toLinkKey } from './linkRefToKey.ts'
 
 export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
-  // LinkRef — writable to support object pooling
   public from: NodeKey
   public to: NodeKey
 
@@ -46,14 +45,6 @@ export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
     this.config = config
     this.state = state
     this.createLink = createLink
-  }
-
-  /** Reset numeric fields from factory options. Used by pool acquire. */
-  _resetData(factoryOptions: LinkFactoryOptions): void {
-    this.from = factoryOptions.from
-    this.to = factoryOptions.to
-    this.weight = factoryOptions.weight
-    this.innovation = factoryOptions.innovation
   }
 
   /**
@@ -94,11 +85,6 @@ export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
 
   distance(other: LinkTypeOf<Ctx>): number {
     return Math.tanh(Math.abs(this.weight - other.weight))
-  }
-
-  /** Return this link to an object pool for reuse. Override in subclasses. */
-  release(): void {
-    // No-op by default.
   }
 
   toString(): string {

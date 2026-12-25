@@ -1,11 +1,10 @@
 import {
   defaultNEATConfigOptions,
   type InitConfig,
-  type NodeRefTuple,
   NodeType,
   nodeKeyToType,
   nodeRefToKey,
-  nodeTupleToKey,
+  toNodeKey,
   toLinkKey,
 } from '@neat-evolution/core'
 import { createRNG } from '@neat-evolution/utils'
@@ -101,9 +100,9 @@ describe('NEATGenome class', () => {
     })
 
     describe('NEATGenome toJSON', () => {
-      let inputNode: NodeRefTuple
-      let node1: NodeRefTuple
-      let outputNode: NodeRefTuple
+      let inputNode: [type: NodeType, id: number]
+      let node1: [type: NodeType, id: number]
+      let outputNode: [type: NodeType, id: number]
       let hiddenNodes: NEATHiddenNodeData[]
       let links: NEATLinkData[]
       let data: NEATGenomeData
@@ -115,16 +114,16 @@ describe('NEATGenome class', () => {
         hiddenNodes = [node1[1]]
         links = [
           [
-            nodeTupleToKey(inputNode),
-            nodeTupleToKey(node1),
+            toNodeKey(...inputNode),
+            toNodeKey(...node1),
             1,
-            toLinkKey(nodeTupleToKey(inputNode), nodeTupleToKey(node1)),
+            toLinkKey(toNodeKey(...inputNode), toNodeKey(...node1)),
           ],
           [
-            nodeTupleToKey(node1),
-            nodeTupleToKey(outputNode),
+            toNodeKey(...node1),
+            toNodeKey(...outputNode),
             1,
-            toLinkKey(nodeTupleToKey(node1), nodeTupleToKey(outputNode)),
+            toLinkKey(toNodeKey(...node1), toNodeKey(...outputNode)),
           ],
         ]
         data = {

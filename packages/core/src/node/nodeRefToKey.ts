@@ -1,4 +1,4 @@
-import type { NodeId, NodeRef, NodeRefTuple } from './NodeRef.ts'
+import type { NodeId, NodeRef } from './NodeRef.ts'
 import type { NodeType } from './NodeType.ts'
 
 const NODE_KEY_SHIFT = 0x100000000
@@ -14,10 +14,6 @@ export type NodeKey = number
 
 export const nodeRefToKey = (nodeRef: NodeRef): NodeKey => {
   return toNodeKey(nodeRef.type, nodeRef.id)
-}
-
-export const nodeTupleToKey = (nodeTuple: NodeRefTuple): NodeKey => {
-  return toNodeKey(nodeTuple[0], nodeTuple[1])
 }
 
 export const toNodeKey = (type: NodeType, id: NodeId): NodeKey => {

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: remove what nothing uses: `isNode`, `toNodeRef`, `toNodeRefTuple`, `nodeKeyToRefTuple`, `nodeTupleToKey`, `nodeRefsToLinkKey`, `NodeRefTuple`, `NEATStateData`, and the link methods `release` and `_resetData`.",
+  "packageName": "@neat-evolution/core",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

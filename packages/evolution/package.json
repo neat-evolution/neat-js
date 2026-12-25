@@ -41,7 +41,6 @@
     "quick-lru": "^8.0.0"
   },
   "devDependencies": {
-    "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
   "engines": {

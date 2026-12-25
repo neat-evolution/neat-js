@@ -370,7 +370,6 @@ __metadata:
   resolution: "@neat-evolution/core@workspace:packages/core"
   dependencies:
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -385,7 +384,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -400,7 +398,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/ml-core": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -427,7 +424,6 @@ __metadata:
     "@neat-evolution/worker-evaluator": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
     execa: "npm:^10.2.1"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -445,7 +441,6 @@ __metadata:
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -457,7 +452,6 @@ __metadata:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -474,7 +468,6 @@ __metadata:
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -486,7 +479,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -499,7 +491,6 @@ __metadata:
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -515,7 +506,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -540,7 +530,6 @@ __metadata:
     "@neat-evolution/worker-evaluator": "workspace:^"
     "@neat-evolution/worker-reproducer": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -555,7 +544,6 @@ __metadata:
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     quick-lru: "npm:^8.0.0"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -566,7 +554,6 @@ __metadata:
   dependencies:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/ml-core": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -582,7 +569,6 @@ __metadata:
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -591,7 +577,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/logger@workspace:packages/logger"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -600,7 +585,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/ml-core@workspace:packages/ml-core"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -611,7 +595,6 @@ __metadata:
   dependencies:
     conventional-commits-parser: "npm:^7.1.5"
     execa: "npm:^10.2.1"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -626,7 +609,6 @@ __metadata:
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -635,7 +617,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/telemetry@workspace:packages/telemetry"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -645,7 +626,6 @@ __metadata:
   resolution: "@neat-evolution/utils@workspace:packages/utils"
   dependencies:
     pure-rand: "npm:^8.4.2"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -662,7 +642,6 @@ __metadata:
     "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -681,7 +660,6 @@ __metadata:
     "@neat-evolution/neat": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     "@neat-evolution/worker-runtime": "workspace:^"
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
@@ -690,7 +668,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-runtime@workspace:packages/worker-runtime"
   dependencies:
-    typescript: "npm:~7.1.2"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft

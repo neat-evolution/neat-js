@@ -38,7 +38,6 @@
     "@neat-evolution/executor": "workspace:^"
   },
   "devDependencies": {
-    "typescript": "~7.1.2",
     "vite-plus": "catalog:"
   },
   "engines": {
