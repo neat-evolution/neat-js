@@ -107,8 +107,8 @@ export interface IndependentExperimentOptions<
 export async function runIndependentEvolutionExperiment<
   Ctx extends AlgorithmContext,
   HeldOut,
-  Generation extends
-    IndependentExperimentGeneration = IndependentExperimentGeneration,
+  Generation extends IndependentExperimentGeneration =
+    IndependentExperimentGeneration,
 >(
   options: IndependentExperimentOptions<Ctx, HeldOut, Generation>
 ): Promise<IndependentExperimentResult<Ctx, HeldOut, Generation>> {

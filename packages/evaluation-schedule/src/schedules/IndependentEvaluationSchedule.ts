@@ -20,9 +20,9 @@ export interface IndependentEvaluationScheduleOptions {
   seedMode?: 'per-organism' | 'shared'
 }
 
-export class IndependentEvaluationSchedule<G extends AnyGenome = AnyGenome>
-  implements EvaluationSchedule<G>
-{
+export class IndependentEvaluationSchedule<
+  G extends AnyGenome = AnyGenome,
+> implements EvaluationSchedule<G> {
   public readonly pageSize: number | undefined
   public readonly seedMode: 'per-organism' | 'shared'
 

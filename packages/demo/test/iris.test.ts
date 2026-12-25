@@ -65,29 +65,31 @@ describe('Iris demo', { concurrent: false }, () => {
     })
   })
 
-  test.each(
-    Object.values(Methods)
-  )('%s completes a seeded evolution run', async (algorithm) => {
-    const options = {
-      algorithm,
-      seed: 'iris-integration',
-      iterations: 1,
-      datasetPath: new URL('../generated/iris', import.meta.url).pathname,
-      populationSize: 4,
-      initialMutations: 20,
-      threadCount: 1,
-      taskCount: 4,
-      stopOnTarget: false,
-    }
-    const first = await runIrisOracleCase(options)
-    const repeated = await runIrisOracleCase(options)
+  test.each(Object.values(Methods))(
+    '%s completes a seeded evolution run',
+    async (algorithm) => {
+      const options = {
+        algorithm,
+        seed: 'iris-integration',
+        iterations: 1,
+        datasetPath: new URL('../generated/iris', import.meta.url).pathname,
+        populationSize: 4,
+        initialMutations: 20,
+        threadCount: 1,
+        taskCount: 4,
+        stopOnTarget: false,
+      }
+      const first = await runIrisOracleCase(options)
+      const repeated = await runIrisOracleCase(options)
 
-    expect(first.evaluatedGenerations).toBe(2)
-    expect(Number.isFinite(first.selectionFitness)).toBe(true)
-    expect(repeated.selectionFitness).toBe(first.selectionFitness)
-    expect(repeated.heldOutFitness).toBe(first.heldOutFitness)
-    expect(repeated.heldOutAccuracy).toBe(first.heldOutAccuracy)
-  }, 30_000)
+      expect(first.evaluatedGenerations).toBe(2)
+      expect(Number.isFinite(first.selectionFitness)).toBe(true)
+      expect(repeated.selectionFitness).toBe(first.selectionFitness)
+      expect(repeated.heldOutFitness).toBe(first.heldOutFitness)
+      expect(repeated.heldOutAccuracy).toBe(first.heldOutAccuracy)
+    },
+    30_000
+  )
 
   test('retains the frozen Vision 03 indirect profiles for comparison', () => {
     expect(createIrisESHyperNEATSearchProfile('vision-03').hash).toBe(

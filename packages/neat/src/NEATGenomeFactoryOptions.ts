@@ -16,8 +16,10 @@ export type NEATLinkData = [
   innovation: InnovationKey,
 ]
 
-export interface NEATGenomeFactoryOptions
-  extends GenomeFactoryOptions<NEATHiddenNodeData, NEATLinkData> {
+export interface NEATGenomeFactoryOptions extends GenomeFactoryOptions<
+  NEATHiddenNodeData,
+  NEATLinkData
+> {
   /** Nonzero output biases. Omitted to preserve the legacy zero-bias shape. */
   outputs?: NEATOutputNodeData[]
 }

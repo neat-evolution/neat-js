@@ -18,10 +18,10 @@ import type { LinkFactory } from './link/LinkFactory.js'
 import type { LinkFactoryOptions } from './link/LinkFactoryOptions.js'
 import { type LinkKey, toLinkKey } from './link/linkRefToKey.js'
 import type { NodeFactory } from './node/NodeFactory.js'
-import type { NodeRef } from './node/NodeRef.js'
-import { NodeType } from './node/NodeType.js'
 import { nodeKeyToId, nodeKeyToType } from './node/nodeKeyToRef.js'
+import type { NodeRef } from './node/NodeRef.js'
 import { type NodeKey, nodeRefToKey } from './node/nodeRefToKey.js'
+import { NodeType } from './node/NodeType.js'
 import type { InnovationKey } from './state/hashInnovationKey.js'
 
 export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {

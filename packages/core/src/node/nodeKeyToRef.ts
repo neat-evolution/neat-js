@@ -1,6 +1,6 @@
 import type { NodeRef, NodeRefTuple } from './NodeRef.js'
-import { NodeType } from './NodeType.js'
 import { type NodeKey, nodeKeyShift } from './nodeRefToKey.js'
+import { NodeType } from './NodeType.js'
 
 const bitsToNodeType = (bits: number): NodeType => {
   switch (bits) {

@@ -57,11 +57,11 @@ describe('EvolutionSession', () => {
       ...overrides,
       algorithm: {
         ...slotConfig.algorithm,
-        ...(overrides.algorithm ?? {}),
+        ...overrides.algorithm,
       },
       task: {
         ...slotConfig.task,
-        ...(overrides.task ?? {}),
+        ...overrides.task,
       },
     })
   }
@@ -127,49 +127,51 @@ describe('EvolutionSession', () => {
       expect(config.configData).toEqual(definition.createDefaultConfigData())
     })
 
-    test.each(
-      SUPPORTED_EVOLUTION_ALGORITHMS
-    )('%s supplies complete default configuration', (name) => {
-      const config = createEvolutionSessionConfig({
-        algorithm: { name },
-        task: {
-          kind: 'module',
-          descriptor: environment,
-          moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-        },
-      })
-      const configProvider = config.algorithm.createConfig(
-        config.configData as never
-      )
-
-      expect(configProvider.neat()).toEqual(expect.any(Object))
-      expect(configProvider.node()).toEqual(expect.any(Object))
-      expect(configProvider.link()).toEqual(expect.any(Object))
-    })
-
-    test.each(
-      SUPPORTED_EVOLUTION_ALGORITHMS
-    )('%s initializes and evaluates from catalog defaults', async (name) => {
-      const manager = new EvolutionSession({
-        algorithm: { name },
-        task: {
-          kind: 'module',
-          descriptor: environment,
-          moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-        },
-        population: { options: { populationSize: 2 } },
-        evolution: { initialMutations: 0 },
-      })
-
-      try {
-        await manager.initializePopulation()
-        expect(manager.currentPopulation?.best()?.fitness).toEqual(
-          expect.any(Number)
+    test.each(SUPPORTED_EVOLUTION_ALGORITHMS)(
+      '%s supplies complete default configuration',
+      (name) => {
+        const config = createEvolutionSessionConfig({
+          algorithm: { name },
+          task: {
+            kind: 'module',
+            descriptor: environment,
+            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
+          },
+        })
+        const configProvider = config.algorithm.createConfig(
+          config.configData as never
         )
-      } finally {
-        await manager.terminate()
+
+        expect(configProvider.neat()).toEqual(expect.any(Object))
+        expect(configProvider.node()).toEqual(expect.any(Object))
+        expect(configProvider.link()).toEqual(expect.any(Object))
       }
-    })
+    )
+
+    test.each(SUPPORTED_EVOLUTION_ALGORITHMS)(
+      '%s initializes and evaluates from catalog defaults',
+      async (name) => {
+        const manager = new EvolutionSession({
+          algorithm: { name },
+          task: {
+            kind: 'module',
+            descriptor: environment,
+            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
+          },
+          population: { options: { populationSize: 2 } },
+          evolution: { initialMutations: 0 },
+        })
+
+        try {
+          await manager.initializePopulation()
+          expect(manager.currentPopulation?.best()?.fitness).toEqual(
+            expect.any(Number)
+          )
+        } finally {
+          await manager.terminate()
+        }
+      }
+    )
 
     test('normalizes separate backend and schedule contracts', () => {
       const config = createEvolutionSessionConfig({
@@ -226,11 +228,14 @@ describe('EvolutionSession', () => {
         },
         'threadCount',
       ],
-    ])('rejects invalid composition before initialization', (value, message) => {
-      expect(() => createEvolutionSessionConfig(value as never)).toThrow(
-        message as string
-      )
-    })
+    ])(
+      'rejects invalid composition before initialization',
+      (value, message) => {
+        expect(() => createEvolutionSessionConfig(value as never)).toThrow(
+          message as string
+        )
+      }
+    )
   })
 
   describe('currentPopulation', () => {
@@ -605,60 +610,61 @@ describe('EvolutionSession', () => {
       await manager.terminate()
     })
 
-    test.each([
-      'NEAT',
-      'HyperNEAT',
-    ] as const)('%s resumes to the same population as uninterrupted execution', async (name) => {
-      const baseOptions: EvolutionSessionOptions = {
-        algorithm: { name },
-        task: {
-          kind: 'module',
-          descriptor: environment,
-          moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
-        },
-        population: { options: { populationSize: 4 } },
-        evolution: { initialMutations: 1, quiet: true },
-        evaluation: {
-          backend: { kind: 'workers', threadCount: 1, taskCount: 4 },
-        },
-        rng: createRNG(`checkpoint-equivalence:${name}`),
-      }
-      const uninterrupted = new EvolutionSession(baseOptions)
-      const interrupted = new EvolutionSession({
-        ...baseOptions,
-        rng: createRNG(`checkpoint-equivalence:${name}`),
-      })
-
-      try {
-        await uninterrupted.evolve({ iterations: 2 })
-        await interrupted.evolve({ iterations: 1 })
-        const checkpoint = structuredClone(interrupted.createCheckpoint())
-        expect(checkpoint).toMatchObject({
-          version: EVOLUTION_SESSION_CHECKPOINT_VERSION,
-          algorithmId: name === 'NEAT' ? 'neat' : 'hyperneat',
-          nextEvolutionIteration: 1,
-          populationInitialized: true,
-        })
-
-        const resumeOptions = { ...baseOptions }
-        delete resumeOptions.rng
-        const resumed = new EvolutionSession({
-          ...resumeOptions,
-          checkpoint,
-        })
-        try {
-          await resumed.evolve({ iterations: 1 })
-          expect(resumed.getPopulationData()).toEqual(
-            uninterrupted.getPopulationData()
-          )
-        } finally {
-          await resumed.terminate()
+    test.each(['NEAT', 'HyperNEAT'] as const)(
+      '%s resumes to the same population as uninterrupted execution',
+      async (name) => {
+        const baseOptions: EvolutionSessionOptions = {
+          algorithm: { name },
+          task: {
+            kind: 'module',
+            descriptor: environment,
+            moduleSpecifier: '@neat-evolution/evolution-session/xor-task',
+          },
+          population: { options: { populationSize: 4 } },
+          evolution: { initialMutations: 1, quiet: true },
+          evaluation: {
+            backend: { kind: 'workers', threadCount: 1, taskCount: 4 },
+          },
+          rng: createRNG(`checkpoint-equivalence:${name}`),
         }
-      } finally {
-        await interrupted.terminate()
-        await uninterrupted.terminate()
-      }
-    }, 30_000)
+        const uninterrupted = new EvolutionSession(baseOptions)
+        const interrupted = new EvolutionSession({
+          ...baseOptions,
+          rng: createRNG(`checkpoint-equivalence:${name}`),
+        })
+
+        try {
+          await uninterrupted.evolve({ iterations: 2 })
+          await interrupted.evolve({ iterations: 1 })
+          const checkpoint = structuredClone(interrupted.createCheckpoint())
+          expect(checkpoint).toMatchObject({
+            version: EVOLUTION_SESSION_CHECKPOINT_VERSION,
+            algorithmId: name === 'NEAT' ? 'neat' : 'hyperneat',
+            nextEvolutionIteration: 1,
+            populationInitialized: true,
+          })
+
+          const resumeOptions = { ...baseOptions }
+          delete resumeOptions.rng
+          const resumed = new EvolutionSession({
+            ...resumeOptions,
+            checkpoint,
+          })
+          try {
+            await resumed.evolve({ iterations: 1 })
+            expect(resumed.getPopulationData()).toEqual(
+              uninterrupted.getPopulationData()
+            )
+          } finally {
+            await resumed.terminate()
+          }
+        } finally {
+          await interrupted.terminate()
+          await uninterrupted.terminate()
+        }
+      },
+      30_000
+    )
 
     test('rejects incompatible checkpoint identities before initialization', async () => {
       const source = createManager({

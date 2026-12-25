@@ -22,8 +22,9 @@ import type { CPPNGenomeOptions } from './CPPNGenomeOptions.js'
 import type { CPPNNode } from './CPPNNode.js'
 import type { CPPNNodeFactoryOptions } from './CPPNNodeFactoryOptions.js'
 
-export interface CPPNContext<GO extends CPPNGenomeOptions = CPPNGenomeOptions>
-  extends AlgorithmContext {
+export interface CPPNContext<
+  GO extends CPPNGenomeOptions = CPPNGenomeOptions,
+> extends AlgorithmContext {
   Config: {
     FactoryOptions: ConfigFactoryOptions
     NodeOptions: null

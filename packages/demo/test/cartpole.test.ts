@@ -11,12 +11,12 @@ import {
   cartPoleExpertAction,
   cartPoleFitnessReward,
 } from '../src/features/cartpole/CartPole.js'
-import { CartPoleEnvironment } from '../src/features/cartpole/CartPoleEnvironment.js'
 import {
   CART_POLE_ACCEPTANCE_MINIMUM_RANDOM_MARGIN,
   summarizeCartPoleAcceptance,
 } from '../src/features/cartpole/cartPoleAcceptance.js'
 import { runCartPoleBaselines } from '../src/features/cartpole/cartPoleBaselines.js'
+import { CartPoleEnvironment } from '../src/features/cartpole/CartPoleEnvironment.js'
 import {
   type CartPoleOracleCompletedResult,
   runCartPoleOracleCase,

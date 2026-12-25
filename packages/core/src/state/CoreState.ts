@@ -18,7 +18,8 @@ export class CoreState<
   NS extends ExtendedState<NSD> = ExtendedState<NSD>,
   LS extends ExtendedState<LSD> = ExtendedState<LSD>,
   SD extends StateData = StateData,
-> implements NEATState, StateProvider<NSD, LSD, NS, LS, SD>
+>
+  implements NEATState, StateProvider<NSD, LSD, NS, LS, SD>
 {
   getSplitInnovation(from: NodeKey, to: NodeKey): NodeKey | Promise<NodeKey> {
     const nodeId = splitInnovationNodeId(from, to)

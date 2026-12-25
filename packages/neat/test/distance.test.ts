@@ -9,9 +9,10 @@ const formattedTestCases = testCases.map(
 ) as Array<[name: string, a: NEATGenome, b: NEATGenome, expected: number]>
 
 describe('Genome distance fixtures', () => {
-  test.each(
-    formattedTestCases
-  )('%s', (_name: string, a: NEATGenome, b: NEATGenome, expected: number) => {
-    expect(a.distance(b)).toBeCloseTo(expected, 15)
-  })
+  test.each(formattedTestCases)(
+    '%s',
+    (_name: string, a: NEATGenome, b: NEATGenome, expected: number) => {
+      expect(a.distance(b)).toBeCloseTo(expected, 15)
+    }
+  )
 })

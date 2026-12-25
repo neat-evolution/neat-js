@@ -53,8 +53,7 @@ export interface IrisOracleRunOptions {
   stopOnTarget?: boolean
 }
 
-export interface IrisOracleCompletedResult
-  extends IndependentExperimentSummary {
+export interface IrisOracleCompletedResult extends IndependentExperimentSummary {
   algorithm: DemoAlgorithm
   status: 'completed'
   heldOutFitness: number
@@ -78,8 +77,7 @@ export interface IrisSpeciesGeneration extends IndependentExperimentGeneration {
   evaluationPerformance: WorkerEvaluationPerformanceAggregate
 }
 
-export interface IrisPerformanceSummary
-  extends WorkerEvaluationPerformanceAggregate {
+export interface IrisPerformanceSummary extends WorkerEvaluationPerformanceAggregate {
   evaluatedGenerations: number
 }
 

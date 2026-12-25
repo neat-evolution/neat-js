@@ -58,9 +58,12 @@ describe('scalar activations', () => {
     [clippedExponential, 2, Math.E],
     [softplus, 0, Math.LN2],
     [mish, 1, Math.tanh(Math.log(1 + Math.E))],
-  ] as const)('case %# maps to its reference value', (activation, input, output) => {
-    expect(activation(input)).toBeCloseTo(output, 12)
-  })
+  ] as const)(
+    'case %# maps to its reference value',
+    (activation, input, output) => {
+      expect(activation(input)).toBeCloseTo(output, 12)
+    }
+  )
 
   test('is stable at saturated sigmoid and softplus inputs', () => {
     expect(sigmoid(-1000)).toBe(0)

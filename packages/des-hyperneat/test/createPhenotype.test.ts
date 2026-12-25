@@ -107,67 +107,74 @@ const createBiasedGenome = (): DESHyperNEATGenome => {
 }
 
 describe('createPhenotype', () => {
-  test.each([
-    ...testCases.entries(),
-  ])('should export the same factoryOptions for test case #%d', (_index, testCase: TestCase) => {
-    const { genome, factoryOptions } = testCase
-    const result = genome.toFactoryOptions()
-    expect(result).toEqual(factoryOptions)
-  })
-
-  test.each([
-    ...testCases.entries(),
-  ])('should have the correct connections for test case #%d', (_index, testCase: TestCase) => {
-    const { genome, connections } = testCase
-    const result = Array.from(genome.connections.connections())
-    // same number of connections
-    expect(result.length).toEqual(connections.length)
-
-    // same links (may be in different order)
-    const linkKeys = new Set<LinkKey>()
-    for (const [from, to] of connections) {
-      const key = toLinkKey(from, to)
-      linkKeys.add(key)
+  test.each([...testCases.entries()])(
+    'should export the same factoryOptions for test case #%d',
+    (_index, testCase: TestCase) => {
+      const { genome, factoryOptions } = testCase
+      const result = genome.toFactoryOptions()
+      expect(result).toEqual(factoryOptions)
     }
-    for (const [from, to] of result) {
-      const key = toLinkKey(from, to)
-      expect(linkKeys.has(key)).toBeTruthy()
-    }
-  })
+  )
 
-  test.each([
-    ...testCases.entries(),
-  ])('should create a phenotype for test case #%d', (_index, testCase: TestCase) => {
-    const { genome, phenotype } = testCase
-    const result = createPhenotype(genome)
-    expect(result.length).toEqual(phenotype.length)
-    expect(result.inputs).toEqual(phenotype.inputs)
-    expect(result.outputs).toEqual(phenotype.outputs)
-    expect(result.actions.length).toEqual(phenotype.actions.length)
-  })
+  test.each([...testCases.entries()])(
+    'should have the correct connections for test case #%d',
+    (_index, testCase: TestCase) => {
+      const { genome, connections } = testCase
+      const result = Array.from(genome.connections.connections())
+      // same number of connections
+      expect(result.length).toEqual(connections.length)
 
-  test.each([
-    ...testCases.entries(),
-  ])('matches Rust forward outputs for test case #%d', (_index, testCase: TestCase) => {
-    const actual = createExecutor(createPhenotype(testCase.genome))
-    const reference = createExecutor(testCase.phenotype)
-    const inputCount = testCase.phenotype.inputs.length
-    const probes = [
-      new Array<number>(inputCount).fill(0),
-      Array.from({ length: inputCount }, (_, i) => (i + 1) / (inputCount + 1)),
-      Array.from(
-        { length: inputCount },
-        (_, i) => (i % 2 === 0 ? -1 : 1) * (i + 1) * 0.2
-      ),
-    ]
-    for (const probe of probes) {
-      const result = actual.forward(probe)
-      const expected = reference.forward(probe)
-      for (let i = 0; i < expected.length; i++) {
-        expect(result[i]).toBeCloseTo(expected[i] as number, 12)
+      // same links (may be in different order)
+      const linkKeys = new Set<LinkKey>()
+      for (const [from, to] of connections) {
+        const key = toLinkKey(from, to)
+        linkKeys.add(key)
+      }
+      for (const [from, to] of result) {
+        const key = toLinkKey(from, to)
+        expect(linkKeys.has(key)).toBeTruthy()
       }
     }
-  })
+  )
+
+  test.each([...testCases.entries()])(
+    'should create a phenotype for test case #%d',
+    (_index, testCase: TestCase) => {
+      const { genome, phenotype } = testCase
+      const result = createPhenotype(genome)
+      expect(result.length).toEqual(phenotype.length)
+      expect(result.inputs).toEqual(phenotype.inputs)
+      expect(result.outputs).toEqual(phenotype.outputs)
+      expect(result.actions.length).toEqual(phenotype.actions.length)
+    }
+  )
+
+  test.each([...testCases.entries()])(
+    'matches Rust forward outputs for test case #%d',
+    (_index, testCase: TestCase) => {
+      const actual = createExecutor(createPhenotype(testCase.genome))
+      const reference = createExecutor(testCase.phenotype)
+      const inputCount = testCase.phenotype.inputs.length
+      const probes = [
+        new Array<number>(inputCount).fill(0),
+        Array.from(
+          { length: inputCount },
+          (_, i) => (i + 1) / (inputCount + 1)
+        ),
+        Array.from(
+          { length: inputCount },
+          (_, i) => (i % 2 === 0 ? -1 : 1) * (i + 1) * 0.2
+        ),
+      ]
+      for (const probe of probes) {
+        const result = actual.forward(probe)
+        const expected = reference.forward(probe)
+        for (let i = 0; i < expected.length; i++) {
+          expect(result[i]).toBeCloseTo(expected[i] as number, 12)
+        }
+      }
+    }
+  )
 
   test('places outputs at the end of the phenotype for non-historical I/O counts', () => {
     const initConfig = { inputs: 1, outputs: 2 }
