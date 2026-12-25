@@ -44,3 +44,5 @@ the next release.
 | Ticket | Waits for |
 | --- | --- |
 | [261225-repo-next-release](tickets/parked/261225-repo-next-release.md): Release the packages | the simple session |
+| [261225-repo-quick-lru-8](tickets/parked/261225-repo-quick-lru-8.md): Upgrade quick-lru to 8 | an end to Node 20 support |
+| [261225-repo-jsdom-31](tickets/parked/261225-repo-jsdom-31.md): Upgrade jsdom to 31 | Node 24.15 |
