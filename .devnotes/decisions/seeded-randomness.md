@@ -1,0 +1,49 @@
+# Seeded randomness
+
+**Decision:** code that needs randomness receives an `RNG` from its caller. The same seed, settings
+and version should give the same run, with or without workers.
+
+```ts
+import { createRNG } from '@neat-evolution/utils'
+
+const rng = createRNG('experiment-1')
+const child = rng.derive('generation:0')
+```
+
+## How it works
+
+- `derive(label)` makes a child generator from the parent's seed and the label. It does not use up a
+  draw from the parent, and earlier draws from the parent do not change the child.
+- `evolve()` derives one generator per generation, then separate ones for reproduction and
+  evaluation. Each organism gets its own from there.
+- Parent selection and crossover stay on the main thread. Each child is sent to a worker with its
+  own mutation seed, so it does not matter which worker finishes first.
+- A resumed session keeps counting generations from where it stopped, so it derives the same
+  generators as an uninterrupted run.
+
+## Evidence
+
+- `evolution-session/test/worker-reproduction-parity.test.ts` checks that one reproduction step
+  gives identical populations locally, with one worker and with three, for all five algorithms.
+- A comparison of 82 full runs (30 generations, population 40, all five algorithms, local and worker
+  paths) was repeated five times with identical results. For DES-HyperNEAT, two lists in its shared
+  state had to be sorted first, because their order depends on which worker answers first. This
+  comparison is not in the repository; see the [board](../board.md).
+
+## What can still make runs differ
+
+- No seed: `createRNG()` picks a random one.
+- A time limit. `secondsLimit` stops on the clock, so the number of generations can vary.
+- A custom schedule that omits seeds. In `evaluateIndependent` and `evaluateGroup` the task then
+  gets a random generator. In `evaluateIndependentBatch` it gets a fixed one, which repeats
+  every generation. Pass a seed derived from `context.rng` in all three.
+- A task that calls `Math.random()` and ignores the generator in its context.
+- The version. The generator changed from mulberry32 to xoroshiro128plus, so older seeds give
+  different runs.
+
+## Limits
+
+- `toSeed()` returns the seed a generator started from, not its current position. To resume in the
+  middle of a sequence, derive a labelled child instead.
+- Seeds are reduced to 32 bits, so two different labels can, rarely, give the same generator.
+- `threadRNG`, `setThreadRNGSeed` and `resetThreadRNG` are deprecated. No library package uses them.

@@ -143,6 +143,6 @@ dist
 .vitest
 
 .gemini/
-.devnotes/
+.operator/
 .worktrees/
 GEMINI.md
