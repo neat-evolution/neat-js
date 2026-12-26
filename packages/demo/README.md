@@ -65,6 +65,7 @@ four examples, so there it is the same four):
 | Task | Inputs, outputs | What it is |
 | --- | --- | --- |
 | `xor` | 2, 1 | needs a hidden node and a bias |
+| `stripes` | 2, 1 | a picture of stripes in the shape of a V, asked for points that were not shown; chance is 0.5 |
 | `iris` | 4, 3 | flowers, with 60 of the 150 held back |
 | `sectors` | 48, 8 | which eighth of a ring of sensors sees the most; chance is 0.125 |
 | `sectors192` | 192, 8 | the same with more sensors |
