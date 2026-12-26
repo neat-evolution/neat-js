@@ -152,10 +152,13 @@ full reference.
 ## Which algorithm to pick
 
 **Start with NEAT.** Its runs take the least time, together with CPPN's. In this repository's own
-runs of 10,000 scored networks, it did better than HyperNEAT and ES-HyperNEAT on XOR and on the Iris
-flowers ([decision 0010](docs/decisions/0010-tested-defaults.md)). The three HyperNEATs are made for
-inputs that have a place, such as the squares of a board. That has not been tested here yet, so
-start with NEAT there too. Switching is one line, because a session takes any of the five.
+runs of 10,000 scored networks, it learned a small game with 42 inputs and a puzzle better than
+HyperNEAT.
+
+**Try HyperNEAT when your inputs have a place** and the same rule holds everywhere, as in a picture or a
+ring of sensors. It needs to know the places. With 192 sensors it then got 73% right and NEAT 21%
+([decision 0010](docs/decisions/0010-tested-defaults.md#hyperneat)). Switching is one line, because a
+session takes any of the five.
 
 | Algorithm | What it evolves | Pick it when | Time |
 | --- | --- | --- | --- |
