@@ -6,8 +6,8 @@ created: 2026-12-25
 updated: 2026-12-25
 ---
 
-`yarn demo`, and the `iris`, `compare`, `compare-hyperneat`, `diagnose-des` and `profile:des`
-commands of `packages/demo`, read `packages/demo/generated/iris`. Git ignores that file, and a build
+`yarn demo`, and the `iris`, `compare`, `compare-hyperneat` and `profile` commands of
+`packages/demo`, read `packages/demo/generated/iris`. Git ignores that file, and a build
 does not make it. Only `yarn test` or `node packages/demo/scripts/iris.js` does. On a fresh clone the
 demos stop with `Unable to load dataset from file`.
 

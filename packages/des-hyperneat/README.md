@@ -1,149 +1,46 @@
 # @neat-evolution/des-hyperneat
 
-The `@neat-evolution/des-hyperneat` package implements the Dynamic Evolving
-Substrates HyperNEAT (DES-HyperNEAT) algorithm. DES-HyperNEAT is an advanced and
-highly specialized variant of HyperNEAT that allows for the evolution of both
-the CPPN (Compositional Pattern Producing Network) and the substrate's topology
-and depth. This enables a more flexible and adaptive approach to generating
-complex neural network architectures, moving beyond fixed-layer substrates.
+Evolves a graph of layers together with CPPNs that fill in each layer's nodes and links.
 
-## Purpose
+Install this package when evolution should find both the layers of a network and the connections
+inside them. It is the slowest of the five algorithms, because each network is made by many small
+ones. The [root README](../../README.md#which-algorithm-to-pick) compares all five.
 
-The primary purpose of the `@neat-evolution/des-hyperneat` package is to:
+The method is from
+[DES-HyperNEAT: Towards Multiple Substrate Deep ANNs](https://doi.org/10.1109/CEC45853.2021.9504803)
+by Amund Tenstad and Pauline C. Haddow (2021). This library began as a translation of
+[their Rust code](https://github.com/tenstad/des-hyperneat).
 
-- **Implement DES-HyperNEAT:** Provide a robust and comprehensive implementation
-  of the DES-HyperNEAT algorithm.
-- **Evolve Substrate Topology and Depth:** Unlike traditional HyperNEAT,
-  DES-HyperNEAT can evolve the number of layers, the arrangement of nodes within
-  those layers, and the depth of connections in the substrate, leading to highly
-  customized network structures.
-- **Integrate CPPNs and NEAT:** Seamlessly combine the pattern-generating
-  capabilities of CPPNs with the evolutionary mechanisms of NEAT, applied to
-  both the CPPN itself and the substrate's structural properties.
-- **Support Complex Architectures:** Facilitate the evolution of neural networks
-  for problems requiring highly dynamic and adaptable architectures, potentially
-  outperforming fixed-topology or simpler HyperNEAT variants.
-
-## How it Fits into the Ecosystem
-
-The `des-hyperneat` package represents a pinnacle of complexity within the
-`neat-js` monorepo, building extensively on `core`, `neat`, and `cppn`. It
-integrates with other packages as follows:
-
-- **`@neat-evolution/core`**: Provides fundamental NEAT concepts and data
-  structures, which are heavily extended and specialized here.
-- **`@neat-evolution/neat`**: The evolutionary mechanisms and genetic operations
-  are derived from or inspired by the `neat` package.
-- **`@neat-evolution/cppn`**: CPPNs are central to DES-HyperNEAT, as they are
-  evolved to define the weights and existence of connections, and potentially
-  the properties of nodes, within the dynamic substrate.
-- **`@neat-evolution/evolution`**: The `deshyperneat` function orchestrates the
-  evolutionary process by creating a population and calling the `evolve`
-  function from this package.
-- **`@neat-evolution/evaluator`**: Requires an `Evaluator` instance to assess
-  the fitness of evolved DES-HyperNEAT genomes by evaluating the performance of
-  their generated substrate networks.
-- **`@neat-evolution/demo`**: The `demo` package uses
-  `@neat-evolution/des-hyperneat` to demonstrate this advanced algorithm in
-  action.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
+## Install
 
 ```sh
-yarn add @neat-evolution/des-hyperneat
+npm install @neat-evolution/des-hyperneat @neat-evolution/core @neat-evolution/evolution-session @neat-evolution/environment
 ```
 
-### npm
+Configure the GitHub Packages registry and token first; see [Install](../../README.md#install).
 
-Create a `.npmrc` file in your project root:
+## What it evolves
 
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
+Deep Evolvable-Substrate HyperNEAT (DES-HyperNEAT) evolves at two levels at once: a NEAT-like
+topology graph whose nodes are substrate layers (groups of points), and an individual CPPN attached
+to every node and link in that graph to generate points, weights, and optionally biases.
 
-Then install:
+## Quick start
 
-```sh
-npm install @neat-evolution/des-hyperneat
-```
-
-This package also requires several peer dependencies to function correctly.
-Ensure you have installed the necessary `@neat-evolution` packages as described
-in the main repository `README.md`.
-
-## Key Components
-
-The `des-hyperneat` package exposes a rich set of classes, interfaces, and
-functions:
-
-- **`DESHyperNEATAlgorithm`**: An object conforming to the `Algorithm`
-  interface, encapsulating the factory functions for creating DES-HyperNEAT
-  specific configurations, genomes, phenotypes, and states.
-- **`deshyperneat(...)` function**: The main entry point for running the
-  DES-HyperNEAT algorithm. It takes a `ReproducerFactory`, an `Evaluator`,
-  `EvolutionOptions`, `NEATConfigOptions` for the topology and for the CPPNs,
-  `PopulationOptions`, and `DESHyperNEATGenomeOptions` to set up and
-  execute the evolutionary process.
-- **`DESHyperNEATGenome`**: A highly specialized genome that extends
-  `CoreGenome`. It contains CPPN genomes for each node and link, allowing for
-  the evolution of their properties. It includes mutation methods for node
-  depths and the CPPN components of nodes and links. Each genome node carries a
-  `bias: number` field (from `CoreNode`) used for substrate biases.
-- **`DESHyperNEATConfig`**: Extends `CoreConfig` and holds both the general
-  `neatConfig` and a `cppn` specific configuration, reflecting the dual
-  evolutionary nature of DES-HyperNEAT.
-- **`DESHyperNEATNode` and `DESHyperNEATLink`**: Specialized node and link
-  implementations that each contain their own CPPN genome and depth information,
-  allowing for their individual evolution. Note that bias is stored on the
-  genome node (`CoreNode.bias`), not on links.
-- **`CustomState` and `CustomStateData`**: These indicate a custom state
-  management system, likely to handle the complex innovation tracking required
-  for dynamic substrate evolution.
-- **`developer/parseNodes.ts`**: Suggests tools for parsing and potentially
-  visualizing the evolved substrate structures.
-- **`topology/topologyInitConfig.ts` and `topology/parseNumSubstrates.ts`**:
-  Functions related to the initial setup and parsing of the dynamic substrate's
-  configuration.
-
-## Settings
-
-DES-HyperNEAT has settings for the inner layers of its nodes. Its mutation settings come in two sets:
-`config.neat` is for the large network of nodes and links, and `config.cppn` is for the small CPPN
-inside each of them. [Settings](../../docs/settings.md#des-hyperneat) explains them, lists the others, and says which to
-try first.
-
-## Usage
-
-Give `DESHyperNEATAlgorithm` to an [evolution session](../evolution-session/README.md), with an
-[environment](../environment/README.md) that scores a network. Every setting has a default.
+Pass `DESHyperNEATAlgorithm` to `EvolutionSession` with an environment like the 2-input XOR
+`createEnvironment()` in the [root README](../../README.md#quick-start):
 
 ```ts
 // main.ts
 import { Activation } from '@neat-evolution/core'
-import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
 import { DESHyperNEATAlgorithm } from '@neat-evolution/des-hyperneat'
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
 
 import { createEnvironment } from './environment.ts'
 
 const session = new EvolutionSession({
   algorithm: DESHyperNEATAlgorithm,
   environment: createEnvironment(),
-  // Give the nodes of the substrate a bias, which is off by default.
   genomeOptions: {
     useBias: true,
     outputActivation: Activation.Sigmoid,
@@ -157,13 +54,41 @@ if (best != null) {
 }
 ```
 
-`championExecutor` runs the substrate network that the evolved genome describes. This run uses one thread. For workers, add the small worker file that the
-session's README shows.
+This runs inline in one thread. To use worker threads, add the worker file shown in the
+[evolution-session README](../evolution-session/README.md).
 
-`deshyperneat()` is the plain loop without a session. The
-[evolution README](../evolution/README.md) shows how to run one.
+## Options
+
+DES-HyperNEAT takes two config sets: `config.neat` for the topology graph of layers, and
+`config.cppn` for the CPPNs inside its nodes and links.
+
+In `genomeOptions`, it adds:
+
+- `inputConfig` and `outputConfig`: `'line'`, `'separate'`, or explicit `Point[][]` coordinates.
+- `mutateNodeDepthProbability`, `maxInputSubstrateDepth`, `maxOutputSubstrateDepth`,
+  `maxHiddenSubstrateDepth`, and `staticSubstrateDepth`: control how many inner layers each node may
+  evolve (`-1` lets depth evolve).
+- `mutateAllComponents`: mutates every node and link CPPN each generation when `true`, or a subset
+  when `false`.
+- `enableIdentityMapping`: initializes new links with an identity CPPN so added structure passes
+  signals through instead of breaking a working network.
+- `useBias`: enables substrate and topology node biases (off by default).
+
+[ES-HyperNEAT](../es-hyperneat/README.md#options) and [CPPN](../cppn/README.md#options) options also
+apply, except `iterationLevel`. See [Settings](../../docs/settings.md) for all defaults, ranges, and
+what to tune first.
+
+## How this version differs
+
+- **100 mutations before the first generation,** on the graph of layers and on the CPPNs inside it.
+- **Identity mapping:** a new link between two layers starts with a CPPN that copies each point to
+  the same place, plus some noise. When a link is split, one half copies and the other half keeps
+  the old CPPN. So a working network still works after it grows.
+- **Optional biases:** topology node biases only mutate when `useBias: true`. When enabled, each
+  non-input point receives the node CPPN's bias output plus the topology node's bias.
+- **Component mutation cost:** with `mutateAllComponents: true`, every CPPN in the genome is
+  mutated on each step, so cost grows with genome size.
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

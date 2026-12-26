@@ -1,6 +1,7 @@
 {
   "name": "@neat-evolution/evolution",
   "version": "0.9.0",
+  "description": "Manages populations, speciation, reproduction, and the single-thread evolution loop.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

@@ -1,138 +1,30 @@
 # @neat-evolution/evolution
 
-The `@neat-evolution/evolution` package is responsible for orchestrating the
-evolutionary process in NeuroEvolution of Augmenting Topologies (NEAT)
-algorithms. It manages populations of organisms, handles speciation, fitness
-evaluation, reproduction (crossover and mutation), and the overall progression
-of generations to evolve neural networks.
+Manages populations, speciation, reproduction, and the single-thread evolution loop.
 
-## Purpose
+Use [`@neat-evolution/evolution-session`](../evolution-session/README.md) in an app; it adds
+workers, stopping, and checkpoints. Install this package only when you are writing the plain
+single-thread loop yourself or working on population, speciation, or reproduction internals.
 
-The primary purpose of the `@neat-evolution/evolution` package is to:
-
-- **Manage Populations:** Maintain and evolve a collection of neural networks
-  (organisms) over multiple generations.
-- **Implement Speciation:** Group similar organisms into species to protect
-  innovation and prevent premature convergence.
-- **Drive Reproduction:** Facilitate the creation of new generations through
-  genetic operations like crossover and mutation.
-- **Orchestrate Evolution:** Provide the main loop (`evolve` function) that
-  drives the entire evolutionary process, including evaluation, fitness
-  adjustment, and population updates.
-- **Provide Configurability:** Allow for fine-grained control over the
-  evolutionary parameters through `EvolutionOptions` and `PopulationOptions`.
-
-## How it Fits into the Ecosystem
-
-The `evolution` package is a core component that brings together various other
-packages to perform neuroevolution:
-
-- **`@neat-evolution/core`**: Organisms and species manage `Genome` instances,
-  which are defined in the `core` package. The `distance` method of organisms
-  relies on the `genome.distance` from `core`.
-
-- **`@neat-evolution/neat` (and other algorithm packages)**: These packages
-  provide the specific `Genome` implementations and `Algorithm` definitions that
-  are evolved by this package. The `neat` function (and similar functions in
-  other algorithm packages) uses the `evolve` function from this package.
-
-- **`@neat-evolution/evaluator`**: The `Population` class uses an `Evaluator` to
-  determine the fitness of each organism's genome.
-
-- **`@neat-evolution/utils`**: Provides the seeded random numbers. A generator is
-  passed in, so a run can be repeated.
-
-- **`@neat-evolution/worker-reproducer`**: Provides a worker-based
-  implementation of the `Reproducer` interface, allowing for parallel
-  reproduction.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
+## Install
 
 ```sh
-yarn add @neat-evolution/evolution
+npm install @neat-evolution/evolution @neat-evolution/evaluator @neat-evolution/neat @neat-evolution/utils
 ```
 
-### npm
+Configure the GitHub Packages registry and token first; see [Install](../../README.md#install).
 
-Create a `.npmrc` file in your project root:
+## Quick start
 
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-Then install:
-
-```sh
-npm install @neat-evolution/evolution
-```
-
-## Key Components
-
-The `evolution` package exposes several important classes, interfaces, and
-functions:
-
-- **`Organism<...>`**: Represents an individual neural network within the
-  population. It wraps a `Genome` and stores its fitness, adjusted fitness, and
-  generation. It provides methods for `crossover`, `mutate`, and `distance`.
-
-- **`Population<...>`**: The central class that manages the collection of
-  `Organism`s and `Species`. It evaluates, reproduces and speciates. It also
-  provides methods for selecting organisms (e.g., `tournamentSelect`).
-
-- **`Species<...>`**: Groups similar `Organism`s together. It helps in
-  preserving genetic diversity and protecting novel innovations. It manages its
-  own set of organisms, adjusts their fitness, and calculates the number of
-  offspring it should produce.
-
-- **`evolve<P, O>(population: P, options: O)`**: The main asynchronous function
-  that drives the evolutionary process. It iteratively evaluates the population,
-  applies evolutionary steps (reproduction, speciation), and logs progress until
-  a limit is reached: `generations`, `secondsLimit` or `patience`.
-
-- **`EvolutionOptions` and `defaultEvolutionOptions`**: When the plain loop stops,
-  and what it reports.
-
-- **`PopulationOptions` and `defaultPopulationOptions`**: How many networks a
-  population has, how they are sorted into species and who has children.
-  [Settings](../../docs/settings.md) explains them.
-
-- **`Reproducer` and `ReproducerFactory`**: Interfaces and types for creating
-  new organisms (offspring) through crossover and mutation. The
-  `createReproducer` function (from `reproducer/createReproducer.ts`) provides a
-  default implementation.
-
-## Usage
-
-An app should use an [evolution session](../evolution-session/README.md). It adds workers, stopping
-and saving. This is the plain loop that is left without it:
+Each algorithm exports a plain-loop helper (`neat()`, `cppn()`, `hyperneat()`, `eshyperneat()`,
+`deshyperneat()`) that builds a `Population` and passes it to `evolve()`. Pass an environment like
+the 2-input XOR `createEnvironment()` in the [root README](../../README.md#quick-start):
 
 ```ts
 // main.ts
 import { LocalEvaluator } from '@neat-evolution/evaluator'
-import {
-  createReproducer,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
-import {
-  defaultNEATGenomeOptions,
-  neat,
-  NEATAlgorithm,
-} from '@neat-evolution/neat'
+import { createReproducer, defaultPopulationOptions } from '@neat-evolution/evolution'
+import { defaultNEATGenomeOptions, neat, NEATAlgorithm } from '@neat-evolution/neat'
 import { createRNG } from '@neat-evolution/utils'
 
 import { createEnvironment } from './environment.ts'
@@ -141,17 +33,39 @@ const best = await neat(
   createReproducer,
   new LocalEvaluator(NEATAlgorithm, createEnvironment()),
   { generations: 20, rng: createRNG('my seed') },
-  {}, // the default mutation settings
+  {}, // default mutation config
   { ...defaultPopulationOptions, populationSize: 50 },
   defaultNEATGenomeOptions
 )
 console.log(best?.fitness)
 ```
 
-With the same seed it gives the same networks each time. `neat()` creates a `Population` and gives it to
-`evolve()`. The other algorithms have such a function too.
+`generations` sets the limit (`secondsLimit` and `patience` are also supported; `0` means no limit).
+`logInterval` controls progress output through logger channel `neat:evolution:tui`.
+
+## What to know
+
+- **Signature:** `evolve(population, options?: Partial<EvolutionOptions<P>>)` returns the best
+  `Organism` of the whole run (`Promise<Organism | undefined>`).
+- **Plain loop helpers differ on return value:** `neat()` and `cppn()` return the best organism of
+  the **whole run**, while `hyperneat()`, `eshyperneat()`, and `deshyperneat()` return the best
+  organism of the **last generation**. `deshyperneat()` also takes two config arguments:
+  `neatConfigOptions` (topology) and `cppnConfigOptions` (CPPNs).
+- **Seeds differ between runners:** with an `rng`, runs repeat (unless `secondsLimit` cuts them
+  short), and without one they are random. However, the same seed gives different networks in
+  `evolve()` and in `EvolutionSession` because they derive random numbers under different labels.
+- **Species** are groups of similar genomes that have children with each other, so that a network
+  with a new node competes with its own kind until its weights fit. That is the idea of NEAT. Here
+  the default is a single species, because it did better in our runs
+  ([decision 0010](../../docs/decisions/0010-tested-defaults.md)). `speciesTarget` sets how many.
+- **Transactional evaluation:** fitness values must be finite. Unknown, duplicate, or missing
+  results throw and reject the entire generation so no score is half-applied.
+- **Worker-safe mutation:** selection and crossover run in one place (`breed()`), while only
+  mutation may move to workers. Each child receives its own seed so worker completion order never
+  affects the result.
+- **Options:** see [Settings](../../docs/settings.md) for population and species defaults and which
+  ones to tune first.
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

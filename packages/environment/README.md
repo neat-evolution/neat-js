@@ -1,88 +1,89 @@
 # @neat-evolution/environment
 
-Problem-domain contracts for evaluating developed neural-network executors.
-Algorithms describe a network; environments define the interaction and return
-fitness.
+Defines the task interface that describes inputs, outputs, and how to score a neural network.
 
-## Environment contracts
+Install it when you write your own task for
+[`@neat-evolution/evolution-session`](../evolution-session/README.md). It is types only, with no
+runtime code, and works in Node and browsers.
 
-```ts
-import type { PartialEvaluationContext as Context } from '@neat-evolution/evaluation-runtime'
-import type { StaticExecutor } from '@neat-evolution/executor'
+## Install
 
-interface Environment<EFO = unknown> {
-  description: { inputs: number; outputs: number }
-  toFactoryOptions: () => EFO
-  isAsync: boolean
-  evaluate: (executor: StaticExecutor, context?: Context) => number
-  evaluateAsync?: (executor: StaticExecutor, context?: Context) => Promise<number>
-  evaluateBatch?: (executors: StaticExecutor[], contexts?: readonly Context[]) => number[]
-  evaluateBatchAsync?: (executors: StaticExecutor[], contexts?: readonly Context[]) => Promise<number[]>
-  evaluateGroup?: (executors: StaticExecutor[], context?: Context) => number[]
-  evaluateGroupAsync?: (executors: StaticExecutor[], context?: Context) => Promise<number[]>
-}
+Configure GitHub Packages first (see [Install](../../README.md#install)), then install the package:
+
+```sh
+npm install @neat-evolution/environment
 ```
 
-A worker makes the environment again: it calls the app's factory with what `toFactoryOptions()`
-returned, so that must be plain data.
+## A plain task
 
-Most environments need only `evaluate`. Set `isAsync` to use the async methods
-instead; `evaluateAsync` is then required.
-
-The two multi-executor forms have different semantics:
-
-- `evaluateBatch` is a vectorized optimization of independent evaluations. Its
-  optional `contexts` array is position-correlated and contains one isolated
-  context per executor.
-- `evaluateGroup` is one semantic interaction among all participants. It
-  receives one shared context whose telemetry remains keyed by executor.
-
-Do not use `evaluateBatch` for matches or tournaments. Doing so conflates a
-performance optimization with domain semantics.
-
-## Evaluation context
-
-The context carries the deterministic `rng` for the evaluation and can record
-structured-cloneable telemetry for an executor. Recorded values remain staged
-until the parent generation transaction commits.
-
-## Example
-
-Two networks see the same numbers, and the one that comes closer to the square of a number gets the
-point. A [schedule](../evaluation-schedule/README.md) decides who plays whom:
+Most tasks need only four members: `description`, `isAsync`, `toFactoryOptions`, and `evaluate`.
+`evaluate` receives an executor (the runnable network) and returns a finite fitness number.
 
 ```ts
-// squares.ts
 import type { Environment } from '@neat-evolution/environment'
-import type { StaticExecutor } from '@neat-evolution/executor'
-import { createRNG } from '@neat-evolution/utils'
 
-export function createEnvironment(options: { rounds: number }): Environment<{ rounds: number }> {
-  const miss = (executor: StaticExecutor, x: number) =>
-    Math.abs((executor.forward([x])[0] ?? 0) - x ** 2)
+const cases = [
+  { input: [0, 0], expected: 0 },
+  { input: [0, 1], expected: 1 },
+  { input: [1, 0], expected: 1 },
+  { input: [1, 1], expected: 0 },
+]
 
+export function createEnvironment(): Environment<null> {
   return {
-    description: { inputs: 1, outputs: 1 },
+    description: { inputs: 2, outputs: 1 },
     isAsync: false,
-    toFactoryOptions: () => options,
-    evaluate: (executor) => 1 - miss(executor, 0.5),
-    evaluateGroup: (executors, context) => {
-      const rng = context?.rng ?? createRNG('squares')
-      const points = executors.map(() => 0)
-      for (let round = 0; round < options.rounds; round++) {
-        const x = rng.gen()
-        const misses = executors.map((executor) => miss(executor, x))
-        const winner = misses.indexOf(Math.min(...misses))
-        points[winner] = (points[winner] ?? 0) + 1
+    toFactoryOptions: () => null,
+    evaluate: (executor) => {
+      let error = 0
+      for (const { input, expected } of cases) {
+        error += ((executor.forward(input)[0] ?? 0) - expected) ** 2
       }
-      executors.forEach((executor, i) => {
-        context?.recordTelemetry?.(executor, 'squares.points', points[i])
-      })
-      return points
+      return 1 - error / cases.length
     },
   }
 }
 ```
+
+Pass the environment to an [evolution session](../evolution-session/README.md) to evolve networks
+for it. Networks start connected with a bias, so XOR needs two inputs.
+
+Higher fitness is better, and every score must be finite. A score that rises in small steps gives
+evolution something to follow—here `1 - error / cases.length` rewards getting closer to the right
+output instead of only scoring right or wrong.
+
+## Groups and batches
+
+Use `evaluateGroup(executors, context?)` for a match, tournament, or any interaction where networks
+share one evaluation. It receives one shared context whose telemetry stays keyed to each executor.
+
+Use `evaluateBatch(executors, contexts?)` only as a speed-up for independent scores. It receives
+one isolated context per executor at the same index. If you omit it, the evaluator calls `evaluate`
+in a loop.
+
+## Context and telemetry
+
+Every evaluation call may receive an optional `context` (`PartialEvaluationContext` from
+`@neat-evolution/evaluation-runtime`). It carries:
+
+- `rng`: a deterministic random number generator from [`@neat-evolution/utils`](../utils/README.md).
+  Use it instead of `Math.random()` so seeded runs repeat.
+- `recordTelemetry(executor, metric, value)`: records structured-cloneable values for an executor,
+  staged until the generation finishes.
+
+See [`@neat-evolution/telemetry`](../telemetry/README.md) for receiving metrics.
+
+## Using workers
+
+When a session runs in workers, each worker rebuilds the environment by calling your app's
+`createEnvironment` factory with the value returned by `toFactoryOptions()`. Return plain,
+structured-cloneable data (or `null` if the task has no options). Workers never load your
+environment by file path (see [ADR 0008](../../docs/decisions/0008-sessions-take-objects.md)).
+
+## Async methods
+
+`Environment` also declares `evaluateAsync`, `evaluateBatchAsync`, and `evaluateGroupAsync` for
+`isAsync: true`, though no known task uses them.
 
 ## License
 

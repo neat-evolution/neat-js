@@ -1,6 +1,7 @@
 {
   "name": "@neat-evolution/dataset-environment",
   "version": "0.6.1",
+  "description": "Loads a text dataset in Node and provides an Environment that scores networks on its rows.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

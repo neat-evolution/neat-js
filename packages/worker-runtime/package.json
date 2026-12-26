@@ -1,6 +1,7 @@
 {
   "name": "@neat-evolution/worker-runtime",
   "version": "0.2.0",
+  "description": "Starts, calls, and stops a pool of workers with typed messages in Node and browsers.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

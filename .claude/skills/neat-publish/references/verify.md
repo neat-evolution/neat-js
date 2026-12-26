@@ -71,7 +71,7 @@ node .claude/skills/neat-publish/scripts/verify.js --output-log /tmp/neat-verify
 - `--format`: run the `format` task
 - `--build`: run the `build` task
 - `--test`: run the `test` task
-- `--task <name>`: run a workspace task; repeatable, and any explicit task selection replaces the default `check`, `format`, `build`, `test` pipeline
+- `--task <name>`: run a workspace task; repeatable, and any explicit task selection replaces the default `check`, `format`, `test` pipeline
 - `--concurrency <n>`: limit how many workspaces are processed at once
 - `--since <ref>`: include files changed since a git ref
 - `--committed-only`: with `--since`, ignore uncommitted changes

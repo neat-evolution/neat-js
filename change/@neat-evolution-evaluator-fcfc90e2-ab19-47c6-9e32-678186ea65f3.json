@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Rewrite the README and describe the package in package.json.",
+  "packageName": "@neat-evolution/evaluator",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

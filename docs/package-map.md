@@ -11,7 +11,7 @@ This describes what is there. The rules for what a package may import are in
 
 | Package | What it does |
 | --- | --- |
-| `utils` | seeded random numbers, shuffle, search |
+| `utils` | seeded random numbers, shuffle, string hash |
 | `ml-core` | activation, loss and accuracy functions |
 | `telemetry` | delivers metrics to the application |
 | `logger` | text output by channel |

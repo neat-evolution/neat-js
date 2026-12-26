@@ -6,6 +6,15 @@ session owns the population, the workers, the seed, progress, stopping and what 
 An app brings three things: an algorithm, an [environment](../environment/README.md) that scores a
 network, and one small worker file.
 
+## Install
+
+```sh
+npm install @neat-evolution/evolution-session @neat-evolution/environment @neat-evolution/neat
+```
+
+Configure the GitHub Packages registry and token first; see [Install](../../README.md#install). Any
+of the [five algorithms](../../README.md#which-algorithm-to-pick) can take the place of `neat`.
+
 ## The worker file
 
 Write one worker file per environment. This is all of it:
@@ -167,8 +176,8 @@ Known limits:
   example the page has 82 kB of code (24 kB with gzip) and the worker 54 kB (16 kB).
 - Before Vite 8, `new URL('./file', import.meta.url)` inside an installed package breaks when Vite
   bundles that package for its development server
-  ([vitejs/vite#8427](https://github.com/vitejs/vite/issues/8427)). That is why this library ships no
-  worker files. Your own packages have the same problem if they start a worker.
+  ([vitejs/vite#8427](https://github.com/vitejs/vite/issues/8427)). That is why this library ships
+  no worker files. Your own packages have the same problem if they start a worker.
 
 Every pull request tests Vite 8.4.4 and Astro 7.5.2 with Solid in Chromium, in development and as a
 production build. The same examples ran by hand on Vite 6.4.1 and 7.3.8 and on Astro 5.16.3, on
@@ -176,15 +185,15 @@ production build. The same examples ran by hand on Vite 6.4.1 and 7.3.8 and on A
 
 ## The champion
 
-A champion is one network as plain data: its algorithm, generation, fitness and genome. Store it, send
-it, and turn it into a network with `championExecutor(algorithm, champion)`. Both `champion` and
-`best` are in each checkpoint.
+A champion is one network as plain data: its algorithm, generation, fitness and genome. Store it,
+send it, and turn it into a network with `championExecutor(algorithm, champion)`. Both `champion`
+and `best` are in each checkpoint.
 
 ## Tournaments
 
-Pass a [schedule](../evaluation-schedule/README.md) that scores groups of genomes. When it keeps state
-between generations, such as ratings, give it `save()` and `restore()`. Its state is then part of the
-checkpoint, and a dropped generation leaves no trace in it.
+Pass a [schedule](../evaluation-schedule/README.md) that scores groups of genomes. When it keeps
+state between generations, such as ratings, give it `save()` and `restore()`. Its state is then part
+of the checkpoint, and a dropped generation leaves no trace in it.
 
 ## Let a person choose the algorithm
 

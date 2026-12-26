@@ -1,157 +1,48 @@
 # @neat-evolution/cppn
 
-The `@neat-evolution/cppn` package implements the Compositional Pattern
-Producing Networks (CPPNs) algorithm, which is an extension of the
-NeuroEvolution of Augmenting Topologies (NEAT) algorithm. CPPNs are a type of
-neural network whose activation functions vary and can be evolved, allowing them
-to produce complex, regular, and repeating patterns. This package builds upon
-the core NEAT implementation from `@neat-evolution/neat` by specializing its
-genome and node structures to incorporate these features.
+Evolves networks where each node chooses its own activation function, for patterns or standalone
+tasks.
 
-## Purpose
+Install this package when you want to evolve repeating or symmetric pattern generators, or small
+standalone networks with mixed activations per node. Most users get it indirectly through HyperNEAT,
+ES-HyperNEAT, or DES-HyperNEAT. Compare all five algorithms in the
+[root README](../../README.md#which-algorithm-to-pick).
 
-The primary purpose of the `@neat-evolution/cppn` package is to:
+The method is from
+[Compositional pattern producing networks: A novel abstraction of development](https://doi.org/10.1007/s10710-007-9028-8)
+by Kenneth O. Stanley (2007).
 
-- **Implement CPPNs:** Provide a robust implementation of the CPPN algorithm,
-  enabling the evolution of neural networks with diverse activation functions
-  and biases.
-- **Extend NEAT:** Specialize the `NEATGenome` and `NEATNode` from
-  `@neat-evolution/neat` to include CPPN-specific properties and behaviors.
-- **Generate Complex Patterns:** Facilitate the use of CPPNs for tasks requiring
-  the generation of intricate and structured outputs, such as image generation
-  or robotic controllers.
-- **Support HyperNEAT:** Serve as a foundational component for HyperNEAT
-  implementations, where CPPNs are used to evolve the connectivity patterns of
-  larger neural networks.
-
-## How it Fits into the Ecosystem
-
-The `cppn` package is a direct extension of the `neat` package, leveraging its
-core evolutionary mechanisms while introducing CPPN-specific enhancements. It
-integrates with other packages in the `neat-js` monorepo as follows:
-
-- **`@neat-evolution/core`**: Provides the fundamental `Algorithm`,
-  `CoreGenome`, `CoreConfig`, `CoreState`, `Node`, and `Link` abstractions.
-- **`@neat-evolution/neat`**: The `cppn` package re-exports `createConfig`,
-  `createLink`, and `createState` from `@neat-evolution/neat`, indicating a
-  strong reliance on its base implementation. `CPPNGenome` extends `CoreGenome`
-  (which is effectively `NEATGenome` in this context).
-- **`@neat-evolution/evolution`**: The `cppn` function orchestrates the
-  evolutionary process by creating a population and calling the `evolve`
-  function from this package.
-- **`@neat-evolution/evaluator`**: Requires an `Evaluator` instance to assess
-  the fitness of evolved CPPN genomes.
-- **`@neat-evolution/utils`**: Utilizes utility functions for random number
-  generation during mutations.
-- **`@neat-evolution/demo`**: The `demo` package uses `@neat-evolution/cppn` to
-  demonstrate the CPPN algorithm in action.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
+## Install
 
 ```sh
-yarn add @neat-evolution/cppn
+npm install @neat-evolution/cppn @neat-evolution/core @neat-evolution/evolution-session @neat-evolution/environment
 ```
 
-### npm
+Configure the GitHub Packages registry and token first; see [Install](../../README.md#install).
 
-Create a `.npmrc` file in your project root:
+## What it evolves
 
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
+A Compositional Pattern Producing Network (CPPN) evolves topology, link weights, node biases, and a
+per-node `activation` function chosen from a pool of scalar functions (such as sine, Gaussian, tanh,
+and ReLU). Mixed activations let a small network represent repeating, symmetric, and smooth
+patterns.
 
-Then install:
+## Quick start
 
-```sh
-npm install @neat-evolution/cppn
-```
-
-This package also requires several peer dependencies to function correctly.
-Ensure you have installed the necessary `@neat-evolution` packages as described
-in the main repository `README.md`.
-
-## Key Components
-
-The `cppn` package exposes several important classes, interfaces, and functions:
-
-- **`CPPNAlgorithm`**: An object conforming to the `Algorithm` interface,
-  encapsulating the factory functions for creating CPPN-specific configurations,
-  genomes, phenotypes, and states.
-
-- **`CPPNGenome<GO>`**: Extends `CoreGenome` to represent a CPPN. It overrides
-  `mutate()` to add activation-function mutation for hidden and output nodes.
-  `CPPNGenome` provides a `mutateNodeActivation()` method that randomly reassigns a node's activation
-  from the configured activation pool.
-
-- **`CPPNNode`**: Extends `CoreNode` to add an `activation` function per node.
-  The `bias` field is inherited from `CoreNode`, where every node has
-  `bias: number` (default 0). Both `activation` and `bias` participate in
-  crossover and genetic distance calculations.
-
-- **`cppn(...)` function**: The main entry point for running the CPPN algorithm.
-  Similar to the `neat` function, it takes a `ReproducerFactory`, an
-  `Evaluator`, `EvolutionOptions`, `NEATConfigOptions`, `PopulationOptions`, and
-  `CPPNGenomeOptions` to set up and execute the evolutionary process.
-
-- **`CPPNGenomeOptions` and `defaultCPPNGenomeOptions`**: Define configurable
-  parameters specific to CPPN genomes, such as probabilities for mutating
-  activation functions, and the available activation functions for
-  hidden and output nodes.
-
-- **Factory Functions (`createGenome`, `createNode`, `createPhenotype`,
-  `createPopulation`)**: These functions are responsible for instantiating the
-  various components of the CPPN algorithm with their specific CPPN
-  implementations.
-
-## Settings
-
-A CPPN also chooses a function for each node. [Settings](../../docs/settings.md#cppn) explains the options for that,
-lists the others, and says which to try first.
-
-### Activation Pools
-
-Hidden activations include 21 scalar functions:
-None, Linear, ReLU, LeakyReLU, ELU, Sigmoid, Swish, HardSigmoid, Tanh,
-HardTanh, Gaussian, OffsetGaussian, GELU, Sine, Cos, Square, Softsign, Exp,
-ClippedExp, Softplus, and Mish. Step and Abs are available but not in the default
-pool. Softmax is excluded because it only applies to output groups.
-
-Output activations use the same 21 scalar functions. Softmax is intentionally
-excluded because CPPN generator channels are independent and CPPN phenotypes do
-not define vector output groups.
-
-## Usage
-
-Give `CPPNAlgorithm` to an [evolution session](../evolution-session/README.md), with an
-[environment](../environment/README.md) that scores a network. Every setting has a default.
+Pass `CPPNAlgorithm` to `EvolutionSession` with an environment like the 2-input XOR
+`createEnvironment()` in the [root README](../../README.md#quick-start):
 
 ```ts
 // main.ts
 import { Activation } from '@neat-evolution/core'
-import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
 import { CPPNAlgorithm } from '@neat-evolution/cppn'
+import { championExecutor, EvolutionSession } from '@neat-evolution/evolution-session'
 
 import { createEnvironment } from './environment.ts'
 
 const session = new EvolutionSession({
   algorithm: CPPNAlgorithm,
   environment: createEnvironment(),
-  // Choose from fewer activation functions than the default.
   genomeOptions: {
     hiddenActivations: [Activation.Sine, Activation.Gaussian, Activation.Tanh],
     outputActivations: [Activation.Sigmoid],
@@ -165,13 +56,33 @@ if (best != null) {
 }
 ```
 
-`championExecutor` runs the evolved network itself. This run uses one thread. For workers, add the small worker file that the
-session's README shows.
+This runs inline in one thread. To use worker threads, add the worker file shown in the
+[evolution-session README](../evolution-session/README.md).
 
-`cppn()` is the plain loop without a session. The
-[evolution README](../evolution/README.md) shows how to run one.
+## Options
+
+CPPN adds these `genomeOptions` settings:
+
+- `hiddenActivations` and `outputActivations`: pools of scalar activation functions nodes can mutate
+  between.
+- `mutateHiddenActivationProbability` and `mutateOutputActivationProbability`: chance of reassigning
+  a hidden or output node's activation.
+- `standaloneOutputActivation`: fixes output activations (for classifiers or standalone tasks)
+  instead of evolving them.
+
+Bias mutation is controlled by `config.neat` (not `genomeOptions`). See
+[Settings](../../docs/settings.md) for all defaults, ranges, and what to tune first.
+
+## How this version differs
+
+- **Scalar output pool:** softmax is excluded from the default output pool because CPPN output
+  channels are independent signals rather than coupled class probabilities. Use
+  `standaloneOutputActivation` when evolving a standalone classifier that needs fixed output
+  activations.
+- **Built on `core`, not `NEATGenome`:** `CPPNGenome` extends `CoreGenome` and `CPPNNode` extends
+  `CoreNode`. Only config, state, and link helpers come from `@neat-evolution/neat`. Input nodes
+  always use activation `None`.
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

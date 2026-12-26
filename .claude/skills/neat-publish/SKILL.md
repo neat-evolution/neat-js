@@ -1,148 +1,167 @@
 ---
 name: neat-publish
-description: Guide for the monorepo release workflow using beachball, conventional commits, and GitHub Actions. Use when making commits, creating PRs, adding change files, or releasing packages. Triggers on requests like "commit these changes", "create a PR", "add change files", "merge the PR", or questions about versioning and releases.
+description: Automates the neat-js commit, PR, beachball change-file, merge, and manual release workflow using the scripts in this skill. Use when checking branch/PR status, verifying changed workspaces, committing changes, opening or merging a PR, adding change files, or releasing packages from main.
 ---
 
-# Neat Publish Workflow
+# Neat Publish
 
-Releases happen in phases. Each phase is a discrete step--pause and wait for user direction before proceeding to the next phase.
+Run each step the user asked for. When the user only asked for one phase, pause before starting
+the next; an explicit request for multiple phases (or a release) covers them. Merging a pull
+request never publishes packages; releases run only when started by hand on `main`
+([0007](../../../docs/decisions/0007-manual-releases.md)).
 
-## Phase 1: Check Status and Prepare
+For human-facing setup, interactive `yarn change`, previewing `yarn beachball bump`, or recovering
+from a half-failed release, see [development.md](../../../development.md).
 
-First, check the current branch and PR status:
+## 1. Check status and branch
+
+Check the current branch's PR and release status (pass `<branch>` to inspect another branch):
 
 ```bash
 node .claude/skills/neat-publish/scripts/check-status.js
 ```
 
-Based on the summary:
+It prints JSON with `branch`, `pr`, `workflow`, and `summary`:
 
-- `no_pr` on main: Create a feature branch first
-- `no_pr` on feature branch: Ready to work, will need to create PR later
-- `pr_open`: Continue working on existing PR
-- `pr_closed`: Branch was abandoned - create new branch from main
-- `merged`: Merged, not released yet - start the release when the user asks for it
-- `release_in_progress`: Release in progress - do not push commits
-- `complete`: Release finished - switch to main, delete branch, start fresh
-- `*_failed`: Investigate the failure before proceeding
+| `summary`             | What to do                                                              |
+| --------------------- | ----------------------------------------------------------------------- |
+| `no_pr` on `main`     | Create a feature branch before editing: `git checkout -b <branch-name>` |
+| `no_pr` on a branch   | Continue working; open a PR when ready                                  |
+| `pr_open`             | Continue working on the open PR (this script does not report CI state)  |
+| `pr_closed`           | PR was closed without merging; start a new branch from `main`           |
+| `merged`              | Merged and not yet released; run step 6 only when asked to release      |
+| `release_in_progress` | Release workflow is running; wait instead of pushing or starting again  |
+| `release_failed`      | Release workflow failed after merge; inspect its logs before retrying   |
+| `complete`            | Release succeeded after merge; switch to `main` and delete the branch   |
 
-If on main and need to start new work, create a feature branch:
+## 2. Verify and commit
 
-```bash
-git checkout -b feature/my-feature
-```
-
-**Before committing**, always run format and checks:
+While iterating, run the targeted verifier on workspaces with uncommitted changes:
 
 ```bash
-yarn format      # Format all files and fix lint
-yarn check:repo  # Build, format, lint, types, workspaces, package exports, change files
-yarn test        # All tests
+node .claude/skills/neat-publish/scripts/verify.js          # runs check, format, test
+node .claude/skills/neat-publish/scripts/verify.js --check  # runs check only
 ```
 
-Fix any errors before committing.
+See [references/verify.md](references/verify.md) for all flags and output fields.
 
-For faster iteration while work is still in progress, use the targeted verifier:
+Before committing, run the repo-level checks from the root:
 
 ```bash
-node .claude/skills/neat-publish/scripts/verify.js
-node .claude/skills/neat-publish/scripts/verify.js --check
+yarn fmt         # alias: yarn format; fixes format and lint
+yarn check:repo  # check + package exports + beachball check (--no-fetch)
+yarn test        # all tests in packages/
 ```
 
-That checks changed workspaces in parallel and returns JSON with exact repro commands for failures.
+Write conventional commit messages as `<type>(<scope>): <description>`. The `pre-commit` hook blocks
+commits to `main` and runs `yarn vp staged && yarn vp check --no-fmt --quiet`; the `commit-msg` hook
+enforces `@commitlint/config-conventional` and `@commitlint/config-workspace-scopes`.
 
-## Phase 2: Create PR
+- **Scope:** a workspace package folder name without `@neat-evolution/` (e.g., `core`, `neat`).
+  Omit the scope for repo-level commits.
+- **Types that trigger bumps in `generate-change-files.js`:** `feat` (`minor`), and `fix`, `perf`,
+  `refactor` (`patch`). `docs`, `style`, `test`, `build`, `ci`, and `chore` are skipped.
 
-When ready, push and create PR:
+```text
+feat(core): add genome validation helper
+fix(neat): handle empty species list
+chore: update root devDependencies
+```
+
+## 3. Push and open a PR
 
 ```bash
 git push -u origin HEAD
 gh pr create --title "..." --body "..."
 ```
 
-Create a descriptive title and body summarizing the changes. After PR creation, pause--there may be additional commits, review feedback, or CI failures to address.
+Summarize the changes in the title and body.
 
-## Phase 3: Add Change Files
+## 4. Add change files
 
-As a final step before merging, generate change files from conventional commits:
+Check these behaviors of `generate-change-files.js` before running it:
 
-```bash
-node .claude/skills/neat-publish/scripts/generate-change-files.js
-```
-
-The script automatically parses commits since branching from main and creates appropriate beachball change files. Review the generated files, then they are auto-committed and pushed.
-
-Use `--dry-run` to preview without creating files:
+- **It commits and pushes immediately.** Preview with `--dry-run` first.
+- **Breaking changes on `0.x` packages:** every package is still `0.x`, so breaking changes should
+  use `minor` with a `BREAKING:` comment (see [references/beachball.md](references/beachball.md)).
+  `generate-change-files.js` currently writes `major` for `!` commits (tracked in
+  [261225-repo-breaking-change-type.md](../../../.devnotes/tickets/open/261225-repo-breaking-change-type.md)).
+  Create breaking change files manually until that is fixed.
+- **Skipped commits vs `beachball check`:** the generator skips unscoped commits and `docs`,
+  `style`, `test`, `build`, `ci`, and `chore` commits, but CI's `yarn check:beachball` requires a
+  change file for every modified package that is published. Add a `none` change file when a package changed with no
+  publishable bump.
 
 ```bash
 node .claude/skills/neat-publish/scripts/generate-change-files.js --dry-run
+node .claude/skills/neat-publish/scripts/generate-change-files.js
 ```
 
-## Phase 4: Merge and Release
-
-Merging does not publish. The `Release` workflow runs only when it is started by
-hand on `main`. Merge first:
+To add a change file manually (for a `0.x` breaking change, a `none` entry, or a custom message):
 
 ```bash
-node .claude/skills/neat-publish/scripts/merge-and-release.js
+yarn beachball change --no-commit --package @neat-evolution/<pkg> --type <type> --message "<msg>"
 ```
 
-The script checks CI on the PR, merges it with rebase, syncs local main and
-deletes the feature branch. Then it stops and prints the command that publishes.
+After adding manual change files, commit `change/` and push (`chore: add change files`).
 
-When the user asks for a release, add `--release`. On main it publishes what is
-already merged:
+## 5. Merge the PR
+
+If the PR has merge conflicts, `merge-and-release.js` automatically rebases onto `origin/main` and
+runs `git push --force-with-lease`. If conflicts need manual resolution, it aborts the rebase and
+exits. Both CI polling and workflow watching time out after 5 minutes.
+
+```bash
+node .claude/skills/neat-publish/scripts/merge-and-release.js [<pr-number>]
+```
+
+It waits for PR CI checks to pass, merges with `gh pr merge --rebase --delete-branch`, switches to
+`main`, pulls `--rebase origin main`, deletes the local and remote feature branch, and stops—printing
+`gh workflow run release.yml`.
+
+Manual equivalent:
+
+```bash
+gh pr checks
+gh pr merge --rebase --delete-branch
+```
+
+## 6. Release from `main`
+
+Run this when explicitly asked to publish:
 
 ```bash
 node .claude/skills/neat-publish/scripts/merge-and-release.js --release
 ```
 
-That starts the workflow, watches it, and pulls the version bump.
+On `main`, `--release` watches an in-progress `Release` run if one exists, or dispatches
+[release.yml](../../../.github/workflows/release.yml) (`gh workflow run release.yml --ref main`),
+watches it, and pulls `main` after it succeeds. For what `release.yml` runs, previewing versions,
+and recovering from a halfway failure, see [development.md#release](../../../development.md#release).
 
-For manual control, use individual commands:
+## When CI fails
+
+Start with `gh pr checks` to get the failing run's link and ID, then read its logs, fix the root
+cause, and push a new commit:
 
 ```bash
 gh pr checks
-gh pr merge --rebase --delete-branch
-gh workflow run release.yml   # publishes
-gh run watch <run-id>
+gh run view <run-id> --log-failed
 ```
 
-## Commit Messages
+CI ([pr.yml](../../../.github/workflows/pr.yml)) runs these checks that are not part of
+`yarn check:repo && yarn test`:
 
-Use conventional commits: `<type>(<scope>): <description>`
+- `yarn workspace @neat-evolution/demo cartpole:acceptance`
+- `yarn check:beachball` (fetching `main`)
+- `yarn test:browser` (Chromium)
 
-**Types:** `feat`, `fix`, `docs`, `refactor`, `test`, `chore`
-**Scope:** Package name without `@neat-evolution/` prefix
+## References and neighbours
 
-```
-feat(my-utils): add string helpers
-fix(core): handle null input
-chore: update dependencies
-```
-
-## CI Failures
-
-When GitHub Actions fail, investigate the root cause rather than re-running the job. Re-running workflows is almost never helpful--CI failures are rarely intermittent. Instead:
-
-1. Read the error logs to understand what failed
-2. Fix the underlying issue in code
-3. Push a new commit to trigger a fresh run
-
-## Quick Reference
-
-| Task                | Command                                                                |
-| ------------------- | ---------------------------------------------------------------------- |
-| Check status        | `node .claude/skills/neat-publish/scripts/check-status.js`             |
-| Verify changes      | `node .claude/skills/neat-publish/scripts/verify.js`                   |
-| Create PR           | `gh pr create --title "..." --body "..."`                              |
-| Generate changes    | `node .claude/skills/neat-publish/scripts/generate-change-files.js`    |
-| Merge               | `node .claude/skills/neat-publish/scripts/merge-and-release.js`        |
-| Publish main        | `node .claude/skills/neat-publish/scripts/merge-and-release.js --release` |
-| Check CI            | `gh pr checks`                                                         |
-| Merge PR            | `gh pr merge --rebase --delete-branch`                                 |
-| Watch workflow      | `gh run watch <run-id>`                                                |
-| Manual change file  | `yarn beachball change --no-commit --package <pkg> --type <t> --message "<m>"` |
-
-See [references/beachball.md](references/beachball.md) for beachball details.
-See [references/verify.md](references/verify.md) for verifier options and output details.
+| File                                                                       | Owns                                                                       |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [references/beachball.md](references/beachball.md)                         | Change-file JSON format, bump types, `none` entries, `beachball.config.cjs` |
+| [references/verify.md](references/verify.md)                               | `verify.js` flags, output format, and usage examples                       |
+| [development.md](../../../development.md)                                  | Human setup, Vite+ config map, `yarn beachball bump` preview, release steps |
+| [AGENTS.md](../../../AGENTS.md)                                            | Repo commands, package ownership table, TypeScript/ES module rules, layout |
+| [0007-manual-releases.md](../../../docs/decisions/0007-manual-releases.md) | Why merging never publishes and releases run by hand from `main`           |
