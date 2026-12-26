@@ -118,6 +118,10 @@ seconds:
 | Box | 8.3, 2.5, 2.6 | 0.1, 18.0, 3.6 |
 | Rocks | 0.5, 0.2, 3.9 | 0.2, 2.9, 2.5 |
 
+That was before the painting got 2.4 to 4.5 times as fast
+([261225-algorithms-hyperneat-painting](../../.devnotes/tickets/closed/261225-algorithms-hyperneat-painting.md)).
+Building takes 13 to 20% of a run on the ring now.
+
 - **It only works with the real places.** With the inputs on one line and the outputs on another, which is
   the default, the ring fell from 0.77 to 0.26, the box from 1.00 to 0.84 and the rocks from 0.43 to 0.13
   (12 other seeds). That is no better than NEAT anywhere.
