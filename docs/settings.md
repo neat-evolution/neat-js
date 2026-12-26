@@ -61,9 +61,9 @@ with 192 inputs. Without them it was not better than NEAT on any of the three th
 inputs decide everything, NEAT stays ahead. ES-HyperNEAT did worse than NEAT on XOR and Iris, and
 DES-HyperNEAT was not compared. CPPN did as well as NEAT there.
 
-**With HyperNEAT, try `hiddenLayerSizes: []` next.** Without a hidden layer it is much faster, and it was
-as good or better on four of our six tasks. It then cannot learn anything that needs hidden nodes, such as
-XOR.
+**The first setting to try with HyperNEAT is `hiddenLayerSizes: []`.** Without a hidden layer it was as good
+or better on four of our six tasks, and on three of them in less than half the time. It then cannot learn
+anything that needs hidden nodes, such as XOR. That is why a hidden layer is the default.
 
 ## All settings
 
