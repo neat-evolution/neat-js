@@ -30,7 +30,7 @@ line below can be decided on its own.
 
 | Package | Who uses it today | If it goes | What speaks for keeping it |
 | --- | --- | --- | --- |
-| `logger` (130 lines) | `evolution`, for the lines that `evolve()` prints | Nothing to move: its last user goes with the plain loop | Nothing found |
+| `logger` (130 lines) | Nobody, since the plain loop is gone | Nothing to move | Nothing found |
 | `evaluation-runtime` (78 lines) | Everyone who writes a task, for one type; `demo`, for the step agent | The type moves to `environment`, where a task author already is. The main app changes two imports | Nothing found |
 | `worker-reproducer` (293 lines) | `evolution-session` | A folder in `evolution-session` | Someone who wants breeding in workers with a loop of their own. With one way to run, nobody is left who would |
 | `worker-evaluator` (591 lines) | `evolution-session`, and `demo` through a session | A folder in `evolution-session` | The same |
@@ -44,13 +44,14 @@ All five are published already. They stay in the registry at their last version,
 
 ### Decided: one way to run an evolution
 
-`evolution-session` is the one way. The plain loop goes: `evolve()`, `createReproducer`,
+`evolution-session` is the one way. The plain loop is gone: `evolve()`, `createReproducer`,
 `LocalEvaluator` and the five run helpers. A session without `createWorker` is the local run.
 
 It costs a little speed on trivial tasks: 60 generations of 150 networks on XOR took 348 ms in a
 session without workers and 120 ms in the plain loop, about 4 ms per generation. The gap stops
-mattering once a task takes a few milliseconds. Work:
-[261225-session-one-way-to-run](../../tickets/open/261225-session-one-way-to-run.md).
+mattering once a task takes a few milliseconds. Done in
+[261225-session-one-way-to-run](../../tickets/closed/261225-session-one-way-to-run.md), with the reasons
+in [0013](../../../docs/decisions/0013-one-way-to-run.md).
 
 ### Decided: tasks may be async
 
@@ -131,14 +132,14 @@ Steps that change what the main app imports should each land in one release with
 
 | Step | Ticket | Size | Notes & coordination |
 | --- | --- | --- | --- |
-| 0 | [261225-algorithms-full-run-test](../../tickets/open/261225-algorithms-full-run-test.md) *(existing)* | — | Seeded full-run safety net for all five algorithms. Every later step matches it or explains why not. |
+| 0 | [261225-algorithms-full-run-test](../../tickets/closed/261225-algorithms-full-run-test.md) | — | Done on 2026-12-25. Seeded full-run safety net for all five algorithms. Every later step matches it or explains why not. |
 | 1 | [261225-repo-small-cleanups](../../tickets/open/261225-repo-small-cleanups.md) | small | Independent faults and dead code. Links [261225-session-schedule-page-size](../../tickets/open/261225-session-schedule-page-size.md) (announce any breaking change to `evaluation-schedule`), [261225-repo-large-files](../../tickets/open/261225-repo-large-files.md), and [261225-algorithms-core-benchmarks](../../tickets/open/261225-algorithms-core-benchmarks.md) rather than repeating them. |
-| 2 | [261225-repo-fold-packages](../../tickets/open/261225-repo-fold-packages.md) | small | Fold `evaluation-runtime` and `ml-core`. Waits for the open decision. Main app updates two `evaluation-runtime` imports; `ml-core` is internal. `logger` goes with step 5. |
+| 2 | [261225-repo-fold-packages](../../tickets/open/261225-repo-fold-packages.md) | small | Fold `evaluation-runtime` and `ml-core`. Waits for the open decision. Main app updates two `evaluation-runtime` imports; `ml-core` is internal. Nobody uses `logger` any more. |
 | 2 | [261225-session-task-interface](../../tickets/open/261225-session-task-interface.md) | medium | One set of methods that may be async. Main app drops `isAsync` from its environments. Check first that its new schedule does not use `evaluateIndependent`. |
-| 3 | [261225-algorithms-innovation-state](../../tickets/open/261225-algorithms-innovation-state.md) | large | Internal, except the checkpoint version bump (coordinate with [261225-algorithms-genome-version](../../tickets/open/261225-algorithms-genome-version.md)). |
+| 3 | [261225-algorithms-innovation-state](../../tickets/open/261225-algorithms-innovation-state.md) | large | Internal, unless saved genomes change shape. Then `GENOME_VERSION` goes up ([0012](../../../docs/decisions/0012-versions-of-saved-genomes.md)). |
 | 3 | [261225-algorithms-cppn-without-neat](../../tickets/open/261225-algorithms-cppn-without-neat.md) | medium | After innovation state; internal. |
 | 4 | [261225-algorithms-one-create-population](../../tickets/open/261225-algorithms-one-create-population.md) | medium | One `createPopulation` in `evolution`; internal. |
-| 5 | [261225-session-one-way-to-run](../../tickets/open/261225-session-one-way-to-run.md) | large | Decided. Main app does not import `evaluator` or `evolution`. |
+| 5 | [261225-session-one-way-to-run](../../tickets/closed/261225-session-one-way-to-run.md) | large | Done on 2026-12-25. |
 | 5 | [261225-session-workers-inside](../../tickets/open/261225-session-workers-inside.md) | medium | After one way to run, and the open decision. Main app does not import either worker package. |
 | 6 | [261225-algorithms-node-link-slots](../../tickets/open/261225-algorithms-node-link-slots.md) | large | Start with a prototype on DES-HyperNEAT; internal. Coordinate with [261225-repo-large-files](../../tickets/open/261225-repo-large-files.md) around `CoreGenome.ts`. |
 | 7 | [261225-algorithms-demo-profiling](../../tickets/open/261225-algorithms-demo-profiling.md) | medium | Whenever convenient; internal. |

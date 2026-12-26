@@ -62,6 +62,6 @@ export const toPopulationDataSpecies = <
   const data = species.toJSON()
   return {
     organisms: data.organisms as Array<SpeciesDataOrganism<HND, LD, GFO>>,
-    speciesState: data.speciesState,
+    speciesState: { ...data.speciesState }, // The living species goes on changing its own.
   }
 }

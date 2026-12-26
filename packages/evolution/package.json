@@ -1,7 +1,7 @@
 {
   "name": "@neat-evolution/evolution",
-  "version": "0.9.1",
-  "description": "Manages populations, speciation, reproduction, and the single-thread evolution loop.",
+  "version": "0.9.2",
+  "description": "Manages populations, species, and reproduction.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
@@ -36,8 +36,6 @@
   "dependencies": {
     "@neat-evolution/core": "workspace:^",
     "@neat-evolution/evaluator": "workspace:^",
-    "@neat-evolution/logger": "workspace:^",
-    "@neat-evolution/telemetry": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "quick-lru": "^8.0.0"
   },

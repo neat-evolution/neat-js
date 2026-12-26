@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/core
 
-<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.2
+
+Sat, 26 Dec 2026 06:21:31 GMT
+
+### Patches
+
+- Bump @neat-evolution/utils to v0.7.2
 
 ## 0.7.1
 

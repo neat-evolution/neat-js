@@ -16,8 +16,8 @@ defaults (being fixed separately now, with a test), which is one more reason for
 options type name.
 
 Part of [01-package-organization](../../projects/01-package-organization/README.md) (step 4).
-Depends on [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md). Coordinate with
-[261225-session-one-way-to-run](261225-session-one-way-to-run.md) if deleting the run helpers in
+Depends on [261225-algorithms-full-run-test](../closed/261225-algorithms-full-run-test.md). Coordinate with
+[261225-session-one-way-to-run](../closed/261225-session-one-way-to-run.md) if deleting the run helpers in
 the same pass.
 
 **Target shape:**
@@ -51,7 +51,7 @@ the same pass.
 - [ ] No algorithm package imports `evolution` or `evaluator` in `src/` or `package.json`.
 - [ ] Empty `GenomeOptions = {}` and `defaultGenomeOptions = {}` are removed.
 - [ ] `docs/package-map.md` and `AGENTS.md` match, and
-      [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
+      [261225-algorithms-full-run-test](../closed/261225-algorithms-full-run-test.md) passes.
 
 ## Log
 

@@ -1,0 +1,131 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CPPN with other settings gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.6250000000, average 0.4893950752, species 1, links 234, hidden nodes 103, networks #1004diu",
+  "2: best 0.7500000000, average 0.4723508000, species 3, links 141, hidden nodes 77, networks #136tuk9",
+  "3: best 0.7500000000, average 0.5211736776, species 3, links 170, hidden nodes 90, networks #e7ep2a",
+  "4: best 0.6250000000, average 0.4604499754, species 3, links 185, hidden nodes 94, networks #bifnbw",
+  "5: best 0.7500000000, average 0.5508683783, species 3, links 221, hidden nodes 103, networks #1q0kndl",
+  "6: best 0.6307212585, average 0.4995252853, species 3, links 246, hidden nodes 106, networks #tf2aq1",
+  "7: best 0.5800788492, average 0.4667289666, species 2, links 249, hidden nodes 100, networks #3132nq",
+  "8: best 0.6725855991, average 0.5027421047, species 2, links 238, hidden nodes 92, networks #1flgci0",
+]
+`;
+
+exports[`CPPN with the defaults gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.7974179436, average 0.2754566781, species 1, links 96, hidden nodes 0, networks #h5e0vf",
+  "2: best 1.135870631, average 0.6176999775, species 1, links 96, hidden nodes 0, networks #zm490v",
+  "3: best 1.173514267, average 0.8759520713, species 2, links 97, hidden nodes 1, networks #cnhd6q",
+  "4: best 1.726519782, average 0.9671528300, species 2, links 110, hidden nodes 11, networks #ruzr0b",
+  "5: best 1.877798373, average 1.269914596, species 2, links 135, hidden nodes 26, networks #cbmoiq",
+  "6: best 2.365632475, average 1.598391531, species 1, links 159, hidden nodes 36, networks #1j9ft5s",
+  "7: best 2.515460589, average 1.886857662, species 1, links 150, hidden nodes 24, networks #1u8ydkc",
+  "8: best 2.281824354, average 1.658108080, species 1, links 149, hidden nodes 24, networks #1chtgi8",
+]
+`;
+
+exports[`DES-HyperNEAT with other settings gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.7677120476, average 0.3105900168, species 1, links 297, hidden nodes 125, networks #11yllse",
+  "2: best 0.7500000000, average 0.4586311379, species 6, links 350, hidden nodes 139, networks #1yhih04",
+  "3: best 0.8750000000, average 0.5325744547, species 6, links 349, hidden nodes 125, networks #1ltbei7",
+  "4: best 0.7500000000, average 0.4681262749, species 6, links 370, hidden nodes 139, networks #6380hx",
+  "5: best 0.8750000000, average 0.5560472006, species 4, links 379, hidden nodes 142, networks #1uwtbs7",
+  "6: best 0.7500000000, average 0.4798826606, species 1, links 381, hidden nodes 130, networks #1sk0wi1",
+  "7: best 0.7500000000, average 0.4290189686, species 1, links 382, hidden nodes 121, networks #yvx679",
+  "8: best 0.8750000000, average 0.5600139051, species 2, links 399, hidden nodes 136, networks #gq4pq8",
+]
+`;
+
+exports[`DES-HyperNEAT with the defaults gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.7170527211, average 0.4934784714, species 1, links 90, hidden nodes 34, networks #17icot9",
+  "2: best 0.6990524659, average 0.4725674784, species 2, links 106, hidden nodes 43, networks #tl0z7r",
+  "3: best 0.8750000000, average 0.5372079698, species 2, links 99, hidden nodes 37, networks #1lvy2ng",
+  "4: best 0.6302171270, average 0.5054398820, species 2, links 107, hidden nodes 38, networks #1o68myh",
+  "5: best 0.7146289961, average 0.4793428007, species 1, links 101, hidden nodes 43, networks #738nn3",
+  "6: best 0.6648435481, average 0.5036977790, species 1, links 99, hidden nodes 46, networks #1lnh8cu",
+  "7: best 1.000000000, average 0.5408708775, species 1, links 101, hidden nodes 48, networks #ye5ldy",
+  "8: best 0.7500000000, average 0.4198121889, species 1, links 101, hidden nodes 48, networks #vdqm12",
+]
+`;
+
+exports[`ES-HyperNEAT with other settings gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.6122336589, average 0.5016796889, species 1, links 445, hidden nodes 102, networks #15m5h6f",
+  "2: best 0.8769122151, average 0.5233014810, species 5, links 479, hidden nodes 117, networks #1ytatn9",
+  "3: best 0.8210900036, average 0.4686861467, species 5, links 434, hidden nodes 100, networks #pw5d5f",
+  "4: best 0.8446007339, average 0.5180505149, species 5, links 421, hidden nodes 101, networks #w59383",
+  "5: best 0.8587877875, average 0.4935007365, species 1, links 414, hidden nodes 103, networks #1mdbao4",
+  "6: best 0.7514446149, average 0.5055749314, species 3, links 438, hidden nodes 104, networks #719ity",
+  "7: best 0.7443981587, average 0.4607253273, species 3, links 429, hidden nodes 109, networks #afg470",
+  "8: best 0.8625632277, average 0.5082393042, species 3, links 411, hidden nodes 109, networks #ce2imy",
+]
+`;
+
+exports[`ES-HyperNEAT with the defaults gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.6959909739, average 0.4877696270, species 1, links 881, hidden nodes 80, networks #1i41iqb",
+  "2: best 0.9760986438, average 0.4952224441, species 4, links 986, hidden nodes 112, networks #15pwzaw",
+  "3: best 0.8523533068, average 0.4964796441, species 4, links 951, hidden nodes 103, networks #4amjp5",
+  "4: best 0.7919280083, average 0.5553075110, species 3, links 959, hidden nodes 104, networks #1mott9v",
+  "5: best 0.7366798271, average 0.4632003342, species 1, links 953, hidden nodes 98, networks #1iqmqzt",
+  "6: best 0.7445359344, average 0.5338277079, species 1, links 761, hidden nodes 54, networks #h75n4y",
+  "7: best 0.8242297668, average 0.5405463005, species 1, links 750, hidden nodes 48, networks #1ok33y7",
+  "8: best 0.8077802418, average 0.4962003321, species 1, links 749, hidden nodes 48, networks #1uypadd",
+]
+`;
+
+exports[`HyperNEAT with other settings gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.5830757089, average 0.4947823982, species 1, links 514, hidden nodes 102, networks #1nppwi4",
+  "2: best 0.6367444953, average 0.4744728356, species 5, links 531, hidden nodes 99, networks #cxxc0j",
+  "3: best 0.7114556384, average 0.5499140956, species 5, links 511, hidden nodes 90, networks #6u9dm",
+  "4: best 0.6669973001, average 0.5038462277, species 4, links 522, hidden nodes 104, networks #1s71d5a",
+  "5: best 0.8293652732, average 0.5475038638, species 2, links 530, hidden nodes 105, networks #9mgh9h",
+  "6: best 0.7231474223, average 0.4861967400, species 2, links 549, hidden nodes 108, networks #1wa0xqu",
+  "7: best 0.6108285974, average 0.4688978464, species 3, links 587, hidden nodes 127, networks #1kn47wr",
+  "8: best 0.7156304382, average 0.5344033254, species 3, links 607, hidden nodes 138, networks #68kz1e",
+]
+`;
+
+exports[`HyperNEAT with the defaults gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.7040665838, average 0.4812484065, species 1, links 881, hidden nodes 80, networks #1i41iqb",
+  "2: best 0.7352324711, average 0.5294423545, species 3, links 884, hidden nodes 58, networks #ufbrcd",
+  "3: best 0.8209338836, average 0.5196941568, species 2, links 826, hidden nodes 52, networks #136ww4h",
+  "4: best 0.7956404285, average 0.5353916336, species 1, links 744, hidden nodes 50, networks #2wabha",
+  "5: best 0.7877326894, average 0.5342357129, species 1, links 736, hidden nodes 48, networks #c2rp3r",
+  "6: best 0.9187744006, average 0.5599260659, species 1, links 725, hidden nodes 48, networks #ors5cm",
+  "7: best 0.7968219898, average 0.5658148244, species 1, links 732, hidden nodes 48, networks #1ywaph5",
+  "8: best 0.7855902423, average 0.5257882093, species 1, links 729, hidden nodes 48, networks #jenzkf",
+]
+`;
+
+exports[`NEAT with other settings gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.7500000000, average 0.5313380605, species 1, links 234, hidden nodes 104, networks #1owof42",
+  "2: best 0.8027785939, average 0.4961989369, species 4, links 285, hidden nodes 142, networks #zxifp4",
+  "3: best 0.7500000000, average 0.5088795156, species 3, links 287, hidden nodes 122, networks #c09hp5",
+  "4: best 0.7500000000, average 0.4821621726, species 4, links 258, hidden nodes 116, networks #37jgv8",
+  "5: best 0.7168324472, average 0.4763839771, species 3, links 316, hidden nodes 125, networks #o9kr5c",
+  "6: best 0.5672963934, average 0.4967543934, species 3, links 200, hidden nodes 96, networks #1s1a4yh",
+  "7: best 0.6250000000, average 0.4661646476, species 3, links 194, hidden nodes 88, networks #ikw6jt",
+  "8: best 0.7500000000, average 0.5205961745, species 3, links 192, hidden nodes 91, networks #veyra0",
+]
+`;
+
+exports[`NEAT with the defaults gives the stored run, with and without workers 1`] = `
+[
+  "1: best 0.5508594002, average 0.4962696078, species 1, links 96, hidden nodes 0, networks #hxhk6t",
+  "2: best 0.5712192301, average 0.5042223660, species 1, links 96, hidden nodes 0, networks #lifsp4",
+  "3: best 0.6023699918, average 0.5278892752, species 1, links 97, hidden nodes 1, networks #7ej2l9",
+  "4: best 0.6291506298, average 0.5605110988, species 3, links 98, hidden nodes 2, networks #yv5mqu",
+  "5: best 0.6194223636, average 0.5480497958, species 3, links 118, hidden nodes 16, networks #19zbf4i",
+  "6: best 0.6373057768, average 0.5576436855, species 1, links 122, hidden nodes 16, networks #xntzji",
+  "7: best 0.6844581313, average 0.5585722958, species 2, links 134, hidden nodes 17, networks #vj7qd2",
+  "8: best 0.6460817535, average 0.5545138528, species 1, links 121, hidden nodes 12, networks #1hvqfmv",
+]
+`;

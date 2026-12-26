@@ -1,52 +1,10 @@
 # @neat-evolution/evaluator
 
-Defines the evaluation transaction contract and provides `LocalEvaluator` for in-thread scoring.
+Defines how a population gets its scores: all of them, or none.
 
-Install this package only when you run the plain loop (`evaluate` and `evolve` by hand) without
-[`evolution-session`](../evolution-session/README.md), or when you implement a custom evaluator.
-`evolution-session` runs [`WorkerEvaluator`](../worker-evaluator/README.md) over an inline worker
-even without `createWorker`, so it never uses `LocalEvaluator`.
-
-## Install
-
-```sh
-npm install @neat-evolution/evaluator @neat-evolution/evolution @neat-evolution/neat @neat-evolution/evaluation-schedule @neat-evolution/utils
-```
-
-Configure the `@neat-evolution` registry first; see [Install](../../README.md#install).
-
-## Example
-
-```ts
-import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
-import { LocalEvaluator } from '@neat-evolution/evaluator'
-import {
-  createReproducer,
-  defaultPopulationOptions,
-  evolve,
-} from '@neat-evolution/evolution'
-import { NEATAlgorithm } from '@neat-evolution/neat'
-import { createRNG } from '@neat-evolution/utils'
-
-import { createEnvironment } from './environment.ts'
-
-const population = NEATAlgorithm.createPopulation(
-  createReproducer,
-  new LocalEvaluator(NEATAlgorithm, createEnvironment(), {
-    schedule: new IndependentEvaluationSchedule({ pageSize: 4 }),
-  }),
-  undefined,
-  { ...defaultPopulationOptions, populationSize: 50 },
-  { ...NEATAlgorithm.defaultOptions }
-)
-
-const best = await evolve(population, {
-  generations: 5,
-  rng: createRNG('facts'),
-  logInterval: 0,
-})
-console.log('plain loop', best?.fitness) // plain loop 0.7499689379899986
-```
+An app does not install this package. [`evolution-session`](../evolution-session/README.md) scores with
+[`WorkerEvaluator`](../worker-evaluator/README.md), in workers or in the calling thread. Read on when you
+write an evaluator of your own or work on this library.
 
 ## What a failed score does to a generation
 
@@ -67,15 +25,16 @@ keeps the previous committed telemetry in place.
 Direct callers of `evaluator.evaluate()` must follow the same protocol: consume the whole
 iterable, validate the results, call `commit()` on success, and call `abort()` in the catch path.
 
-## Schedules, telemetry, and shared scoring
+## What an evaluator is built from
 
-- `LocalEvaluator` defaults to `IndependentEvaluationSchedule` with `parallelism: 1`. Pass a
-  custom `schedule` or `createExecutor` in the options object when needed.
-- `getTelemetry(genome)` returns what the task last recorded for that genome with `recordTelemetry`.
-  New records replace the old ones at `commit()`.
-- `scoreIndependent`, `scoreIndependentBatch`, and `scoreGroup` are shared with workers so local
-  and worker scoring cannot drift. Use `evaluateGroup` (or `evaluateGroupAsync` when `isAsync` is
-  set) for a match.
+- `Evaluator` is the interface: the `environment`, `evaluate()`, and optionally `getTelemetry(genome)`,
+  which returns what the task last recorded for that genome with `recordTelemetry`. New records replace
+  the old ones at `commit()`.
+- `createEvaluationTransaction` turns an async generator of scores into a transaction, and
+  `EvaluationAccumulator` holds outcomes and telemetry until the commit.
+- `scoreIndependent`, `scoreIndependentBatch`, and `scoreGroup` run the task on one network, on several
+  unrelated ones, or on the players of a match. They call the async methods of the environment when
+  `isAsync` is set.
 
 ## License
 

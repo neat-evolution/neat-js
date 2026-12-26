@@ -36,7 +36,7 @@ state half of this dependency.
 - [ ] Pass-through re-exports of `createConfig`/`createLink`/`createState`/`createNode` are
       removed from `cppn`, `hyperneat`, and `es-hyperneat`.
 - [ ] `docs/package-map.md` matches the new dependencies, and
-      [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
+      [261225-algorithms-full-run-test](../closed/261225-algorithms-full-run-test.md) passes.
 
 ## Log
 

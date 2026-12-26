@@ -1,26 +1,31 @@
 import { Activation, defaultNEATConfigOptions } from '@neat-evolution/core'
-import { LocalEvaluator } from '@neat-evolution/evaluator'
-import {
-  createReproducer,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
+import { defaultPopulationOptions } from '@neat-evolution/evolution'
+import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { expect, test } from 'vite-plus/test'
 
 import {
+  createPhenotype,
   DESHyperNEATAlgorithm,
   type DESHyperNEATConfigFactoryOptions,
 } from '../src/index.ts'
 
+const notNeeded = () => {
+  throw new Error('These tests only start a population')
+}
+
 const createPopulation = (config?: DESHyperNEATConfigFactoryOptions) =>
   DESHyperNEATAlgorithm.createPopulation(
-    createReproducer,
-    new LocalEvaluator(DESHyperNEATAlgorithm, {
-      description: { inputs: 2, outputs: 1 },
-      isAsync: false,
-      evaluate: (executor) => executor.forward([1, 1])[0] ?? 0,
-      toFactoryOptions: () => null,
-    }),
+    () => ({ copyElites: notNeeded, reproduce: notNeeded }),
+    {
+      environment: {
+        description: { inputs: 2, outputs: 1 },
+        isAsync: false,
+        evaluate: notNeeded,
+        toFactoryOptions: () => null,
+      },
+      evaluate: notNeeded,
+    },
     config,
     { ...defaultPopulationOptions, populationSize: 4 },
     {
@@ -37,8 +42,11 @@ test('a population without settings uses the defaults', async () => {
     cppn: defaultNEATConfigOptions,
   })
   await population.start(createRNG('defaults:start'))
-  await population.evaluate(createRNG('defaults:evaluate'))
-  expect(population.best()?.fitness).toEqual(expect.any(Number))
+  for (const { genome } of population.organismValues()) {
+    const [output] = createExecutor(createPhenotype(genome)).forward([1, 1])
+    expect(output).toBeGreaterThanOrEqual(0)
+    expect(output).toBeLessThanOrEqual(1)
+  }
 })
 
 test('a new genome starts with a hidden node, and all small networks have links', async () => {

@@ -5,18 +5,23 @@ import {
   type EvaluationSchedule,
   IndependentEvaluationSchedule,
 } from '@neat-evolution/evaluation-schedule'
-import { type Evaluator, LocalEvaluator } from '@neat-evolution/evaluator'
+import type { Evaluator } from '@neat-evolution/evaluator'
 import {
   defaultPopulationOptions,
   type Population,
 } from '@neat-evolution/evolution'
 import { createRNG } from '@neat-evolution/utils'
 import { WorkerEvaluator } from '@neat-evolution/worker-evaluator'
-import { Dispatcher, WorkerPool } from '@neat-evolution/worker-runtime'
+import {
+  type AppWorker,
+  createInlineWorker,
+  Dispatcher,
+  WorkerPool,
+} from '@neat-evolution/worker-runtime'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { type AlgorithmName, algorithms } from '../src/algorithms.ts'
-import { startWorker } from '../src/startWorker.ts'
+import { registerWorker, startWorker } from '../src/startWorker.ts'
 import { createEnvironment } from './fixtures/xor.ts'
 
 const groupSchedule: EvaluationSchedule = {
@@ -43,6 +48,10 @@ const createReproducer = () => ({
     return []
   },
 })
+
+const notNeeded = () => {
+  throw new Error('This population is only mutated')
+}
 
 const populationOptions = { ...defaultPopulationOptions, populationSize: 40 }
 
@@ -95,7 +104,7 @@ describe('five-family evaluation transaction matrix', () => {
       }
       const seedPopulation = algorithm.createPopulation(
         createReproducer,
-        new LocalEvaluator(algorithm, createEnvironment()),
+        { environment: createEnvironment(), evaluate: notNeeded },
         undefined,
         populationOptions,
         { ...genomeOptions }
@@ -105,35 +114,13 @@ describe('five-family evaluation transaction matrix', () => {
       }
       const factoryOptions = structuredClone(seedPopulation.toFactoryOptions())
 
-      const evaluateLocal = async (
-        schedule: EvaluationSchedule
-      ): Promise<number[]> => {
-        const evaluator = new LocalEvaluator(algorithm, createEnvironment(), {
-          schedule,
-        })
-        const population = algorithm.createPopulation(
-          createReproducer,
-          evaluator,
-          undefined,
-          populationOptions,
-          { ...genomeOptions },
-          structuredClone(factoryOptions)
-        )
-        return evaluateOnce(population, evaluator)
-      }
-
-      const evaluateWorker = async (
+      const evaluateWith = async (
         schedule: EvaluationSchedule,
+        createWorker: () => AppWorker,
         threadCount: number
       ): Promise<number[]> => {
         const dispatcher = new Dispatcher(
-          new WorkerPool({
-            createWorker: () =>
-              new Worker(
-                new URL('./fixtures/train.worker.ts', import.meta.url)
-              ),
-            threadCount,
-          })
+          new WorkerPool({ createWorker, threadCount })
         )
         try {
           const environment = createEnvironment()
@@ -163,6 +150,27 @@ describe('five-family evaluation transaction matrix', () => {
           await dispatcher.terminate()
         }
       }
+
+      const evaluateLocal = (schedule: EvaluationSchedule) =>
+        evaluateWith(
+          schedule,
+          () =>
+            createInlineWorker((handler) => {
+              registerWorker(handler, [algorithm], () => createEnvironment())
+              handler.ready()
+            }),
+          1
+        )
+      const evaluateWorker = (
+        schedule: EvaluationSchedule,
+        threadCount: number
+      ) =>
+        evaluateWith(
+          schedule,
+          () =>
+            new Worker(new URL('./fixtures/train.worker.ts', import.meta.url)),
+          threadCount
+        )
 
       const baseline = await evaluateLocal(
         new IndependentEvaluationSchedule({ pageSize: 1 })

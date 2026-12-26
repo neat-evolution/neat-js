@@ -7,8 +7,17 @@ import type {
 } from '@neat-evolution/core'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 
+/**
+ * Raise this when a genome saved by the last release would load as another network, because its
+ * format or the calculation changed. Older genomes and checkpoints are then refused, not converted.
+ * Then run `node packages/evolution-session/test/fixtures/saveChampions.ts`.
+ */
+export const GENOME_VERSION = 1
+
 /** One genome with the settings it needs, as plain data. */
 export interface SavedGenome {
+  /** The `GENOME_VERSION` of the release that saved it. */
+  version: number
   config: unknown
   genomeOptions: unknown
   initConfig: InitConfig
@@ -26,6 +35,7 @@ export interface Champion {
 
 export function saveGenome(genome: AnyErasedGenome): SavedGenome {
   return structuredClone({
+    version: GENOME_VERSION,
     config: genome.config.toJSON(),
     genomeOptions: genome.genomeOptions,
     initConfig: genome.initConfig,
@@ -33,10 +43,25 @@ export function saveGenome(genome: AnyErasedGenome): SavedGenome {
   })
 }
 
+/** Why this release cannot read a saved genome, or `undefined` when it can. */
+export function explainGenomeVersion(saved: SavedGenome): string | undefined {
+  // An app may have stored it with an older release, so the type proves nothing.
+  const { version }: { version?: unknown } = saved
+  if (version === GENOME_VERSION) return undefined
+  const found =
+    version === undefined ? 'no version' : `version ${JSON.stringify(version)}`
+  return `The saved genome has ${found}. This release reads version ${GENOME_VERSION}.`
+}
+
+/** Throws when another version saved the genome. */
 export function loadGenome<Ctx extends AlgorithmContext>(
   algorithm: Algorithm<Ctx>,
   saved: SavedGenome
 ): GenomeTypeOf<Ctx> {
+  const problem = explainGenomeVersion(saved)
+  if (problem != null) {
+    throw new Error(`${problem} Evolve a new one.`)
+  }
   const { config, genomeOptions, initConfig, factoryOptions } =
     structuredClone(saved)
   return algorithm.createGenome(
@@ -48,7 +73,10 @@ export function loadGenome<Ctx extends AlgorithmContext>(
   )
 }
 
-/** Turns a champion, fresh or loaded from storage, into a network that runs. */
+/**
+ * Turns a champion, fresh or loaded from storage, into a network that runs. Throws when another
+ * algorithm made it, or when another version of this library saved it.
+ */
 export function championExecutor<Ctx extends AlgorithmContext>(
   algorithm: Algorithm<Ctx>,
   champion: Champion

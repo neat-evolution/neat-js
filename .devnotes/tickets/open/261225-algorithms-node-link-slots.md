@@ -48,7 +48,7 @@ once.
       `NodeData`/`LinkData` are removed.
 - [ ] The six-parameter serialization signatures in `core` and `evolution` collapse to one type
       parameter (`<GD extends GenomeData>`).
-- [ ] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
+- [ ] [261225-algorithms-full-run-test](../closed/261225-algorithms-full-run-test.md) passes.
 
 ## Log
 

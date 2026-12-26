@@ -348,6 +348,8 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     }
     const previous = this.last?.best
     const scheduleState = this.saveSchedule(schedule)
+    // The genomes are new data already. Copying them again took longer than the crossover.
+    const { factoryOptions, ...settings } = population.toJSON()
     this.last = {
       version: CHECKPOINT_VERSION,
       algorithm: algorithm.id,
@@ -359,9 +361,10 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         previous != null && previous.fitness >= champion.fitness
           ? previous
           : champion,
-      population: structuredClone(
-        population.toJSON()
-      ) as FinishedGeneration['population'],
+      population: {
+        ...structuredClone(settings),
+        factoryOptions,
+      } as FinishedGeneration['population'],
       ...(scheduleState !== undefined ? { schedule: scheduleState } : {}),
     }
     this.sealed = undefined

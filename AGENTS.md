@@ -52,6 +52,7 @@ While editing, run the test you are working on:
 yarn test packages/neat/test/crossover.test.ts -t "name"   # one file, one test
 yarn test packages/neat                                    # one package
 yarn test --changed                                        # what your edits reach
+yarn test full-runs                                        # do seeded runs still give the same networks?
 ```
 
 One package (`check`, `format`, `lint`, `test`, `build`, and `benchmark` where there are benchmarks):

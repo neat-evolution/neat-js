@@ -17,10 +17,8 @@ merge so that the code is easier to work with. Its page has the order of the tic
 
 | Ticket | What |
 | --- | --- |
-| [261225-session-checkpoint-copy](tickets/open/261225-session-checkpoint-copy.md) | Copy less for the checkpoint |
 | [261225-session-schedule-page-size](tickets/open/261225-session-schedule-page-size.md) | Free `evaluation-schedule` from `worker-runtime` |
 | [261225-session-task-interface](tickets/open/261225-session-task-interface.md) | One set of `Environment` methods, which may be async |
-| [261225-session-one-way-to-run](tickets/open/261225-session-one-way-to-run.md) | Remove the plain loop, so that there is one way to run an evolution |
 | [261225-session-build-once](tickets/open/261225-session-build-once.md) | Build a network once for a whole tournament |
 | [261225-session-workers-inside](tickets/open/261225-session-workers-inside.md) | Move `worker-evaluator` and `worker-reproducer` inside `evolution-session` |
 
@@ -29,9 +27,6 @@ merge so that the code is easier to work with. Its page has the order of the tic
 | Ticket | What |
 | --- | --- |
 | [261225-algorithms-own-defaults](tickets/open/261225-algorithms-own-defaults.md) | Find the best defaults for each algorithm |
-| [261225-algorithms-hyperneat-painting](tickets/open/261225-algorithms-hyperneat-painting.md) | HyperNEAT spends most of its time painting weights |
-| [261225-algorithms-full-run-test](tickets/open/261225-algorithms-full-run-test.md) | Add a full-run regression test |
-| [261225-algorithms-genome-version](tickets/open/261225-algorithms-genome-version.md) | Mark the version of saved genomes |
 | [261225-algorithms-des-settings](tickets/open/261225-algorithms-des-settings.md) | Remove settings of DES-HyperNEAT that make no difference |
 | [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
@@ -59,3 +54,4 @@ merge so that the code is easier to work with. Its page has the order of the tic
 | Ticket | Waits for |
 | --- | --- |
 | [261225-repo-jsdom-31](tickets/parked/261225-repo-jsdom-31.md): Upgrade jsdom to 31 | Node 24.15 |
+| [261225-session-send-networks-once](tickets/parked/261225-session-send-networks-once.md): Send each network of a tournament to a worker only once | A task of ours that scores the same network several times in workers |

@@ -5,6 +5,7 @@ import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
 import { NEATAlgorithm } from '@neat-evolution/neat'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
+import { sealCheckpoint } from '../src/checkpoint.ts'
 import { type EvolutionCheckpoint, EvolutionSession } from '../src/index.ts'
 import { createEnvironment } from './fixtures/xor.ts'
 
@@ -66,6 +67,19 @@ describe('a stored checkpoint', () => {
     expect(session.ignoredCheckpoint).toEqual({
       reason: 'version',
       message: 'The checkpoint has version 1. This release reads version 3.',
+    })
+    expect(warn).not.toHaveBeenCalled()
+    await expectFreshRun(session as never)
+  })
+
+  test('with genomes of another version is ignored', async () => {
+    const old = await createCheckpoint()
+    old.champion.genome.version = 0
+    const session = createSession(sealCheckpoint(old))
+
+    expect(session.ignoredCheckpoint).toEqual({
+      reason: 'version',
+      message: 'The saved genome has version 0. This release reads version 1.',
     })
     expect(warn).not.toHaveBeenCalled()
     await expectFreshRun(session as never)

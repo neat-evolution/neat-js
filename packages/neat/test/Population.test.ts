@@ -8,13 +8,8 @@ import {
   defaultDatasetOptions,
   loadDataset,
 } from '@neat-evolution/dataset-environment'
+import type { Evaluator } from '@neat-evolution/evaluator'
 import {
-  type AnyAlgorithm,
-  type Evaluator,
-  LocalEvaluator,
-} from '@neat-evolution/evaluator'
-import {
-  createReproducer,
   defaultPopulationOptions,
   Population,
   type PopulationOptions,
@@ -42,8 +37,8 @@ import {
   type NEATContext,
   type NEATGenomeOptions,
   type NEATPopulation,
-  type NEATReproducerFactory,
 } from '../src/index.ts'
+import { createEvaluator, createReproducer } from './fixtures/localParts.ts'
 
 const createEnvironment = async () => {
   const options = {
@@ -70,20 +65,18 @@ describe('Population class', () => {
     inputs: 4,
     outputs: 3,
   }
-  const neatCreateReproducer =
-    createReproducer as unknown as NEATReproducerFactory
 
   beforeEach(async () => {
     configProvider = createConfig({ neat: defaultNEATConfigOptions })
     genomeOptions = defaultNEATGenomeOptions
     populationOptions = defaultPopulationOptions
     environment = await createEnvironment()
-    evaluator = new LocalEvaluator(NEATAlgorithm as AnyAlgorithm, environment)
+    evaluator = createEvaluator(environment)
   })
 
   test('should correctly initialize', () => {
     const population: NEATPopulation = new Population(
-      neatCreateReproducer,
+      createReproducer,
       evaluator,
       NEATAlgorithm,
       configProvider,
@@ -112,7 +105,7 @@ describe('Population class', () => {
     let population: NEATPopulation
     beforeEach(() => {
       population = new Population(
-        neatCreateReproducer,
+        createReproducer,
         evaluator,
         NEATAlgorithm,
         configProvider,
@@ -131,7 +124,7 @@ describe('Population class', () => {
     let population: NEATPopulation
     beforeEach(async () => {
       population = new Population(
-        neatCreateReproducer,
+        createReproducer,
         evaluator,
         NEATAlgorithm,
         configProvider,
@@ -149,7 +142,7 @@ describe('Population class', () => {
       let speciesCount = 0
       for (let i = 0; i < 100; i++) {
         population = new Population(
-          neatCreateReproducer,
+          createReproducer,
           evaluator,
           NEATAlgorithm,
           configProvider,
@@ -178,7 +171,7 @@ describe('Population class', () => {
   describe('Population.start', () => {
     const startPopulation = async (neat: Partial<NEATConfigOptions>) => {
       const population: NEATPopulation = new Population(
-        neatCreateReproducer,
+        createReproducer,
         evaluator,
         NEATAlgorithm,
         createConfig({ neat }),
@@ -229,7 +222,7 @@ describe('Population class', () => {
     let population: NEATPopulation
     beforeEach(async () => {
       population = new Population(
-        neatCreateReproducer,
+        createReproducer,
         evaluator,
         NEATAlgorithm,
         configProvider,
@@ -361,10 +354,32 @@ describe('Population class', () => {
       }
     )
 
+    test('goes on from its own data as if it had never stopped', async () => {
+      await population.evolve(createRNG('first'))
+      await population.evaluate(createRNG('first'))
+      const copy: NEATPopulation = new Population(
+        createReproducer,
+        evaluator,
+        NEATAlgorithm,
+        configProvider,
+        populationOptions,
+        genomeOptions,
+        initConfig,
+        JSON.parse(JSON.stringify(population.toFactoryOptions()))
+      )
+      expect(copy.toJSON()).toEqual(population.toJSON())
+
+      for (const each of [population, copy]) {
+        await each.evolve(createRNG('second'))
+        await each.evaluate(createRNG('second'))
+      }
+      expect(copy.toJSON()).toEqual(population.toJSON())
+    })
+
     test('leaves the given settings alone', async () => {
       const given = { ...defaultPopulationOptions }
       const own = new Population(
-        neatCreateReproducer,
+        createReproducer,
         evaluator,
         NEATAlgorithm,
         configProvider,
