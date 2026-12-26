@@ -29,6 +29,9 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
   // organism set
   public organisms: Array<Organism<Ctx>>
 
+  /** The next generation gets plain copies of these. */
+  public keepers: ReadonlyArray<Organism<Ctx>> = []
+
   constructor(
     speciesOptions: SpeciesOptions,
     speciesFactoryOptions?: SpeciesFactoryOptions<Ctx>
@@ -186,6 +189,13 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
     }
   }
 
+  /** Set these aside for plain copies, out of the places for children. */
+  keep(organisms: ReadonlyArray<Organism<Ctx>>): void {
+    this.keepers = organisms
+    this.elites = organisms.length
+    this.offsprings -= organisms.length
+  }
+
   // Retain only the best individuals
   retainBest(): void {
     if (this.speciesState.locked) throw new Error('Species is locked.')
@@ -224,6 +234,7 @@ export class Species<Ctx extends AlgorithmContext = AlgorithmContext> {
     }
 
     this.speciesState.locked = false
+    this.keepers = []
 
     if (this.speciesState.lockedOrganisms < this.organisms.length) {
       this.organisms.splice(0, this.speciesState.lockedOrganisms)

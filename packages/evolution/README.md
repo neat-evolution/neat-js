@@ -25,6 +25,8 @@ built on it.
   with a new node competes with its own kind until its weights fit. That is the idea of NEAT. Here
   the default is a single species, because it did better in our runs
   ([decision 0010](../../docs/decisions/0010-tested-defaults.md)). `speciesTarget` sets how many.
+- **Heroes:** with the option `heroes`, each organism has a record of its scores, and the best ones by
+  their record are copied into the next generation. `ScoreRecord.ts` tells skill from luck.
 - **Transactional evaluation:** fitness values must be finite. Unknown, duplicate, or missing
   results throw and reject the entire generation so no score is half-applied.
 - **Worker-safe mutation:** selection and crossover run in one place (`breed()`), while only

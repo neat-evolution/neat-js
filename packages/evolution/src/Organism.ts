@@ -12,6 +12,7 @@ import type { RNG } from '@neat-evolution/utils'
 
 import type { OrganismData } from './OrganismData.ts'
 import type { OrganismFactoryOptions } from './OrganismFactoryOptions.ts'
+import type { ScoreRecord } from './ScoreRecord.ts'
 
 export class Organism<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly genome: GenomeTypeOf<Ctx>
@@ -19,6 +20,8 @@ export class Organism<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   public fitness: number | null
   public adjustedFitness: number | null
+  /** All its scores, in a population with `heroes`. */
+  public record: ScoreRecord | undefined
 
   constructor(
     genome: GenomeTypeOf<Ctx>,
@@ -29,6 +32,7 @@ export class Organism<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.generation = generation ?? 0
     this.fitness = organismFactoryOptions?.fitness ?? null
     this.adjustedFitness = organismFactoryOptions?.adjustedFitness ?? null
+    this.record = organismFactoryOptions?.record
   }
 
   // Breed organism with other organism
@@ -79,6 +83,7 @@ export class Organism<Ctx extends AlgorithmContext = AlgorithmContext> {
       generation: this.generation,
       fitness: this.fitness,
       adjustedFitness: this.adjustedFitness,
+      ...(this.record != null ? { record: this.record } : {}),
     }
   }
 }

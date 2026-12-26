@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add the option `heroes`: the population copies its best networks by all the scores that they ever got. For tasks with luck in the score.",
+  "packageName": "@neat-evolution/evolution",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

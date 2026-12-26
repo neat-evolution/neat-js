@@ -4,7 +4,7 @@ import type { Organism } from '../Organism.ts'
 import type { Population } from '../Population.ts'
 import type { Species } from '../Species.ts'
 
-/** Copy the best organisms of each species, without crossover or mutation. */
+/** Copy the organisms that each species keeps, without crossover or mutation. */
 export const copyElites = <Ctx extends AlgorithmContext>(
   population: Population<Ctx>,
   speciesIds: number[]
@@ -12,10 +12,10 @@ export const copyElites = <Ctx extends AlgorithmContext>(
   const elites: Array<Organism<Ctx>> = []
   for (const id of speciesIds) {
     const species = population.species.get(id) as Species<Ctx>
-    for (let index = 0; index < species.elites; index++) {
-      const organism = species.organisms[index]
-      if (organism == null) throw new Error('Missing elite organism')
-      elites.push(organism.asElite())
+    for (const organism of species.keepers) {
+      const elite = organism.asElite()
+      elite.record = organism.record
+      elites.push(elite)
     }
   }
   return elites

@@ -6,6 +6,7 @@ import type {
   StateData,
 } from '@neat-evolution/core'
 
+import type { UsualScore } from './ScoreRecord.ts'
 import type { Species } from './Species.ts'
 import type { SpeciesData, SpeciesDataOrganism } from './SpeciesData.ts'
 
@@ -44,6 +45,8 @@ export interface PopulationFactoryOptions<
   state: SD
   nextId: number
   speciationThreshold: number
+  /** Only in a population with `heroes`. */
+  usualScore?: UsualScore
   species: Array<PopulationDataSpeciesEntry<CD, SD, HND, LD, GFO, GO>>
   extinctSpecies: Array<PopulationDataSpeciesEntry<CD, SD, HND, LD, GFO, GO>>
 }

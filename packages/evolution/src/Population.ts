@@ -27,11 +27,34 @@ import {
 import type { PopulationOptions } from './PopulationOptions.ts'
 import type { Reproducer } from './reproducer/Reproducer.ts'
 import type { ReproducerFactory } from './reproducer/ReproducerFactory.ts'
+import {
+  addScore,
+  createSkillEstimate,
+  followUsualScore,
+  hasLuck,
+  type ScoreRecord,
+  type UsualScore,
+} from './ScoreRecord.ts'
 import { Species } from './Species.ts'
 import type { SpeciesFactoryOptions } from './SpeciesFactoryOptions.ts'
 
 const FIRST_SPECIATION_THRESHOLD = 0.8
 const SPECIATION_THRESHOLD_STEP = 0.05
+
+/** A network that stayed because of all its scores. */
+export interface HeroOrganism<Ctx extends AlgorithmContext = AlgorithmContext> {
+  organism: Organism<Ctx>
+  record: ScoreRecord
+  /** How good it is likely to be, without the luck in its scores. */
+  skill: number
+}
+
+/** A population of an older checkpoint has only the last scores. */
+const recordOf = ({
+  record,
+  fitness,
+}: Pick<Organism, 'record' | 'fitness'>): ScoreRecord =>
+  record ?? addScore(undefined, fitness ?? 0)
 
 export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly evaluator: Evaluator
@@ -49,6 +72,8 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
   public readonly populationOptions: Readonly<PopulationOptions>
   /** Genomes that differ by less than this share a species. It moves towards `speciesTarget`. */
   public speciationThreshold: number
+  /** What new networks score, without the ups and downs of single generations. Only with `heroes`. */
+  private usualScore: UsualScore | undefined
   public readonly genomeOptions: GenomeOptionsOf<Ctx>
   public readonly initConfig: InitConfig
 
@@ -83,6 +108,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
     this.speciationThreshold =
       populationFactoryOptions?.speciationThreshold ??
       FIRST_SPECIATION_THRESHOLD
+    this.usualScore = populationFactoryOptions?.usualScore
     this.genomeOptions = genomeOptions
     this.initConfig = initConfig
 
@@ -303,11 +329,17 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   /** Set aside the children that are plain copies. The best species comes first in `speciesIds`. */
   private reserveElites(speciesIds: number[]): void {
-    const { elites } = this.populationOptions
+    const { elites, heroes } = this.populationOptions
     const all = speciesIds.map((id) => this.species.get(id) as Species<Ctx>)
+    if (heroes > 0 && hasLuck(Array.from(this.organismValues(), recordOf))) {
+      this.reserveHeroes(all, heroes)
+      return
+    }
+    // Without a copy, nobody would ever see that the same network gets another score.
+    const copies = heroes > 0 ? Math.max(1, elites) : elites
     const [best] = all
     // The best network of all always stays, even when its species no longer improves.
-    if (best != null && elites > 0 && Math.floor(best.offsprings) === 0) {
+    if (best != null && copies > 0 && Math.floor(best.offsprings) === 0) {
       const largest = all.reduce((a, b) =>
         b.offsprings > a.offsprings ? b : a
       )
@@ -315,13 +347,64 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       best.offsprings = 1
     }
     for (const species of all) {
-      species.elites = Math.min(
-        elites,
+      const count = Math.min(
+        copies,
         Math.floor(species.offsprings),
         species.size
       )
-      species.offsprings -= species.elites
+      species.keep(species.organisms.slice(0, count))
     }
+  }
+
+  /** The same for the best networks of the whole population, by all their scores. */
+  private reserveHeroes(all: Array<Species<Ctx>>, count: number): void {
+    const chosen = new Set(
+      this.bySkill()
+        .slice(0, count)
+        .map(({ organism }) => organism)
+    )
+    const plans = all.map((species) => ({
+      species,
+      heroes: species.organisms.filter((organism) => chosen.has(organism)),
+    }))
+    const spare = ({ species, heroes }: (typeof plans)[number]) =>
+      Math.floor(species.offsprings) - heroes.length
+    for (const plan of plans) {
+      // A hero stays, even when its species would get no children.
+      while (spare(plan) < 0) {
+        const most = plans.reduce((a, b) => (spare(b) > spare(a) ? b : a))
+        most.species.offsprings--
+        plan.species.offsprings++
+      }
+    }
+    for (const { species, heroes } of plans) species.keep(heroes)
+  }
+
+  /** All organisms, the best one first, by all their scores. */
+  private bySkill(): Array<HeroOrganism<Ctx>> {
+    const all = Array.from(this.organismValues(), (organism) => ({
+      organism,
+      record: recordOf(organism),
+    }))
+    const estimate = createSkillEstimate(
+      all.map(({ record }) => record),
+      this.usualScore
+    )
+    return all
+      .map((one) => ({ ...one, skill: estimate(one.record) }))
+      .sort((a, b) => b.skill - a.skill)
+  }
+
+  /** Remember what a generation scored, to tell skill from luck. */
+  private recordScores(): void {
+    for (const organism of this.organismValues()) {
+      if (organism.fitness == null) continue
+      organism.record = addScore(organism.record, organism.fitness)
+    }
+    this.usualScore = followUsualScore(
+      this.usualScore,
+      Array.from(this.organismValues(), recordOf)
+    )
   }
 
   private moveSpeciationThreshold(): void {
@@ -473,6 +556,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
         }
         entry.organism.fitness = fitness
       }
+      if (this.populationOptions.heroes > 0) this.recordScores()
     } catch (error) {
       if (transaction.state !== 'committed') {
         transaction.abort()
@@ -504,6 +588,18 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
         yield [speciesIndex, organismIndex, genome] as GenomeEntry
       }
     }
+  }
+
+  /**
+   * The networks that stayed for more than one generation because of all their scores, the best one
+   * first. There are none without the option `heroes`.
+   */
+  heroes(): Array<HeroOrganism<Ctx>> {
+    const { heroes } = this.populationOptions
+    if (heroes === 0) return []
+    return this.bySkill()
+      .filter(({ record }) => record.count > 1)
+      .slice(0, heroes)
   }
 
   best(): Organism<Ctx> | null {
@@ -575,6 +671,7 @@ export class Population<Ctx extends AlgorithmContext = AlgorithmContext> {
       extinctSpecies: extinctSpeciesData,
       nextId: this.nextId,
       speciationThreshold: this.speciationThreshold,
+      ...(this.usualScore != null ? { usualScore: this.usualScore } : {}),
     }
   }
 }

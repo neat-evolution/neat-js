@@ -14,6 +14,12 @@ export interface PopulationOptions extends SpeciesOptions {
   tournamentSize: number
   /** How many of its best networks each species copies unchanged, out of its own children. */
   elites: number
+  /**
+   * How many networks the population copies unchanged because of all the scores that they ever got.
+   * For tasks with luck in the score. It replaces `elites`, which looks only at the last score. 0
+   * switches it off.
+   */
+  heroes: number
 }
 
 export const defaultPopulationOptions: PopulationOptions = {
@@ -24,4 +30,5 @@ export const defaultPopulationOptions: PopulationOptions = {
   interspeciesReproductionProbability: 0.001,
   tournamentSize: 2,
   elites: 1,
+  heroes: 0,
 }
