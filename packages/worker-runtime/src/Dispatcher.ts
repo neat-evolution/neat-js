@@ -7,8 +7,8 @@ import {
   WorkerPostMessageError,
   WorkerProtocolError,
 } from './errors.ts'
-import { listenToWorker } from './listenToWorker.ts'
-import { isWorkerMessage } from './messages.ts'
+import { CLOSE_CHANNEL } from './Handler.ts'
+import { toChannel } from './messages.ts'
 import { postErrorReply } from './postErrorReply.ts'
 import type {
   AppWorker,
@@ -26,15 +26,23 @@ export interface DispatcherOptions {
   onUnhandledError?: (error: unknown) => void
 }
 
+let channels = 0
+
+/** Sends work to the workers of a pool. Several dispatchers can use one pool at the same time. */
 export class Dispatcher {
+  private readonly channel = String(channels++)
   private readonly pool: WorkerPool
   private readonly callManager: CallManager
   private readonly eventListeners = new Map<
     string,
     Set<DispatcherHandlerFn<unknown, unknown>>
   >()
-  private readonly stopListening: Array<() => void> = []
-  private readonly removeFailureListener: () => void
+  private readonly stopListening: Array<() => void>
+  /** What `call` still waits for, and how to give it up. */
+  private readonly calls = new Map<Promise<unknown>, (error: Error) => void>()
+  private firstMessage: WorkerMessage | undefined
+  /** The workers that got the first message, and their answer to it. */
+  private readonly started = new Map<AppWorker, Promise<unknown>>()
   private readonly onUnhandledError: (error: unknown) => void
   private closed = false
 
@@ -42,12 +50,14 @@ export class Dispatcher {
     this.pool = pool
     this.callManager = new CallManager(options?.callTimeoutMs)
     this.onUnhandledError = options?.onUnhandledError ?? (() => undefined)
-    this.bindWorkerListeners()
-    this.removeFailureListener = this.pool.addFailureListener(
-      (_worker, error) => {
+    this.stopListening = [
+      this.pool.addMessageListener((message, worker) => {
+        void this.onMessage(message, worker).catch(this.onUnhandledError)
+      }),
+      this.pool.addFailureListener((_worker, error) => {
         this.callManager.rejectAll(error)
-      }
-    )
+      }),
+    ]
   }
 
   /** How many calls can run at once. */
@@ -59,9 +69,9 @@ export class Dispatcher {
     message: WorkerMessage,
     options?: Pick<CallOptions, 'signal'>
   ): Promise<void> {
-    const worker = await this.pool.acquire(options)
+    const worker = await this.pool.acquire({ ...options, owner: this })
     try {
-      this.postMessage(worker, message)
+      this.postMessage(worker, toChannel(message, this.channel))
     } catch (cause) {
       const error = new WorkerPostMessageError(cause)
       this.pool.quarantine(worker, error)
@@ -73,12 +83,39 @@ export class Dispatcher {
     }
   }
 
+  /**
+   * Send this to each worker before the first `call` that it gets. Unlike `broadcast`, this does not
+   * need free workers. When it fails, so does the `call`.
+   */
+  public startWith(message: WorkerMessage): void {
+    this.firstMessage = message
+  }
+
   public async call<R = unknown>(
     message: WorkerMessage<unknown, R>,
     options?: CallOptions
   ): Promise<R> {
-    const worker = await this.pool.acquire(options)
+    this.throwIfClosed()
+    const work = this.callFreeWorker(message, options)
+    return await new Promise<R>((resolve, reject) => {
+      this.calls.set(work, reject)
+      void work.then(resolve, reject).finally(() => this.calls.delete(work))
+    })
+  }
+
+  private async callFreeWorker<R>(
+    message: WorkerMessage<unknown, R>,
+    options: CallOptions | undefined
+  ): Promise<R> {
+    const worker = await this.pool.acquire({ ...options, owner: this })
     try {
+      if (this.firstMessage != null) {
+        const started =
+          this.started.get(worker) ??
+          this.callOnWorker(worker, this.firstMessage)
+        this.started.set(worker, started)
+        await started
+      }
       return await this.callOnWorker(worker, message, options)
     } finally {
       if (this.pool.getWorkerState(worker) === 'busy') {
@@ -116,7 +153,7 @@ export class Dispatcher {
       if (!this.callManager.hasCall(callId)) return await promise
 
       try {
-        this.postMessage(worker, messageWithId)
+        this.postMessage(worker, toChannel(messageWithId, this.channel))
       } catch (cause) {
         const error = new WorkerPostMessageError(cause)
         this.callManager.rejectCall(callId, error)
@@ -203,12 +240,29 @@ export class Dispatcher {
   }
 
   public close(error: Error = new WorkerClosedError()): void {
-    if (this.closed) return
     this.closed = true
     this.callManager.close(error)
-    this.removeFailureListener()
     for (const stop of this.stopListening.splice(0)) stop()
     this.eventListeners.clear()
+  }
+
+  /**
+   * Stop using the workers, and leave them to the other dispatchers of the pool. Every call fails at
+   * once, and the workers forget what they registered for this dispatcher. A worker that is busy
+   * finishes its call first, and is free for the others after that.
+   */
+  public leave(error: Error = new WorkerClosedError()): void {
+    if (this.closed) return
+    this.closed = true
+    this.eventListeners.clear()
+    for (const giveUp of this.calls.values()) giveUp(error)
+    for (const worker of this.started.keys()) {
+      this.postMessage(
+        worker,
+        toChannel({ type: CLOSE_CHANNEL, payload: null }, this.channel)
+      )
+    }
+    void Promise.allSettled(this.calls.keys()).then(() => this.close(error))
   }
 
   public async terminate(options?: {
@@ -221,18 +275,12 @@ export class Dispatcher {
     this.close()
   }
 
-  private bindWorkerListeners(): void {
-    for (const worker of this.pool.getWorkers()) {
-      this.stopListening.push(
-        listenToWorker(worker, 'message', (message) => {
-          void this.onMessage(message, worker).catch(this.onUnhandledError)
-        })
-      )
-    }
-  }
-
-  private async onMessage(incoming: unknown, worker: AppWorker): Promise<void> {
-    if (!isWorkerMessage(incoming)) return
+  private async onMessage(
+    incoming: WorkerMessage,
+    worker: AppWorker
+  ): Promise<void> {
+    const channel = incoming.meta?.channel
+    if (channel != null && channel !== this.channel) return
     if (this.callManager.handleResponse(incoming)) return
 
     const listeners = this.eventListeners.get(incoming.type)
@@ -242,7 +290,7 @@ export class Dispatcher {
         const count = listeners?.size ?? 0
         this.replyError(
           worker,
-          callId,
+          incoming,
           new WorkerProtocolError(
             count === 0
               ? `No parent handler registered for ${incoming.type}`
@@ -255,9 +303,9 @@ export class Dispatcher {
       if (listener == null) return
       try {
         const result = await listener(incoming, this.createContext(worker))
-        this.reply(worker, callId, result)
+        this.reply(worker, incoming, result)
       } catch (error) {
-        this.replyError(worker, callId, error)
+        this.replyError(worker, incoming, error)
       }
       return
     }
@@ -273,7 +321,8 @@ export class Dispatcher {
 
   private createContext(worker: AppWorker): DispatcherContext {
     return {
-      send: (message) => this.postMessage(worker, message),
+      send: (message) =>
+        this.postMessage(worker, toChannel(message, this.channel)),
       call: this.call.bind(this),
       broadcast: this.broadcast.bind(this),
       addMessageHandler: this.addMessageHandler.bind(this),
@@ -281,20 +330,24 @@ export class Dispatcher {
     }
   }
 
-  private reply(worker: AppWorker, callId: string, payload: unknown): void {
+  private reply(
+    worker: AppWorker,
+    { meta }: WorkerMessage,
+    payload: unknown
+  ): void {
     this.postMessage(worker, {
       type: 'RESPONSE',
       payload,
-      meta: { callId, isResponse: true },
+      meta: { ...meta, isResponse: true },
     })
   }
 
-  private replyError(worker: AppWorker, callId: string, error: unknown): void {
-    postErrorReply(
-      (message) => this.postMessage(worker, message),
-      callId,
-      error
-    )
+  private replyError(
+    worker: AppWorker,
+    { meta }: WorkerMessage,
+    error: unknown
+  ): void {
+    postErrorReply((message) => this.postMessage(worker, message), meta, error)
   }
 
   private postMessage(worker: AppWorker, message: WorkerMessage): void {

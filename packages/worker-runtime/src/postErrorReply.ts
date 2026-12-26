@@ -7,7 +7,7 @@ import type { WorkerMessage } from './types.ts'
  */
 export function postErrorReply(
   post: (message: WorkerMessage) => void,
-  callId: string,
+  meta: WorkerMessage['meta'],
   error: unknown
 ): void {
   const reply = (payload: unknown): void =>
@@ -15,7 +15,7 @@ export function postErrorReply(
       type: 'RESPONSE_ERROR',
       payload,
       error: true,
-      meta: { callId, isResponse: true },
+      meta: { ...meta, isResponse: true },
     })
   const payload = serializeError(error)
   try {

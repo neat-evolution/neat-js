@@ -1,16 +1,18 @@
 # Examples
 
-Two small browser apps. They have no settings for the workers, because a bundler needs none.
+Three small browser apps. They have no settings for the workers, because a bundler needs none.
 
 | Folder            | What it shows                                                                          |
 | ----------------- | -------------------------------------------------------------------------------------- |
 | [`vite`](vite/)   | Evolves XOR with NEAT. Shows progress, stops, and goes on after a reload.              |
 | [`astro`](astro/) | Two features on one Astro page with Solid 2. Their files have the same names, and each uses its own algorithm. |
+| [`game`](game/) | Three populations train behind a page that draws. Each has its own algorithm and task, and all share the same workers. |
 
 Open one from the root of the repo:
 
 ```sh
 yarn example vite
+yarn example game
 yarn example astro
 ```
 
@@ -19,7 +21,7 @@ That packs the packages of this repo and installs them in a temporary folder, as
 
 ## The test
 
-`yarn test:browser` runs both in Chromium, from a development server that starts cold and from a
+`yarn test:browser` runs them in Chromium, from a development server that starts cold and from a
 production build. It checks that the networks train, that the page loads once, that the console has no
 errors or warnings, and that worker files have no code of the page or its framework. Before the first
 run, install the browser:

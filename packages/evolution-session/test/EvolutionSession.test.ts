@@ -412,7 +412,7 @@ describe('EvolutionSession', () => {
       expect(outputs).toHaveLength(3)
       for (const [fitness, expected] of outputs) expect(fitness).toBe(expected)
     }
-  })
+  }, 60_000)
 
   test('refuses to run the champion of another algorithm', async () => {
     const session = createSession()

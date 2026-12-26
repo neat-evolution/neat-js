@@ -22,7 +22,6 @@ import {
   createInlineWorker,
   Dispatcher,
   hardwareConcurrency,
-  WorkerPool,
 } from '@neat-evolution/worker-runtime'
 
 import {
@@ -39,6 +38,7 @@ import {
   sealCheckpoint,
 } from './checkpoint.ts'
 import { nextTask } from './nextTask.ts'
+import { SharedWorkers } from './SharedWorkers.ts'
 import { registerWorker, startWorker } from './startWorker.ts'
 
 /** An algorithm that a session can run, such as `NEATAlgorithm`. */
@@ -64,7 +64,7 @@ export interface EvolutionSessionOptions<
   Ctx extends AlgorithmContext = AlgorithmContext,
 > {
   algorithm: EvolutionAlgorithm<Ctx>
-  /** The task. With `createWorker`, only its description and factory options are used here. */
+  /** The task. With workers, only its description and factory options are used here. */
   environment: Environment
   /**
    * Starts one worker whose file calls `serveWorker`:
@@ -74,6 +74,8 @@ export interface EvolutionSessionOptions<
   createWorker?: () => AppWorker
   /** How many workers to use. One less than the machine has cores by default. */
   threads?: number
+  /** Workers that other sessions use too, instead of `createWorker` and `threads`. */
+  workers?: SharedWorkers
   /** Which genomes are scored together. Each one alone by default. */
   schedule?: EvaluationSchedule
   /** Settings for mutation, merged over the algorithm's defaults: `{ neat: { … } }`. */
@@ -115,6 +117,8 @@ type FinishedGeneration = Omit<EvolutionCheckpoint, 'checksum'>
 export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   /** Why the given checkpoint was not used. `undefined` when it was, or when there was none. */
   public readonly ignoredCheckpoint: IgnoredCheckpoint | undefined
+  /** The option with this name. It can be replaced. */
+  public onGeneration: EvolutionSessionOptions['onGeneration']
 
   private readonly options: EvolutionSessionOptions<Ctx>
   private readonly seed: string
@@ -126,11 +130,16 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   private stopping = false
   /** `onGeneration` is running. */
   private reporting = false
-  private workers: Dispatcher | undefined
+  /** Gives the workers back, or ends them when no other session has them. */
+  private endWorkers: (() => Promise<void>) | undefined
 
   constructor(options: EvolutionSessionOptions<Ctx>) {
     const { algorithm, environment, schedule } = options
+    if (options.workers != null && options.createWorker != null) {
+      throw new Error('Give a session either `workers` or `createWorker`')
+    }
     this.options = options
+    this.onGeneration = options.onGeneration
     const read = readCheckpoint(
       options.checkpoint,
       algorithm.id,
@@ -166,8 +175,9 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   /**
    * Run more generations, from the last finished one. Without a limit it runs until `stop()`.
-   * Workers live only while this runs. When something fails they are closed, this rejects with the
-   * first error, and the checkpoint still has the last finished generation.
+   * Its own workers live only while this runs, and shared ones forget the run at its end. When
+   * something fails, this rejects with the first error, and the checkpoint still has the last finished
+   * generation.
    */
   async evolve(limits: EvolveLimits = {}): Promise<StopReason> {
     if (this.running != null) {
@@ -184,11 +194,12 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
 
   /**
    * Stop now. The unfinished generation is dropped without a call of `onGeneration`, and `evolve()`
-   * can go on from the one before. Resolves when all workers are closed.
+   * can go on from the one before. Resolves when all workers of its own are closed. Shared workers go
+   * on for the other sessions.
    */
   async stop(): Promise<void> {
     this.stopping = true
-    const closed = this.workers?.terminate().catch(() => undefined)
+    const closed = this.endWorkers?.().catch(() => undefined)
     // `evolve()` waits for `onGeneration`. When that calls this, waiting for `evolve()` as well
     // would never end.
     await (this.reporting ? closed : this.running?.catch(() => undefined))
@@ -198,9 +209,13 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     const { generations = Infinity, secondsLimit = Infinity } = limits
     const startedAt = performance.now()
     const elapsedMs = (): number => performance.now() - startedAt
-    const dispatcher = this.startWorkers()
+    const { pool } = this.options.workers ?? this.createWorkers()
+    const dispatcher = new Dispatcher(pool)
+    const endWorkers = async (): Promise<void> =>
+      this.options.workers != null ? dispatcher.leave() : dispatcher.terminate()
+    this.endWorkers = endWorkers
     try {
-      const population = await this.createPopulation(dispatcher)
+      const population = this.createPopulation(dispatcher)
       this.live = population
       for (let done = 0; done < generations; done++) {
         const number = (this.last?.generation ?? 0) + 1
@@ -208,7 +223,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         if (this.stopping) return 'stopped'
         const { champion, best } = this.finishGeneration(population, number)
         this.reporting = true
-        await this.options.onGeneration?.({
+        await this.onGeneration?.({
           number,
           champion,
           best,
@@ -224,46 +239,43 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       }
       return 'finished'
     } catch (error) {
-      // Closing the workers makes their calls fail. An error of `onGeneration` is a real one.
+      // Without the workers, their calls fail. An error of `onGeneration` is a real one.
       if (this.stopping && !this.reporting) return 'stopped'
       throw error
     } finally {
       this.reporting = false
       this.live = undefined
-      this.workers = undefined
-      await dispatcher.terminate()
+      this.endWorkers = undefined
+      await endWorkers()
     }
   }
 
-  private startWorkers(): Dispatcher {
+  /** Workers for this session alone, or one that runs in this thread. */
+  private createWorkers(): SharedWorkers {
     const { algorithm, environment, createWorker, population } = this.options
+    if (createWorker == null) {
+      return new SharedWorkers({
+        createWorker: () =>
+          createInlineWorker((handler) => {
+            registerWorker(handler, [algorithm], () => environment)
+            handler.ready()
+          }),
+        threads: 1,
+      })
+    }
     const populationSize =
       this.last?.population.populationOptions.populationSize ??
       population?.populationSize ??
       defaultPopulationOptions.populationSize
     const threads = this.options.threads ?? Math.max(1, hardwareConcurrency - 1)
-    const pool =
-      createWorker != null
-        ? new WorkerPool({
-            createWorker,
-            threadCount: Math.min(threads, populationSize),
-          })
-        : new WorkerPool({
-            createWorker: () =>
-              createInlineWorker((handler) => {
-                registerWorker(handler, [algorithm], () => environment)
-                handler.ready()
-              }),
-            threadCount: 1,
-          })
-    this.workers = new Dispatcher(pool)
-    return this.workers
+    return new SharedWorkers({
+      createWorker,
+      threads: Math.min(threads, populationSize),
+    })
   }
 
   /** The population of the last finished generation, or a new one. */
-  private async createPopulation(
-    dispatcher: Dispatcher
-  ): Promise<Population<Ctx>> {
+  private createPopulation(dispatcher: Dispatcher): Population<Ctx> {
     const { algorithm, environment, schedule, telemetry } = this.options
     const saved = structuredClone(this.last?.population)
     const population = algorithm.createPopulation(
@@ -287,7 +299,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       saved?.factoryOptions as Parameters<typeof algorithm.createPopulation>[5]
     )
     this.restoreSchedule(schedule)
-    await dispatcher.broadcast(
+    dispatcher.startWith(
       startWorker({
         algorithm: algorithm.id,
         environment: environment.toFactoryOptions(),

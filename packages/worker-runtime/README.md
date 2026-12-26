@@ -59,7 +59,8 @@ Call `ready()` after every handler is registered.
 - `WorkerPool` owns its workers from start to stop and lends each one out for one call at a time.
   More calls than workers wait in line.
 - `Dispatcher` sends messages: `call` waits for an answer, `send` does not, and `broadcast` calls
-  every worker. A broadcast needs every worker to be free.
+  every worker. A broadcast needs every worker to be free. `startWith` sets a message that each worker
+  gets before its first `call`.
 - `Handler` runs in the worker. It answers with what a handler returns or throws, and its `call`
   asks the main thread for something.
 - `chooseWorkerPageSize` and `createWorkerPages` split many small jobs into pages, so that messages
@@ -67,6 +68,15 @@ Call `ready()` after every handler is registered.
 - `createInlineWorker(setUp)` runs handlers in the calling thread over a `MessageChannel`, so
   messages are copied and arrive asynchronously without spawning real workers.
 - `hardwareConcurrency` reports the available parallelism (at least `1`) in Node and browsers.
+
+## Several dispatchers on one pool
+
+Each `Dispatcher` has a channel of its own, so several can use one pool at the same time. In the
+worker, `handler.channel(message.meta.channel)` registers handlers for one of them only. A message
+without a handler there goes to the handler itself.
+
+A free worker goes to the dispatcher that has the fewest workers. `dispatcher.leave()` ends one
+dispatcher: its calls fail at once, the workers forget its channel, and the pool goes on for the others.
 
 ## Limits and failures
 

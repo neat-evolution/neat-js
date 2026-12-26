@@ -6,7 +6,7 @@ import {
   WorkerPostMessageError,
   WorkerProtocolError,
 } from './errors.ts'
-import { isWorkerMessage } from './messages.ts'
+import { isWorkerMessage, toChannel, withoutChannel } from './messages.ts'
 import { postErrorReply } from './postErrorReply.ts'
 import type {
   CallOptions,
@@ -24,8 +24,13 @@ export interface HandlerOptions {
   onUnhandledError?: (error: unknown) => void
 }
 
+/** Tells a worker to forget what one dispatcher registered. */
+export const CLOSE_CHANNEL = '__CLOSE_CHANNEL__'
+
 export class HandlerBase {
   private readonly scope: RuntimeWorkerContext
+  private readonly options: HandlerOptions | undefined
+  private readonly channels = new Map<string, HandlerBase>()
   private readonly handlers = new Map<
     string,
     WorkerHandlerFn<unknown, unknown>
@@ -39,6 +44,7 @@ export class HandlerBase {
 
   constructor(scope: RuntimeWorkerContext, options?: HandlerOptions) {
     this.scope = scope
+    this.options = options
     this.callManager = new CallManager(options?.callTimeoutMs)
     this.onUnhandledError = options?.onUnhandledError ?? (() => undefined)
     this.messageListener = (event) => {
@@ -85,6 +91,26 @@ export class HandlerBase {
     )
   }
 
+  /**
+   * A handler for the messages of one dispatcher only. Its name is `message.meta.channel` in the
+   * context of a message. It lives until that dispatcher leaves the pool.
+   */
+  public channel(name: string): HandlerBase {
+    this.channels.get(name)?.close()
+    const channel = new HandlerBase(
+      {
+        postMessage: (message) =>
+          this.postMessage(toChannel(message as WorkerMessage, name)),
+        // Messages come from `handleMessage` below, and this handler already reports errors.
+        addEventListener: () => undefined,
+        removeEventListener: () => this.channels.delete(name),
+      },
+      this.options
+    )
+    this.channels.set(name, channel)
+    return channel
+  }
+
   public unregister(type: string): void {
     this.handlers.delete(type)
   }
@@ -121,6 +147,7 @@ export class HandlerBase {
     if (this.closed) return
     this.closed = true
     this.callManager.close(error)
+    for (const channel of this.channels.values()) channel.close(error)
     this.scope.removeEventListener('message', this.messageListener)
     this.scope.removeEventListener('error', this.errorListener)
     this.handlers.clear()
@@ -132,6 +159,15 @@ export class HandlerBase {
         ? (incoming as { data: unknown }).data
         : incoming
     if (!isWorkerMessage(message)) return
+    const name = message.meta?.channel
+    const channel = name == null ? undefined : this.channels.get(name)
+    if (channel != null) {
+      if (message.type === CLOSE_CHANNEL) channel.close()
+      else await channel.handleMessage(withoutChannel(message))
+      return
+    }
+    // A late answer for a dispatcher that left. This handler counts its own calls from 0 too.
+    if (name != null && message.meta?.isResponse === true) return
     if (this.callManager.handleResponse(message)) return
 
     const handler = this.handlers.get(message.type)
@@ -139,7 +175,7 @@ export class HandlerBase {
     if (handler == null) {
       if (callId != null) {
         this.replyError(
-          callId,
+          message,
           new WorkerProtocolError(
             `No worker handler registered for ${message.type}`
           )
@@ -155,23 +191,23 @@ export class HandlerBase {
     }
     try {
       const result = await handler(message.payload, context)
-      if (callId != null) this.reply(callId, result)
+      if (callId != null) this.reply(message, result)
     } catch (error) {
-      if (callId != null) this.replyError(callId, error)
+      if (callId != null) this.replyError(message, error)
       else this.onUnhandledError(error)
     }
   }
 
-  private reply(callId: string, payload: unknown): void {
+  private reply({ meta }: WorkerMessage, payload: unknown): void {
     this.postMessage({
       type: 'RESPONSE',
       payload,
-      meta: { callId, isResponse: true },
+      meta: { ...meta, isResponse: true },
     })
   }
 
-  private replyError(callId: string, error: unknown): void {
-    postErrorReply((message) => this.postMessage(message), callId, error)
+  private replyError({ meta }: WorkerMessage, error: unknown): void {
+    postErrorReply((message) => this.postMessage(message), meta, error)
   }
 
   private postMessage(message: WorkerMessage): void {
