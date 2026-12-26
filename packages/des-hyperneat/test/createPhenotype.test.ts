@@ -1,16 +1,13 @@
 import {
   Activation,
-  defaultNEATConfigOptions,
   type InitConfig,
   isPhenotypeActivationAction,
-  type LinkKey,
   NodeType,
-  PhenotypeActionType,
-  toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
-import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
 import { createExecutor } from '@neat-evolution/executor'
+import type { Point } from '@neat-evolution/hyperneat'
+import { createRNG, type RNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -25,25 +22,38 @@ import {
   topologyInitConfig,
 } from '../src/index.ts'
 
-import { type TestCase, testCases } from './fixtures/genotype_actions/index.ts'
+import { createReference } from './reference/createReference.ts'
+
+const inputConfig: Point[][] = [
+  [
+    [-1, -1],
+    [0.28125, -1],
+    [1, -1],
+  ],
+]
+// The second one is in the middle of a cell, so a search can find it too.
+const outputConfig: Point[][] = [
+  [
+    [-0.40625, 1],
+    [0.125, 0.125],
+  ],
+]
 
 const createTestGenome = (
-  factoryOptions: DESHyperNEATGenomeFactoryOptions,
-  initConfig: InitConfig,
-  optionOverrides: Partial<DESHyperNEATGenomeOptions> = {}
+  initConfig: InitConfig = { inputs: 3, outputs: 2 },
+  optionOverrides: Partial<DESHyperNEATGenomeOptions> = {},
+  factoryOptions?: DESHyperNEATGenomeFactoryOptions
 ): DESHyperNEATGenome => {
   const genomeOptions: DESHyperNEATGenomeOptions = {
     ...defaultDESHyperNEATGenomeOptions,
-    hiddenActivation: Activation.None,
+    hiddenActivation: Activation.Tanh,
+    outputActivation: Activation.Linear,
     ...optionOverrides,
     initConfig,
   }
 
   return createGenome(
-    createConfig({
-      neat: defaultNEATConfigOptions,
-      cppn: defaultNEATConfigOptions,
-    }),
+    createConfig(),
     createState(),
     genomeOptions,
     topologyInitConfig(initConfig, genomeOptions),
@@ -51,164 +61,92 @@ const createTestGenome = (
   )
 }
 
-const getFirstFactoryOptions = (): DESHyperNEATGenomeFactoryOptions => {
-  const testCase = testCases[0]
-  if (testCase == null) throw new Error('Expected at least one DES fixture')
-  return testCase.factoryOptions
-}
-
-const getConnectedFactoryOptions = (): DESHyperNEATGenomeFactoryOptions => {
-  const testCase = testCases.find(({ phenotype }) =>
-    phenotype.actions.some(
-      (action) =>
-        action[0] === PhenotypeActionType.Activation &&
-        phenotype.outputs.includes(action[1])
-    )
-  )
-  if (testCase == null) throw new Error('Expected a connected DES fixture')
-  return testCase.factoryOptions
-}
-
-const setConstantCPPNBiasOutput = (
-  cppn: NonNullable<ReturnType<DESHyperNEATGenome['getNodeCPPN']>>,
-  bias: number
-): void => {
-  const biasOutputKey = toNodeKey(NodeType.Output, 1)
-  const biasOutput = cppn.getNodeByKey(biasOutputKey)
-  if (biasOutput == null) throw new Error('Expected CPPN bias output')
-  biasOutput.bias = bias
-  biasOutput.activation = Activation.Linear
-  for (const link of cppn.links.values()) {
-    if (link.to === biasOutputKey) {
-      link.weight = 0
-      cppn.connections.setEdge(link.from, link.to, 0)
-    }
-  }
-}
-
-const createBiasedGenome = (): DESHyperNEATGenome => {
-  const genome = createTestGenome(
-    structuredClone(getConnectedFactoryOptions()),
-    { inputs: 4, outputs: 3 },
-    {
-      useBias: true,
-      hiddenActivation: Activation.Linear,
-      outputActivation: Activation.Linear,
-    }
-  )
-  for (const nodeMap of [genome.inputs, genome.hiddenNodes, genome.outputs]) {
-    for (const node of nodeMap.values()) {
-      node.bias = 0.3
-      setConstantCPPNBiasOutput(node.cppn, 0.2)
-    }
-  }
-  for (const link of genome.links.values()) {
-    setConstantCPPNBiasOutput(link.cppn, 0.8)
-  }
+/** Gives a genome links and nodes, and planes with more than one layer. */
+const evolve = async (
+  genome: DESHyperNEATGenome,
+  rng: RNG,
+  rounds = 30
+): Promise<DESHyperNEATGenome> => {
+  await genome.connect(rng)
+  for (let round = 0; round < rounds; round++) await genome.mutate(rng)
   return genome
 }
 
 describe('createPhenotype', () => {
-  test.each([...testCases.entries()])(
-    'should export the same factoryOptions for test case #%d',
-    (_index, testCase: TestCase) => {
-      const { genome, factoryOptions } = testCase
-      const result = genome.toFactoryOptions()
-      expect(result).toEqual(factoryOptions)
-    }
-  )
+  test.each([
+    ['the defaults', {}],
+    ['a fine grid', { initialSearchDepth: 3, maxSearchDepth: 5 }],
+    ['no band', { bandThreshold: 0 }],
+  ])('builds the network of the paper with %s', async (_, options) => {
+    const rng = createRNG('reference')
+    let hidden = 0
+    let isDeep = false
+    for (let i = 0; i < 20; i++) {
+      const genome = await evolve(
+        createTestGenome(undefined, {
+          ...options,
+          inputConfig,
+          outputConfig,
+          maxInputSubstrateDepth: 2,
+          maxOutputSubstrateDepth: 2,
+        }),
+        rng
+      )
+      isDeep ||= (genome.getDepth(toNodeKey(NodeType.Output, 0)) ?? 0) > 0
+      const phenotype = createPhenotype(genome)
+      const network = createExecutor(phenotype)
+      const [inputs = []] = inputConfig
+      const [outputs = []] = outputConfig
+      const reference = createReference(genome, inputs, outputs)
+      hidden += phenotype.length - 5
 
-  test.each([...testCases.entries()])(
-    'should have the correct connections for test case #%d',
-    (_index, testCase: TestCase) => {
-      const { genome, connections } = testCase
-      const result = Array.from(genome.connections.connections())
-      // same number of connections
-      expect(result.length).toEqual(connections.length)
-
-      // same links (may be in different order)
-      const linkKeys = new Set<LinkKey>()
-      for (const [from, to] of connections) {
-        const key = toLinkKey(from, to)
-        linkKeys.add(key)
-      }
-      for (const [from, to] of result) {
-        const key = toLinkKey(from, to)
-        expect(linkKeys.has(key)).toBeTruthy()
-      }
-    }
-  )
-
-  test.each([...testCases.entries()])(
-    'should create a phenotype for test case #%d',
-    (_index, testCase: TestCase) => {
-      const { genome, phenotype } = testCase
-      const result = createPhenotype(genome)
-      expect(result.length).toEqual(phenotype.length)
-      expect(result.inputs).toEqual(phenotype.inputs)
-      expect(result.outputs).toEqual(phenotype.outputs)
-      expect(result.actions.length).toEqual(phenotype.actions.length)
-    }
-  )
-
-  test.each([...testCases.entries()])(
-    'matches Rust forward outputs for test case #%d',
-    (_index, testCase: TestCase) => {
-      const actual = createExecutor(createPhenotype(testCase.genome))
-      const reference = createExecutor(testCase.phenotype)
-      const inputCount = testCase.phenotype.inputs.length
-      const probes = [
-        new Array<number>(inputCount).fill(0),
-        Array.from(
-          { length: inputCount },
-          (_, i) => (i + 1) / (inputCount + 1)
-        ),
-        Array.from(
-          { length: inputCount },
-          (_, i) => (i % 2 === 0 ? -1 : 1) * (i + 1) * 0.2
-        ),
-      ]
-      for (const probe of probes) {
-        const result = actual.forward(probe)
-        const expected = reference.forward(probe)
-        for (let i = 0; i < expected.length; i++) {
-          expect(result[i]).toBeCloseTo(expected[i] as number, 12)
+      for (let probe = 0; probe < 3; probe++) {
+        const values = Array.from({ length: 3 }, () => rng.gen() * 2 - 1)
+        const result = network.forward(values)
+        for (const [at, value] of reference(values).entries()) {
+          expect(result[at]).toBeCloseTo(value, 9)
         }
       }
     }
+    expect(hidden).toBeGreaterThan(20)
+    expect(isDeep).toBe(true)
+  })
+
+  test.each([
+    [1, 2],
+    [4, 3],
+  ])(
+    'places the %i inputs first and the %i outputs last',
+    async (inputs, outputs) => {
+      const genome = await evolve(
+        createTestGenome({ inputs, outputs }),
+        createRNG('places')
+      )
+      const phenotype = createPhenotype(genome)
+
+      expect(phenotype.inputs).toEqual(
+        Array.from({ length: inputs }, (_, i) => i)
+      )
+      expect(phenotype.outputs).toEqual(
+        Array.from(
+          { length: outputs },
+          (_, i) => phenotype.length - outputs + i
+        )
+      )
+    }
   )
 
-  test('places outputs at the end of the phenotype for non-historical I/O counts', () => {
-    const initConfig = { inputs: 1, outputs: 2 }
-    const genome = createTestGenome(getFirstFactoryOptions(), initConfig)
-
-    const phenotype = createPhenotype(genome)
-
-    expect(phenotype.outputs).toEqual([
-      phenotype.length - initConfig.outputs,
-      phenotype.length - 1,
-    ])
-    expect(phenotype.outputs.every((index) => index < phenotype.length)).toBe(
-      true
-    )
-  })
-
-  test('reads the inputs as they are', () => {
-    const genome = createTestGenome(
-      getConnectedFactoryOptions(),
-      { inputs: 4, outputs: 3 },
-      { hiddenActivation: Activation.Sigmoid }
-    )
+  test('reads the inputs as they are', async () => {
+    const genome = await evolve(createTestGenome(), createRNG('inputs'))
     const { actions, inputs } = createPhenotype(genome)
 
-    for (const action of actions.filter(isPhenotypeActivationAction)) {
-      const isInput = inputs.includes(action[1])
-      if (isInput) expect(action.slice(2)).toEqual([0, Activation.None])
-      else expect(action[3]).not.toBe(Activation.None)
-    }
+    const steps = actions.filter(isPhenotypeActivationAction)
+    const read = steps.filter(([, node]) => inputs.includes(node))
+    expect(read.length).toBeGreaterThan(0)
+    for (const [, , ...rest] of read) expect(rest).toEqual([0, Activation.None])
   })
 
-  test('preserves adjacent output activation group boundaries', () => {
+  test('keeps the groups of the output activation', () => {
     const outputActivation = [
       [2, Activation.Softmax],
       [2, Activation.Softmax],
@@ -216,7 +154,6 @@ describe('createPhenotype', () => {
       [1, Activation.Linear],
     ] as const
     const genome = createTestGenome(
-      getFirstFactoryOptions(),
       { inputs: 1, outputs: 8 },
       { outputActivation }
     )
@@ -226,83 +163,22 @@ describe('createPhenotype', () => {
     )
   })
 
-  test('adds each topology node bias to the bias from its own node CPPN', () => {
-    const genome = createBiasedGenome()
-    // Distinct topology biases identify which node a developed bias came from.
-    const expectedBiases: number[] = []
-    let offset = 0
-    for (const nodeMap of [genome.inputs, genome.hiddenNodes, genome.outputs]) {
-      for (const node of nodeMap.values()) {
-        node.bias = 0.3 + offset
-        offset += 0.01
-        const [, cppnBias] = createExecutor(
-          createCPPNPhenotype(node.cppn)
-        ).forward([0, 0, 0, 0])
-        expectedBiases.push(node.bias + (cppnBias as number))
-      }
-    }
-    const phenotype = createPhenotype(genome)
-    const inputNodes = new Set(phenotype.inputs)
-    const matched = new Set<number>()
-    for (const action of phenotype.actions) {
-      if (
-        action[0] !== PhenotypeActionType.Activation ||
-        inputNodes.has(action[1])
-      ) {
-        continue
-      }
-      const owner = expectedBiases.findIndex(
-        (bias) => Math.abs(bias - action[2]) < 1e-12
-      )
-      expect(owner, `bias ${action[2]}`).toBeGreaterThanOrEqual(0)
-      matched.add(owner)
-    }
-    expect(matched.size).toBeGreaterThan(1)
-  })
-
-  test('keeps external inputs unbiased and develops external output biases', () => {
-    const genome = createBiasedGenome()
-    const phenotype = createPhenotype(genome)
-    const inputActivation = phenotype.actions.find(
-      (action) =>
-        action[0] === PhenotypeActionType.Activation &&
-        action[1] === phenotype.inputs[0]
-    )
-    const outputActivation = phenotype.actions.find(
-      (action) =>
-        action[0] === PhenotypeActionType.Activation &&
-        action[1] === phenotype.outputs[0]
-    )
-
-    expect(inputActivation?.[2] ?? 0).toBe(0)
-    expect(outputActivation?.[2]).toBeCloseTo(0.5, 12)
-  })
-
-  test('preserves topology-node biases through factory options', () => {
-    const genome = createBiasedGenome()
-    const outputKey = toNodeKey(NodeType.Output, 0)
-    const output = genome.getNodeByKey(outputKey)
-    if (output == null) throw new Error('Expected DES output node')
-    output.bias = 0.75
-
-    const factoryOptions = genome.toFactoryOptions()
-    const outputData = factoryOptions.outputs.find(([id]) => id === 0)
-    expect(outputData?.[3]).toBe(0.75)
-
+  test('a genome keeps its biases, links and small networks when it is stored', async () => {
+    const genome = await evolve(createTestGenome(), createRNG('stored'))
+    const stored = genome.toFactoryOptions()
     const rebuilt = createTestGenome(
-      factoryOptions,
-      { inputs: 4, outputs: 3 },
-      {
-        useBias: true,
-      }
+      undefined,
+      {},
+      JSON.parse(JSON.stringify(stored)) as typeof stored
     )
-    expect(rebuilt.getNodeByKey(outputKey)?.bias).toBe(0.75)
+
+    expect(rebuilt.toFactoryOptions()).toEqual(stored)
+    expect(createPhenotype(rebuilt)).toEqual(createPhenotype(genome))
   })
 })
 
 test('two inputs of one node cannot have the same place', () => {
   const genome = createTestGenome(
-    getFirstFactoryOptions(),
     { inputs: 2, outputs: 1 },
     {
       inputConfig: [

@@ -172,7 +172,8 @@ function createDodge(): Task {
     return sum / games
   }
   // The player sees a window of the field, with its own row at the bottom. A move is a step to the
-  // left, none, or one to the right, so its place is that column of the bottom row.
+  // left, none, or one to the right, so its place is that column of the bottom row. It is a little above
+  // the input there, because ES-HyperNEAT has one plane for all nodes.
   const inputs: Point[] = []
   for (let row = 0; row < ROWS; row++) {
     for (let dx = -VIEW; dx <= VIEW; dx++) {
@@ -183,7 +184,7 @@ function createDodge(): Task {
     outputActivation: [[3, Activation.Softmax]],
     places: {
       inputs,
-      outputs: [-1, 0, 1].map((dx): Point => [dx / VIEW, -1]),
+      outputs: [-1, 0, 1].map((dx): Point => [dx / VIEW, -0.98]),
     },
     environment: createTaskEnvironment(
       (2 * VIEW + 1) * ROWS,

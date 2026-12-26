@@ -79,13 +79,24 @@ export class ConnectionSearch {
   private readonly options: SearchOptions
   private readonly firstDepth: number
 
-  /** With `reverse`, the links go from the cells to the point. */
-  constructor(cppn: Phenotype, reverse: boolean, options: SearchOptions) {
+  /**
+   * Prepares the search with one CPPN.
+   * @param {Phenotype} cppn - The CPPN
+   * @param {number} output - Which of its outputs is the weight
+   * @param {boolean} reverse - The links go from the cells to the point
+   * @param {SearchOptions} options - How fine to search and what to keep
+   */
+  constructor(
+    cppn: Phenotype,
+    output: number,
+    reverse: boolean,
+    options: SearchOptions
+  ) {
     this.options = options
     // The root is always divided once.
     this.firstDepth = Math.max(2, options.initialSearchDepth)
     const depth = Math.max(this.firstDepth, options.maxSearchDepth)
-    this.painter = new WeightPainter(cppn, reverse, depth)
+    this.painter = new WeightPainter(cppn, output, reverse, depth)
     this.x = this.painter.grid.x
     this.y = this.painter.grid.y
   }

@@ -115,7 +115,7 @@ export async function runIrisOracleCase(
   const populationSize = options.populationSize ?? 100
   const maxGenerations = options.iterations ?? 100
   const seed = options.seed ?? 'demo:iris'
-  const profile = options.profile ?? 'project-21'
+  const profile = options.profile ?? 'grid'
   const dataset = await loadDataset({
     ...defaultDatasetOptions,
     dataset: options.datasetPath ?? join(process.cwd(), 'generated', 'iris'),

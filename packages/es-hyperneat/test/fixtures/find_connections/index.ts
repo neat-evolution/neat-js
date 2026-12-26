@@ -25,10 +25,9 @@ import {
   type NEATLinkData,
 } from '@neat-evolution/neat'
 
-import {
-  defaultESHyperNEATGenomeOptions,
-  type ESHyperNEATGenomeOptions,
-} from '../../../src/ESHyperNEATGenomeOptions.ts'
+import type { SearchOptions } from '../../../src/index.ts'
+
+import { rustOptions } from '../rustOptions.ts'
 
 async function readJSONFile(
   filePath: string
@@ -195,7 +194,7 @@ export interface TestCase {
     y: number,
     cppn: Phenotype,
     reverse: boolean,
-    options: ESHyperNEATGenomeOptions,
+    options: SearchOptions,
   ]
   genome: CPPNGenome<CPPNGenomeOptions>
   factoryOptions: CPPNGenomeFactoryOptions
@@ -242,7 +241,7 @@ export const testCases: TestCase[] = rawTestCases.map(
 
     return {
       filePath,
-      args: [x, y, phenotype, reverse, defaultESHyperNEATGenomeOptions],
+      args: [x, y, phenotype, reverse, rustOptions],
       genome,
       factoryOptions,
       phenotype,

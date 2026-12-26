@@ -51,7 +51,6 @@ const createLifecycleGenome = (
   const options = {
     ...defaultDESHyperNEATGenomeOptions,
     initConfig,
-    useBias: true,
     maxInputSubstrateDepth: 1,
     maxOutputSubstrateDepth: 1,
     outputActivation,

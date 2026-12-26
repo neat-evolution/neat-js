@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 
-import { defaultESHyperNEATGenomeOptions } from '../../../src/index.ts'
 import { QuadPoint } from '../../reference/QuadPoint.ts'
+import { rustOptions } from '../rustOptions.ts'
 
 export interface QuadPointJSONData {
   x: number
@@ -41,14 +41,7 @@ const rawTestCases = await Promise.all(
 const createQuadPoint = (data: QuadPointJSONData): QuadPoint => {
   const { x, y, width, depth, weight, variance, children } = data
 
-  const quadPoint = new QuadPoint(
-    x,
-    y,
-    width,
-    depth,
-    weight,
-    defaultESHyperNEATGenomeOptions
-  )
+  const quadPoint = new QuadPoint(x, y, width, depth, weight, rustOptions)
 
   quadPoint.variance = variance
 

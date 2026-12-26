@@ -32,6 +32,7 @@ merge so that the code is easier to work with. Its page has the order of the tic
 | [261225-algorithms-hyperneat-painting](tickets/open/261225-algorithms-hyperneat-painting.md) | HyperNEAT spends most of its time painting weights |
 | [261225-algorithms-full-run-test](tickets/open/261225-algorithms-full-run-test.md) | Add a full-run regression test |
 | [261225-algorithms-genome-version](tickets/open/261225-algorithms-genome-version.md) | Mark the version of saved genomes |
+| [261225-algorithms-des-settings](tickets/open/261225-algorithms-des-settings.md) | Remove settings of DES-HyperNEAT that make no difference |
 | [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
 | [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |

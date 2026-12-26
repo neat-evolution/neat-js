@@ -71,13 +71,14 @@ four examples, so there it is the same four):
 | `dodge` | 42, 3 | a small game with falling rocks, new ones each generation |
 
 The ring and the game tell HyperNEAT, ES-HyperNEAT and DES-HyperNEAT where each input and output is. This
-compares HyperNEAT with NEAT, whose defaults always run first:
+compares all three with NEAT, whose defaults always run first:
 
 ```sh
-yarn workspace @neat-evolution/demo compare-settings sectors dodge '{"algorithm":"HyperNEAT"}'
+yarn workspace @neat-evolution/demo compare-settings sectors dodge \
+  '{"algorithm":"HyperNEAT"}' '{"algorithm":"ES-HyperNEAT"}' '{"algorithm":"DES-HyperNEAT"}'
 ```
 
-HyperNEAT wins on the ring and loses in the game.
+All three win on the ring and lose in the game.
 [Decision 0010](../../docs/decisions/0010-tested-defaults.md#hyperneat) says why, with 24 runs for each.
 
 Settings are [`EvolutionSession` options](../evolution-session/README.md) as JSON (`config`,
@@ -90,7 +91,7 @@ Settings are [`EvolutionSession` options](../evolution-session/README.md) as JSO
 # All five algorithms scored on a held-out split
 yarn workspace @neat-evolution/demo compare --iterations 100 --seconds 30
 
-# HyperNEAT, ES-HyperNEAT, and DES-HyperNEAT, the last one with and without biases
+# HyperNEAT, ES-HyperNEAT, and DES-HyperNEAT
 yarn workspace @neat-evolution/demo compare-hyperneat --iterations 100
 ```
 

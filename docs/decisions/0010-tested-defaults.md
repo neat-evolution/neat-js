@@ -27,9 +27,11 @@ each group has two parents. Good networks from different groups never meet.
 | Inputs | through a sigmoid | as they are |
 | Bias | none | each hidden node and output, in 20% of the mutations |
 | First networks of NEAT and CPPN | no links, then 100 mutations | every input linked to every output |
-| First networks of the three HyperNEATs | no links, then 100 mutations | all links, then 100 mutations |
-| What the CPPN of HyperNEAT reads and writes | two places; one weight and a bias | two places and the length; a weight for each pair of layers and a bias |
-| Links of HyperNEAT | from each layer to the next | also from the inputs straight to the outputs |
+| First networks of the three HyperNEATs | no links, then 100 mutations | all links, then 100 mutations, or 10 in DES-HyperNEAT |
+| What the CPPN of the three HyperNEATs reads | the two places of a link | also its length |
+| What it writes in HyperNEAT and ES-HyperNEAT | one weight and a bias | a weight for each pair of layers and a bias |
+| Links of the three HyperNEATs | from each layer to the next | also from the inputs straight to the outputs |
+| Search for hidden nodes | 8 by 8 points and finer, thresholds 0.2 and 0.3 for weights without a limit | 4 by 4 points, thresholds 0.03 for weights from -1 to 1 |
 | Weights that a mutation moves | one | a tenth |
 | Hidden nodes of NEAT | sigmoid | tanh |
 | Hidden nodes of the three HyperNEATs | none, so they could only add up | GELU, or tanh in ES-HyperNEAT and DES-HyperNEAT |
@@ -75,7 +77,6 @@ differently, so the same seed gives other networks there.
 - **One species makes the rest simpler.** The size of the scores then does not matter, only their order,
   and the settings that compare species do nothing.
 - **A larger population was no better** for the same number of scored networks.
-- **ES-HyperNEAT did worse than NEAT** on XOR and Iris.
 
 ## HyperNEAT
 
@@ -135,6 +136,98 @@ seconds:
   no better. Five functions instead of 21 looked better at first, and were the same on new seeds.
 - **`weightThreshold` is gone.** 0, 0.1 and 0.3 gave the same scores and about the same number of links.
 
+## ES-HyperNEAT and DES-HyperNEAT
+
+In both, a search in the weights that a CPPN paints decides where hidden nodes go. Both were behind NEAT on
+every task, and DES-HyperNEAT was very slow. Again the settings were not the main cause, but the shape:
+
+- **Painted weights have a limit now.** They go through tanh, and the network uses three times that. Before,
+  some activation functions made weights of 100 and more, while the search compared them with 0.2. So in the
+  first networks of DES-HyperNEAT, one search in ten kept every point that it could. That took most of the
+  time.
+- **The thresholds fit those weights.** All three are 0.03. The paper has 0.03 too, but 0.3 for the bands: a
+  point stays only when it differs that much from its neighbours. With that, a smooth pattern leaves almost
+  no hidden points, and no run solved XOR.
+- **Links from the inputs straight to the outputs are painted, not searched for.** The search only looks at
+  the middles of cells, where an input or an output hardly ever is.
+- **The CPPN reads the length of a link,** as in HyperNEAT. In ES-HyperNEAT it also has a weight output for
+  each kind of link.
+- **DES-HyperNEAT starts with one hidden node,** next to the direct links, and with 10 mutations instead of
+  100. A mutation changes every CPPN of a network, so 100 of them made the first networks large. All nodes
+  have a bias.
+- **The search looks at 4 by 4 points** instead of 8 by 8 and 16 by 16.
+
+Median score of 24 runs with 5,000 scored networks each, with the lowest and highest run behind it. "ES" and
+"DES" are short for the two algorithms.
+
+| Task | ES before | ES now | DES before | DES now | HyperNEAT | NEAT |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ring, 48 sensors | 0.23 (0.16 to 0.33) | **0.73** (0.18 to 0.98) | 0.20 (0.08 to 0.25) | **0.77** (0.39 to 0.99) | 0.70 | 0.40 |
+| Ring, 192 sensors | 0.16 (0.12 to 0.26) | 0.53 (0.14 to 0.86) | 0.17 (0.11 to 0.21) | **0.72** (0.45 to 0.81) | 0.64 | 0.19 |
+| Large box in a picture | 0.77 (0.71 to 0.79) | 0.93 (0.79 to 1.00) | 0.75 (0.72 to 0.81) | **1.00** (0.99 to 1.00) | **1.00** | 0.84 |
+| Falling rocks | 0.29 (0.16 to 0.62) | 0.70 (0.19 to 0.91) | 0.30 (0.16 to 0.73) | 0.44 (0.20 to 0.87) | 0.25 | **0.80** |
+| Tic-tac-toe | 0.79 (0.64 to 0.90) | 0.77 (0.56 to 0.88) | 0.81 (0.55 to 0.91) | 0.76 (0.63 to 0.91) | 0.77 | **0.99** |
+| Puzzle with 6 inputs | 0.81 (0.80 to 0.83) | 0.82 (0.81 to 0.86) | 0.79 (0.77 to 0.82) | 0.82 (0.81 to 0.86) | 0.81 | 0.82 |
+| XOR | 0.91 (0.83 to 1.00) | 0.98 (0.90 to 1.00) | 0.94 (0.92 to 1.00) | 1.00 (0.96 to 1.00) | 1.00 | 0.99 |
+
+Processor time of such a run, in seconds:
+
+| Task | ES before | ES now | DES before | DES now | HyperNEAT | NEAT |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ring, 48 sensors | 3.7 | 3.0 | 28 | 3.3 | 3.8 | 1.6 |
+| Ring, 192 sensors | 9.8 | 9.7 | 44 | 8.4 | 10.7 | 5.0 |
+| Large box in a picture | 8.6 | 5.6 | 116 | 8.2 | 10.7 | 6.9 |
+| Falling rocks | 6.0 | 2.6 | 37 | 2.9 | 3.0 | 1.8 |
+| Tic-tac-toe | 8.2 | 4.3 | 97 | 4.5 | 4.9 | 2.9 |
+| Puzzle with 6 inputs | 2.0 | 0.6 | 20 | 0.9 | 0.5 | 0.1 |
+| XOR | 1.8 | 0.4 | 62 | 0.8 | 0.3 | 0.1 |
+
+No earlier comparison had used these seeds. Everything but the grid of 4 by 4 was chosen before, on other
+seeds, and the box, the rocks and the larger ring had chosen nothing. The grid was compared with 8 by 8 on
+these seeds, and then once more on 24 new ones: the same scores each time, in half to three quarters of the time.
+"DES before" had 12 seeds on the larger ring, the box, the rocks and the puzzle. There a run stopped after 60
+seconds, which 24 of the 48 did. Their time is what 50 generations would have taken. The tic-tac-toe score is
+the chance not to lose against random moves, after 400 matches in each generation.
+
+- **DES-HyperNEAT is as good as HyperNEAT or better** on all seven, and takes about the same time with many
+  inputs. In tic-tac-toe it did not get better, only about 20 times faster.
+- **ES-HyperNEAT is the best of the three with the falling rocks,** and the weakest on the box, where
+  HyperNEAT was better in 23 of 24 runs.
+- **For the same processor time as NEAT,** both stay ahead on both rings and the box.
+- **NEAT stays far ahead in tic-tac-toe,** and ahead with the rocks. Telling the networks where the cells of
+  the board are changed nothing in tic-tac-toe.
+- **In ES-HyperNEAT, put an output next to its input.** All nodes are on one plane, so the two cannot have the
+  same place. We first moved the outputs of the box and the rocks to a half of their own. Then the length of a
+  link says nothing about what belongs together, and the scores were 0.85 and 0.23 instead of 0.93 and 0.70.
+- **Each part is needed.** Without the first hidden node, 18 of 24 runs of DES-HyperNEAT did not solve XOR,
+  because a hidden node that comes later is lost again. The others were tested in a version without bands, on
+  12 other seeds: without the length of a link the ring fell to between 0.2 and 0.3, and without direct links
+  ES-HyperNEAT fell to 0.21. Without the limit, tic-tac-toe took DES-HyperNEAT twice as long.
+- **The parts that the paper is known for stay.** We also tried a simpler search on the same seeds: no bands,
+  and no search back from the outputs, only links from the points that were found. For DES-HyperNEAT the scores
+  and the time were the same. For ES-HyperNEAT they were worse with the rocks (0.47 instead of 0.70) and on the
+  box (0.83 instead of 0.93), and 0.015 better on XOR.
+- **ES-HyperNEAT keeps its 100 first mutations.** With 30 it was faster, but worse with the rocks (0.43).
+- **Many settings made no difference:** inner layers, copying links, changing all CPPNs or a few, finer
+  grids, five functions instead of 21, more nodes, more species.
+
+A generation does not get slower during a run. Seconds of processor time for 100 networks:
+
+| Task | Algorithm | Generation 1 | 2 to 10 | 11 to 30 | 31 to 50 | Slowest of all runs |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tic-tac-toe | DES before | 0.98 | 1.32 | 2.00 | 2.20 | 9.23 |
+| | DES now | 0.10 | 0.08 | 0.08 | 0.10 | 0.22 |
+| | ES before | 0.22 | 0.20 | 0.14 | 0.13 | 1.71 |
+| | ES now | 0.12 | 0.08 | 0.09 | 0.09 | 0.15 |
+| Ring, 48 sensors | DES before | 1.09 | 0.70 | 0.44 | 0.52 | 2.28 |
+| | DES now | 0.08 | 0.06 | 0.06 | 0.07 | 0.16 |
+| | ES before | 0.21 | 0.08 | 0.07 | 0.07 | 0.26 |
+| | ES now | 0.08 | 0.06 | 0.06 | 0.06 | 0.14 |
+
+On the ring, most of it is painting and searching: breeding, building and running took DES-HyperNEAT 0.3, 2.3
+and 0.8 seconds in a whole run. A task that plays many matches with each network should keep the built
+network, or it pays for the building each time.
+
 ## What it costs
 
 - A network that was saved before this change gives other answers now, because its inputs are no longer
@@ -151,7 +244,6 @@ seconds:
 
 - The runs were short. A setting that made no difference may still make one after millions of networks.
 - Most settings were tried one at a time, so pairs that only work together were missed.
-- Only HyperNEAT was tested on tasks where the inputs have a place. The search settings of ES-HyperNEAT
-  and DES-HyperNEAT were not tested, and DES-HyperNEAT was hardly tested at all.
+- The three HyperNEATs were tested on tasks where the inputs have a place. CPPN was not studied by itself yet.
 - The tasks here are not the tasks of an app. `compare-settings` in the
   [demo package](../../packages/demo/README.md#does-a-setting-help) repeats the comparison on five of them.

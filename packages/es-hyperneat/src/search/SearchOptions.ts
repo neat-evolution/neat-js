@@ -1,4 +1,7 @@
-/** How the search picks the hidden points of a network from what the CPPN paints. */
+/**
+ * How the search picks the hidden points of a network from what the CPPN paints. The painted weights
+ * are between -1 and 1, and the thresholds are made for that.
+ */
 export interface SearchOptions {
   /** A region whose weights vary less than this becomes one point. Lower gives more points. */
   varianceThreshold: number
@@ -17,11 +20,11 @@ export interface SearchOptions {
 }
 
 export const defaultSearchOptions: SearchOptions = {
-  varianceThreshold: 0.2,
-  divisionThreshold: 0.2,
-  bandThreshold: 0.3,
-  initialSearchDepth: 4,
-  maxSearchDepth: 5,
+  varianceThreshold: 0.03,
+  divisionThreshold: 0.03,
+  bandThreshold: 0.03,
+  initialSearchDepth: 3,
+  maxSearchDepth: 3,
   maxDiscoveries: 256,
   maxOutgoing: 32,
 }

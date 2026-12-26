@@ -1,70 +1,106 @@
 import type { Connection } from '@neat-evolution/core'
-import { createPhenotype } from '@neat-evolution/cppn'
-import type { Point } from '@neat-evolution/hyperneat'
+import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
+import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { exploreSubstrate } from '../src/index.ts'
+import {
+  ConnectionSearch,
+  defaultSearchOptions,
+  exploreSubstrate,
+  paintLinks,
+} from '../src/index.ts'
 
-import { type TestCase, testCases } from './fixtures/explore_substrate/index.ts'
+import { createRandomCPPN } from './createRandomCPPN.ts'
 
-const sortLayers = (layers: Point[][]): Point[][] => {
-  return layers.map((layer) => {
-    return layer.sort((a, b) => {
-      return a[0] - b[0] || a[1] - b[1]
-    })
-  })
-}
+const keyOf = ([x, y]: Point): number => x * 1e10 + y
+const at = (x: number, y: number): Point => [x * POINT_SCALE, y * POINT_SCALE]
 
-const sortConnections = (
-  connections: Array<Connection<number, number>>
-): Array<Connection<number, number>> => {
-  return [...connections].sort((a, b) => {
-    return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
-  })
-}
+const start = [at(-1, -1), at(0.3, -1)]
+const known = [...start, at(0.125, 0.125)]
 
 describe('exploreSubstrate', () => {
-  test.each([...testCases.entries()])(
-    'should export the same factoryOptions for test case #%d',
-    (_index, testCase: TestCase) => {
-      const { genome, factoryOptions } = testCase
-      const result = genome.toFactoryOptions()
-      expect(result).toEqual(factoryOptions)
-    }
-  )
+  test.each([false, true])(
+    'goes on from what it found, reverse: %s',
+    (reverse) => {
+      const rng = createRNG('explore')
+      let found = 0
+      for (let i = 0; i < 50; i++) {
+        const cppn = createRandomCPPN(rng)
+        const [layers, links] = exploreSubstrate(
+          start,
+          known,
+          cppn,
+          0,
+          3,
+          reverse,
+          defaultSearchOptions,
+          keyOf
+        )
 
-  test.each([...testCases.entries()])(
-    'should create a phenotype for test case #%d',
-    (_index, testCase: TestCase) => {
-      const { genome, phenotype } = testCase
-      const result = createPhenotype(genome)
-      expect(result.length).toEqual(phenotype.length)
-      expect(result.inputs).toEqual(phenotype.inputs)
-      expect(result.outputs).toEqual(phenotype.outputs)
-      expect(result.actions.length).toEqual(phenotype.actions.length)
-    }
-  )
-
-  test.each([...testCases.entries()])(
-    'should return nodes for test case #%d',
-    (_index, testCase: TestCase) => {
-      const [nodes] = exploreSubstrate(...testCase.args)
-      expect(sortLayers(nodes)).toEqual(sortLayers(testCase.nodes))
-    }
-  )
-
-  test.each([...testCases.entries()])(
-    'should return connections for test case #%d',
-    (_index, testCase: TestCase) => {
-      const [, connections] = exploreSubstrate(...testCase.args)
-      const actual = sortConnections(connections)
-      const expected = sortConnections(testCase.connections)
-      for (const [i, connection] of actual.entries()) {
-        const expectedConnection = expected[i] as [number, number, number]
-        expect(connection[0]).toEqual(expectedConnection[0])
-        expect(connection[1]).toEqual(expectedConnection[1])
-        expect(connection[2]).toBeCloseTo(expectedConnection[2], 10)
+        // The same with sets, one search after the other.
+        const search = new ConnectionSearch(
+          cppn,
+          0,
+          reverse,
+          defaultSearchOptions
+        )
+        const closed = new Set(known.map(keyOf))
+        const expected: Array<Connection<number, number>> = []
+        let layer = start
+        for (const [depth, points] of layers.entries()) {
+          expect(points).toEqual(layer)
+          if (depth === 3) break
+          const next = new Map<number, Point>()
+          for (const point of layer) {
+            const cells = search.from(
+              point[0] / POINT_SCALE,
+              point[1] / POINT_SCALE
+            )
+            for (const cell of cells) {
+              const other = at(
+                search.x[cell] as number,
+                search.y[cell] as number
+              )
+              const key = keyOf(other)
+              if (closed.has(key)) continue
+              next.set(key, other)
+              const weight = search.weights[cell] as number
+              expected.push(
+                reverse
+                  ? [key, keyOf(point), weight]
+                  : [keyOf(point), key, weight]
+              )
+            }
+          }
+          for (const key of next.keys()) closed.add(key)
+          layer = Array.from(next.values())
+        }
+        expect(links).toEqual(expected)
+        found += links.length
       }
+      expect(found).toBeGreaterThan(100)
     }
   )
+})
+
+describe('paintLinks', () => {
+  test('paints all links between known points, without the weak ones', () => {
+    const cppn = createRandomCPPN(createRNG('paint'))
+    const search = new ConnectionSearch(cppn, 0, false, defaultSearchOptions)
+    const cells = [7, 12, 30]
+    const ends = cells.map((cell) =>
+      at(search.x[cell] as number, search.y[cell] as number)
+    )
+    const expected = start.flatMap((point) => {
+      search.from(point[0] / POINT_SCALE, point[1] / POINT_SCALE)
+      return cells.flatMap((cell, i) => {
+        const weight = search.weights[cell] as number
+        const link = [keyOf(point), keyOf(ends[i] as Point), weight]
+        return Math.abs(weight) > 0.1 ? [link] : []
+      })
+    })
+
+    expect(expected.length).toBeGreaterThan(0)
+    expect(paintLinks(start, ends, cppn, 0, keyOf)).toEqual(expected)
+  })
 })

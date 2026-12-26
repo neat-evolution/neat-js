@@ -24,7 +24,7 @@ Any limit changes the results of seeded runs, so decide it on purpose.
 
 ## Done when
 
-- [ ] It is decided whether weights get a range, and the decision is in `docs/decisions/`.
+- [x] It is decided whether weights get a range, and the decision is in `docs/decisions/`.
 - [ ] Overflow in a softmax output and in any other output is handled the same way.
 
 ## Log
@@ -34,3 +34,6 @@ Any limit changes the results of seeded runs, so decide it on purpose.
   ([0010](../../../docs/decisions/0010-tested-defaults.md#hyperneat)). For ES-HyperNEAT and DES-HyperNEAT it is
   open: their search compares weights with fixed thresholds, so large weights also make it find more points.
   [261225-algorithms-own-defaults](261225-algorithms-own-defaults.md) tests that.
+- 2026-12-25: ES-HyperNEAT and DES-HyperNEAT have a limit now: painted weights go through tanh, times three
+  ([0010](../../../docs/decisions/0010-tested-defaults.md#es-hyperneat-and-des-hyperneat)). HyperNEAT has none,
+  because it made no difference there. What is left is how an output that overflows is handled.

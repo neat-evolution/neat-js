@@ -22,7 +22,7 @@ is what HyperNEAT and its variants are made for. So nobody knows whether other d
 - [ ] HyperNEAT, ES-HyperNEAT, DES-HyperNEAT and CPPN were each tuned on tasks where places matter, and
       the best settings were confirmed on 24 seeds that no earlier comparison had used.
 - [ ] Each is compared with NEAT for the same number of networks and for the same computing time.
-- [ ] For ES-HyperNEAT and DES-HyperNEAT there are seconds for each of 50 generations.
+- [x] For ES-HyperNEAT and DES-HyperNEAT there are seconds for each of 50 generations.
 - [ ] Defaults that clearly win are in the package of their algorithm, and
       [docs/settings.md](../../../docs/settings.md) and decision 0010 say so.
 
@@ -33,3 +33,8 @@ is what HyperNEAT and its variants are made for. So nobody knows whether other d
   ([0010](../../../docs/decisions/0010-tested-defaults.md#hyperneat)). It beats NEAT on the three tasks with
   one rule for the whole field, also for the same computing time, and stays behind where a few links decide.
   Next is DES-HyperNEAT. See whether the length of a link and the own weight outputs help there too.
+- 2026-12-25: DES-HyperNEAT and ES-HyperNEAT are done
+  ([0010](../../../docs/decisions/0010-tested-defaults.md#es-hyperneat-and-des-hyperneat)). Again the shape was
+  the cause, and weights without a limit took most of the time of DES-HyperNEAT. A generation of it in
+  tic-tac-toe went from 1 to 2 seconds down to 0.1. A simpler search, without the two parts that the paper is
+  known for, was no better, so they stay. Next is CPPN.

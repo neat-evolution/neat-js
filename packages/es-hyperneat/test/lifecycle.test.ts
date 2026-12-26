@@ -1,32 +1,25 @@
-import {
-  Activation,
-  defaultNEATConfigOptions,
-  isPhenotypeActivationAction,
-} from '@neat-evolution/core'
+import { Activation, isPhenotypeActivationAction } from '@neat-evolution/core'
 import { createExecutor } from '@neat-evolution/executor'
 import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
+  cppnInitConfig,
   createConfig,
   createGenome,
   createPhenotype,
   createState,
   defaultESHyperNEATGenomeOptions,
 } from '../src/index.ts'
-import { testCases } from './fixtures/find_connections/index.ts'
 
 const outputActivation = [
   [2, Activation.Softmax],
   [2, Activation.Softmax],
 ] as const
 
-const createLifecycleGenome = () => {
-  const fixture = testCases[0]
-  if (fixture == null) throw new Error('Expected an ES-HyperNEAT fixture')
-
-  return createGenome(
-    createConfig({ neat: defaultNEATConfigOptions }),
+const createLifecycleGenome = async () => {
+  const genome = createGenome(
+    createConfig(),
     createState(),
     {
       ...defaultESHyperNEATGenomeOptions,
@@ -34,14 +27,16 @@ const createLifecycleGenome = () => {
       hiddenActivation: Activation.Linear,
       outputActivation,
     },
-    { inputs: 4, outputs: 2 },
-    fixture.factoryOptions
+    cppnInitConfig
   )
+  const rng = createRNG('lifecycle')
+  for (let round = 0; round < 30; round++) await genome.mutate(rng)
+  return genome
 }
 
 describe('ES-HyperNEAT genome lifecycle', () => {
-  test('reads the inputs as they are', () => {
-    const genome = createLifecycleGenome()
+  test('reads the inputs as they are', async () => {
+    const genome = await createLifecycleGenome()
     genome.genomeOptions.hiddenActivation = Activation.Sigmoid
     const { actions, inputs } = createPhenotype(genome)
 
@@ -52,11 +47,11 @@ describe('ES-HyperNEAT genome lifecycle', () => {
     }
   })
 
-  test('preserves its generator, search options, output groups, and inference', () => {
-    const genome = createLifecycleGenome()
+  test('preserves its generator, search options, output groups, and inference', async () => {
+    const genome = await createLifecycleGenome()
     const cloned = genome.clone()
     const crossed = genome.crossover(
-      createLifecycleGenome(),
+      await createLifecycleGenome(),
       2,
       1,
       createRNG('lifecycle')
