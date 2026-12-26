@@ -36,3 +36,22 @@ test('an output in the middle of a cell gets each link once', async () => {
   }
   expect(count).toBeGreaterThan(0)
 })
+
+test('an input and an output cannot have the same place', () => {
+  const genome = createGenome(
+    createConfig(),
+    createState(),
+    {
+      ...defaultESHyperNEATGenomeOptions,
+      initConfig: { inputs: 2, outputs: 1 },
+      outputActivation: Activation.Sigmoid,
+      inputConfig: [
+        [-1, 0],
+        [1, 0],
+      ],
+      outputConfig: [[1, 0]],
+    },
+    { inputs: 4, outputs: 2 }
+  )
+  expect(() => createPhenotype(genome)).toThrow('same place')
+})

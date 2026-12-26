@@ -299,3 +299,19 @@ describe('createPhenotype', () => {
     expect(rebuilt.getNodeByKey(outputKey)?.bias).toBe(0.75)
   })
 })
+
+test('two inputs of one node cannot have the same place', () => {
+  const genome = createTestGenome(
+    getFirstFactoryOptions(),
+    { inputs: 2, outputs: 1 },
+    {
+      inputConfig: [
+        [
+          [0.5, 0],
+          [0.5, 0],
+        ],
+      ],
+    }
+  )
+  expect(() => createPhenotype(genome)).toThrow('same place')
+})

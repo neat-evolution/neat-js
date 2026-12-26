@@ -100,6 +100,14 @@ export const createPhenotype: PhenotypeFactory<
   for (const node of outputNodes) {
     outputNodeKeys.add(getOrCreatePointId(node))
   }
+  if (
+    inputNodeKeys.union(outputNodeKeys).size <
+    inputNodes.length + outputNodes.length
+  ) {
+    throw new Error(
+      'Two of the inputs and outputs have the same place. ES-HyperNEAT puts all of them on one plane, so give each its own place in `inputConfig` and `outputConfig`.'
+    )
+  }
 
   const links = new LinkCollector()
   // An output in the middle of a cell is found from both sides.

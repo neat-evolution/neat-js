@@ -136,6 +136,14 @@ export const createPhenotype: PhenotypeFactory<
     }
     outputNodesHash.push(pointIds)
   }
+  if (
+    flattenedInputIds.size < initConfig.inputs ||
+    flattenedOutputIds.size < initConfig.outputs
+  ) {
+    throw new Error(
+      'Two inputs or two outputs of one node have the same place. Give each its own place in `inputConfig` and `outputConfig`.'
+    )
+  }
 
   // Init assembled network
   const links = new LinkCollector()
