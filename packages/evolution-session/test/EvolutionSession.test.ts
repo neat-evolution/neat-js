@@ -173,28 +173,56 @@ describe('EvolutionSession', () => {
     expect(session.checkpoint?.generation).toBe(3)
   })
 
-  test('gives a checkpoint that later generations do not change', async () => {
-    const early: string[] = []
-    const eager = createSession({
-      onGeneration: () => void early.push(JSON.stringify(eager.checkpoint)),
-    })
-    await eager.evolve({ generations: 4 })
+  test.each(Object.values(algorithms))(
+    'gives a checkpoint of $id that later generations do not change',
+    async (algorithm) => {
+      const early: string[] = []
+      const eager = createSession({
+        algorithm,
+        onGeneration: () => void early.push(JSON.stringify(eager.checkpoint)),
+      })
+      await eager.evolve({ generations: 4 })
 
-    const late: string[] = []
-    const inner = new IndependentEvaluationSchedule()
-    const lazy = createSession({
-      schedule: {
-        async *evaluate(...args) {
-          for await (const result of inner.evaluate(...args)) yield result
-          if (lazy.checkpoint != null) {
-            late.push(JSON.stringify(lazy.checkpoint))
-          }
+      const late: string[] = []
+      const inner = new IndependentEvaluationSchedule()
+      const lazy = createSession({
+        algorithm,
+        schedule: {
+          async *evaluate(...args) {
+            for await (const result of inner.evaluate(...args)) yield result
+            if (lazy.checkpoint != null) {
+              late.push(JSON.stringify(lazy.checkpoint))
+            }
+          },
         },
+      })
+      await lazy.evolve({ generations: 4 })
+
+      expect(late).toEqual(early.slice(0, 3))
+    }
+  )
+
+  test('goes on unchanged when the app changes a checkpoint', async () => {
+    const whole = createSession()
+    await whole.evolve({ generations: 4 })
+    const session = createSession({
+      onGeneration: ({ number }) => {
+        const population = session.checkpoint?.population
+        if (population == null || number === 4) return
+        Object.assign(population.genomeOptions, { hiddenActivation: 'GELU' })
+        population.populationOptions.populationSize = 3
+        for (const settings of Object.values(population.config ?? {})) {
+          Object.assign(settings, { mutateLinkWeightSize: 0 })
+        }
+        for (const [, species] of population.factoryOptions.species) {
+          species.speciesState.currentAge = 100
+          species.organisms.length = 0
+        }
       },
     })
-    await lazy.evolve({ generations: 4 })
+    await session.evolve({ generations: 4 })
 
-    expect(late).toEqual(early.slice(0, 3))
+    expect(session.checkpoint).toEqual(whole.checkpoint)
   })
 
   test('stops at a limit', async () => {
