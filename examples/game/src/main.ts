@@ -20,10 +20,10 @@ const populations = new PopulationWorker<PilotName>({
     new Worker(new URL('./population.worker.ts', import.meta.url), {
       type: 'module',
     }),
-  onGeneration: (name, { number, best }) => {
-    networks.set(name, championExecutor(pilots[name].algorithm, best))
+  onGeneration: (name, { number, champion }) => {
+    networks.set(name, championExecutor(pilots[name].algorithm, champion))
     find(`#${name}`).textContent =
-      `${name}: generation ${number}, best fitness ${best.fitness.toFixed(3)}`
+      `${name}: generation ${number}, fitness ${champion.fitness.toFixed(3)}`
   },
 })
 
