@@ -43,10 +43,7 @@ import { createEnvironment } from './environment.ts'
 const session = new EvolutionSession({
   algorithm: CPPNAlgorithm,
   environment: createEnvironment(),
-  genomeOptions: {
-    hiddenActivations: [Activation.Sine, Activation.Gaussian, Activation.Tanh],
-    outputActivations: [Activation.Sigmoid],
-  },
+  genomeOptions: { standaloneOutputActivation: Activation.Sigmoid },
 })
 await session.evolve({ generations: 20 })
 
@@ -63,12 +60,15 @@ This runs inline in one thread. To use worker threads, add the worker file shown
 
 CPPN adds these `genomeOptions` settings:
 
-- `hiddenActivations` and `outputActivations`: pools of scalar activation functions nodes can mutate
-  between.
+- `hiddenActivations` and `outputActivations`: the functions that nodes can choose from. By default these
+  are eight: `Tanh`, `Sigmoid`, `ReLU`, `Gaussian`, `Sine`, `Cos`, `Abs`, and `Square`.
 - `mutateHiddenActivationProbability` and `mutateOutputActivationProbability`: chance of reassigning
   a hidden or output node's activation.
 - `standaloneOutputActivation`: fixes output activations (for classifiers or standalone tasks)
   instead of evolving them.
+
+It also adds hidden nodes three times as often as NEAT: `config.neat.addNodeProbability` is `0.1`. Only
+hidden nodes make a CPPN more than NEAT.
 
 Bias mutation is controlled by `config.neat` (not `genomeOptions`). See
 [Settings](../../docs/settings.md) for all defaults, ranges, and what to tune first.

@@ -22,9 +22,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
 
 ## Now
 
-- Find the best defaults for each algorithm by itself
-  ([261225-algorithms-own-defaults](../tickets/open/261225-algorithms-own-defaults.md)). The three
-  HyperNEATs are done. CPPN still uses what was tuned on NEAT.
+- Each algorithm has the best defaults that we found for it
+  ([261225-algorithms-own-defaults](../tickets/closed/261225-algorithms-own-defaults.md)).
 - Behaviour is protected: saved genomes have a version
   ([261225-algorithms-genome-version](../tickets/closed/261225-algorithms-genome-version.md)), and whole
   runs are compared with stored ones

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "`defaultPaintingCPPNOptions` is new: the options of a CPPN that paints weights. HyperNEAT keeps its 21 functions, now that a plain CPPN has 8. Its runs are the same as before.",
+  "packageName": "@neat-evolution/hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

@@ -1,12 +1,11 @@
 import { type Algorithm, assertOutputActivation } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
-import {
-  createConfig as createNEATConfig,
-  createState as createNEATState,
-} from '@neat-evolution/neat'
+import { createState as createNEATState } from '@neat-evolution/neat'
+
 import type { CPPNContext } from './CPPNContext.ts'
 import { defaultCPPNGenomeOptions } from './CPPNGenomeOptions.ts'
+import { createConfig } from './createConfig.ts'
 import { createGenome } from './createGenome.ts'
 import { createPhenotype } from './createPhenotype.ts'
 
@@ -16,7 +15,7 @@ export const CPPNAlgorithm: Algorithm<CPPNContext> &
   name: 'CPPN',
   defaultOptions: defaultCPPNGenomeOptions,
   enableCustomState: false,
-  createConfig: (factoryOptions) => createNEATConfig(factoryOptions),
+  createConfig,
   createGenome,
   createPhenotype,
   createState: () => createNEATState(),

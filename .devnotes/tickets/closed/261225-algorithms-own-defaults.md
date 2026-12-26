@@ -1,9 +1,9 @@
 ---
 title: Find the best defaults for each algorithm
-status: open
+status: closed
 track: algorithms
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 The defaults were tuned on NEAT ([0010](../../../docs/decisions/0010-tested-defaults.md)) and the other
@@ -19,11 +19,11 @@ is what HyperNEAT and its variants are made for. So nobody knows whether other d
 
 ## Done when
 
-- [ ] HyperNEAT, ES-HyperNEAT, DES-HyperNEAT and CPPN were each tuned on tasks where places matter, and
+- [x] HyperNEAT, ES-HyperNEAT, DES-HyperNEAT and CPPN were each tuned on tasks where places matter, and
       the best settings were confirmed on 24 seeds that no earlier comparison had used.
-- [ ] Each is compared with NEAT for the same number of networks and for the same computing time.
+- [x] Each is compared with NEAT for the same number of networks and for the same computing time.
 - [x] For ES-HyperNEAT and DES-HyperNEAT there are seconds for each of 50 generations.
-- [ ] Defaults that clearly win are in the package of their algorithm, and
+- [x] Defaults that clearly win are in the package of their algorithm, and
       [docs/settings.md](../../../docs/settings.md) and decision 0010 say so.
 
 ## Log
@@ -38,3 +38,7 @@ is what HyperNEAT and its variants are made for. So nobody knows whether other d
   the cause, and weights without a limit took most of the time of DES-HyperNEAT. A generation of it in
   tic-tac-toe went from 1 to 2 seconds down to 0.1. A simpler search, without the two parts that the paper is
   known for, was no better, so they stay. Next is CPPN.
+- 2026-12-26: CPPN is done ([0010](../../../docs/decisions/0010-tested-defaults.md#cppn)). Its shape was fine, but
+  with the settings of NEAT it hardly had any hidden nodes. It has 8 functions instead of 21 now, and adds nodes
+  three times as often. It beats NEAT clearly on pictures that mirror or repeat, in the same computing time. All
+  four are done, so this is closed.

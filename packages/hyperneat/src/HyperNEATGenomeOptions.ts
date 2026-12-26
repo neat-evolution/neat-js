@@ -5,11 +5,9 @@ import {
   type InitConfig,
   type OutputActivationSpec,
 } from '@neat-evolution/core'
-import {
-  type CPPNGenomeOptions,
-  defaultCPPNGenomeOptions,
-} from '@neat-evolution/cppn'
+import type { CPPNGenomeOptions } from '@neat-evolution/cppn'
 
+import { defaultPaintingCPPNOptions } from './defaultPaintingCPPNOptions.ts'
 import type { Point } from './Point.ts'
 
 export type IOConfig = 'line' | Point[]
@@ -31,7 +29,7 @@ export interface HyperNEATGenomeOptions
 
 export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
-  ...defaultCPPNGenomeOptions,
+  ...defaultPaintingCPPNOptions,
   hiddenActivation: Activation.GELU,
   outputActivation: Activation.Softmax,
   inputConfig: 'line',
