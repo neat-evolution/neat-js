@@ -1,8 +1,19 @@
 # Change Log - @neat-evolution/evolution
 
-<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.9.2
+
+Sat, 26 Dec 2026 06:21:31 GMT
+
+### Patches
+
+- `population.toJSON()` no longer shares the state of a species with the living population. (not-known)
+- Bump @neat-evolution/core to v0.7.2
+- Bump @neat-evolution/evaluator to v0.6.3
+- Bump @neat-evolution/utils to v0.7.2
 
 ## 0.9.1
 

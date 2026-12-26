@@ -1,8 +1,27 @@
 # Change Log - @neat-evolution/hyperneat
 
-<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.9.0
+
+Sat, 26 Dec 2026 06:21:31 GMT
+
+### Minor changes
+
+- BREAKING: HyperNEAT learns tasks with a shape much better. The CPPN also reads the length of a link, the inputs also have links straight to the outputs, and each pair of layers has a weight output of its own. So a HyperNEAT genome saved by an earlier version does not fit: train it again. The option weightThreshold is gone, because it made no difference: remove it from your settings. createSubstrate(layers, scale) replaces createLayeredSubstrateFromLayers, layeredFromLayers and the old createSubstrate, and a link action has a pair. createCPPNInitConfig is new. (not-known)
+- Bump @neat-evolution/core to v0.7.2
+- Bump @neat-evolution/cppn to v0.8.2
+- Bump @neat-evolution/evaluator to v0.6.3
+- Bump @neat-evolution/evolution to v0.9.2
+- Bump @neat-evolution/executor to v0.5.0
+- Bump @neat-evolution/neat to v0.8.2
+- Bump @neat-evolution/utils to v0.7.2
+
+### Patches
+
+- Building a network is about 2.5 to 4.5 times as fast when it has 100 links or more, and the networks are the same to the last bit. An output of the CPPN with Softmax counts as a number of its own, like the others. (not-known)
 
 ## 0.8.1
 

@@ -2,6 +2,71 @@
   "name": "@neat-evolution/hyperneat",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 06:21:31 GMT",
+      "version": "0.9.0",
+      "tag": "@neat-evolution/hyperneat_v0.9.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "c66fd1ae1206b1bffe6b3002c45c4357a42213b4",
+            "comment": "BREAKING: HyperNEAT learns tasks with a shape much better. The CPPN also reads the length of a link, the inputs also have links straight to the outputs, and each pair of layers has a weight output of its own. So a HyperNEAT genome saved by an earlier version does not fit: train it again. The option weightThreshold is gone, because it made no difference: remove it from your settings. createSubstrate(layers, scale) replaces createLayeredSubstrateFromLayers, layeredFromLayers and the old createSubstrate, and a link action has a pair. createCPPNInitConfig is new."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.7.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.8.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.3",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.9.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.5.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.8.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/utils to v0.7.2",
+            "commit": "not available"
+          }
+        ],
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "c66fd1ae1206b1bffe6b3002c45c4357a42213b4",
+            "comment": "Building a network is about 2.5 to 4.5 times as fast when it has 100 links or more, and the networks are the same to the last bit. An output of the CPPN with Softmax counts as a number of its own, like the others."
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 00:09:06 GMT",
       "version": "0.8.1",
       "tag": "@neat-evolution/hyperneat_v0.8.1",

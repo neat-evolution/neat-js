@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Export `groupLinks`, which puts the links into each node of a phenotype side by side.",
-  "packageName": "@neat-evolution/executor",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

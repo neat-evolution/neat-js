@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "`population.toJSON()` no longer shares the state of a species with the living population.",
-  "packageName": "@neat-evolution/evolution",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

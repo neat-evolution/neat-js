@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Building a network is about 2.5 to 4.5 times as fast when it has 100 links or more, and the networks are the same to the last bit. An output of the CPPN with Softmax counts as a number of its own, like the others.",
-  "packageName": "@neat-evolution/hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}
