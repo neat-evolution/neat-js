@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Running a network is 1.3 to 5 times as fast, and at least twice as fast for the evolved networks with more than 50 links that we measured. The outputs are the same to the last bit.",
+  "packageName": "@neat-evolution/executor",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

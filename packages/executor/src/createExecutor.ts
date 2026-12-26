@@ -12,14 +12,9 @@ import type {
   StaticExecutor,
 } from './Executor.ts'
 import type { ExecutorFactory } from './ExecutorFactory.ts'
+import { groupLinks, type Step } from './groupLinks.ts'
 import { createSoftmaxGroups, normalizeSoftmaxGroups } from './softmaxGroups.ts'
-import {
-  type ActivationFunction,
-  toActivationFunction,
-} from './toActivationFunction.ts'
-
-const LINK_ACTION = 0
-const ACTIVATION_ACTION = 1
+import { toActivationFunction } from './toActivationFunction.ts'
 
 /** Far above any useful signal, but small enough that its square is still a finite number. */
 const SIGNAL_LIMIT = 1e100
@@ -30,68 +25,31 @@ const limitSignal = (value: number): number =>
 export const createExecutor: ExecutorFactory = (
   phenotype: Phenotype
 ): StaticExecutor => {
-  const values = new Float64Array(phenotype.length)
-  const outputsCount = phenotype.outputs.length
-  const inputsCount = phenotype.inputs.length
-  const actionCount = phenotype.actions.length
-
-  const actionTypes = new Uint8Array(actionCount)
-  const actionNodeOrFrom = new Int32Array(actionCount)
-  const actionTo = new Int32Array(actionCount)
-  const actionValue = new Float64Array(actionCount)
-  const activationFns: Array<ActivationFunction | undefined> = new Array(
-    actionCount
-  )
-
-  // Build output node → output index mapping
-  const phenotypeOutputs = phenotype.outputs
-  const outputIndexByNode = new Map<number, number>()
-  for (let i = 0; i < outputsCount; i++) {
-    const outputNode = phenotypeOutputs[i]
-    if (outputNode !== undefined) {
-      outputIndexByNode.set(outputNode, i)
-    }
-  }
-
-  // Scan output activations per output index to build softmax groups
-  const outputActivations = new Array<Activation>(outputsCount)
-
-  for (let i = 0; i < actionCount; i++) {
-    const action = phenotype.actions[i]
-    if (action == null) {
-      continue
-    }
-
-    actionTypes[i] =
-      action[0] === PhenotypeActionType.Activation
-        ? ACTIVATION_ACTION
-        : LINK_ACTION
-    actionNodeOrFrom[i] = action[1]
-
-    if (action[0] === PhenotypeActionType.Activation) {
-      actionValue[i] = action[2]
-      activationFns[i] = toActivationFunction(action[3])
-      const outputIdx = outputIndexByNode.get(action[1])
-      if (outputIdx !== undefined) {
-        outputActivations[outputIdx] = action[3]
-      }
-    } else {
-      actionTo[i] = action[2]
-      actionValue[i] = action[3]
-    }
-  }
-
+  const { steps, from, weights, inputBias, outputActivations } =
+    groupLinks(phenotype)
   const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
+  const values = new Float64Array(phenotype.length)
+  const { inputs: inputOrder, outputs: outputNodes } = phenotype
+  const inputsCount = inputOrder.length
+  const outputsCount = outputNodes.length
 
-  const loadInputs = (inputs: Inputs): void => {
+  /** Computes the value of every node. */
+  const run = (inputs: Inputs): void => {
     values.fill(0)
-
-    const inputsMap = phenotype.inputs
     for (let i = 0; i < inputsCount; i++) {
-      const inputIndex = inputsMap[i]
-      if (inputIndex !== undefined) {
-        values[i] = inputs[inputIndex] ?? 0
+      values[i] =
+        (inputs[inputOrder[i] as number] ?? 0) + (inputBias[i] as number)
+    }
+
+    // The typed arrays hold numbers, and the phenotype builder ensures that all indices exist.
+    for (let i = 0; i < steps.length; i++) {
+      const { node, start, end, bias, activate } = steps[i] as Step
+      let sum = values[node] as number
+      for (let link = start; link < end; link++) {
+        sum +=
+          (values[from[link] as number] as number) * (weights[link] as number)
       }
+      values[node] = activate(sum + bias)
     }
   }
 
@@ -102,50 +60,36 @@ export const createExecutor: ExecutorFactory = (
    * the inputs stays NaN.
    */
   const recoverLogits = (inputs: Inputs, output: Float64Array): void => {
-    loadInputs(inputs)
-    for (let i = 0; i < actionCount; i++) {
-      const node = actionNodeOrFrom[i] as number
+    values.fill(0)
+    for (let i = 0; i < inputsCount; i++) {
+      values[i] = inputs[inputOrder[i] as number] ?? 0
+    }
+    for (const action of phenotype.actions) {
+      const node = action[1]
       const signal = limitSignal(values[node] as number)
-      const value = limitSignal(actionValue[i] as number)
-      if (actionTypes[i] === LINK_ACTION) {
-        const to = actionTo[i] as number
-        values[to] = (values[to] as number) + limitSignal(signal * value)
+      if (action[0] === PhenotypeActionType.Link) {
+        const [, , to, weight] = action
+        values[to] =
+          (values[to] as number) + limitSignal(signal * limitSignal(weight))
       } else {
-        const fn = activationFns[i] as ActivationFunction
-        values[node] = limitSignal(fn(limitSignal(signal + value)))
+        const [, , bias, activation] = action
+        const sum = limitSignal(signal + limitSignal(bias))
+        values[node] = limitSignal(toActivationFunction(activation)(sum))
       }
     }
     for (const { start, end } of softmaxGroups) {
       for (let i = start; i < end; i++) {
-        output[i] = values[phenotypeOutputs[i] as number] as number
+        output[i] = values[outputNodes[i] as number] as number
       }
     }
   }
 
-  const forwardInto = (inputs: Inputs, output: Float64Array): Float64Array => {
-    loadInputs(inputs)
-
-    // Forward pass — typed arrays guarantee numeric values for valid indices.
-    // The phenotype builder ensures all indices are within bounds.
-    for (let i = 0; i < actionCount; i++) {
-      if (actionTypes[i] === LINK_ACTION) {
-        const from = actionNodeOrFrom[i] as number
-        const to = actionTo[i] as number
-        values[to] =
-          (values[to] as number) +
-          (values[from] as number) * (actionValue[i] as number)
-      } else {
-        const fn = activationFns[i] as ActivationFunction
-        const node = actionNodeOrFrom[i] as number
-        values[node] = fn((values[node] as number) + (actionValue[i] as number))
-      }
-    }
-
+  const writeOutputs = (inputs: Inputs, output: Float64Array): Float64Array => {
     let overflowed = false
     for (let i = 0; i < outputsCount; i++) {
-      const o = phenotypeOutputs[i]
-      if (o !== undefined) {
-        const value = values[o] as number
+      const node = outputNodes[i]
+      if (node !== undefined) {
+        const value = values[node] as number
         output[i] =
           outputActivations[i] === Activation.Softmax || Number.isFinite(value)
             ? value
@@ -164,8 +108,16 @@ export const createExecutor: ExecutorFactory = (
     return output
   }
 
-  const forward = (inputs: Inputs): Outputs =>
-    forwardInto(inputs, new Float64Array(outputsCount))
+  const forwardInto = (inputs: Inputs, output: Float64Array): Float64Array => {
+    run(inputs)
+    return writeOutputs(inputs, output)
+  }
+
+  const forward = (inputs: Inputs): Outputs => {
+    // The new array comes after the run: the other way around was often slower in V8.
+    run(inputs)
+    return writeOutputs(inputs, new Float64Array(outputsCount))
+  }
 
   const forwardBatch = (batch: BatchInputs): BatchOutputs => {
     const outputs: BatchOutputs = new Array(batch.length)
