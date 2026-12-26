@@ -1,7 +1,10 @@
 import type { Phenotype } from '@neat-evolution/core'
 import { groupLinks, type Step } from '@neat-evolution/executor'
 
-import { BATCH_SIZE, type Batch } from './planPainting.ts'
+import { BATCH_SIZE, type Painting } from './planPainting.ts'
+
+/** Gives the weight of each link, for at most `BATCH_SIZE` of them. They are good until the next call. */
+export type Painter = (painting: Painting) => Float64Array
 
 // The signals of each node of the CPPN, one for each link. Every painting writes them anew.
 const signals: Float64Array[] = []
@@ -12,11 +15,9 @@ const NOTHING = new Float64Array(BATCH_SIZE)
  * Runs a CPPN for many links at once, with the same results as one by one.
  *
  * It takes each step for all links before the next step, and leaves out the steps that only other
- * outputs need. The array that it returns is good until the next call.
+ * outputs need.
  */
-export const createPainter = (
-  cppn: Phenotype
-): ((batch: Batch) => Float64Array) => {
+export const createPainter = (cppn: Phenotype): Painter => {
   const { steps, from, weights } = groupLinks(cppn)
 
   const findSteps = (output: number): Step[] => {

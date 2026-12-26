@@ -12,12 +12,16 @@ import {
 /** The most links that are painted at once. It keeps the memory small for large layers. */
 export const BATCH_SIZE = 1024
 
-/** Links that the same output of the CPPN paints. */
-export interface Batch {
+/** What a painter needs to know about some links that the same output of the CPPN paints. */
+export interface Painting {
   output: number
   size: number
   /** One array for each input of the CPPN, with a value for each link. */
   inputs: Float64Array[]
+}
+
+/** The same, with the nodes that each link joins. */
+export interface Batch extends Painting {
   from: Int32Array
   to: Int32Array
 }
