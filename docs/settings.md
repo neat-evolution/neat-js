@@ -57,9 +57,9 @@ that](../packages/demo/README.md#does-a-setting-help).
 **Which algorithm?** Start with NEAT. Try HyperNEAT when the inputs have a place, such as the pixels of a
 picture or a ring of sensors, and what matters is the same everywhere. **Always tell it the places,** with
 `inputConfig` and `outputConfig`. With them it beat NEAT clearly on three such tasks: 0.73 against 0.21
-with 192 inputs. Without them it was not better than NEAT on any of the three we tried. Where a few inputs decide
-everything, NEAT stays ahead. ES-HyperNEAT did worse than NEAT on XOR
-and Iris, and DES-HyperNEAT was not compared. CPPN did as well as NEAT there.
+with 192 inputs. Without them it was not better than NEAT on any of the three that we tried. Where a few
+inputs decide everything, NEAT stays ahead. ES-HyperNEAT did worse than NEAT on XOR and Iris, and
+DES-HyperNEAT was not compared. CPPN did as well as NEAT there.
 
 **With HyperNEAT, try `hiddenLayerSizes: []` next.** Without a hidden layer it is much faster, and it was
 as good or better on four of our six tasks. It then cannot learn anything that needs hidden nodes, such as

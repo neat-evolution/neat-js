@@ -164,7 +164,7 @@ session takes any of the five.
 | --- | --- | --- | --- |
 | [NEAT](packages/neat/README.md) | The network itself | You are starting, or want a network that is small enough to read | 1 |
 | [CPPN](packages/cppn/README.md) | A network whose nodes also choose their activation function, which is good at drawing patterns | You want patterns that repeat or mirror | 1 |
-| [HyperNEAT](packages/hyperneat/README.md) | A CPPN that draws the weights of a larger network, whose layout you choose | Inputs and outputs have a place, and you know the hidden layers you want | 3 |
+| [HyperNEAT](packages/hyperneat/README.md) | A CPPN that draws the weights of a larger network, whose layout you choose | Inputs and outputs have a place, and you know the hidden layers you want | 5 |
 | [ES-HyperNEAT](packages/es-hyperneat/README.md) | The same, and a search decides where hidden nodes go | Inputs and outputs have a place, and the hidden layers should be found | 15 |
 | [DES-HyperNEAT](packages/des-hyperneat/README.md) | The graph of layers too, with a CPPN for each layer and link | The number of layers and how they connect should evolve | 250 |
 
