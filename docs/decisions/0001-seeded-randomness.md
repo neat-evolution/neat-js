@@ -26,13 +26,16 @@ const child = rng.derive('generation:0')
 
 ## Evidence
 
-- `evolution-session/test/checkpoint.test.ts` checks that a run gives identical populations without
+- `evolution-session/test/EvolutionSession.test.ts` checks that a run gives identical populations without
   workers, with one worker, with three, and after it was saved and continued, for all five
   algorithms.
+- `evolution-session/test/full-runs.test.ts` compares two short runs of each algorithm with stored
+  results, with and without workers. So a change that gives other networks for the same seed does not go
+  unnoticed. The comment in the file says what to do then.
 - A comparison of 82 full runs (30 generations, population 40, all five algorithms, local and worker
   paths) was repeated five times with identical results. For DES-HyperNEAT, two lists in its shared
   state had to be sorted first, because their order depends on which worker answers first. This
-  comparison is not in the repository; see the [board](../../.devnotes/board.md).
+  comparison was done by hand.
 
 ## What can still make runs differ
 
@@ -42,6 +45,10 @@ const child = rng.derive('generation:0')
   gets a random generator. In `evaluateIndependentBatch` it gets a fixed one, which repeats
   every generation. Pass a seed derived from `context.rng` in all three.
 - A task that calls `Math.random()` and ignores the generator in its context.
+- Another type of processor. `Math.exp`, `Math.tanh` and others may round the last digit differently, so
+  scores differ by about 1 in 10^16 between Intel and Apple silicon. In ten short runs the networks were
+  still the same. In a long run, two scores that are nearly equal can swap places, and from there on the
+  runs differ.
 - The version. The generator changed from mulberry32 to xoroshiro128plus, so older seeds give
   different runs.
 

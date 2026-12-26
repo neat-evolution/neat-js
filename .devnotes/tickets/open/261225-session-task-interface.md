@@ -54,7 +54,7 @@ Coordinate with [261225-repo-fold-packages](261225-repo-fold-packages.md) if shi
       made asynchronously. The same seed gives the same run as the synchronous version of that task.
 - [ ] Benchmarks or a timing check confirm the synchronous path has not regressed.
 - [ ] The main app is notified before release to remove `isAsync` from its environments.
-- [ ] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
+- [ ] [261225-algorithms-full-run-test](../closed/261225-algorithms-full-run-test.md) passes.
 
 ## Log
 

@@ -42,7 +42,7 @@ flagged in [261225-session-schedule-page-size](261225-session-schedule-page-size
       `docs/package-map.md`, and `AGENTS.md`.
 - [ ] A new decision record updates the "either can be used alone" statement in
       `docs/decisions/0003-worker-runtime.md`.
-- [ ] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) and `yarn test` pass.
+- [ ] [261225-algorithms-full-run-test](../closed/261225-algorithms-full-run-test.md) and `yarn test` pass.
 
 ## Log
 

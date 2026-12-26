@@ -132,7 +132,7 @@ Steps that change what the main app imports should each land in one release with
 
 | Step | Ticket | Size | Notes & coordination |
 | --- | --- | --- | --- |
-| 0 | [261225-algorithms-full-run-test](../../tickets/open/261225-algorithms-full-run-test.md) *(existing)* | — | Seeded full-run safety net for all five algorithms. Every later step matches it or explains why not. |
+| 0 | [261225-algorithms-full-run-test](../../tickets/closed/261225-algorithms-full-run-test.md) | — | Done on 2026-12-25. Seeded full-run safety net for all five algorithms. Every later step matches it or explains why not. |
 | 1 | [261225-repo-small-cleanups](../../tickets/open/261225-repo-small-cleanups.md) | small | Independent faults and dead code. Links [261225-session-schedule-page-size](../../tickets/open/261225-session-schedule-page-size.md) (announce any breaking change to `evaluation-schedule`), [261225-repo-large-files](../../tickets/open/261225-repo-large-files.md), and [261225-algorithms-core-benchmarks](../../tickets/open/261225-algorithms-core-benchmarks.md) rather than repeating them. |
 | 2 | [261225-repo-fold-packages](../../tickets/open/261225-repo-fold-packages.md) | small | Fold `evaluation-runtime` and `ml-core`. Waits for the open decision. Main app updates two `evaluation-runtime` imports; `ml-core` is internal. Nobody uses `logger` any more. |
 | 2 | [261225-session-task-interface](../../tickets/open/261225-session-task-interface.md) | medium | One set of methods that may be async. Main app drops `isAsync` from its environments. Check first that its new schedule does not use `evaluateIndependent`. |

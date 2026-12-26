@@ -25,7 +25,7 @@ Three disagreements were found during the review:
    (`packages/evolution/src/evolve.ts:97-130`); the session's sink receives neither.
 
 Part of [01-package-organization](../../projects/01-package-organization/README.md) (step 5). Starts
-after [261225-algorithms-full-run-test](../open/261225-algorithms-full-run-test.md).
+after [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md).
 
 **What it costs:** a session without `createWorker` is the local run, and it is slower on trivial
 tasks. 60 generations of 150 networks on XOR take 348 ms (median of 6) against 120 ms, about 4 ms
@@ -50,7 +50,7 @@ so the session has to start sending them, or a decision record says why not.
 - [x] A session sends `generation` and `run-summary` metrics, or a decision record says why not.
 - [x] A decision record says why there is one way to run.
 - [x] `docs/package-map.md`, `AGENTS.md` and the READMEs of `evolution` and `evaluator` match.
-- [x] [261225-algorithms-full-run-test](../open/261225-algorithms-full-run-test.md) passes.
+- [x] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
 
 ## Log
 

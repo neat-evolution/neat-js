@@ -22,13 +22,15 @@ Not here: running an evolution inside an app. That is [session](session.md).
 
 ## Now
 
-- Nothing. The settings are done
+- Nothing. Behaviour is protected: saved genomes have a version
+  ([261225-algorithms-genome-version](../tickets/closed/261225-algorithms-genome-version.md)), and whole
+  runs are compared with stored ones
+  ([261225-algorithms-full-run-test](../tickets/closed/261225-algorithms-full-run-test.md)).
+- The settings are done
   ([261225-algorithms-settings](../tickets/closed/261225-algorithms-settings.md)).
 
 ## Backlog
 
-- Protect behaviour first: a full-run test
-  ([261225-algorithms-full-run-test](../tickets/open/261225-algorithms-full-run-test.md)).
 - Decide on a range for the weights that a CPPN writes
   ([261225-algorithms-huge-weights](../tickets/open/261225-algorithms-huge-weights.md)).
 - Make the demos run on a fresh clone
