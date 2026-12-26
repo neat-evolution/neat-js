@@ -91,8 +91,10 @@ const createSeededRNG = (numericSeed: number): RNG => {
 
 export const createRNG = (seed?: string): RNG => {
   let numericSeed: number
-  if (seed != null && seed.startsWith('__rng:')) {
-    numericSeed = Number.parseInt(seed.slice(6), 10) >>> 0
+  // Only what `toSeed()` returned as it is. With more text behind it, it is a seed like any other.
+  const saved = seed?.match(/^__rng:(\d+)$/)?.[1]
+  if (saved != null) {
+    numericSeed = Number(saved) >>> 0
   } else if (seed != null) {
     numericSeed = hashString(seed)
   } else {
