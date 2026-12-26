@@ -34,3 +34,5 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
   ([261225-session-one-way-to-run](../tickets/open/261225-session-one-way-to-run.md)), and the two
   worker packages as parts of the session
   ([261225-session-workers-inside](../tickets/open/261225-session-workers-inside.md)).
+- Parked: send each network of a tournament to a worker only once
+  ([261225-session-send-networks-once](../tickets/parked/261225-session-send-networks-once.md)).

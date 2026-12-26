@@ -55,3 +55,4 @@ merge so that the code is easier to work with. Its page has the order of the tic
 | Ticket | Waits for |
 | --- | --- |
 | [261225-repo-jsdom-31](tickets/parked/261225-repo-jsdom-31.md): Upgrade jsdom to 31 | Node 24.15 |
+| [261225-session-send-networks-once](tickets/parked/261225-session-send-networks-once.md): Send each network of a tournament to a worker only once | A task of ours that scores the same network several times in workers |
