@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "`createRNG` no longer ignores text after a seed that came from `toSeed()`. Such a seed now gives other numbers than before.",
+  "packageName": "@neat-evolution/utils",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}
