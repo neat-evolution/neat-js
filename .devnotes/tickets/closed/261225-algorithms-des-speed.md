@@ -72,7 +72,7 @@ Every seed ended with the same score in both:
 
 The time grows with the size of the network: a network of 4,400 steps takes about 900 searches. No
 function takes more than 14% now. The largest thing outside the search is the graph that collects the
-links ([261225-algorithms-link-graph](../open/261225-algorithms-link-graph.md)).
+links ([261225-algorithms-link-graph](261225-algorithms-link-graph.md)).
 
 ## What does not count
 

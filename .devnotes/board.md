@@ -30,7 +30,6 @@ merge so that the code is easier to work with. Its page has the order of the tic
 | [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
 | [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |
-| [261225-algorithms-link-graph](tickets/open/261225-algorithms-link-graph.md) | Collecting the links of a large network uses maps and sets |
 | [261225-algorithms-core-benchmarks](tickets/open/261225-algorithms-core-benchmarks.md) | `core` benchmarks import a package that `core` does not declare |
 | [261225-algorithms-unawaited-mutate](tickets/open/261225-algorithms-unawaited-mutate.md) | A mutation test checks before the mutation is done |
 | [261225-algorithms-innovation-state](tickets/open/261225-algorithms-innovation-state.md) | Replace the empty innovation-state machinery with two plain functions |

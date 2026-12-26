@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "An output in the middle of a cell of the search grid no longer ends a run with \"cannot add existing connection\". Building a network is faster, with the same result. Add `LinkCollector`.",
+  "packageName": "@neat-evolution/es-hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}
