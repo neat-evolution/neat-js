@@ -77,6 +77,7 @@ softmax: [ 0.7310585786300049, 0.2689414213699951 ]
 | --- | --- |
 | `createExecutor(phenotype)` | Compiles a `Phenotype` into a `StaticExecutor`. |
 | `StaticExecutor` | `forward(input)`, optional `forwardInto?(input, output)`, and `forwardBatch(batch)`. |
+| `groupLinks(phenotype)` | The first half of `createExecutor()`: one step for each node, with the links into it side by side. HyperNEAT uses it to run a CPPN for many links at once. |
 | `toActivationFunction(activation)` | Maps an `Activation` value to its scalar function. |
 | `softmax(values, isAlreadyExponentiated?)` | Converts logits (or pre-exponentiated values) to probabilities (`number[]`). |
 
@@ -86,6 +87,9 @@ to reuse your buffer; `forwardBatch(batch)` is a plain loop over `forward()`.
 ## Execution behavior
 
 - **Stateless and deterministic:** node values are cleared before every forward pass.
+- **Order:** the actions of a phenotype may come in any order, and the result is that of running them one
+  by one. It is fastest when each node is activated after all links into it, as in the networks of
+  `createPhenotype()`.
 - **Grouped softmax:** when `phenotype.outputActivationGroups` is set, counts must cover every
   output; otherwise contiguous `Activation.Softmax` outputs are grouped together.
 - **Softmax overflow and `NaN`:** if a softmax output turns `NaN` from huge weights, the executor

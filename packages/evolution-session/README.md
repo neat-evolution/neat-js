@@ -208,13 +208,16 @@ servePopulations({
 const populations = new PopulationWorker<'hunter' | 'miner'>({
   createWorker: () =>
     new Worker(new URL('./population.worker.ts', import.meta.url), { type: 'module' }),
-  onGeneration: (name, { best }) => fleet.set(name, best), // for the next ship
+  onGeneration: (name, { champion }) => fleet.set(name, champion), // for the next ship
 })
 const hunters = populations.evolve('hunter') // limits and errors as for a session
 const miners = populations.evolve('miner')
 await populations.stop('miner') // the hunters go on, and get its share of the workers
 await populations.close() // ends everything
 ```
+
+Take `champion`, the best network of the newest generation, when the score is partly luck, as in most
+games, and `best`, the best of the whole run, when the same network always gets the same score.
 
 The sessions get about the same share of the workers' time, so a slow algorithm hardly holds up a quick
 one. A page that is busy gets only the newest generation. To go on after a reload, save

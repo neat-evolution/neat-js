@@ -105,12 +105,27 @@ seeds that no earlier comparison had used. The large box had not been used at al
 | Puzzle: two inputs pick one of four others | 6, 1 | 0.82 (0.81 to 0.85) | 0.83 (0.81 to 0.88) | **0.89** (0.81 to 0.96) |
 | XOR | 2, 1 | 0.98 (0.88 to 1.00) | 1.00 (0.93 to 1.00) | 1.00 (1.00 to 1.00) |
 
-A run takes 1.5 to 2.6 times the processor time of NEAT with many inputs, and 4 to 5 times with a few. For
-the same processor time the order of the first three tasks does not change: 0.70, 0.57 and 1.00, against
-0.49, 0.21 and 0.86 for NEAT.
+With many inputs a run takes a tenth to six tenths of the processor time of NEAT, and with a few inputs
+about three times as much. These are whole runs of a session with 10,000 networks in one thread, in
+processor seconds. Each number is the median of 6 runs on a busy machine, with the lowest and highest run
+behind it.
 
-Most of that time goes into painting the weights, not into running the networks. In three runs of each, in
-seconds:
+| Task | NEAT | HyperNEAT now |
+| --- | --- | --- |
+| Ring, 48 inputs | 16.2 (14.0 to 16.8) | 7.2 (5.2 to 7.9) |
+| Ring, 192 inputs | 65.8 (63.2 to 66.8) | 16.9 (13.5 to 21.4) |
+| Box | 91.5 (81.9 to 93.5) | 9.5 (7.7 to 10.8) |
+| Rocks | 10.9 (9.9 to 11.5) | 6.6 (5.1 to 8.3) |
+| Puzzle | 1.1 (0.9 to 1.3) | 2.8 (2.0 to 3.3) |
+| XOR | 0.7 (0.6 to 0.8) | 2.4 (1.9 to 2.7) |
+
+Since then a checkpoint copies the genomes only once, which saves NEAT 10 to 21% on the ring with 48
+inputs ([261225-session-checkpoint-copy](../../.devnotes/tickets/closed/261225-session-checkpoint-copy.md)).
+
+Where the time goes was measured in the plain loop, in three runs of each, in seconds. This table leaves
+out what a session adds: it copies every genome for breeding, for scoring and for the checkpoint, and the
+memory has to be cleaned up after that. The genome of NEAT holds every link of the network, and that of
+HyperNEAT only a small CPPN, so most of what is missing here belongs to NEAT.
 
 | Task | NEAT: breeding, building, running | HyperNEAT now: breeding, building, running |
 | --- | --- | --- |
@@ -118,6 +133,10 @@ seconds:
 | Ring, 192 inputs | 5.6, 1.7, 3.8 | 0.2, 21.9, 7.8 |
 | Box | 8.3, 2.5, 2.6 | 0.1, 18.0, 3.6 |
 | Rocks | 0.5, 0.2, 3.9 | 0.2, 2.9, 2.5 |
+
+Most of the building was painting the weights. That was before the painting got 2.4 to 4.5 times as fast
+([261225-algorithms-hyperneat-painting](../../.devnotes/tickets/closed/261225-algorithms-hyperneat-painting.md)).
+Building takes 13 to 20% of a whole run on the ring now.
 
 - **It only works with the real places.** With the inputs on one line and the outputs on another, which is
   the default, the ring fell from 0.77 to 0.26, the box from 1.00 to 0.84 and the rocks from 0.43 to 0.13
@@ -127,7 +146,7 @@ seconds:
 - **It is bad at a few links that have to be exact.** In the game with the rocks, almost everything
   depends on three cells of one row. NEAT can change three links. A CPPN has to paint a sharp stripe.
 - **Without a hidden layer** (`hiddenLayerSizes: []`) it did as well or better on the first four tasks,
-  and on three of them in less than half the time. It then cannot solve XOR, or anything else that needs
+  and on the ring in a little more than half the time. It then cannot solve XOR, or anything else that needs
   hidden nodes, so a hidden layer stays the default.
 - **A limit on the weights changed nothing.** Weights cut off at 3, scaled to 3 as in the first HyperNEAT,
   or bent by tanh were never better, with the old shape or the new one. So there is none.

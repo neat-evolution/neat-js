@@ -29,4 +29,4 @@ of them. Until now a session started its own workers and ended them, and a worke
   [0011](../../../docs/decisions/0011-shared-workers.md).
 - 2026-12-25: moving the crossover to the workers would save about a tenth of the population worker's
   time, so it stays. The checkpoint costs more
-  ([261225-session-checkpoint-copy](../open/261225-session-checkpoint-copy.md)).
+  ([261225-session-checkpoint-copy](261225-session-checkpoint-copy.md)).
