@@ -118,6 +118,9 @@ behind it.
 | Puzzle | 1.1 (0.9 to 1.3) | 2.8 (2.0 to 3.3) |
 | XOR | 0.7 (0.6 to 0.8) | 2.4 (1.9 to 2.7) |
 
+Since then a checkpoint copies the genomes only once, which saves NEAT 10 to 21% on the ring with 48
+inputs ([261225-session-checkpoint-copy](../../.devnotes/tickets/closed/261225-session-checkpoint-copy.md)).
+
 Where the time goes was measured in the plain loop, in three runs of each, in seconds. This table leaves
 out what a session adds: it copies every genome for breeding, for scoring and for the checkpoint, and the
 memory has to be cleaned up after that. The genome of NEAT holds every link of the network, and that of

@@ -26,8 +26,6 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 ## Backlog
 
-- A checkpoint without a copy of the whole population
-  ([261225-session-checkpoint-copy](../tickets/open/261225-session-checkpoint-copy.md)).
 - `evaluation-schedule` without `worker-runtime`
   ([261225-session-schedule-page-size](../tickets/open/261225-session-schedule-page-size.md)).
 - Make the code smaller ([01-package-organization](../projects/01-package-organization/README.md) has

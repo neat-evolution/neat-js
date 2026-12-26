@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "A session no longer copies every genome a second time for the checkpoint. A NEAT run in one thread with 48 inputs takes 10 to 21% less time.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

@@ -17,7 +17,6 @@ merge so that the code is easier to work with. Its page has the order of the tic
 
 | Ticket | What |
 | --- | --- |
-| [261225-session-checkpoint-copy](tickets/open/261225-session-checkpoint-copy.md) | Copy less for the checkpoint |
 | [261225-session-schedule-page-size](tickets/open/261225-session-schedule-page-size.md) | Free `evaluation-schedule` from `worker-runtime` |
 | [261225-session-task-interface](tickets/open/261225-session-task-interface.md) | One set of `Environment` methods, which may be async |
 | [261225-session-one-way-to-run](tickets/open/261225-session-one-way-to-run.md) | Remove the plain loop, so that there is one way to run an evolution |
