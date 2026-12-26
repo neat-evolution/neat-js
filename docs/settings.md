@@ -141,8 +141,8 @@ HyperNEAT, ES-HyperNEAT and DES-HyperNEAT have them too, because what they evolv
 | `varianceThreshold` | `0.2` | a region whose weights vary less than this becomes one point, so lower gives more points | not tested |
 | `divisionThreshold` | `0.2` | a region is divided again when its weights vary more than this, so lower searches finer | not tested |
 | `bandThreshold` | `0.3` | how much a point has to differ from its neighbors to be kept; 0 keeps all | not tested |
-| `initialSearchDepth` | `4` | the grid that the search always looks at: 4 is 8 by 8 points | not tested |
-| `maxSearchDepth` | `5` | the finest grid that it may use: 5 is 16 by 16 points | not tested |
+| `initialSearchDepth` | `4` | the grid that the search always looks at: 4 is 8 by 8 points | 3, with a `maxSearchDepth` of 4, is the same on XOR and Iris |
+| `maxSearchDepth` | `5` | the finest grid that it may use: 5 is 16 by 16 points | 4 is the same on XOR and Iris |
 | `iterationLevel` | `3` | how many more times it searches on from the hidden points that it found | not tested |
 | `maxDiscoveries` | `256` | stop the search from one point after this many finds; 0 is no limit | not tested |
 | `maxOutgoing` | `32` | keep only this many of the strongest links of a point; 0 is no limit | not tested |
@@ -154,6 +154,7 @@ HyperNEAT, ES-HyperNEAT and DES-HyperNEAT have them too, because what they evolv
 ### DES-HyperNEAT
 
 It also has the settings of ES-HyperNEAT, except `iterationLevel`. Its nodes have inner layers instead.
+A coarser grid (3 and 4) was the same here too, and most runs were shorter.
 `inputConfig` and `outputConfig` may be `'separate'`, which gives each input or output a node of its own.
 
 | Setting | Default | What it does | What our runs showed |

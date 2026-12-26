@@ -69,7 +69,7 @@ export const createPhenotype: PhenotypeFactory<
   const [layers, forwardConnections] = exploreSubstrate(
     inputNodes,
     outputNodes,
-    cppn,
+    cppnPhenotype,
     depth,
     false,
     false,
@@ -80,7 +80,7 @@ export const createPhenotype: PhenotypeFactory<
   const [reverseLayers, reverseConnections] = exploreSubstrate(
     outputNodes,
     inputNodes,
-    cppn,
+    cppnPhenotype,
     1,
     true,
     false,

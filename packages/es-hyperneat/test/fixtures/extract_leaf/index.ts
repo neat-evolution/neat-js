@@ -24,11 +24,8 @@ import { createExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 import type { NEATLinkData } from '@neat-evolution/neat'
 
-import {
-  defaultESHyperNEATGenomeOptions,
-  QuadPoint,
-  type WeightFn,
-} from '../../../src/index.ts'
+import { defaultESHyperNEATGenomeOptions } from '../../../src/index.ts'
+import { QuadPoint, type WeightFn } from '../../reference/QuadPoint.ts'
 
 export interface QuadPointJSONData {
   x: number

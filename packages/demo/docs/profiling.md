@@ -17,7 +17,7 @@ yarn workspace @neat-evolution/demo profile \
 This takes a few seconds. Read the table **Top bottleneck branches**. `Self ms` is the time that a
 function spends itself, without the functions it calls. The table looks at the workers when there
 are any, because that is where networks are built and scored. For ES-HyperNEAT the search for hidden
-nodes leads the list (`packages/es-hyperneat/src/search/QuadPoint.ts`).
+nodes leads the list (`packages/es-hyperneat/src/search/ConnectionSearch.ts`).
 
 The files are in `packages/demo/.artifacts/cpuprofiles/<name>/`, which Git ignores.
 `summary.json` has the same ranking as data. `profile.cpuprofile` is the main thread, and `workers/`

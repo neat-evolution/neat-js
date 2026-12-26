@@ -1,8 +1,8 @@
 import type { Point } from '@neat-evolution/hyperneat'
 
-import type { SearchOptions } from './SearchOptions.ts'
+import type { SearchOptions } from '../../src/index.ts'
 
-import type { WeightFn } from './findConnections.ts'
+export type WeightFn = (x: number, y: number) => number
 
 type PointEdge = {
   node: Point
