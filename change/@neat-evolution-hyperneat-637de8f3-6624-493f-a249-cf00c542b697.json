@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: HyperNEAT learns tasks with a shape much better. The CPPN also reads the length of a link, the inputs also have links straight to the outputs, and each pair of layers has a weight output of its own. So a HyperNEAT genome saved by an earlier version does not fit: train it again. The option weightThreshold is gone, because it made no difference: remove it from your settings. createSubstrate(layers, scale) replaces createLayeredSubstrateFromLayers, layeredFromLayers and the old createSubstrate, and a link action has a pair. createCPPNInitConfig is new.",
+  "packageName": "@neat-evolution/hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

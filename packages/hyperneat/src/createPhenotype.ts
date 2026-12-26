@@ -18,6 +18,9 @@ import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.ts'
 import { load } from './substrate/load.ts'
 import { isSubstrateLinkAction } from './SubstrateAction.ts'
 
+/** A painted weight that is not above this makes no link. */
+const SMALLEST_WEIGHT = 0.1
+
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<HyperNEATGenomeOptions>,
   CPPNContext<HyperNEATGenomeOptions>
@@ -35,23 +38,23 @@ export const createPhenotype: PhenotypeFactory<
     initConfig.outputs,
     genome.genomeOptions
   )
+  const paint = (x0: number, y0: number, x1: number, y1: number) =>
+    cppn.forward([x0, y0, x1, y1, Math.hypot(x1 - x0, y1 - y0)])
+  // The weights of the layers come first.
+  const biasOutput = cppnPhenotype.outputs.length - 1
   const actions: PhenotypeAction[] = []
 
   for (const action of substrate.actions) {
     if (isSubstrateLinkAction(action)) {
-      const { from, to, x0, y0, x1, y1 } = action
-      const [weight] = cppn.forward([x0, y0, x1, y1]) as [
-        weight: number,
-        bias: number,
-      ]
-      const expressed = Math.abs(weight) > genome.genomeOptions.weightThreshold
-      if (expressed) {
+      const { from, to, pair, x0, y0, x1, y1 } = action
+      const weight = paint(x0, y0, x1, y1)[pair] as number
+      if (Math.abs(weight) > SMALLEST_WEIGHT) {
         actions.push([PhenotypeActionType.Link, from, to, weight])
       }
     } else {
       const { node, x, y } = action
       const isInput = substrate.inputs.includes(node)
-      const bias = isInput ? 0 : (cppn.forward([0.0, 0.0, x, y])[1] as number)
+      const bias = isInput ? 0 : (paint(0, 0, x, y)[biasOutput] as number)
       let activation: Activation
       if (isInput) {
         activation = Activation.None

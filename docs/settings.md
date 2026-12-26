@@ -54,9 +54,16 @@ To see whether a setting helps, run both with at least 12 seeds. The difference 
 often larger than what a setting does. The demo package has [a command for
 that](../packages/demo/README.md#does-a-setting-help).
 
-**Which algorithm?** Start with NEAT. In our runs CPPN did as well on XOR and Iris, and HyperNEAT
-and ES-HyperNEAT did worse. DES-HyperNEAT was not compared. Those three are made for tasks where the
-inputs have a place, such as the pixels of a picture, and none of our tasks tests that.
+**Which algorithm?** Start with NEAT. Try HyperNEAT when the inputs have a place, such as the pixels of a
+picture or a ring of sensors, and what matters is the same everywhere. **Always tell it the places,** with
+`inputConfig` and `outputConfig`. With them it beat NEAT clearly on three such tasks: 0.73 against 0.21
+with 192 inputs. Without them it was not better than NEAT on any of the three that we tried. Where a few
+inputs decide everything, NEAT stays ahead. ES-HyperNEAT did worse than NEAT on XOR and Iris, and
+DES-HyperNEAT was not compared. CPPN did as well as NEAT there.
+
+**With HyperNEAT, try `hiddenLayerSizes: []` next.** Without a hidden layer it is much faster, and it was
+as good or better on four of our six tasks. It then cannot learn anything that needs hidden nodes, such as
+XOR.
 
 ## All settings
 
@@ -73,7 +80,7 @@ probability goes from 0 (never) to 1 (always).
 | Setting | Default | What it does | Sensible range | What our runs showed |
 | --- | --- | --- | --- | --- |
 | `initialLinkProbability` | `1` | the chance that a new network has a link, for each pair of an input and an output | 0.2 to 1 | with 48 inputs 0.5 is worse, and 0.2 much worse |
-| `initialMutations` | `0` | how often a new network is mutated before it is scored. It is `100` for HyperNEAT, ES-HyperNEAT and DES-HyperNEAT | 0 to 100 | NEAT gets worse with it; HyperNEAT gets slightly better |
+| `initialMutations` | `0` | how often a new network is mutated before it is scored. It is `100` for HyperNEAT, ES-HyperNEAT and DES-HyperNEAT | 0 to 100 | NEAT gets worse with it. HyperNEAT is a little better with 30 or 100 than with 0, and 300 is worse on XOR |
 | `initialLinkWeightSize` | `0.5` | a new link gets a random weight, at most this far from 0 | 0.1 to 2 | 0.1 and 1 are no better |
 | `mutateLinkWeightProbability` | `0.9` | the chance that a mutation moves weights | 0.5 to 1 | 0.5 is slower with 48 inputs, 1 is the same |
 | `mutateLinkWeightShare` | `0.1` | the share of the weights that then move; one always does | 0.05 to 0.2 | 0.05 is the same, 0.2 is worse with 48 inputs, 1 is much worse |
@@ -116,23 +123,22 @@ HyperNEAT, ES-HyperNEAT and DES-HyperNEAT have them too, because what they evolv
 
 | Setting | Default | What it does | What our runs showed |
 | --- | --- | --- | --- |
-| `mutateHiddenActivationProbability` | `0.1` | the chance that a mutation gives one hidden node another function | not tested |
-| `mutateOutputActivationProbability` | `0.1` | the same for one output | not tested |
-| `hiddenActivations` | 21 functions | what a hidden node may use | not tested |
-| `outputActivations` | 21 functions | what an output may use | not tested |
+| `mutateHiddenActivationProbability` | `0.1` | the chance that a mutation gives one hidden node another function | 0.03 and 0.3 are the same for HyperNEAT |
+| `mutateOutputActivationProbability` | `0.1` | the same for one output | tested together with the one above |
+| `hiddenActivations` | 21 functions | what a hidden node may use | five functions (linear, tanh, Gaussian, sine, absolute value) are the same for HyperNEAT |
+| `outputActivations` | 21 functions | what an output may use | three (linear, tanh, Gaussian) are the same for HyperNEAT, only linear is worse |
 | `standaloneOutputActivation` | none | fixed functions for the outputs, for a CPPN that solves a task itself | has to fit the task, see above |
 
 ### HyperNEAT
 
 | Setting | Default | What it does | What our runs showed |
 | --- | --- | --- | --- |
-| `hiddenLayerSizes` | `[8]` | how many nodes each hidden layer has | better than `[4, 4]` on Iris, the same on XOR |
-| `hiddenLayers` | `null` | the hidden layers as lists of points, instead of `hiddenLayerSizes` | not tested |
+| `hiddenLayerSizes` | `[8]` | how many nodes each hidden layer has. `[]` leaves only the links from the inputs to the outputs | `[]` is faster, and as good or better on the ring, the box and the rocks; no run solved XOR with it. `[16]` is the same |
+| `hiddenLayers` | `null` | the hidden layers as lists of points, instead of `hiddenLayerSizes` | grids of 9 and 16 points, or a copy of the inputs or outputs, are the same |
 | `hiddenActivation` | `GELU` | the function of the hidden nodes | better than `Tanh`; with `None` no run solved XOR |
 | `outputActivation` | `Softmax` | the function of the outputs | has to fit the task, see above |
-| `inputConfig` | `'line'` | where the inputs are: on a line, or a list of points | not tested |
-| `outputConfig` | `'line'` | the same for the outputs | not tested |
-| `weightThreshold` | `0.1` | a painted weight below this makes no link | 0 and 0.3 are the same |
+| `inputConfig` | `'line'` | where the inputs are: on a line, or a list of points from -1 to 1 | always give the real places: on a line, the ring with 48 inputs fell from 0.77 to 0.26 |
+| `outputConfig` | `'line'` | the same for the outputs | as for the inputs: an output should be near the inputs that matter to it |
 
 ### ES-HyperNEAT
 

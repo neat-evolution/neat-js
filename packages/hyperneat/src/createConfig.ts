@@ -4,7 +4,7 @@ import { createConfig as createNEATConfig } from '@neat-evolution/neat'
 import type { HyperNEATContext } from './HyperNEATContext.ts'
 
 /**
- * A network that paints the weights of another one has only four inputs. It needs hidden nodes
+ * A network that paints the weights of another one has only a few inputs. It needs hidden nodes
  * before it paints a useful pattern, so it starts with some mutations.
  */
 export const INITIAL_MUTATIONS = 100

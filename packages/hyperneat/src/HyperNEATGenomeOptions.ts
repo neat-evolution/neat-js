@@ -16,8 +16,6 @@ export type IOConfig = 'line' | Point[]
 
 export interface HyperNEATGenomeOptions
   extends GenomeOptions, CPPNGenomeOptions {
-  /** A painted weight below this makes no link. */
-  weightThreshold: number
   hiddenActivation: Activation
   outputActivation: OutputActivationSpec
   initConfig?: InitConfig
@@ -34,7 +32,6 @@ export interface HyperNEATGenomeOptions
 export const defaultHyperNEATGenomeOptions: HyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
   ...defaultCPPNGenomeOptions,
-  weightThreshold: 0.1,
   hiddenActivation: Activation.GELU,
   outputActivation: Activation.Softmax,
   inputConfig: 'line',

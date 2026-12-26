@@ -33,9 +33,8 @@ const createLifecycleGenome = () =>
       hiddenLayers: [],
       hiddenActivation: Activation.Linear,
       outputActivation,
-      weightThreshold: 0.1,
     },
-    { inputs: 4, outputs: 2 },
+    { inputs: 1, outputs: 3 },
     {
       hiddenNodes: [],
       outputs: [
