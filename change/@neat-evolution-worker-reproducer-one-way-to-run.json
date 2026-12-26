@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Only its tests changed.",
-  "packageName": "@neat-evolution/worker-reproducer",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

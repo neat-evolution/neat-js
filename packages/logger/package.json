@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/logger",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Provides named console log channels that can be muted or redirected per channel.",
   "type": "module",
   "sideEffects": false,

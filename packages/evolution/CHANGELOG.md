@@ -1,8 +1,18 @@
 # Change Log - @neat-evolution/evolution
 
-<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.0
+
+Sat, 26 Dec 2026 07:10:26 GMT
+
+### Minor changes
+
+- BREAKING: remove `evolve()`, `EvolutionOptions`, `defaultEvolutionOptions`, `createReproducer`, `GenerationRecord` and `RunSummaryRecord`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution. (not-known)
+- Bump @neat-evolution/core to v0.7.3
+- Bump @neat-evolution/evaluator to v0.7.0
 
 ## 0.9.2
 

@@ -1,8 +1,28 @@
 # Change Log - @neat-evolution/es-hyperneat
 
-<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.0
+
+Sat, 26 Dec 2026 07:10:26 GMT
+
+### Minor changes
+
+- BREAKING: ES-HyperNEAT learns much better on XOR and on tasks where the inputs have a place. The CPPN also reads the length of a link, and has four outputs: weights to hidden points, weights to the outputs, weights straight from the inputs to the outputs, and biases. Painted weights are limited, so the thresholds of the search mean the same in every network, and links between known points are painted without a search. So a genome saved by an earlier version does not fit: train it again. The same seed gives another run than before. New defaults: varianceThreshold, divisionThreshold and bandThreshold are 0.03, initialSearchDepth and maxSearchDepth are 3, and iterationLevel is 1. Remove your own values for them, because they were made for weights without a limit. exploreSubstrate and ConnectionSearch take the number of the CPPN output, and exploreSubstrate takes a list of known points instead of a flag. paintLinks, limitWeight, CPPNOutput, cppnInitConfig and MAX_WEIGHT are new. (not-known)
+- BREAKING: remove `eshyperneat()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution. (not-known)
+- Bump @neat-evolution/core to v0.7.3
+- Bump @neat-evolution/cppn to v0.9.0
+- Bump @neat-evolution/evaluator to v0.7.0
+- Bump @neat-evolution/evolution to v0.10.0
+- Bump @neat-evolution/executor to v0.5.1
+- Bump @neat-evolution/hyperneat to v0.10.0
+- Bump @neat-evolution/neat to v0.9.0
+
+### Patches
+
+- An input and an output, or two of either, cannot have the same place. Before, they silently became one node. (not-known)
 
 ## 0.9.1
 

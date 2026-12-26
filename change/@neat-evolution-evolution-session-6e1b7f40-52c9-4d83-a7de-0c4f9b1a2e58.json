@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Store the runs and champions of ES-HyperNEAT and DES-HyperNEAT again in the tests.",
-  "packageName": "@neat-evolution/evolution-session",
-  "email": "not-known",
-  "dependentChangeType": "none"
-}

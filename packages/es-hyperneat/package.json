@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/es-hyperneat",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Evolves a CPPN and uses quadtree search to place hidden nodes where weights vary.",
   "type": "module",
   "sideEffects": false,

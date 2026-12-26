@@ -1,8 +1,29 @@
 # Change Log - @neat-evolution/des-hyperneat
 
-<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.9.0
+
+Sat, 26 Dec 2026 07:10:26 GMT
+
+### Minor changes
+
+- BREAKING: DES-HyperNEAT learns much better, and a generation takes a small part of the time. The small CPPNs also read the length of a link, painted weights are limited, and inputs have links straight to the outputs. A new network starts with one hidden node next to those links, and with 10 mutations instead of 100. Every node has a bias, so the option useBias is gone: remove it from your settings. The search has the new defaults of ES-HyperNEAT. A genome saved by an earlier version does not fit: train it again. The same seed gives another run than before. (not-known)
+- BREAKING: remove `deshyperneat()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution. (not-known)
+- Bump @neat-evolution/core to v0.7.3
+- Bump @neat-evolution/cppn to v0.9.0
+- Bump @neat-evolution/es-hyperneat to v0.10.0
+- Bump @neat-evolution/evaluator to v0.7.0
+- Bump @neat-evolution/evolution to v0.10.0
+- Bump @neat-evolution/executor to v0.5.1
+- Bump @neat-evolution/hyperneat to v0.10.0
+- Bump @neat-evolution/neat to v0.9.0
+
+### Patches
+
+- Two inputs or two outputs of one node cannot have the same place. Before, they silently became one node. (not-known)
 
 ## 0.8.2
 

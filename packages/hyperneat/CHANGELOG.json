@@ -2,6 +2,65 @@
   "name": "@neat-evolution/hyperneat",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 07:10:26 GMT",
+      "version": "0.10.0",
+      "tag": "@neat-evolution/hyperneat_v0.10.0",
+      "comments": {
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "createPainter, which paints many links at once, can be imported. ES-HyperNEAT and DES-HyperNEAT use it for the links between known points."
+          }
+        ],
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "BREAKING: remove `hyperneat()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.7.3",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.5.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.9.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 06:21:31 GMT",
       "version": "0.9.0",
       "tag": "@neat-evolution/hyperneat_v0.9.0",

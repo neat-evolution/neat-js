@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/des-hyperneat",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "description": "Evolves a graph of layers together with CPPNs that fill in each layer's nodes and links.",
   "type": "module",
   "sideEffects": false,

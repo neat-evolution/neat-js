@@ -1,8 +1,30 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.5.0
+
+Sat, 26 Dec 2026 07:10:26 GMT
+
+### Minor changes
+
+- BREAKING: a saved genome has a `version`. `championExecutor` throws for a champion of another version or without one, and a session ignores a checkpoint with such genomes. Before, a champion of 0.2.0 loaded and played differently. (not-known)
+- Bump @neat-evolution/core to v0.7.3
+- Bump @neat-evolution/cppn to v0.9.0
+- Bump @neat-evolution/des-hyperneat to v0.9.0
+- Bump @neat-evolution/environment to v0.6.4
+- Bump @neat-evolution/es-hyperneat to v0.10.0
+- Bump @neat-evolution/evaluation-schedule to v0.2.4
+- Bump @neat-evolution/evolution to v0.10.0
+- Bump @neat-evolution/executor to v0.5.1
+- Bump @neat-evolution/hyperneat to v0.10.0
+- Bump @neat-evolution/neat to v0.9.0
+- Bump @neat-evolution/telemetry to v0.2.2
+- Bump @neat-evolution/worker-evaluator to v0.10.4
+- Bump @neat-evolution/worker-reproducer to v0.10.4
+- Bump @neat-evolution/evaluator to v0.7.0
 
 ## 0.4.1
 

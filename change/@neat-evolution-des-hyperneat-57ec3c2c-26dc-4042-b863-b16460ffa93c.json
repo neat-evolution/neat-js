@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Two inputs or two outputs of one node cannot have the same place. Before, they silently became one node.",
-  "packageName": "@neat-evolution/des-hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

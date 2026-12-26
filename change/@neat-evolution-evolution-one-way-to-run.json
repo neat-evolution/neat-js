@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "BREAKING: remove `evolve()`, `EvolutionOptions`, `defaultEvolutionOptions`, `createReproducer`, `GenerationRecord` and `RunSummaryRecord`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution.",
-  "packageName": "@neat-evolution/evolution",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

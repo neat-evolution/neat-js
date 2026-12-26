@@ -2,6 +2,71 @@
   "name": "@neat-evolution/worker-reproducer",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 07:10:26 GMT",
+      "version": "0.10.4",
+      "tag": "@neat-evolution/worker-reproducer_v0.10.4",
+      "comments": {
+        "none": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/worker-reproducer",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "Only its tests changed."
+          }
+        ],
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/core to v0.7.3",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/evolution to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/cppn to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/des-hyperneat to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/es-hyperneat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/hyperneat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/worker-reproducer",
+            "comment": "Bump @neat-evolution/neat to v0.9.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 06:21:31 GMT",
       "version": "0.10.3",
       "tag": "@neat-evolution/worker-reproducer_v0.10.3",

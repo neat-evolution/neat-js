@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/environment",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Defines the task interface that describes inputs, outputs, and how to score a neural network.",
   "type": "module",
   "sideEffects": false,

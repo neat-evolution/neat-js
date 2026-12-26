@@ -2,6 +2,113 @@
   "name": "@neat-evolution/evolution-session",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 07:10:26 GMT",
+      "version": "0.5.0",
+      "tag": "@neat-evolution/evolution-session_v0.5.0",
+      "comments": {
+        "none": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "Store the runs and champions of ES-HyperNEAT and DES-HyperNEAT again in the tests."
+          }
+        ],
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "BREAKING: a saved genome has a `version`. `championExecutor` throws for a champion of another version or without one, and a session ignores a checkpoint with such genomes. Before, a champion of 0.2.0 loaded and played differently."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/core to v0.7.3",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/cppn to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/des-hyperneat to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/environment to v0.6.4",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/es-hyperneat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evaluation-schedule to v0.2.4",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evolution to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/executor to v0.5.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/hyperneat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/neat to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/telemetry to v0.2.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-evaluator to v0.10.4",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-reproducer to v0.10.4",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 06:21:31 GMT",
       "version": "0.4.1",
       "tag": "@neat-evolution/evolution-session_v0.4.1",

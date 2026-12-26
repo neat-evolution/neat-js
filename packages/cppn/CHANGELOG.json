@@ -2,6 +2,51 @@
   "name": "@neat-evolution/cppn",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 07:10:26 GMT",
+      "version": "0.9.0",
+      "tag": "@neat-evolution/cppn_v0.9.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/cppn",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "BREAKING: remove `cppn()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/core to v0.7.3",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evolution to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/neat to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/executor to v0.5.1",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 06:21:31 GMT",
       "version": "0.8.2",
       "tag": "@neat-evolution/cppn_v0.8.2",

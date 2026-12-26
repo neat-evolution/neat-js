@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "The README no longer compares it with `LocalEvaluator`, which is gone.",
-  "packageName": "@neat-evolution/worker-evaluator",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

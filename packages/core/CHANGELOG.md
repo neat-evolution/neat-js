@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/core
 
-<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.3
+
+Sat, 26 Dec 2026 07:10:26 GMT
+
+### Patches
+
+- CoreGenome.addRandomLink() is protected, so that an algorithm can start with its own links. (not-known)
 
 ## 0.7.2
 

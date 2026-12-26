@@ -1,8 +1,26 @@
 # Change Log - @neat-evolution/hyperneat
 
-<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.0
+
+Sat, 26 Dec 2026 07:10:26 GMT
+
+### Minor changes
+
+- BREAKING: remove `hyperneat()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution. (not-known)
+- Bump @neat-evolution/core to v0.7.3
+- Bump @neat-evolution/cppn to v0.9.0
+- Bump @neat-evolution/evaluator to v0.7.0
+- Bump @neat-evolution/evolution to v0.10.0
+- Bump @neat-evolution/executor to v0.5.1
+- Bump @neat-evolution/neat to v0.9.0
+
+### Patches
+
+- createPainter, which paints many links at once, can be imported. ES-HyperNEAT and DES-HyperNEAT use it for the links between known points. (not-known)
 
 ## 0.9.0
 

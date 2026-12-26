@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "CoreGenome.addRandomLink() is protected, so that an algorithm can start with its own links.",
-  "packageName": "@neat-evolution/core",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

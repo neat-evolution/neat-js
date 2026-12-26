@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "createPainter, which paints many links at once, can be imported. ES-HyperNEAT and DES-HyperNEAT use it for the links between known points.",
-  "packageName": "@neat-evolution/hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

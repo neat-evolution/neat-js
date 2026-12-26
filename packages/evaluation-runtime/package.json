@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/evaluation-runtime",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Defines the evaluation context passed to tasks and a stateless step agent for episode tasks.",
   "type": "module",
   "sideEffects": false,

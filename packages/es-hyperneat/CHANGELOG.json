@@ -2,6 +2,77 @@
   "name": "@neat-evolution/es-hyperneat",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 07:10:26 GMT",
+      "version": "0.10.0",
+      "tag": "@neat-evolution/es-hyperneat_v0.10.0",
+      "comments": {
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "An input and an output, or two of either, cannot have the same place. Before, they silently became one node."
+          }
+        ],
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "BREAKING: ES-HyperNEAT learns much better on XOR and on tasks where the inputs have a place. The CPPN also reads the length of a link, and has four outputs: weights to hidden points, weights to the outputs, weights straight from the inputs to the outputs, and biases. Painted weights are limited, so the thresholds of the search mean the same in every network, and links between known points are painted without a search. So a genome saved by an earlier version does not fit: train it again. The same seed gives another run than before. New defaults: varianceThreshold, divisionThreshold and bandThreshold are 0.03, initialSearchDepth and maxSearchDepth are 3, and iterationLevel is 1. Remove your own values for them, because they were made for weights without a limit. exploreSubstrate and ConnectionSearch take the number of the CPPN output, and exploreSubstrate takes a list of known points instead of a flag. paintLinks, limitWeight, CPPNOutput, cppnInitConfig and MAX_WEIGHT are new."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "1cc23fc05f0a7fb155dda9704b21a3a454fc14c7",
+            "comment": "BREAKING: remove `eshyperneat()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.7.3",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.5.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/hyperneat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.9.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 06:21:31 GMT",
       "version": "0.9.1",
       "tag": "@neat-evolution/es-hyperneat_v0.9.1",

@@ -1,8 +1,22 @@
 # Change Log - @neat-evolution/worker-evaluator
 
-<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.4
+
+Sat, 26 Dec 2026 07:10:26 GMT
+
+### Patches
+
+- The README no longer compares it with `LocalEvaluator`, which is gone. (not-known)
+- Bump @neat-evolution/core to v0.7.3
+- Bump @neat-evolution/environment to v0.6.4
+- Bump @neat-evolution/evaluation-schedule to v0.2.4
+- Bump @neat-evolution/evaluator to v0.7.0
+- Bump @neat-evolution/executor to v0.5.1
+- Bump @neat-evolution/telemetry to v0.2.2
 
 ## 0.10.3
 
