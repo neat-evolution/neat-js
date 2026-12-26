@@ -28,6 +28,8 @@ each group has two parents. Good networks from different groups never meet.
 | Bias | none | each hidden node and output, in 20% of the mutations |
 | First networks of NEAT and CPPN | no links, then 100 mutations | every input linked to every output |
 | First networks of the three HyperNEATs | no links, then 100 mutations | all links, then 100 mutations |
+| What the CPPN of HyperNEAT reads and writes | two places; one weight and a bias | two places and the length; a weight for each pair of layers and a bias |
+| Links of HyperNEAT | from each layer to the next | also from the inputs straight to the outputs |
 | Weights that a mutation moves | one | a tenth |
 | Hidden nodes of NEAT | sigmoid | tanh |
 | Hidden nodes of the three HyperNEATs | none, so they could only add up | GELU, or tanh in ES-HyperNEAT and DES-HyperNEAT |
@@ -74,7 +76,65 @@ other networks there.
 - **One species makes the rest simpler.** The size of the scores then does not matter, only their order,
   and the settings that compare species do nothing.
 - **A larger population was no better** for the same number of scored networks.
-- **HyperNEAT and ES-HyperNEAT did worse than NEAT** on XOR and Iris.
+- **ES-HyperNEAT did worse than NEAT** on XOR and Iris.
+
+## HyperNEAT
+
+HyperNEAT is made for tasks where the inputs and outputs have a place. So it was studied by itself, on
+tasks with real places. Even there it was far behind NEAT, and no setting helped. What held it back was
+its shape. Three changes together put it ahead:
+
+- **The CPPN reads the length of a link,** next to where it starts and ends. Many tasks are about what is
+  near, and now the CPPN does not have to work that out.
+- **The inputs have links straight to the outputs,** next to those through the hidden layer.
+- **Each pair of layers has its own weight output** in the CPPN. One output for all of them has to paint
+  the same picture everywhere.
+
+They are how HyperNEAT works now, not settings. Without the length or without the direct links the score
+on the ring falls back to between 0.2 and 0.3. The own outputs matter less.
+
+Median score of 24 runs with 10,000 scored networks each, with the lowest and highest run behind it, on
+seeds that no earlier comparison had used. The large box had not been used at all before.
+
+| Task | Inputs, outputs | HyperNEAT before | HyperNEAT now | NEAT |
+| --- | --- | --- | --- | --- |
+| Which eighth of a ring sees the most | 48, 8 | 0.21 (0.13 to 0.28) | **0.77** (0.51 to 0.96) | 0.49 (0.42 to 0.55) |
+| The same with more sensors | 192, 8 | 0.20 (0.11 to 0.28) | **0.73** (0.11 to 0.94) | 0.21 (0.18 to 0.24) |
+| Where is the large box in a picture? | 49, 49 | 0.82 (0.77 to 0.92) | **1.00** (0.99 to 1.00) | 0.86 (0.79 to 0.90) |
+| Small game with falling rocks | 42, 3 | 0.19 (0.16 to 0.32) | 0.47 (0.16 to 0.85) | **0.87** (0.81 to 0.92) |
+| Puzzle: two inputs pick one of four others | 6, 1 | 0.82 (0.81 to 0.85) | 0.83 (0.81 to 0.88) | **0.89** (0.81 to 0.96) |
+| XOR | 2, 1 | 0.98 (0.88 to 1.00) | 1.00 (0.93 to 1.00) | 1.00 (1.00 to 1.00) |
+
+A run takes 1.5 to 2.6 times the processor time of NEAT with many inputs, and 4 to 5 times with a few. For
+the same processor time the order of the first three tasks does not change: 0.70, 0.57 and 1.00, against
+0.49, 0.21 and 0.86 for NEAT.
+
+Most of that time goes into painting the weights, not into running the networks. In three runs of each, in
+seconds:
+
+| Task | NEAT: breeding, building, running | HyperNEAT now: breeding, building, running |
+| --- | --- | --- |
+| Ring, 48 inputs | 1.5, 0.5, 1.4 | 0.2, 6.1, 2.7 |
+| Ring, 192 inputs | 5.6, 1.7, 3.8 | 0.2, 21.9, 7.8 |
+| Box | 8.3, 2.5, 2.6 | 0.1, 18.0, 3.6 |
+| Rocks | 0.5, 0.2, 3.9 | 0.2, 2.9, 2.5 |
+
+- **It only works with the real places.** With the inputs on one line and the outputs on another, which is
+  the default, the ring fell from 0.77 to 0.26, the box from 1.00 to 0.84 and the rocks from 0.43 to 0.13
+  (12 other seeds). That is no better than NEAT anywhere.
+- **It is good at one rule for the whole field,** such as "look at the sensors near you". The CPPN needs
+  about 40 links for that, however many inputs there are. NEAT has to find each link by itself.
+- **It is bad at a few links that have to be exact.** In the game with the rocks, almost everything
+  depends on three cells of one row. NEAT can change three links. A CPPN has to paint a sharp stripe.
+- **Without a hidden layer** (`hiddenLayerSizes: []`) it did as well or better on the first four tasks,
+  and on three of them in less than half the time. It then cannot solve XOR, or anything else that needs
+  hidden nodes, so a hidden layer stays the default.
+- **A limit on the weights changed nothing.** Weights cut off at 3, scaled to 3 as in the first HyperNEAT,
+  or bent by tanh were never better, with the old shape or the new one. So there is none.
+- **The settings that were tuned on NEAT fit HyperNEAT too.** Other activation functions for the CPPN,
+  more nodes or links, removing links, more species, larger or smaller steps, and another start were all
+  no better. Five functions instead of 21 looked better at first, and were the same on new seeds.
+- **`weightThreshold` is gone.** 0, 0.1 and 0.3 gave the same scores and about the same number of links.
 
 ## What it costs
 
@@ -92,7 +152,7 @@ other networks there.
 
 - The runs were short. A setting that made no difference may still make one after millions of networks.
 - Most settings were tried one at a time, so pairs that only work together were missed.
-- No task had places for its inputs, which is what the three HyperNEATs are made for. Their own search
-  settings were not tested, and DES-HyperNEAT was hardly tested.
+- Only HyperNEAT was tested on tasks where the inputs have a place. The search settings of ES-HyperNEAT
+  and DES-HyperNEAT were not tested, and DES-HyperNEAT was hardly tested at all.
 - The tasks here are not the tasks of an app. `compare-settings` in the
-  [demo package](../../packages/demo/README.md#does-a-setting-help) repeats the comparison on four of them.
+  [demo package](../../packages/demo/README.md#does-a-setting-help) repeats the comparison on five of them.

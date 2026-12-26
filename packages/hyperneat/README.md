@@ -22,9 +22,20 @@ Configure the GitHub Packages registry and token first; see [Install](../../READ
 ## What it evolves
 
 HyperNEAT uses an indirect encoding: instead of evolving the target network directly, it evolves a
-small 4-input, 2-output CPPN (`x1, y1, x2, y2` → `weight, bias`). That CPPN paints the weights and
-biases of a larger, fixed-topology network called a **substrate**. Because the genome size does not
-grow with the substrate size, neighbouring nodes naturally receive related weights.
+small network, a CPPN, that paints the weights and biases of a larger one with a fixed layout, the
+**substrate**. The genome does not grow with the substrate, and neighbouring nodes naturally get
+related weights.
+
+The CPPN looks at one link at a time:
+
+- **It reads five numbers:** where the link starts (`x1, y1`), where it ends (`x2, y2`), and how long it
+  is.
+- **It writes one weight for each pair of layers** that have links between them, and one bias for the
+  node where the link ends.
+
+Every layer has links to the next one, and the inputs also have links straight to the outputs. So with
+one hidden layer the CPPN has four outputs: input to hidden, hidden to output, input to output, and the
+bias.
 
 ## Quick start
 
@@ -62,11 +73,12 @@ To inspect node counts, query counts, and a layout hash before running, call
 
 You supply or accept the node layout (the substrate) through `genomeOptions`:
 
-- `inputConfig` and `outputConfig`: `'line'` (default) or explicit `Point[]` coordinates in
-  `-1..1`.
+- `inputConfig` and `outputConfig`: explicit `Point[]` coordinates in `-1..1`, or `'line'` (default).
+  **Give the real places of your inputs and outputs.** On a line, HyperNEAT was no better than NEAT on any
+  of our tasks.
 - `hiddenLayerSizes`: number of nodes per hidden layer, or `hiddenLayers` for explicit `Point[][]`
-  coordinates.
-- `weightThreshold`: minimum `|weight|` required for the CPPN to emit a link.
+  coordinates. Try `[]` early: without a hidden layer a run takes about half the time, and it was as good
+  or better on every task with a shape. It cannot learn anything that needs hidden nodes, such as XOR.
 - `hiddenActivation` and `outputActivation`: activation functions for the substrate's hidden and
   output nodes.
 
@@ -75,13 +87,19 @@ CPPN. See [Settings](../../docs/settings.md) for all defaults, ranges, and what 
 
 ## How this version differs
 
-- **100 mutations before the first generation:** the CPPN has only four inputs, and it needs hidden
+- **The CPPN reads the length of a link.** The first HyperNEAT
+  ([Gauci and Stanley, 2007](https://gpbib.pmacs.upenn.edu/gecco2007/docs/p997.pdf)) reads the two places,
+  and in one experiment also the differences between them. In our runs the length helped much more than
+  the differences ([decision 0010](../../docs/decisions/0010-tested-defaults.md#hyperneat)).
+- **Direct links next to a hidden layer:** the first HyperNEAT had only direct links, from the inputs to
+  the outputs. This one has a hidden layer too, and a weight output of its own for each pair of layers.
+- **100 mutations before the first generation:** the CPPN has only five inputs, and it needs hidden
   nodes before it paints a useful pattern. NEAT and CPPN start without this step. Change it with
   `config: { neat: { initialMutations } }`.
 - **Biases on the substrate:** the CPPN outputs both `weight` and `bias` for every queried
   connection and node.
-- **No upper limit on weights:** a link is kept when `|weight| > weightThreshold`, and its weight is
-  the CPPN output as emitted without clamping.
+- **No limit on weights:** a painted weight above 0.1, or below -0.1, makes a link with that weight.
+  The first HyperNEAT scales it to a range from -3 to 3. In our runs that made no difference.
 - **Coordinate layout:** `'line'` places inputs at `y = -1`, outputs at `y = 1`, and hidden layers
   evenly between them, scaling `-1..1` coordinates internally by `POINT_SCALE` (`2^20`).
 

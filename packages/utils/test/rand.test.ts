@@ -151,6 +151,14 @@ describe('toSeed', () => {
     }
   })
 
+  it('text after a seed from toSeed() makes another seed', () => {
+    const seed = createRNG('root').toSeed()
+    const first = [seed, `${seed}:game:0`, `${seed}:game:1`].map((text) =>
+      createRNG(text).gen()
+    )
+    expect(new Set(first).size).toBe(3)
+  })
+
   it('toSeed() is deterministic for same derivation path', () => {
     const a = createRNG('root').derive('x')
     const b = createRNG('root').derive('x')

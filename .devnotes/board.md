@@ -3,7 +3,8 @@
 Open work, one row per ticket, in rough order within each track. Finished work leaves this page.
 [README.md](README.md) says how tickets and tracks work.
 
-**Now:** nothing.
+**Now:** [261225-algorithms-own-defaults](tickets/open/261225-algorithms-own-defaults.md), the best
+defaults for each algorithm by itself.
 
 **Waiting on the owner:** [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md),
 one command, and whether to fold five small packages
@@ -25,6 +26,8 @@ merge so that the code is easier to work with. Its page has the order of the tic
 
 | Ticket | What |
 | --- | --- |
+| [261225-algorithms-own-defaults](tickets/open/261225-algorithms-own-defaults.md) | Find the best defaults for each algorithm |
+| [261225-algorithms-hyperneat-painting](tickets/open/261225-algorithms-hyperneat-painting.md) | HyperNEAT spends most of its time painting weights |
 | [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
 | [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |

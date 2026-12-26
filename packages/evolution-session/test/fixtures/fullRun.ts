@@ -59,7 +59,6 @@ const otherGenomes: Record<AlgorithmName, object> = {
   HyperNEAT: {
     hiddenLayerSizes: [4, 3],
     hiddenActivation: Activation.Tanh,
-    weightThreshold: 0.3,
   },
   'ES-HyperNEAT': {
     ...coarseSearch,

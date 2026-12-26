@@ -7,6 +7,7 @@ import {
 } from '@neat-evolution/dataset-environment'
 import type { Environment } from '@neat-evolution/environment'
 import type { StaticExecutor } from '@neat-evolution/executor'
+import type { Point } from '@neat-evolution/hyperneat'
 import { createRNG, type RNG } from '@neat-evolution/utils'
 
 /** A small task that says something about settings within seconds. */
@@ -15,6 +16,8 @@ export interface Task {
   environment: Environment
   /** Score a champion on examples that it did not learn from, from 0 to 1. */
   test: (executor: StaticExecutor) => number
+  /** Where the inputs and outputs are, for the three HyperNEATs. Without it they are on lines. */
+  places?: { inputs: Point[]; outputs: Point[] }
 }
 
 const createTaskEnvironment = (
@@ -85,17 +88,25 @@ async function createIris(seed: string): Promise<Task> {
   }
 }
 
-/** 48 inputs, 8 classes. Which eighth of a circle of sensors sees the most? Chance is 0.125. */
-function createSectors(seed: string): Task {
+/** Points on a circle, in the middle of `count` equal parts. */
+const circle = (count: number): Point[] =>
+  Array.from({ length: count }, (_, i) => {
+    const angle = (2 * Math.PI * (i + 0.5)) / count
+    return [Math.cos(angle), Math.sin(angle)]
+  })
+
+/** Which eighth of a circle of sensors sees the most? Chance is 0.125. */
+function createSectors(seed: string, sensors: number): Task {
+  const size = sensors / 8
   const createExamples = (label: string, count: number) => {
     const rng = createRNG(label)
     return Array.from({ length: count }, () => {
-      const input = Array.from({ length: 48 }, () =>
+      const input = Array.from({ length: sensors }, () =>
         rng.gen() < 0.5 ? rng.gen() : 0
       )
       const sums = Array.from({ length: 8 }, (_, sector) =>
         input
-          .slice(sector * 6, sector * 6 + 6)
+          .slice(sector * size, (sector + 1) * size)
           .reduce((sum, value) => sum + value, 0)
       )
       return { input, expected: indexOfMax(sums) }
@@ -105,7 +116,8 @@ function createSectors(seed: string): Task {
   const tests = createExamples('sectors:test', 800)
   return {
     outputActivation: [[8, Activation.Softmax]],
-    environment: createTaskEnvironment(48, 8, (executor) => {
+    places: { inputs: circle(sensors), outputs: circle(8) },
+    environment: createTaskEnvironment(sensors, 8, (executor) => {
       let logLikelihood = 0
       for (const { input, expected } of training) {
         const chance = executor.forward(input)[expected] ?? 0
@@ -159,8 +171,20 @@ function createDodge(): Task {
     }
     return sum / games
   }
+  // The player sees a window of the field, with its own row at the bottom. A move is a step to the
+  // left, none, or one to the right, so its place is that column of the bottom row.
+  const inputs: Point[] = []
+  for (let row = 0; row < ROWS; row++) {
+    for (let dx = -VIEW; dx <= VIEW; dx++) {
+      inputs.push([dx / VIEW, -1 + (2 * row) / (ROWS - 1)])
+    }
+  }
   return {
     outputActivation: [[3, Activation.Softmax]],
+    places: {
+      inputs,
+      outputs: [-1, 0, 1].map((dx): Point => [dx / VIEW, -1]),
+    },
     environment: createTaskEnvironment(
       (2 * VIEW + 1) * ROWS,
       3,
@@ -173,7 +197,8 @@ function createDodge(): Task {
 export const tasks = {
   xor: createXor,
   iris: createIris,
-  sectors: createSectors,
+  sectors: (seed) => createSectors(seed, 48),
+  sectors192: (seed) => createSectors(seed, 192),
   dodge: createDodge,
 } satisfies Record<string, (seed: string) => Task | Promise<Task>>
 

@@ -2,7 +2,7 @@ import type { HyperNEATGenomeOptions } from '../HyperNEATGenomeOptions.ts'
 import { POINT_SCALE } from '../Point.ts'
 import type { Substrate } from '../Substrate.ts'
 
-import { layeredFromLayers } from './layeredFromLayers.ts'
+import { createSubstrate } from './createSubstrate.ts'
 import { parseHiddenNodes } from './parseHiddenNodes.ts'
 import { parseNodes } from './parseNodes.ts'
 
@@ -19,5 +19,8 @@ export const load = (
   )
   const outputLayer = parseNodes(options.outputConfig, POINT_SCALE, outputs, 1)
 
-  return layeredFromLayers(inputLayer, hiddenLayers, outputLayer, POINT_SCALE)
+  return createSubstrate(
+    [inputLayer, ...hiddenLayers, outputLayer],
+    POINT_SCALE
+  )
 }

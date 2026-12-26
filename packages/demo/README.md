@@ -67,7 +67,18 @@ four examples, so there it is the same four):
 | `xor` | 2, 1 | needs a hidden node and a bias |
 | `iris` | 4, 3 | flowers, with 60 of the 150 held back |
 | `sectors` | 48, 8 | which eighth of a ring of sensors sees the most; chance is 0.125 |
+| `sectors192` | 192, 8 | the same with more sensors |
 | `dodge` | 42, 3 | a small game with falling rocks, new ones each generation |
+
+The ring and the game tell HyperNEAT, ES-HyperNEAT and DES-HyperNEAT where each input and output is. This
+compares HyperNEAT with NEAT, whose defaults always run first:
+
+```sh
+yarn workspace @neat-evolution/demo compare-settings sectors dodge '{"algorithm":"HyperNEAT"}'
+```
+
+HyperNEAT wins on the ring and loses in the game.
+[Decision 0010](../../docs/decisions/0010-tested-defaults.md#hyperneat) says why, with 24 runs for each.
 
 Settings are [`EvolutionSession` options](../evolution-session/README.md) as JSON (`config`,
 `genomeOptions`, or `population`, plus `algorithm` by name). Override defaults with `--seeds`,
