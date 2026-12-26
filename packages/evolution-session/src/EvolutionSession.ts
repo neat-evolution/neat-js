@@ -69,7 +69,8 @@ export interface EvolutionSessionOptions<
   /**
    * Starts one worker whose file calls `serveWorker`:
    * `() => new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' })`.
-   * Without it, everything runs in this thread.
+   * In Node, `resourceLimits` saves much memory: see the README. Without `createWorker`, everything runs
+   * in this thread.
    */
   createWorker?: () => AppWorker
   /** How many workers to use. One less than the machine has cores by default. */
