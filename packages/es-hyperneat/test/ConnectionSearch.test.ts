@@ -1,12 +1,7 @@
-import {
-  Activation,
-  type Phenotype,
-  type PhenotypeAction,
-  PhenotypeActionType,
-} from '@neat-evolution/core'
+import type { Phenotype } from '@neat-evolution/core'
 import { createExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
-import { createRNG, type RNG } from '@neat-evolution/utils'
+import { createRNG } from '@neat-evolution/utils'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -14,44 +9,21 @@ import {
   defaultSearchOptions,
   type SearchOptions,
 } from '../src/index.ts'
-import { WeightPainter } from '../src/search/WeightPainter.ts'
+import { limitWeight, WeightPainter } from '../src/search/WeightPainter.ts'
 
+import { createRandomCPPN } from './createRandomCPPN.ts'
 import { findConnectionsByTree } from './reference/findConnectionsByTree.ts'
 
-const activations = [
-  Activation.Tanh,
-  Activation.Sine,
-  Activation.Gaussian,
-  Activation.Step,
-  Activation.Abs,
-  Activation.Exp,
-  Activation.None,
-]
-
-/** A CPPN with 4 inputs, 2 outputs, and hidden nodes that read any earlier node. */
-function createRandomCPPN(rng: RNG): Phenotype {
-  const hidden = rng.genIntRange(0, 5)
-  const length = 4 + hidden + 2
-  const actions: PhenotypeAction[] = []
-  for (let node = 4; node < length; node++) {
-    const sources = node < 4 + hidden ? node : 4 + hidden
-    for (let from = 0; from < sources; from++) {
-      if (rng.gen() < 0.6) {
-        const weight = (rng.gen() - 0.5) * 8
-        actions.push([PhenotypeActionType.Link, from, node, weight])
-      }
-    }
-    const activation =
-      activations[rng.genIntRange(0, activations.length)] ?? Activation.Tanh
-    const bias = rng.gen() - 0.5
-    actions.push([PhenotypeActionType.Activation, node, bias, activation])
-  }
-  return {
-    length,
-    inputs: [0, 1, 2, 3],
-    outputs: [length - 2, length - 1],
-    actions,
-  }
+/** The same CPPN, asked for one link at a time. It works out the length itself. */
+function readWeight(cppn: Phenotype, output: number) {
+  const executor = createExecutor(cppn)
+  return ([x0 = 0, y0 = 0, x1 = 0, y1 = 0]: ArrayLike<number> &
+    Iterable<number>): number =>
+    limitWeight(
+      executor.forward([x0, y0, x1, y1, Math.hypot(x1 - x0, y1 - y0)])[
+        output
+      ] as number
+    )
 }
 
 const settings: Array<[string, Partial<SearchOptions>]> = [
@@ -89,13 +61,14 @@ describe('ConnectionSearch', () => {
     for (let i = 0; i < 100; i++) {
       const cppn = createRandomCPPN(rng)
       const reverse = i % 2 === 1
-      const search = new ConnectionSearch(cppn, reverse, options)
-      const executor = createExecutor(cppn)
+      const output = i % 3 === 0 ? 1 : 0
+      const search = new ConnectionSearch(cppn, output, reverse, options)
+      const read = readWeight(cppn, output)
       // Several points, since a search keeps what it calculated for the ones before.
       for (let point = 0; point < 3; point++) {
         const x = rng.gen() * 2 - 1
         const y = rng.gen() * 2 - 1
-        const expected = findConnectionsByTree(x, y, executor, reverse, options)
+        const expected = findConnectionsByTree(x, y, read, reverse, options)
         expect(findConnections(search, x, y)).toEqual(expected)
         found += expected.length
       }
@@ -109,16 +82,16 @@ describe('ConnectionSearch', () => {
       const cppn = createRandomCPPN(rng)
       return {
         reverse,
-        executor: createExecutor(cppn),
-        search: new ConnectionSearch(cppn, reverse, defaultSearchOptions),
+        read: readWeight(cppn, 0),
+        search: new ConnectionSearch(cppn, 0, reverse, defaultSearchOptions),
       }
     })
     for (let round = 0; round < 5; round++) {
-      for (const { reverse, executor, search } of searches) {
+      for (const { reverse, read, search } of searches) {
         const x = rng.gen()
         const y = rng.gen()
         expect(findConnections(search, x, y)).toEqual(
-          findConnectionsByTree(x, y, executor, reverse, defaultSearchOptions)
+          findConnectionsByTree(x, y, read, reverse, defaultSearchOptions)
         )
       }
     }
@@ -130,12 +103,13 @@ describe('WeightPainter', () => {
     const rng = createRNG('painter')
     for (let i = 0; i < 100; i++) {
       const cppn = createRandomCPPN(rng)
-      const executor = createExecutor(cppn)
+      const output = i % 3 === 0 ? 1 : 0
+      const read = readWeight(cppn, output)
       const reverse = i % 2 === 1
-      const painter = new WeightPainter(cppn, reverse, 4)
+      const painter = new WeightPainter(cppn, output, reverse, 4)
       const { grid } = painter
       const weightTo = (x: number, y: number, x2: number, y2: number) =>
-        executor.forward(reverse ? [x2, y2, x, y] : [x, y, x2, y2])[0]
+        read(reverse ? [x2, y2, x, y] : [x, y, x2, y2])
       for (let point = 0; point < 3; point++) {
         const x = rng.gen() * 2 - 1
         const y = rng.gen() * 2 - 1

@@ -1,13 +1,10 @@
-import {
-  type Algorithm,
-  assertOutputActivation,
-  type InitConfig,
-} from '@neat-evolution/core'
+import { type Algorithm, assertOutputActivation } from '@neat-evolution/core'
 import type { PopulationCreator } from '@neat-evolution/evolution'
 import { Population } from '@neat-evolution/evolution'
 import { createConfig as createHyperNEATConfig } from '@neat-evolution/hyperneat'
 import { createState as createNEATState } from '@neat-evolution/neat'
 
+import { cppnInitConfig } from './cppn.ts'
 import { createGenome } from './createGenome.ts'
 import { createPhenotype } from './createPhenotype.ts'
 import type { ESHyperNEATContext } from './ESHyperNEATContext.ts'
@@ -39,8 +36,6 @@ export const ESHyperNEATAlgorithm: Algorithm<ESHyperNEATContext> &
       description.outputs
     )
     const configProvider = ESHyperNEATAlgorithm.createConfig(config)
-    // CPPN coordinate inputs: 4 inputs (x1, y1, x2, y2), 2 outputs (weight, bias)
-    const cppnInitConfig: InitConfig = { inputs: 4, outputs: 2 }
     return new Population<ESHyperNEATContext>(
       createReproducer,
       evaluator,

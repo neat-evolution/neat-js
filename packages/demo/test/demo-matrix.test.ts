@@ -46,13 +46,13 @@ describe('demo matrix CLI', () => {
   test('accepts experiment profile and worker page controls', () => {
     const args = parseDemoMatrixArgs('iris', [
       '--profile',
-      'paper-informed',
+      'line',
       '--page-size',
       '1',
       '--report',
       '.artifacts/iris.json',
     ])
-    expect(args.algorithmProfile).toBe('paper-informed')
+    expect(args.algorithmProfile).toBe('line')
     expect(args.pageSize).toBe(1)
     expect(args.reportPath).toBe('.artifacts/iris.json')
   })

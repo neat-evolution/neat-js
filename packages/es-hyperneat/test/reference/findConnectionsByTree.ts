@@ -1,4 +1,3 @@
-import type { StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 
 import type { SearchOptions } from '../../src/index.ts'
@@ -14,7 +13,7 @@ type PointTarget = { node: Point; edge: number }
 export function findConnectionsByTree(
   x: number,
   y: number,
-  cppn: StaticExecutor,
+  readWeight: (ends: Float64Array) => number,
   reverse: boolean,
   options: SearchOptions
 ): PointTarget[] {
@@ -28,12 +27,6 @@ export function findConnectionsByTree(
     cppnInput[1] = y
   }
 
-  const cppnOutput = new Float64Array(2)
-  const runCPPN =
-    cppn.forwardInto == null
-      ? (input: Float64Array) => cppn.forward(input)
-      : (input: Float64Array) => cppn.forwardInto?.(input, cppnOutput)
-
   const f: WeightFn = (x2: number, y2: number): number => {
     if (reverse) {
       cppnInput[0] = x2
@@ -42,8 +35,7 @@ export function findConnectionsByTree(
       cppnInput[2] = x2
       cppnInput[3] = y2
     }
-    const weight = runCPPN(cppnInput)?.[0] ?? 0
-    return weight
+    return readWeight(cppnInput)
   }
 
   const connections: PointTarget[] = []

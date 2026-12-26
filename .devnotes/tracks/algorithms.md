@@ -23,8 +23,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
 ## Now
 
 - Find the best defaults for each algorithm by itself
-  ([261225-algorithms-own-defaults](../tickets/open/261225-algorithms-own-defaults.md)). So far all five
-  use what was tuned on NEAT.
+  ([261225-algorithms-own-defaults](../tickets/open/261225-algorithms-own-defaults.md)). The three
+  HyperNEATs are done. CPPN still uses what was tuned on NEAT.
 - Behaviour is protected: saved genomes have a version
   ([261225-algorithms-genome-version](../tickets/closed/261225-algorithms-genome-version.md)), and whole
   runs are compared with stored ones
@@ -32,8 +32,10 @@ Not here: running an evolution inside an app. That is [session](session.md).
 
 ## Backlog
 
-- Decide on a range for the weights that a CPPN writes
+- Treat an output that overflows the same way for every output function
   ([261225-algorithms-huge-weights](../tickets/open/261225-algorithms-huge-weights.md)).
+- Remove settings of DES-HyperNEAT that make no difference
+  ([261225-algorithms-des-settings](../tickets/open/261225-algorithms-des-settings.md)).
 - Make the demos run on a fresh clone
   ([261225-algorithms-iris-data](../tickets/open/261225-algorithms-iris-data.md)).
 - Show what the indirect algorithms are for

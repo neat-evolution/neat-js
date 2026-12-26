@@ -75,7 +75,6 @@ const otherGenomes: Record<AlgorithmName, object> = {
     maxOutputSubstrateDepth: 1,
     mutateAllComponents: false,
     enableIdentityMapping: false,
-    useBias: true,
   },
 }
 

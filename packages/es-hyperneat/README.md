@@ -1,10 +1,10 @@
 # @neat-evolution/es-hyperneat
 
-Evolves a CPPN and uses quadtree search to place hidden nodes where weights vary.
+Evolves a CPPN, and a search in what it paints decides where hidden nodes go.
 
 Install this package when your inputs and outputs have a place, such as the cells of a grid, and the
-algorithm should find out where hidden nodes are needed. The search makes it much slower than
-[HyperNEAT](../hyperneat/README.md), where you lay out the hidden nodes yourself. The
+algorithm should find out where hidden nodes are needed. In
+[HyperNEAT](../hyperneat/README.md) you lay out the hidden nodes yourself. The
 [root README](../../README.md#which-algorithm-to-pick) compares all five.
 
 The method is from
@@ -21,9 +21,11 @@ Configure the GitHub Packages registry and token first; see [Install](../../READ
 
 ## What it evolves
 
-Evolvable Substrate HyperNEAT (ES-HyperNEAT) evolves the same 4-input, 2-output CPPN as HyperNEAT,
-but does not fix the hidden layers in advance. A quadtree search queries the CPPN and puts hidden
-nodes and links where weights vary, leaving flat regions sparse and varying regions detailed.
+Evolvable Substrate HyperNEAT (ES-HyperNEAT) evolves a CPPN as HyperNEAT does, but does not fix the
+hidden layers in advance. All nodes are on one plane from -1 to 1. From each input a search looks at the
+weights that the CPPN paints to the rest of the plane. Where they vary it puts hidden nodes, and where they
+are all alike only a few. It goes on from the hidden nodes that it found, and it searches back from the
+outputs. The links straight from the inputs to the outputs need no search.
 
 ## Quick start
 
@@ -42,7 +44,6 @@ const session = new EvolutionSession({
   algorithm: ESHyperNEATAlgorithm,
   environment: createEnvironment(),
   genomeOptions: {
-    iterationLevel: 1,
     outputActivation: Activation.Sigmoid,
   },
 })
@@ -65,12 +66,18 @@ ES-HyperNEAT adds search `genomeOptions`:
   region becomes a single point or divides further.
 - `bandThreshold`: how much a point has to differ from its neighbours on both sides to be kept, so
   the search finds bands in the pattern. `0` keeps every point.
-- `initialSearchDepth` and `maxSearchDepth`: starting and finest quadtree grid depths.
+- `initialSearchDepth` and `maxSearchDepth`: the first and the finest grid of the search. 3 is 4 by 4 points
+  and 4 is 8 by 8.
 - `iterationLevel`: how many forward search steps follow from discovered hidden points.
 - `maxDiscoveries` and `maxOutgoing`: caps on discoveries per point and outgoing links kept (`0`
   means no limit).
 - `hiddenActivation` and `outputActivation`: activation functions for the substrate's hidden and
   output nodes.
+
+**Inputs and outputs share one plane,** so an output cannot be where an input is. When they belong together,
+as in a picture that is read and marked, put the output just next to the input, 0.02 away. Do not move all
+outputs to another part of the plane: the CPPN reads how long a link is, and that then says nothing about
+what belongs together.
 
 `inputConfig` and `outputConfig` come from [HyperNEAT](../hyperneat/README.md#options), and
 [CPPN genome options](../cppn/README.md#options) also apply. See
@@ -78,13 +85,22 @@ ES-HyperNEAT adds search `genomeOptions`:
 
 ## How this version differs
 
-- **100 mutations before the first generation,** like
-  [HyperNEAT](../hyperneat/README.md#how-this-version-differs).
-- **Forward, reverse, and prune:** the search steps forward from inputs `iterationLevel + 1` times,
-  runs one reverse step from outputs, and removes nodes not on a path from input to output. If the
-  CPPN paints a flat pattern, a network can emerge with no hidden nodes or no links.
+- **The CPPN reads the length of a link,** next to where it starts and ends, as in
+  [HyperNEAT](../hyperneat/README.md#how-this-version-differs). The first network also has 100 mutations.
+- **It has four outputs:** the weights to hidden points, from hidden points to the outputs, straight from
+  the inputs to the outputs, and the biases.
+- **Links from inputs to outputs are painted directly.** The search only looks at the middles of cells, where
+  an input or an output hardly ever is. So with the search alone, networks had no such links.
+- **Lower thresholds.** Painted weights go through tanh, so they are between -1 and 1, and the network uses
+  three times that. The paper keeps a point that differs by 0.3 from its neighbours, and here it is 0.03.
+  With 0.3, a smooth pattern leaves almost no hidden points.
+- **A coarse grid.** The search looks at 4 by 4 points and the paper at 8 by 8. The scores were the same, in
+  half to three quarters of the time.
 - **Caps on the search:** `maxDiscoveries` and `maxOutgoing` bound the cost of exploring dense
   regions (`0` removes the cap).
+
+[Decision 0010](../../docs/decisions/0010-tested-defaults.md#es-hyperneat-and-des-hyperneat) has the numbers
+behind this.
 
 ## License
 

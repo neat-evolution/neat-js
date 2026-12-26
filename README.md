@@ -165,12 +165,12 @@ session takes any of the five.
 | [NEAT](packages/neat/README.md) | The network itself | You are starting, or want a network that is small enough to read | 1 |
 | [CPPN](packages/cppn/README.md) | A network whose nodes also choose their activation function, which is good at drawing patterns | You want patterns that repeat or mirror | 1 |
 | [HyperNEAT](packages/hyperneat/README.md) | A CPPN that draws the weights of a larger network, whose layout you choose | Inputs and outputs have a place, and you know the hidden layers you want | 5 |
-| [ES-HyperNEAT](packages/es-hyperneat/README.md) | The same, and a search decides where hidden nodes go | Inputs and outputs have a place, and the hidden layers should be found | 15 |
-| [DES-HyperNEAT](packages/des-hyperneat/README.md) | The graph of layers too, with a CPPN for each layer and link | The number of layers and how they connect should evolve | 250 |
+| [ES-HyperNEAT](packages/es-hyperneat/README.md) | The same, and a search decides where hidden nodes go | Inputs and outputs have a place, and the hidden layers should be found | 9 |
+| [DES-HyperNEAT](packages/des-hyperneat/README.md) | The graph of layers too, with a CPPN for each layer and link | The same, and the number of layers and how they connect should evolve | 16 |
 
 **Time** is processor time compared with NEAT, for 20 generations of 100 networks on XOR. NEAT took
-0.09 seconds and DES-HyperNEAT 22 (median of 9 runs, and of 5 for DES-HyperNEAT). Runs
-of the last two differ a lot. A task that takes longer to score makes the differences smaller.
+0.07 seconds and DES-HyperNEAT 1.2 (median of 9 runs). With 42 to 192 inputs the differences are much
+smaller: there the three HyperNEATs took 1.2 to 2.4 times as long as NEAT.
 
 ## Packages
 

@@ -33,7 +33,7 @@ export const defaultESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions = {
   ...defaultSearchOptions,
   inputConfig: 'line',
   outputConfig: 'line',
-  iterationLevel: 3,
+  iterationLevel: 1,
   hiddenActivation: Activation.Tanh,
   outputActivation: Activation.Softmax,
 }

@@ -1,13 +1,7 @@
 import { Activation, type GenomeOptions } from '@neat-evolution/core'
 import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
-import {
-  type DESHyperNEATGenomeOptions,
-  defaultDESHyperNEATGenomeOptions,
-} from '@neat-evolution/des-hyperneat'
-import {
-  defaultESHyperNEATGenomeOptions,
-  type ESHyperNEATGenomeOptions,
-} from '@neat-evolution/es-hyperneat'
+import { defaultDESHyperNEATGenomeOptions } from '@neat-evolution/des-hyperneat'
+import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
 import type { AlgorithmName } from '@neat-evolution/evolution-session/algorithms'
 import {
   createSubstrateCoordinateProfile,
@@ -44,17 +38,13 @@ export const IRIS_CPPN_ACTIVATIONS: readonly Activation[] = [
   Activation.Mish,
 ]
 
-export const IRIS_PROFILE_NAMES = [
-  'vision-03',
-  'grid',
-  'paper-informed',
-  'project-21',
-] as const
+/** Where ES-HyperNEAT and DES-HyperNEAT have the four inputs. */
+export const IRIS_PROFILE_NAMES = ['grid', 'line'] as const
 export type IrisAlgorithmProfileName = (typeof IRIS_PROFILE_NAMES)[number]
 
 export function createIrisGenomeOptions(
   method: AlgorithmName,
-  profile: IrisAlgorithmProfileName = 'project-21'
+  profile: IrisAlgorithmProfileName = 'grid'
 ): GenomeOptions {
   const outputActivation = [[3, Activation.Softmax]] as const
   const cppnOptions = {
@@ -87,18 +77,15 @@ export function createIrisGenomeOptions(
         ...cppnOptions,
         hiddenActivation: Activation.Tanh,
         outputActivation,
-        ...createIrisESProfileOptions(profile),
+        inputConfig: profile === 'grid' ? createIrisGrid() : 'line',
       }
     case 'DES-HyperNEAT':
       return {
         ...defaultDESHyperNEATGenomeOptions,
         ...cppnOptions,
-        useBias: true,
         hiddenActivation: Activation.Tanh,
         outputActivation,
-        maxDiscoveries: 16,
-        maxOutgoing: 8,
-        ...createIrisDESProfileOptions(profile),
+        inputConfig: profile === 'grid' ? [createIrisGrid()] : 'line',
       }
   }
 }
@@ -114,44 +101,13 @@ export function createIrisHyperNEATSubstrateProfile() {
 export function parseIrisAlgorithmProfile(
   value: string | undefined
 ): IrisAlgorithmProfileName {
-  if (value == null) return 'project-21'
+  if (value == null) return 'grid'
   if (IRIS_PROFILE_NAMES.includes(value as IrisAlgorithmProfileName)) {
     return value as IrisAlgorithmProfileName
   }
   throw new Error(
     `Unknown Iris algorithm profile: ${value}; expected ${IRIS_PROFILE_NAMES.join(', ')}`
   )
-}
-
-function createIrisESProfileOptions(
-  profile: IrisAlgorithmProfileName
-): Partial<ESHyperNEATGenomeOptions> {
-  if (profile === 'vision-03') return { inputConfig: 'line' }
-  if (profile === 'paper-informed' || profile === 'project-21') {
-    return {
-      inputConfig: createIrisGrid(),
-      varianceThreshold: 0.03,
-      divisionThreshold: 0.03,
-      bandThreshold: 0.3,
-    }
-  }
-  return { inputConfig: createIrisGrid() }
-}
-
-function createIrisDESProfileOptions(
-  profile: IrisAlgorithmProfileName
-): Partial<DESHyperNEATGenomeOptions> {
-  if (profile === 'vision-03') return { inputConfig: 'line' }
-  if (profile === 'grid') return { inputConfig: [createIrisGrid()] }
-  return {
-    inputConfig: [createIrisGrid()],
-    varianceThreshold: 0.5,
-    divisionThreshold: 0.05,
-    bandThreshold: 0,
-    staticSubstrateDepth: 0,
-    maxHiddenSubstrateDepth: 0,
-    enableIdentityMapping: false,
-  }
 }
 
 function createIrisGrid(): Point[] {

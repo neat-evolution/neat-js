@@ -5,8 +5,6 @@ import {
   type PhenotypeFactory,
   resolveOutputActivation,
   resolveOutputActivationGroups,
-  type LinkKey,
-  toLinkKey,
 } from '@neat-evolution/core'
 import type {
   CPPNContext,
@@ -17,9 +15,12 @@ import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
 import { createExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point, parseNodes } from '@neat-evolution/hyperneat'
 
+import { CPPNOutput, MAX_WEIGHT } from './cppn.ts'
 import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 import { LinkCollector } from './LinkCollector.ts'
 import { exploreSubstrate } from './search/exploreSubstrate.ts'
+import { paintLinks } from './search/paintLinks.ts'
+import { limitWeight } from './search/WeightPainter.ts'
 
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<ESHyperNEATGenomeOptions>,
@@ -67,12 +68,13 @@ export const createPhenotype: PhenotypeFactory<
     return id
   }
 
+  const known = [...inputNodes, ...outputNodes]
   const [layers, forwardConnections] = exploreSubstrate(
     inputNodes,
-    outputNodes,
+    known,
     cppnPhenotype,
+    CPPNOutput.ToHidden,
     depth,
-    false,
     false,
     genome.genomeOptions,
     getOrCreatePointId
@@ -80,11 +82,11 @@ export const createPhenotype: PhenotypeFactory<
 
   const [reverseLayers, reverseConnections] = exploreSubstrate(
     outputNodes,
-    inputNodes,
+    known,
     cppnPhenotype,
+    CPPNOutput.ToOutput,
     1,
     true,
-    false,
     genome.genomeOptions,
     getOrCreatePointId
   )
@@ -100,16 +102,31 @@ export const createPhenotype: PhenotypeFactory<
   for (const node of outputNodes) {
     outputNodeKeys.add(getOrCreatePointId(node))
   }
+  if (
+    inputNodeKeys.union(outputNodeKeys).size <
+    inputNodes.length + outputNodes.length
+  ) {
+    throw new Error(
+      'Two of the inputs and outputs have the same place. ES-HyperNEAT puts all of them on one plane, so give each its own place in `inputConfig` and `outputConfig`. 0.02 apart is enough.'
+    )
+  }
 
   const links = new LinkCollector()
-  // An output in the middle of a cell is found from both sides.
-  const linksToOutputs = new Set<LinkKey>()
-  for (const [from, to, weight] of forwardConnections) {
-    links.add(from, to, weight)
-    if (outputNodeKeys.has(to)) linksToOutputs.add(toLinkKey(from, to))
-  }
-  for (const [from, to, weight] of reverseConnections) {
-    if (!linksToOutputs.has(toLinkKey(from, to))) links.add(from, to, weight)
+  const directConnections = paintLinks(
+    inputNodes,
+    outputNodes,
+    cppnPhenotype,
+    CPPNOutput.Direct,
+    getOrCreatePointId
+  )
+  for (const connections of [
+    forwardConnections,
+    reverseConnections,
+    directConnections,
+  ]) {
+    for (const [from, to, weight] of connections) {
+      links.add(from, to, weight * MAX_WEIGHT)
+    }
   }
   const linkOrder = links.connect(inputNodeKeys, outputNodeKeys)
 
@@ -163,9 +180,15 @@ export const createPhenotype: PhenotypeFactory<
       const normalizedX = point[0] / POINT_SCALE
       const normalizedY = point[1] / POINT_SCALE
       const isInput = inputNodeKeys.has(node)
+      const length = Math.hypot(normalizedX, normalizedY)
       const bias = isInput
         ? 0
-        : (cppn.forward([0.0, 0.0, normalizedX, normalizedY])[1] as number)
+        : MAX_WEIGHT *
+          limitWeight(
+            cppn.forward([0, 0, normalizedX, normalizedY, length])[
+              CPPNOutput.Bias
+            ] as number
+          )
       let activation = genome.genomeOptions.hiddenActivation
       if (isInput) {
         activation = Activation.None // The network reads its inputs as they are.

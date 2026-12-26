@@ -23,7 +23,7 @@ Configure the GitHub Packages registry and token first; see [Install](../../READ
 
 Deep Evolvable-Substrate HyperNEAT (DES-HyperNEAT) evolves at two levels at once: a NEAT-like
 topology graph whose nodes are substrate layers (groups of points), and an individual CPPN attached
-to every node and link in that graph to generate points, weights, and optionally biases.
+to every node and link in that graph to generate points, weights, and biases.
 
 ## Quick start
 
@@ -42,7 +42,6 @@ const session = new EvolutionSession({
   algorithm: DESHyperNEATAlgorithm,
   environment: createEnvironment(),
   genomeOptions: {
-    useBias: true,
     outputActivation: Activation.Sigmoid,
   },
 })
@@ -72,7 +71,6 @@ In `genomeOptions`, it adds:
   when `false`.
 - `enableIdentityMapping`: initializes new links with an identity CPPN so added structure passes
   signals through instead of breaking a working network.
-- `useBias`: enables substrate and topology node biases (off by default).
 
 [ES-HyperNEAT](../es-hyperneat/README.md#options) and [CPPN](../cppn/README.md#options) options also
 apply, except `iterationLevel`. See [Settings](../../docs/settings.md) for all defaults, ranges, and
@@ -80,12 +78,16 @@ what to tune first.
 
 ## How this version differs
 
-- **100 mutations before the first generation,** on the graph of layers and on the CPPNs inside it.
+- **It starts with one hidden node,** next to the links straight from the inputs to the outputs. A hidden
+  node that comes later is of no use at first, and is often lost again.
+- **10 mutations before the first generation.** Each one changes the graph of layers and all CPPNs in it.
+- **Links from inputs to outputs are painted directly,** and the CPPNs also read the length of a link, as
+  in [ES-HyperNEAT](../es-hyperneat/README.md#how-this-version-differs).
 - **Identity mapping:** a new link between two layers starts with a CPPN that copies each point to
   the same place, plus some noise. When a link is split, one half copies and the other half keeps
   the old CPPN. So a working network still works after it grows.
-- **Optional biases:** topology node biases only mutate when `useBias: true`. When enabled, each
-  non-input point receives the node CPPN's bias output plus the topology node's bias.
+- **Biases:** each point that is not an input gets the bias that the CPPN of its node paints, plus the bias
+  of the node itself.
 - **Component mutation cost:** with `mutateAllComponents: true`, every CPPN in the genome is
   mutated on each step, so cost grows with genome size.
 

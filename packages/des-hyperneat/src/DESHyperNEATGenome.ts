@@ -3,6 +3,7 @@ import {
   type InitConfig,
   type NodeKey,
   NodeType,
+  nodeKeyToId,
   nodeKeyToType,
   nodeRefToKey,
   toLinkKey,
@@ -148,15 +149,42 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
     }
   }
 
-  /** The small networks of its nodes and links start with random links as well. */
+  /**
+   * Starts with one hidden node next to the links straight from the inputs to the outputs. A hidden
+   * node that a mutation adds later is of no use at first, and is often lost again. The small networks
+   * of all nodes and links start with random links as well.
+   */
   override async connect(rng: RNG): Promise<void> {
     await super.connect(rng)
+    await this.addFirstHiddenNode(rng)
     for (const part of [
       ...this.inputs.values(),
+      ...this.hiddenNodes.values(),
       ...this.outputs.values(),
       ...this.links.values(),
     ]) {
       await part.cppn.connect(rng)
+    }
+  }
+
+  private async addFirstHiddenNode(rng: RNG): Promise<void> {
+    const [input] = this.inputs.keys()
+    const [output] = this.outputs.keys()
+    if (input === undefined || output === undefined) return
+    // The same node in every genome, so that they can be compared and crossed.
+    const key = await this.state.neat().getSplitInnovation(input, output)
+    const node = this.createNode(
+      { type: NodeType.Hidden, id: nodeKeyToId(key) },
+      this.config.node(),
+      this.state.node(),
+      rng
+    )
+    this.hiddenNodes.set(key, node)
+    for (const from of this.inputs.keys()) {
+      await this.addRandomLink(from, key, rng)
+    }
+    for (const to of this.outputs.keys()) {
+      await this.addRandomLink(key, to, rng)
     }
   }
 
@@ -200,10 +228,6 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
         }
       }
     }
-  }
-
-  protected override mutateBias(rng: RNG): void {
-    if (this.genomeOptions.useBias === true) super.mutateBias(rng)
   }
 
   protected override async mutateAdditional(rng: RNG): Promise<void> {

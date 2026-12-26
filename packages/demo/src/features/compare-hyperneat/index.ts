@@ -2,8 +2,6 @@
  * HyperNEAT family comparison demo: evolves all three HyperNEAT variants on
  * the Iris training split from the same seed.
  *
- * DES-HyperNEAT is run twice: with useBias=false (default) and useBias=true.
- *
  * Usage:
  *   yarn workspace @neat-evolution/demo compare-hyperneat [--iterations N] [--seconds N] [--seed VALUE]
  */
@@ -145,7 +143,6 @@ for (const [name, algorithm, genomeOptions] of [
   ['HyperNEAT', 'HyperNEAT', { hiddenLayerSizes: [4] }],
   ['ES-HyperNEAT', 'ES-HyperNEAT', {}],
   ['DES-HyperNEAT', 'DES-HyperNEAT', {}],
-  ['DES+bias', 'DES-HyperNEAT', { useBias: true }],
 ] as const) {
   console.log(`Running: ${name}...`)
   const result = await runVariant(name, algorithm, genomeOptions)

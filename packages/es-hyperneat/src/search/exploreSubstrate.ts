@@ -5,31 +5,33 @@ import type { SearchOptions } from './SearchOptions.ts'
 
 import { ConnectionSearch } from './ConnectionSearch.ts'
 
-/// Iteratively explore substrate by calling find_connections on discovered nodes
+/**
+ * Finds hidden points and their links, layer by layer.
+ * @param {Point[]} start - Where the search starts
+ * @param {Point[]} known - Points that it must not find. Their links are painted without a search
+ * @param {Phenotype} cppn - The CPPN that paints the weights
+ * @param {number} output - Which of its outputs is the weight
+ * @param {number} depth - How many layers to look for
+ * @param {boolean} reverse - The links lead to `start`, and not away from it
+ * @param {SearchOptions} options - How fine to search and what to keep
+ * @param {(point: Point) => number} keyOf - Gives each point its number
+ * @returns {[Point[][], Array<Connection<number, number>>]} The layers, `start` first, and the links
+ */
 export function exploreSubstrate<K extends number>(
-  inputs: Point[],
-  outputs: Point[],
+  start: Point[],
+  known: Point[],
   cppn: Phenotype,
+  output: number,
   depth: number,
   reverse: boolean,
-  allowConnectionsToInput: boolean,
   options: SearchOptions,
   keyOf: (point: Point) => K
 ): [Point[][], Array<Connection<K, number>>] {
-  const outputSet = new Set<K>()
-  for (const output of outputs) {
-    outputSet.add(keyOf(output))
-  }
-  const visited = new Set<K>()
-  if (!allowConnectionsToInput) {
-    for (const input of inputs) {
-      visited.add(keyOf(input))
-    }
-  }
-  const nodes: Point[][] = [inputs]
+  const knownKeys = new Set(known.map(keyOf))
+  const nodes: Point[][] = [start]
   const connections: Array<Connection<K, number>> = []
   const resolutionReciprocal = 1 / POINT_SCALE
-  const search = new ConnectionSearch(cppn, reverse, options)
+  const search = new ConnectionSearch(cppn, output, reverse, options)
 
   // Every find is the middle of a cell, so each cell needs its point and key only once.
   const points: Array<Point | undefined> = new Array(search.x.length)
@@ -61,7 +63,7 @@ export function exploreSubstrate<K extends number>(
           points[cell] = point
           const key = keyOf(point)
           keys[cell] = key
-          if (visited.has(key)) isClosed[cell] = 1
+          if (knownKeys.has(key)) isClosed[cell] = 1
         }
         if (isClosed[cell] === 1) continue
 
@@ -72,8 +74,6 @@ export function exploreSubstrate<K extends number>(
         )
         if (foundIn[cell] === d + 1) continue
         foundIn[cell] = d + 1
-        // Avoid further exploration from output nodes
-        if (outputSet.has(key)) continue
         nextLayer.push(point)
         nextCells.push(cell)
       }

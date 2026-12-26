@@ -541,7 +541,7 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     }
   }
 
-  private async addRandomLink(
+  protected async addRandomLink(
     from: NodeKey,
     to: NodeKey,
     rng: RNG

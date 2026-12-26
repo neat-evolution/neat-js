@@ -56,14 +56,15 @@ that](../packages/demo/README.md#does-a-setting-help).
 
 **Which algorithm?** Start with NEAT. Try HyperNEAT when the inputs have a place, such as the pixels of a
 picture or a ring of sensors, and what matters is the same everywhere. **Always tell it the places,** with
-`inputConfig` and `outputConfig`. With them it beat NEAT clearly on three such tasks: 0.73 against 0.21
-with 192 inputs. Without them it was not better than NEAT on any of the three that we tried. Where a few
-inputs decide everything, NEAT stays ahead. ES-HyperNEAT did worse than NEAT on XOR and Iris, and
-DES-HyperNEAT was not compared. CPPN did as well as NEAT there.
+`inputConfig` and `outputConfig`. With them it beat NEAT clearly on three such tasks: 0.73 against 0.21 with
+192 inputs. Without them it was not better than NEAT on any of the three that we tried. Where a few inputs
+decide everything, NEAT stays ahead. DES-HyperNEAT was as good as HyperNEAT or better on all our tasks, in
+about the same time. ES-HyperNEAT was better in a small game with falling rocks, and worse in the picture.
+CPPN did as well as NEAT on XOR and Iris.
 
-**With HyperNEAT, try `hiddenLayerSizes: []` next.** Without a hidden layer it is much faster, and it was
-as good or better on four of our six tasks. It then cannot learn anything that needs hidden nodes, such as
-XOR.
+**The first setting to try with HyperNEAT is `hiddenLayerSizes: []`.** Without a hidden layer it was as good
+or better on four of our six tasks, and on three of them in less than half the time. It then cannot learn
+anything that needs hidden nodes, such as XOR. That is why a hidden layer is the default.
 
 ## All settings
 
@@ -80,7 +81,7 @@ probability goes from 0 (never) to 1 (always).
 | Setting | Default | What it does | Sensible range | What our runs showed |
 | --- | --- | --- | --- | --- |
 | `initialLinkProbability` | `1` | the chance that a new network has a link, for each pair of an input and an output | 0.2 to 1 | with 48 inputs 0.5 is worse, and 0.2 much worse |
-| `initialMutations` | `0` | how often a new network is mutated before it is scored. It is `100` for HyperNEAT, ES-HyperNEAT and DES-HyperNEAT | 0 to 100 | NEAT gets worse with it. HyperNEAT is a little better with 30 or 100 than with 0, and 300 is worse on XOR |
+| `initialMutations` | `0` | how often a new network is mutated before it is scored. It is `100` for HyperNEAT and ES-HyperNEAT, and `10` for DES-HyperNEAT | 0 to 100 | NEAT gets worse with it. HyperNEAT is a little better with 30 or 100 than with 0, and 300 is worse on XOR |
 | `initialLinkWeightSize` | `0.5` | a new link gets a random weight, at most this far from 0 | 0.1 to 2 | 0.1 and 1 are no better |
 | `mutateLinkWeightProbability` | `0.9` | the chance that a mutation moves weights | 0.5 to 1 | 0.5 is slower with 48 inputs, 1 is the same |
 | `mutateLinkWeightShare` | `0.1` | the share of the weights that then move; one always does | 0.05 to 0.2 | 0.05 is the same, 0.2 is worse with 48 inputs, 1 is much worse |
@@ -142,37 +143,38 @@ HyperNEAT, ES-HyperNEAT and DES-HyperNEAT have them too, because what they evolv
 
 ### ES-HyperNEAT
 
+The CPPN paints weights from -1 to 1, and the three thresholds are made for that. The network uses three
+times the painted weight.
+
 | Setting | Default | What it does | What our runs showed |
 | --- | --- | --- | --- |
-| `varianceThreshold` | `0.2` | a region whose weights vary less than this becomes one point, so lower gives more points | not tested |
-| `divisionThreshold` | `0.2` | a region is divided again when its weights vary more than this, so lower searches finer | not tested |
-| `bandThreshold` | `0.3` | how much a point has to differ from its neighbors to be kept; 0 keeps all | not tested |
-| `initialSearchDepth` | `4` | the grid that the search always looks at: 4 is 8 by 8 points | 3, with a `maxSearchDepth` of 4, is the same on XOR and Iris |
-| `maxSearchDepth` | `5` | the finest grid that it may use: 5 is 16 by 16 points | 4 is the same on XOR and Iris |
-| `iterationLevel` | `3` | how many more times it searches on from the hidden points that it found | not tested |
-| `maxDiscoveries` | `256` | stop the search from one point after this many finds; 0 is no limit | not tested |
-| `maxOutgoing` | `32` | keep only this many of the strongest links of a point; 0 is no limit | not tested |
+| `varianceThreshold` | `0.03` | a region whose weights vary less than this becomes one point, so lower gives more points | 0.2 is the same; 0.003 takes up to twice as long, or more on XOR, and is worse on the ring |
+| `divisionThreshold` | `0.03` | a region is divided again when its weights vary more than this, so lower searches finer. It only plays a part when `maxSearchDepth` is above `initialSearchDepth` | tested together with the one above |
+| `bandThreshold` | `0.03` | how much a point has to differ from its neighbors to be kept; 0 keeps all | with 0.3 almost no hidden points are left, and no run solved XOR; 0.1 and 0.01 are about the same |
+| `initialSearchDepth` | `3` | the grid that the search always looks at: 3 is 4 by 4 points, and 4 is 8 by 8 | 4, with a `maxSearchDepth` of 4, is the same and takes up to twice as long. Try it when hidden nodes have to be close together |
+| `maxSearchDepth` | `3` | the finest grid that it may use, counted in the same way | 4 is the same and takes longer |
+| `iterationLevel` | `1` | how many more times it searches on from the hidden points that it found | 3 is the same |
+| `maxDiscoveries` | `256` | stop the search from one point after this many finds; 0 is no limit | a grid of 4 by 4 or 8 by 8 never gets there |
+| `maxOutgoing` | `32` | keep only this many of the strongest links of a point; 0 is no limit | 8 is the same on XOR and the ring, and perhaps a little worse in tic-tac-toe; no limit is the same |
 | `hiddenActivation` | `Tanh` | the function of the hidden nodes | `GELU` is better on XOR and worse on Iris; with `None` no run solved XOR |
 | `outputActivation` | `Softmax` | the function of the outputs | has to fit the task, see above |
-| `inputConfig` | `'line'` | where the inputs are, as in HyperNEAT | not tested |
-| `outputConfig` | `'line'` | where the outputs are | not tested |
+| `inputConfig` | `'line'` | where the inputs are, as in HyperNEAT | give the real places, as with HyperNEAT |
+| `outputConfig` | `'line'` | where the outputs are. All points share one plane, so an output cannot be where an input is | put it just next to that input, 0.02 away: 0.70 in the game with the rocks, and 0.23 with all outputs in a half of their own |
 
 ### DES-HyperNEAT
 
 It also has the settings of ES-HyperNEAT, except `iterationLevel`. Its nodes have inner layers instead.
-A coarser grid (3 and 4) was the same here too, and most runs were shorter.
 `inputConfig` and `outputConfig` may be `'separate'`, which gives each input or output a node of its own.
 
 | Setting | Default | What it does | What our runs showed |
 | --- | --- | --- | --- |
-| `mutateNodeDepthProbability` | `0.1` | the chance that a mutation gives one node an inner layer more or less | not tested |
-| `maxHiddenSubstrateDepth` | `5` | how many inner layers a hidden node may have | not tested |
+| `mutateNodeDepthProbability` | `0.1` | the chance that a mutation gives one node an inner layer more or less | see the next one |
+| `maxHiddenSubstrateDepth` | `5` | how many inner layers a hidden node may have | without any, with `0`, the scores are the same |
 | `maxInputSubstrateDepth` | `0` | the same for an input node | not tested |
 | `maxOutputSubstrateDepth` | `0` | the same for an output node | not tested |
 | `staticSubstrateDepth` | `-1` | this many inner layers for all hidden nodes; -1 lets the number evolve | not tested |
-| `mutateAllComponents` | `true` | a mutation changes the CPPNs of all nodes and links; `false` picks about three of each | not tested |
-| `enableIdentityMapping` | `true` | a link that is added later starts by copying its input to the same place | not tested |
-| `useBias` | `false` | give the nodes a bias of their own, next to what their CPPN paints. `config.neat` sets how it changes | not tested |
+| `mutateAllComponents` | `true` | a mutation changes the CPPNs of all nodes and links; `false` picks about three of each | the same |
+| `enableIdentityMapping` | `true` | a link that is added later starts by copying its input to the same place | no clear difference without it |
 
 ## Compared with other libraries
 
