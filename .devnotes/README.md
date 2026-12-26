@@ -6,6 +6,7 @@ them, search them and change them in the same pull request as the code.
 ```text
 board.md                 every open ticket on one page
 tracks/<track>.md        one long-running area of work: what it covers and what is next
+projects/<NN>-<slug>/    a question or plan that takes several tickets, in its README.md
 tickets/open/<id>.md     work to do, one file per ticket
 tickets/parked/<id>.md   work that waits for something, with what it waits for
 tickets/closed/<id>.md   finished or dropped work (moved here, never deleted)

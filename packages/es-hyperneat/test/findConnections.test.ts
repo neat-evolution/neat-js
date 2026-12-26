@@ -2,7 +2,7 @@ import { createPhenotype } from '@neat-evolution/cppn'
 import type { Point } from '@neat-evolution/hyperneat'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { findConnectionsPoints } from '../src/index.ts'
+import { ConnectionSearch } from '../src/index.ts'
 
 import { type TestCase, testCases } from './fixtures/find_connections/index.ts'
 
@@ -12,7 +12,7 @@ const sortTargets = (targets: Array<{ node: Point; edge: number }>) => {
   })
 }
 
-describe('findConnectionsPoints', () => {
+describe('ConnectionSearch', () => {
   test.each([...testCases.entries()])(
     'should export the same factoryOptions for test case #%d',
     (_index, testCase: TestCase) => {
@@ -37,7 +37,12 @@ describe('findConnectionsPoints', () => {
   test.each([...testCases.entries()])(
     'should return targets for test case #%d',
     (_index, testCase: TestCase) => {
-      const targets = findConnectionsPoints(...testCase.args)
+      const [x, y, cppn, reverse, options] = testCase.args
+      const search = new ConnectionSearch(cppn, reverse, options)
+      const targets = search.from(x, y).map((cell) => ({
+        node: [search.x[cell], search.y[cell]] as Point,
+        edge: search.weights[cell] as number,
+      }))
       expect(sortTargets(targets)).toEqual(sortTargets(testCase.targets))
     }
   )

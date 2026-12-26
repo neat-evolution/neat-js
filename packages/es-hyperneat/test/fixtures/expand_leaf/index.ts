@@ -1,9 +1,7 @@
 import fs from 'node:fs/promises'
 
-import {
-  defaultESHyperNEATGenomeOptions,
-  QuadPoint,
-} from '../../../src/index.ts'
+import { defaultESHyperNEATGenomeOptions } from '../../../src/index.ts'
+import { QuadPoint } from '../../reference/QuadPoint.ts'
 
 export interface QuadPointJSONData {
   x: number

@@ -1,6 +1,7 @@
 {
   "name": "@neat-evolution/evaluation-schedule",
   "version": "0.2.1",
+  "description": "Decides which genomes are evaluated alone, in pages, or together in a group.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

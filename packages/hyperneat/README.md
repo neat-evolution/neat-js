@@ -1,125 +1,35 @@
 # @neat-evolution/hyperneat
 
-The `@neat-evolution/hyperneat` package implements the HyperNEAT
-(Hypercube-based NeuroEvolution of Augmenting Topologies) algorithm. HyperNEAT
-is an extension of NEAT that uses Compositional Pattern Producing Networks
-(CPPNs) to evolve the connectivity patterns of a larger, fixed-topology neural
-network called a "substrate." This approach allows for the evolution of highly
-complex and regular neural network structures, often exhibiting properties like
-repetition and symmetry.
+Evolves a CPPN that assigns link weights and biases across a fixed spatial layout of nodes.
 
-## Purpose
+Install this package when your inputs and outputs have spatial geometry (lines, grids, rings, or
+sensors), you can supply or accept a fixed hidden-layer layout, and you want indirect encoding
+without the higher cost of quadtree search. Compare all five algorithms in the
+[root README](../../README.md#which-algorithm-to-pick).
 
-The primary purpose of the `@neat-evolution/hyperneat` package is to:
+The method is from
+[A Hypercube-Based Encoding for Evolving Large-Scale Neural Networks](https://doi.org/10.1162/artl.2009.15.2.15202)
+by Kenneth O. Stanley, David B. D'Ambrosio and Jason Gauci (2009).
 
-- **Implement HyperNEAT:** Provide a robust implementation of the HyperNEAT
-  algorithm, enabling the evolution of substrate-based neural networks.
-- **Leverage CPPNs:** Utilize CPPNs (from `@neat-evolution/cppn`) as the
-  "indirect encoding" mechanism to generate the weights and connections of the
-  substrate network.
-- **Evolve Complex Architectures:** Facilitate the evolution of neural networks
-  with intricate and spatially organized connectivity, which can be beneficial
-  for tasks with inherent spatial relationships (e.g., vision, robotics).
-- **Provide Substrate Management:** Define and manage the substrate network,
-  including its nodes, connections, and the process of querying the CPPN to
-  determine its structure.
-
-## How it Fits into the Ecosystem
-
-The `hyperneat` package is a significant extension of the core NEAT and CPPN
-functionalities. It integrates with other packages in the `neat-js` monorepo as
-follows:
-
-- **`@neat-evolution/core`**: Provides fundamental NEAT concepts and data
-  structures.
-- **`@neat-evolution/neat`**: HyperNEAT builds upon the evolutionary mechanisms
-  and genome structure defined in the `neat` package.
-- **`@neat-evolution/cppn`**: This is a crucial dependency, as CPPNs are used as
-  the "brain" that designs the substrate network. The `hyperneat` package will
-  query a CPPN genome to determine the properties of the substrate's
-  connections.
-- **`@neat-evolution/evolution`**: The `hyperneat` function orchestrates the
-  evolutionary process by creating a population of CPPN genomes and calling the
-  `evolve` function from this package.
-- **`@neat-evolution/evaluator`**: Requires an `Evaluator` instance to assess
-  the fitness of evolved HyperNEAT (CPPN) genomes by evaluating the performance
-  of their generated substrate networks.
-- **`@neat-evolution/demo`**: The `demo` package uses
-  `@neat-evolution/hyperneat` to demonstrate the HyperNEAT algorithm in action.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
+## Install
 
 ```sh
-yarn add @neat-evolution/hyperneat
+npm install @neat-evolution/hyperneat @neat-evolution/core @neat-evolution/evolution-session @neat-evolution/environment
 ```
 
-### npm
+Configure the GitHub Packages registry and token first; see [Install](../../README.md#install).
 
-Create a `.npmrc` file in your project root:
+## What it evolves
 
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
+HyperNEAT uses an indirect encoding: instead of evolving the target network directly, it evolves a
+small 4-input, 2-output CPPN (`x1, y1, x2, y2` → `weight, bias`). That CPPN paints the weights and
+biases of a larger, fixed-topology network called a **substrate**. Because the genome size does not
+grow with the substrate size, neighbouring nodes naturally receive related weights.
 
-Then install:
+## Quick start
 
-```sh
-npm install @neat-evolution/hyperneat
-```
-
-This package also requires several peer dependencies to function correctly.
-Ensure you have installed the necessary `@neat-evolution` packages as described
-in the main repository `README.md`.
-
-## Key Components
-
-The `hyperneat` package exposes several important classes, interfaces, and
-functions:
-
-- **`HyperNEATAlgorithm`**: An object conforming to the `Algorithm` interface,
-  encapsulating the factory functions for creating HyperNEAT-specific
-  configurations, genomes (which are CPPN genomes), phenotypes, and states.
-- **`hyperneat(...)` function**: The main entry point for running the HyperNEAT
-  algorithm. It takes a `ReproducerFactory`, an `Evaluator`, `EvolutionOptions`,
-  `NEATConfigOptions`, `PopulationOptions`, and `HyperNEATGenomeOptions` to set
-  up and execute the evolutionary process. Note that the "genome" being evolved
-  here is actually a CPPN genome.
-- **`HyperNEATGenomeOptions` and `defaultHyperNEATGenomeOptions`**: Define
-  configurable parameters specific to HyperNEAT, such as the structure of the
-  substrate and how the CPPN maps to it.
-- **`Substrate`**: Represents the fixed-topology neural network whose
-  connections and biases are determined by the CPPN. It defines the input,
-  hidden, and output layers, and how the CPPN is queried to establish
-  connections, weights, and biases.
-- **`Point`**: The type of a 2D coordinate on the substrate.
-- **`SubstrateAction`**: Defines actions that can be performed on the substrate,
-  such as activating a node or creating a link, along with their spatial
-  coordinates.
-
-## Settings
-
-HyperNEAT has settings for the places of the inputs and outputs, the hidden layers and their functions.
-[Settings](../../docs/settings.md#hyperneat) explains them, lists the others, and says which to try first.
-
-## Usage
-
-Give `HyperNEATAlgorithm` to an [evolution session](../evolution-session/README.md), with an
-[environment](../environment/README.md) that scores a network. Every setting has a default.
+Pass `HyperNEATAlgorithm` to `EvolutionSession` with an environment like the 2-input XOR
+`createEnvironment()` in the [root README](../../README.md#quick-start):
 
 ```ts
 // main.ts
@@ -132,7 +42,6 @@ import { createEnvironment } from './environment.ts'
 const session = new EvolutionSession({
   algorithm: HyperNEATAlgorithm,
   environment: createEnvironment(),
-  // One hidden layer with three nodes. The default has eight.
   genomeOptions: {
     hiddenLayerSizes: [3],
     outputActivation: Activation.Sigmoid,
@@ -146,13 +55,36 @@ if (best != null) {
 }
 ```
 
-`championExecutor` runs the substrate network that the evolved CPPN describes. This run uses one thread. For workers, add the small worker file that the
-session's README shows.
+To inspect node counts, query counts, and a layout hash before running, call
+`createSubstrateCoordinateProfile(inputs, outputs, genomeOptions)`.
 
-`hyperneat()` is the plain loop without a session. The
-[evolution README](../evolution/README.md) shows how to run one.
+## Options
+
+You supply or accept the node layout (the substrate) through `genomeOptions`:
+
+- `inputConfig` and `outputConfig`: `'line'` (default) or explicit `Point[]` coordinates in
+  `-1..1`.
+- `hiddenLayerSizes`: number of nodes per hidden layer, or `hiddenLayers` for explicit `Point[][]`
+  coordinates.
+- `weightThreshold`: minimum `|weight|` required for the CPPN to emit a link.
+- `hiddenActivation` and `outputActivation`: activation functions for the substrate's hidden and
+  output nodes.
+
+All [CPPN genome options](../cppn/README.md#options) also apply because the evolved genome is a
+CPPN. See [Settings](../../docs/settings.md) for all defaults, ranges, and what to tune first.
+
+## How this version differs
+
+- **100 mutations before the first generation:** the CPPN has only four inputs, and it needs hidden
+  nodes before it paints a useful pattern. NEAT and CPPN start without this step. Change it with
+  `config: { neat: { initialMutations } }`.
+- **Biases on the substrate:** the CPPN outputs both `weight` and `bias` for every queried
+  connection and node.
+- **No upper limit on weights:** a link is kept when `|weight| > weightThreshold`, and its weight is
+  the CPPN output as emitted without clamping.
+- **Coordinate layout:** `'line'` places inputs at `y = -1`, outputs at `y = 1`, and hidden layers
+  evenly between them, scaling `-1..1` coordinates internally by `POINT_SCALE` (`2^20`).
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

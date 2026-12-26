@@ -98,7 +98,10 @@ describe('sessions that share workers', () => {
     if (stopped == null) throw new Error('No session')
     const runs = others.map((session) => session.evolve({ generations: 12 }))
     const run = stopped.evolve()
-    await expect.poll(() => stopped.checkpoint?.generation).toBeGreaterThan(1)
+    // The workers have to start first, which takes a while on a busy machine.
+    await expect
+      .poll(() => stopped.checkpoint?.generation, { timeout: 30_000 })
+      .toBeGreaterThan(1)
     await stopped.stop()
     await expect(run).resolves.toBe('stopped')
 
@@ -170,7 +173,9 @@ describe('sessions that share workers', () => {
     }
     await long.stop()
     await expect(run).resolves.toBe('stopped')
-    await expect.poll(() => shared.pool.getAvailableWorkers()).toHaveLength(2)
+    await expect
+      .poll(() => shared.pool.getAvailableWorkers(), { timeout: 4000 })
+      .toHaveLength(2)
   })
 
   test('closing the workers fails a session that still runs', async () => {

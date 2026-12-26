@@ -1,147 +1,77 @@
 # @neat-evolution/core
 
-The `@neat-evolution/core` package serves as the foundational layer for the
-entire `neat-js` monorepo. It defines the essential interfaces, classes, and
-utilities required to represent, manipulate, and evolve neural networks using
-the NeuroEvolution of Augmenting Topologies (NEAT) algorithm and its variants.
-This package establishes the core concepts of genomes, nodes, links,
-configurations, and the fundamental operations of mutation and crossover.
+Defines the genome, node, link, phenotype, and algorithm model shared by all neat-js algorithms.
 
-## Purpose
+Most apps only touch this package for settings types (`Activation`, `NEATConfigOptions`,
+`defaultNEATConfigOptions`) or custom schedule types (`GenomeEntry`, `AnyGenome`, `FitnessData`,
+`toFitnessData`). Algorithm authors extend the base classes here. See
+[docs/settings.md](../../docs/settings.md) for every setting and default.
 
-The primary purpose of the `@neat-evolution/core` package is to:
-
-- **Define Core Data Structures:** Provide the basic building blocks for neural
-  networks, including `Node`, `Link`, and `Genome` representations. Every
-  `CoreNode` carries a `bias: number` field (defaults to 0), which is included
-  in crossover (averaged), distance calculation, and serialization.
-- **Establish NEAT Principles:** Implement the fundamental mechanisms of NEAT,
-  such as genetic distance calculation, mutation operators (adding/removing
-  nodes and links, mutating weights and biases), and crossover.
-- **Provide Configuration:** Offer a standardized way to configure NEAT
-  algorithm parameters via `NEATConfigOptions` (structural mutation
-  probabilities) and `GenomeOptions` (the base type all algorithm-specific
-  genome options extend).
-- **Enable Extensibility:** Define generic interfaces (`Algorithm`, `Genome`,
-  `Phenotype`, etc.) that allow for the implementation of various NEAT-based
-  algorithms (e.g., CPPN, HyperNEAT) while reusing core functionalities.
-- **Manage Network Topology:** Handle the dynamic creation and modification of
-  neural network connections, including cycle detection and topological sorting.
-
-## How it Fits into the Ecosystem
-
-The `core` package is a dependency for almost all other packages in the
-`neat-js` monorepo. It provides the abstract concepts and concrete
-implementations that other specialized NEAT algorithms build upon. For instance:
-
-- **`@neat-evolution/neat`**: Implements the specific NEAT algorithm using the
-  core genome and configuration.
-- **`@neat-evolution/cppn`**, **`@neat-evolution/hyperneat`**,
-  **`@neat-evolution/es-hyperneat`**, **`@neat-evolution/des-hyperneat`**: These
-  packages extend the core genome and algorithm definitions to implement their
-  respective NEAT variants.
-- **`@neat-evolution/evolution`**: Utilizes the core genome's mutation and
-  crossover capabilities to drive the evolutionary process.
-- **`@neat-evolution/evaluator`**: Works with genomes defined in `core` to
-  evaluate their fitness.
-- **`@neat-evolution/executor`**: Runs the phenotypes defined here.
-
-Essentially, `core` provides the "what" and "how" of NEAT's genetic
-representation and evolution, while other packages provide the "which algorithm"
-and "in what context."
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
-
-```sh
-yarn add @neat-evolution/core
-```
-
-### npm
-
-Create a `.npmrc` file in your project root:
-
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-Then install:
+## Install
 
 ```sh
 npm install @neat-evolution/core
 ```
 
-## Key Components
+Configure the `@neat-evolution` registry first; see [Install](../../README.md#install).
 
-The `core` package exposes several important components:
+## How the model works
 
-- **`Activation`**: An enum defining various activation functions (e.g.,
-  `Sigmoid`, `ReLU`, `Tanh`) that can be applied to neural network nodes.
-- **`Algorithm<...>`**: A generic interface that outlines the structure for any
-  NEAT-based algorithm, specifying how to create configurations, genomes,
-  phenotypes, and states.
-- **`Connections<N, E>`**: A class for managing the graph of connections between
-  nodes. It handles adding/removing connections, checking for cycles, and
-  providing topological information.
-- **`CoreNode`**: The base node class. Each node has a `bias: number` field
-  (defaults to 0). Bias is averaged during crossover and contributes to genetic
-  distance via `0.5 * tanh(|delta|)`.
-- **`CoreGenome<...>`**: The central class representing a neural network's
-  genetic blueprint. It manages nodes (inputs, hidden, outputs) and links, and
-  provides methods for the first links, mutation, crossover, and genetic distance calculation.
-- **`GenomeOptions`**: The base type that all algorithm-specific genome options
-  extend (e.g., `NEATGenomeOptions`, `CPPNGenomeOptions`).
-- **`NEATConfigOptions`**: How networks start and how a mutation changes them.
-  `defaultNEATConfigOptions` has the defaults, and
-  [Settings](../../docs/settings.md) explains them.
-- **`NodeFactoryOptions`**: Includes `type`, `id`, and `bias?: number` for
-  constructing nodes with an initial bias value.
-- **`Phenotype`**: The decoded network ready for execution: its node count, input
-  and output indexes, ordered link and activation actions, and optional
-  `outputActivationGroups`.
+A network starts as a **genome** (`Genome`, `CoreGenome`): a blueprint holding maps of input,
+hidden, and output **nodes** (`CoreNode`, `NodeType`) and directed **links** (`CoreLink`) between
+them. Each node carries a `bias` (default `0`) and a numeric `NodeKey` packing its type and id.
+Each link carries a `weight` and a numeric `LinkKey` computed from its two endpoint nodes. Because
+`CoreState` derives both link keys and split-node ids deterministically from those endpoints rather
+than a central counter, workers agree on gene identity without communicating; see
+[docs/innovation-numbers.md](./docs/innovation-numbers.md).
 
-## Usage
+A fresh genome has only its inputs and outputs. Calling `await genome.connect(rng)` adds its first
+input-to-output links. Networks stay feed-forward: `insertLink` ignores links that would form a
+cycle, while `Connections` tracks the directed acyclic graph for cycle checks and topological
+sorting.
 
-Developers building new NEAT algorithms or extending existing ones within the
-`neat-js` ecosystem will frequently interact with the types and classes exported
-by `@neat-evolution/core`. It provides the necessary abstractions and concrete
-implementations to manage the genetic representation and evolutionary dynamics
-of neural networks.
+Evolution changes genomes through three operations:
 
-```typescript
-import {
-  Activation,
-  CoreGenome,
-  defaultNEATConfigOptions,
-  type Phenotype,
-} from "@neat-evolution/core";
-// ... other imports and setup for config, state, nodeFactory, linkFactory, genomeFactory
+- **`mutate(rng)`** may add a node, add a link, change weights and change biases, each with its own
+  chance. Removing links and nodes is off by default.
+- **`crossover(other, fitness, otherFitness, rng)`** aligns genes by key, averages matching genes,
+  and takes non-matching genes from the fitter parent (ties go to the second parent).
+- **`distance(other)`** says how different two genomes are. Links and hidden nodes count for one
+  half each.
 
-// Example of using default NEAT configuration options
-const neatConfig = defaultNEATConfigOptions;
+When a network needs to run, `algorithm.createPhenotype(genome)` compiles the genome into a
+**phenotype** (`Phenotype`, `PhenotypeAction`): a flat, ordered list of link and activation step
+tuples alongside the node count and input/output indexes. An executor from
+[`executor`](../executor/README.md) runs that list without touching the genome again.
 
-// Example of an activation function
-const activationType = Activation.Sigmoid;
+An **algorithm** (`Algorithm<Ctx>`) is the object that ties those pieces together: a name, default
+settings, and the functions that make a genome and turn it into a phenotype. `NEATAlgorithm` is one.
 
-// CoreGenome is typically extended by specific NEAT implementations
-// For example, in @neat-evolution/neat, a NEATGenome would extend CoreGenome
+## Example
+
+One genome through the full path: create, connect, mutate, compile to a phenotype, and run.
+
+```ts
+import { createExecutor } from '@neat-evolution/executor'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+import { createRNG } from '@neat-evolution/utils'
+
+const genome = NEATAlgorithm.createGenome(
+  NEATAlgorithm.createConfig(),
+  NEATAlgorithm.createState(),
+  NEATAlgorithm.defaultOptions,
+  { inputs: 2, outputs: 1 }
+)
+
+const rng = createRNG('core')
+await genome.connect(rng)
+await genome.mutate(rng)
+
+const phenotype = NEATAlgorithm.createPhenotype(genome)
+const executor = createExecutor(phenotype)
+console.log(executor.forward([1, 0])) // [0.5581...]
 ```
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

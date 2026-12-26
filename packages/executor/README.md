@@ -1,141 +1,110 @@
 # @neat-evolution/executor
 
-The `@neat-evolution/executor` package is responsible for the concrete execution
-of neural network phenotypes. It provides the interfaces and implementations
-necessary to take a neural network's structure (as defined by a `Phenotype` from
-`@neat-evolution/core`) and process inputs to produce outputs. This package is
-crucial for evaluating the performance of evolved neural networks.
+Runs a compiled neural network phenotype synchronously: inputs in, outputs out.
 
-## Purpose
+Most apps do not install this package directly. Use
+[`@neat-evolution/evolution-session`](../evolution-session/README.md) and call
+`championExecutor()` to run a finished network, or use the `StaticExecutor` passed into your
+[`Environment`](../environment/README.md) callback. Install `@neat-evolution/executor` directly
+when you are running a `Phenotype` (the network a genome describes, ready to run) yourself, or
+calling `toActivationFunction()` or `softmax()`. It has no Node APIs and requires Node 24 or newer
+when run in Node.
 
-The primary purpose of the `@neat-evolution/executor` package is to:
+## Install
 
-- **Execute Neural Networks:** Provide a mechanism to run a neural network
-  (phenotype) by performing a forward pass with given inputs.
-- **Implement Activation Functions:** Offer a comprehensive set of activation
-  functions that can be applied to neural network nodes.
-- **Batch Processing:** Enable efficient processing of multiple inputs (batches)
-  for performance optimization.
-
-## How it Fits into the Ecosystem
-
-The `executor` package is a fundamental utility that is consumed by evaluators
-and other components that need to run neural networks.
-
-- **`@neat-evolution/core`**: Executors operate on `Phenotype` objects.
-
-- **`@neat-evolution/evaluator`**: Evaluators (e.g., from
-  `@neat-evolution/evaluator` or `@neat-evolution/worker-evaluator`) use
-  `StaticExecutor` instances to run the neural networks and determine their fitness.
-
-- **`@neat-evolution/demo`**: The `demo` package uses `createExecutor` to set up
-  the execution of neural networks for demonstration purposes.
-
-## Installation
-
-This package is hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
-
-### Yarn (v2+)
-
-Add to your `.yarnrc.yml`:
-
-```yaml
-npmScopes:
-  neat-evolution:
-    npmAlwaysAuth: true
-    npmRegistryServer: "https://npm.pkg.github.com"
-```
-
-Then install:
+Configure GitHub Packages first (see [Install](../../README.md#install)), then install the packages
+used in the example:
 
 ```sh
-yarn add @neat-evolution/executor
+npm install @neat-evolution/core @neat-evolution/executor
 ```
 
-### npm
+## Run a phenotype
 
-Create a `.npmrc` file in your project root:
+In an app, a `Phenotype` usually comes from `algorithm.createPhenotype(genome)`. Here it is built
+by hand so the example runs on its own:
 
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-Then install:
-
-```sh
-npm install @neat-evolution/executor
-```
-
-## Key Components
-
-The `executor` package exposes the following key types and functions:
-
-- **`StaticExecutor` interface**:
-
-  The contract for a network executor: `forward(input)` returns the outputs for
-  one input and `forwardBatch(inputs)` returns them for several. Implementations
-  may also provide `forwardInto(input, output)`, which writes into caller-owned
-  storage.
-
-- **`createExecutor(phenotype: Phenotype): StaticExecutor` function**:
-
-  Compiles a `Phenotype` into an executor that applies link weights, biases,
-  activation functions, and grouped softmax outputs.
-
-- **`toActivationFunction(activation: Activation): ActivationFunction`
-  function**:
-
-  A utility function that converts an `Activation` enum value (from
-  `@neat-evolution/core`) into its corresponding JavaScript activation function
-  (e.g., `Activation.Sigmoid` becomes `(x) => 1 / (1 + Math.exp(-x))`).
-
-  CPPN Gaussian activations retain the original Rust definitions:
-  `Gaussian(x) = exp(-(2.5x)^2)` and
-  `OffsetGaussian(x) = 2 exp(-(2.5x)^2) - 1`. `Linear` is intentionally
-  unbounded; use `HardTanh` for the legacy `[-1, 1]` clamp.
-
-- **`softmax(values: number[], isAlreadyExponentiated?: boolean): number[]` function**:
-
-  Implements the softmax activation function, typically used for the output
-  layer of classification networks to produce a probability distribution.
-
-## Usage
-
-Executors are typically created from a `Phenotype` and then used to process
-inputs. In the context of NEAT, the `Phenotype` is derived from the best
-`Genome` found by the evolutionary process.
-
-```typescript
+```ts
 import {
   Activation,
   type Phenotype,
   PhenotypeActionType,
-} from "@neat-evolution/core";
-import { createExecutor } from "@neat-evolution/executor";
+} from '@neat-evolution/core'
+import { createExecutor, softmax } from '@neat-evolution/executor'
 
-// In a real scenario the phenotype comes from algorithm.createPhenotype(genome).
 const phenotype: Phenotype = {
   inputs: [0, 1],
   outputs: [2],
   length: 3,
   actions: [
-    // [Link, fromIndex, toIndex, weight]
     [PhenotypeActionType.Link, 0, 2, 0.5],
-    // [Activation, nodeIndex, bias, activation]
-    [PhenotypeActionType.Activation, 2, 0, Activation.Sigmoid],
+    [PhenotypeActionType.Link, 1, 2, -1.0],
+    [PhenotypeActionType.Activation, 2, 0.25, Activation.Sigmoid],
   ],
-};
+}
 
-const executor = createExecutor(phenotype);
+const executor = createExecutor(phenotype)
 
-const outputs = executor.forward([1.0, 0.5]);
-const batchOutputs = executor.forwardBatch([
+console.log('forward:', executor.forward([1.0, 0.5]))
+
+const buffer = new Float64Array(phenotype.outputs.length)
+executor.forwardInto?.([1.0, 0.5], buffer)
+console.log('forwardInto:', buffer)
+
+console.log('forwardBatch:', executor.forwardBatch([
   [1.0, 0.5],
   [0.2, 0.8],
-]);
+]))
+
+console.log('softmax:', softmax([2, 1]))
 ```
+
+Running this in Node 24 prints:
+
+```text
+forward: Float64Array(1) [ 0.5621765008857981 ]
+forwardInto: Float64Array(1) [ 0.5621765008857981 ]
+forwardBatch: [
+  Float64Array(1) [ 0.5621765008857981 ],
+  Float64Array(1) [ 0.389360766050778 ]
+]
+softmax: [ 0.7310585786300049, 0.2689414213699951 ]
+```
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `createExecutor(phenotype)` | Compiles a `Phenotype` into a `StaticExecutor`. |
+| `StaticExecutor` | `forward(input)`, optional `forwardInto?(input, output)`, and `forwardBatch(batch)`. |
+| `toActivationFunction(activation)` | Maps an `Activation` value to its scalar function. |
+| `softmax(values, isAlreadyExponentiated?)` | Converts logits (or pre-exponentiated values) to probabilities (`number[]`). |
+
+`createExecutor()` returns `Float64Array` outputs. Use `forwardInto(input, output)` in tight loops
+to reuse your buffer; `forwardBatch(batch)` is a plain loop over `forward()`.
+
+## Execution behavior
+
+- **Stateless and deterministic:** node values are cleared before every forward pass.
+- **Grouped softmax:** when `phenotype.outputActivationGroups` is set, counts must cover every
+  output; otherwise contiguous `Activation.Softmax` outputs are grouped together.
+- **Softmax overflow and `NaN`:** if a softmax output turns `NaN` from huge weights, the executor
+  retries with signals clamped to `[-1e100, 1e100]`. `NaN` in an input still throws.
+- **Activations:** `Activation.Gaussian` is `exp(-(2.5 * x)²)` and `Activation.OffsetGaussian` is
+  `2 * exp(-(2.5 * x)²) - 1` ([ADR 0002](../../docs/decisions/0002-gaussian-formula.md)).
+  `Activation.Linear` is unbounded; use `Activation.HardTanh` for `[-1, 1]`.
+
+## Why is my output 0?
+
+- **Overflow or `NaN` on a non-softmax output:** the executor replaces `Infinity`, `-Infinity`, and
+  `NaN` with `0`.
+- **Missing input values:** input length is not checked; missing entries default to `0` (and extra
+  entries are ignored).
+- **Unconnected output node:** without incoming links and with a bias of `0`, an output is its
+  activation of `0`. That is `0` for `Tanh` and `Linear`, and `0.5` for `Sigmoid`.
+- **Zero sum in `softmax(values, true)`:** pre-exponentiated values that sum to `0` produce all
+  `0`s.
 
 ## License
 
-This package is licensed under the MIT License. See the [LICENSE](../../LICENSE)
-file for details.
+MIT. See [LICENSE](../../LICENSE).

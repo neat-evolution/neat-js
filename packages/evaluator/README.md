@@ -1,107 +1,81 @@
 # @neat-evolution/evaluator
 
-Evaluation contracts and the supported in-process evaluator for neat-js.
-Evaluators correlate fitness and telemetry, then stage them in an explicit
-generation transaction.
+Defines the evaluation transaction contract and provides `LocalEvaluator` for in-thread scoring.
 
-## Public contract
+Install this package only when you run the plain loop (`evaluate` and `evolve` by hand) without
+[`evolution-session`](../evolution-session/README.md), or when you implement a custom evaluator.
+`evolution-session` runs [`WorkerEvaluator`](../worker-evaluator/README.md) over an inline worker
+even without `createWorker`, so it never uses `LocalEvaluator`.
 
-`Evaluator.evaluate(genomeEntries, rng)` returns an `EvaluationTransaction`.
-The transaction is a single-use `AsyncIterable<FitnessData>` with four states:
-`open`, `ready`, `committed`, and `aborted`.
+## Install
 
-- Fully consuming the iterator makes it `ready`. Evaluation never mutates
-  genomes.
-- `commit()` publishes the staged telemetry.
-- `abort()` discards it.
-- An evaluation failure or early iterator return aborts automatically.
-- A transaction cannot be iterated, committed, or aborted inconsistently.
-
-`Population.evaluate()` owns this protocol for normal evolution: it validates a
-complete, finite, duplicate-free set of fitness results before committing the
-transaction and assigning organism fitness. Direct evaluator callers must make
-the same explicit commit/abort decision.
-
-```ts
-// scoreAll.ts
-import type { FitnessData, GenomeEntries } from '@neat-evolution/core'
-import type { Evaluator } from '@neat-evolution/evaluator'
-import type { RNG } from '@neat-evolution/utils'
-
-export async function scoreAll(
-  evaluator: Evaluator,
-  entries: GenomeEntries,
-  rng: RNG
-): Promise<FitnessData[]> {
-  const transaction = evaluator.evaluate(entries, rng)
-  const results: FitnessData[] = []
-  try {
-    for await (const result of transaction) results.push(result)
-    transaction.commit()
-  } catch (error) {
-    if (transaction.state !== 'committed') transaction.abort()
-    throw error
-  }
-  return results
-}
+```sh
+npm install @neat-evolution/evaluator @neat-evolution/evolution @neat-evolution/neat @neat-evolution/evaluation-schedule @neat-evolution/utils
 ```
 
-## Correlated evaluation
+Configure the `@neat-evolution` registry first; see [Install](../../README.md#install).
 
-Low-level evaluation uses `EvaluationResult`:
-
-```typescript
-interface EvaluationResult {
-  speciesIndex: number
-  organismIndex: number
-  fitness: number
-  telemetry?: Readonly<Record<string, unknown>>
-}
-```
-
-Schedules receive enriched results from their context and normally convert
-them with `toFitnessData()`. The evaluator stages telemetry before returning a
-result to the schedule, so a custom schedule cannot lose it by yielding only
-fitness.
-
-## Local evaluation
-
-`LocalEvaluator` scores a population in the current thread. It uses the same
-schedules, transactions and telemetry as `WorkerEvaluator`.
+## Example
 
 ```ts
-// local.ts
+import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import { LocalEvaluator } from '@neat-evolution/evaluator'
+import {
+  createReproducer,
+  defaultPopulationOptions,
+  evolve,
+} from '@neat-evolution/evolution'
 import { NEATAlgorithm } from '@neat-evolution/neat'
+import { createRNG } from '@neat-evolution/utils'
 
 import { createEnvironment } from './environment.ts'
 
-const evaluator = new LocalEvaluator(NEATAlgorithm, createEnvironment())
-console.log(evaluator.environment.description)
+const population = NEATAlgorithm.createPopulation(
+  createReproducer,
+  new LocalEvaluator(NEATAlgorithm, createEnvironment(), {
+    schedule: new IndependentEvaluationSchedule({ pageSize: 4 }),
+  }),
+  undefined,
+  { ...defaultPopulationOptions, populationSize: 50 },
+  { ...NEATAlgorithm.defaultOptions }
+)
+
+const best = await evolve(population, {
+  generations: 5,
+  rng: createRNG('facts'),
+  logInterval: 0,
+})
+console.log('plain loop', best?.fitness) // plain loop 0.7499689379899986
 ```
 
-The third argument takes a `schedule`. The [evolution README](../evolution/README.md) shows a whole
-run with this evaluator.
+## What a failed score does to a generation
 
-Pass `createExecutor` to run networks with something other than
-`@neat-evolution/executor`.
+`evaluator.evaluate(entries, rng)` returns an `EvaluationTransaction`, a single-use
+`AsyncIterable<FitnessData>` with states `open`, `ready`, `committed`, and `aborted`.
 
-## Telemetry
+1. Iterating yields `[speciesIndex, organismIndex, fitness]` entries. Finishing the loop moves the
+   state from `open` to `ready`.
+2. Calling `commit()` moves the state to `committed` and publishes staged telemetry.
+3. Calling `abort()`, throwing while iterating, or breaking out early aborts the transaction and
+   discards staged telemetry.
 
-`getTelemetry(genome)` returns the ordered telemetry records from the latest
-successful transaction involving that genome. Each record includes the
-evaluation and participant indexes. Uncommitted or aborted telemetry is never
-visible, and an abort does not replace the last committed records.
+Every score must be finite, and the score count must match the entries. When a task throws, returns
+`NaN` or `Infinity`, or omits or duplicates an organism, `Population.evaluate()` aborts the
+transaction before updating any organism's fitness. A failed run leaves the generation untouched and
+keeps the previous committed telemetry in place.
 
-## Exports
+Direct callers of `evaluator.evaluate()` must follow the same protocol: consume the whole
+iterable, validate the results, call `commit()` on success, and call `abort()` in the catch path.
 
-- `Evaluator`
-- `EvaluationTransaction` and `createEvaluationTransaction`
-- `EvaluationAccumulator`
-- `LocalEvaluator` and `LocalEvaluatorOptions`
-- `scoreIndependent`, `scoreIndependentBatch` and `scoreGroup`, which run an
-  environment on executors and check its scores
-- `GenomeEntry`, `GenomeEntries`, and correlated evaluation result types
+## Schedules, telemetry, and shared scoring
+
+- `LocalEvaluator` defaults to `IndependentEvaluationSchedule` with `parallelism: 1`. Pass a
+  custom `schedule` or `createExecutor` in the options object when needed.
+- `getTelemetry(genome)` returns what the task last recorded for that genome with `recordTelemetry`.
+  New records replace the old ones at `commit()`.
+- `scoreIndependent`, `scoreIndependentBatch`, and `scoreGroup` are shared with workers so local
+  and worker scoring cannot drift. Use `evaluateGroup` (or `evaluateGroupAsync` when `isAsync` is
+  set) for a match.
 
 ## License
 

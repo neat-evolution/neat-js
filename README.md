@@ -1,76 +1,73 @@
-# @neat-evolution: Evolving Neural Networks in TypeScript
+# neat-js
 
-## Introduction
+Evolve small neural networks in TypeScript. You write a function that scores a network. `neat-js`
+starts with a population of simple ones, keeps and changes those that score best, and hands you the
+winner as plain data that you can save, load, and run in Node.js 24+ or a browser.
 
-Welcome to `@neat-evolution`, a TypeScript library offering a modular
-implementation of the NEAT (NeuroEvolution of Augmenting Topologies) algorithm
-and its advanced variants, including HyperNEAT, ES-HyperNEAT, and DES-HyperNEAT.
+It fits problems where you can tell how well a network did but have no examples of the right answer,
+such as games, control loops, and small decisions. Two networks can also play against each other
+([how](packages/evaluation-schedule/README.md#write-your-own-schedule)). The networks are evolved
+and never trained with gradients ([why](docs/decisions/0006-lifetime-learning.md)). The methods are
+NEAT (NeuroEvolution of Augmenting Topologies) and four that build on it.
 
-Born from the translation of a Rust reference implementation, `@neat-evolution`
-bridges the gap between the robustness of Rust and the flexibility of
-TypeScript. It enables the evolution and execution of neural networks directly
-within both browser and Node.js environments. This project adheres to a monorepo
-structure that encapsulates a suite of packages, each tailored to specific
-aspects of neural network evolution and execution.
+## Install
 
-### Why `@neat-evolution`?
+In a new folder, make a `package.json` for ES modules first. The packages need Node.js 24 or newer:
 
-- **TypeScript**: Embrace the full power of TypeScript's static typing and
-  modern syntax to build and evolve neural networks with confidence and clarity.
-- **Browser & Node.js**: Run neural networks client-side or on the server,
-  providing versatility for web applications and server-side solutions alike.
-- **Monorepo**: A carefully structured monorepo ensures that all the moving
-  parts of NEAT and its extensions are easily accessible and maintainable.
+```sh
+npm init -y && npm pkg set type=module
+```
 
-The core of NEAT's philosophy is to mimic natural evolution, introducing
-concepts from biology such as genomes, species, and mutations to optimize neural
-networks. By employing a genetic algorithm, `@neat-evolution` evolves a
-population of organisms over time, dynamically growing complexity and adapting
-structures to solve tasks ranging from simple XOR problems to controlling
-complex robotic systems.
+Packages are published on
+[GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
+under the `@neat-evolution` scope. GitHub Packages requires authentication even for public packages:
+create a classic personal access token with the `read:packages` scope.
 
-Whether you're an academic, hobbyist, or professional developer,
-`@neat-evolution` provides the tools to experiment with and deploy
-neuroevolution strategies. Step into the world of evolvable neural topologies
-with `@neat-evolution` and discover the power of evolutionary algorithms for
-neural network training.
+### npm
 
-## Installation
+Create `.npmrc` in your project root:
 
-`@neat-evolution` is a highly modular and flexible library designed for the
-implementation of NeuroEvolution of Augmenting Topologies (NEAT) algorithms. It
-allows users to easily evolve neural networks for a variety of tasks.
+```ini
+@neat-evolution:registry=https://npm.pkg.github.com
+```
 
-This repo's packages are hosted on [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). You'll need to configure your package manager to use the GitHub Packages registry for the `@neat-evolution` scope.
+Add your token to `~/.npmrc` (never commit it):
 
-### Configuration
+```ini
+//npm.pkg.github.com/:_authToken=YOUR_TOKEN
+```
 
-#### Yarn (v2+)
+Then install the packages you need:
 
-Add to your `.yarnrc.yml`:
+```sh
+npm install @neat-evolution/environment @neat-evolution/evolution-session @neat-evolution/neat
+```
+
+### Yarn (v2+)
+
+Add this to `.yarnrc.yml`, and put the token in the environment variable `GITHUB_PACKAGES_TOKEN`:
 
 ```yaml
 npmScopes:
   neat-evolution:
     npmAlwaysAuth: true
     npmRegistryServer: "https://npm.pkg.github.com"
+    npmAuthToken: "${GITHUB_PACKAGES_TOKEN}"
 ```
 
-#### npm
-
-Create a `.npmrc` file in your project root:
-
-```
-@neat-evolution:registry=https://npm.pkg.github.com
-```
-
-### Quick Start
+Then install:
 
 ```sh
 yarn add @neat-evolution/environment @neat-evolution/evolution-session @neat-evolution/neat
 ```
 
-First the task. It scores one network at a time, and here it teaches them XOR:
+## Quick start
+
+Start with `@neat-evolution/evolution-session`, which runs a full evolution (population, workers,
+stopping, and checkpoints). Define a task, add a minimal worker file, and start a session.
+
+The task here is XOR: answer 1 when exactly one of the two inputs is 1. A network scores 1 when all
+four answers are right, and less the further off they are:
 
 ```ts
 // environment.ts
@@ -87,7 +84,7 @@ export function createEnvironment(): Environment<null> {
   return {
     description: { inputs: 2, outputs: 1 },
     isAsync: false,
-    toFactoryOptions: () => null,
+    toFactoryOptions: () => null, // what a worker needs to make this task again: nothing
     evaluate: (executor) => {
       let error = 0
       for (const { input, expected } of cases) {
@@ -99,7 +96,7 @@ export function createEnvironment(): Environment<null> {
 }
 ```
 
-Then the worker file, which is always this small:
+The worker file is what each worker runs. It names the algorithms and how to make the task:
 
 ```ts
 // train.worker.ts
@@ -111,7 +108,7 @@ import { createEnvironment } from './environment.ts'
 serveWorker({ algorithms: [NEATAlgorithm], createEnvironment })
 ```
 
-And the run. Start it with `node main.ts`:
+Run the evolution with `node main.ts`:
 
 ```ts
 // main.ts
@@ -126,6 +123,7 @@ const session = new EvolutionSession({
   algorithm: NEATAlgorithm,
   environment: createEnvironment(),
   createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
+  seed: 'xor', // the same seed gives the same networks
 })
 await session.evolve({ generations: 100 })
 
@@ -136,116 +134,56 @@ if (best != null) {
 }
 ```
 
-In a browser only the line with the worker differs, and Vite and Astro need no settings for it. The
-[evolution-session README](packages/evolution-session/README.md) has the browser setup, progress,
-stopping, and saving a run to go on later. [examples/vite](examples/vite/) is a whole browser app.
+It prints the score, and the answers to `[1, 0]` and `[1, 1]`, which are almost 1 and 0:
 
-### Customization Options
-
-Every setting has a default. [Settings](docs/settings.md) says which few to try first, and lists all of
-them.
-
-A task can also play networks against each other, or load a dataset. See the READMEs of
-[environment](packages/environment/README.md),
-[evaluation-schedule](packages/evaluation-schedule/README.md) and
-[dataset-environment](packages/dataset-environment/README.md).
-
-#### Choosing Alternative Algorithms
-
-If you prefer a different flavor of the NEAT algorithm, you can install one of
-the alternatives:
-
-```sh
-npm install @neat-evolution/neat           # NEAT algorithm
-npm install @neat-evolution/cppn           # Compositional Pattern Producing Network
-npm install @neat-evolution/hyperneat      # HyperNEAT algorithm
-npm install @neat-evolution/es-hyperneat   # Evolvable Substrate HyperNEAT
-npm install @neat-evolution/des-hyperneat  # Deep Evolvable Substrate HyperNEAT
+```text
+1 Float64Array(1) [ 0.9999999964935611 ] Float64Array(1) [ 1.1231917851062688e-8 ]
 ```
 
-## Demo
+In a browser, use `new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' })`;
+Vite and Astro bundle it without extra config. Omit `createWorker` to run inline in one thread. See
+the [evolution-session README](packages/evolution-session/README.md) for browser setup, progress
+callbacks, stopping, and checkpoints, or copy from [examples/vite](examples/vite/) and
+[examples/astro](examples/astro/).
 
-The private [`demo`](./packages/demo/README.md) package trains all five algorithms on the Iris dataset
-and on CartPole, and has the profiling tools.
+Every setting has a default. See [Settings](docs/settings.md) for which few to tune first and the
+full reference.
 
-## Packages Overview
+## Which algorithm to pick
 
-`@neat-evolution` is a collection of modular packages designed to enable and
-enhance the implementation of various NEAT-based algorithms. To facilitate a
-better understanding of how these packages can be combined and utilized, we have
-categorized them according to their primary function within the NEAT framework:
+**Start with NEAT.** Its runs take the least time, together with CPPN's. In this repository's own
+runs of 10,000 scored networks, it did better than HyperNEAT and ES-HyperNEAT on XOR and on the Iris
+flowers ([decision 0010](docs/decisions/0010-tested-defaults.md)). The three HyperNEATs are made for
+inputs that have a place, such as the squares of a board. That has not been tested here yet, so
+start with NEAT there too. Switching is one line, because a session takes any of the five.
 
-### Core NEAT Algorithms
+| Algorithm | What it evolves | Pick it when | Time |
+| --- | --- | --- | --- |
+| [NEAT](packages/neat/README.md) | The network itself | You are starting, or want a network that is small enough to read | 1 |
+| [CPPN](packages/cppn/README.md) | A network whose nodes also choose their activation function, which is good at drawing patterns | You want patterns that repeat or mirror | 1 |
+| [HyperNEAT](packages/hyperneat/README.md) | A CPPN that draws the weights of a larger network, whose layout you choose | Inputs and outputs have a place, and you know the hidden layers you want | 3 |
+| [ES-HyperNEAT](packages/es-hyperneat/README.md) | The same, and a search decides where hidden nodes go | Inputs and outputs have a place, and the hidden layers should be found | 15 |
+| [DES-HyperNEAT](packages/des-hyperneat/README.md) | The graph of layers too, with a CPPN for each layer and link | The number of layers and how they connect should evolve | 250 |
 
-- **`@neat-evolution/neat`**: Implements the canonical NeuroEvolution of
-  Augmenting Topologies algorithm. It provides the core genetic operations,
-  speciation, and evolutionary loop for evolving neural network topologies and
-  weights.
-- **`@neat-evolution/cppn`**: Implements Compositional Pattern Producing
-  Networks (CPPNs), an extension of NEAT where activation functions and biases
-  can be evolved. CPPNs are often used as indirect encodings for HyperNEAT.
-- **`@neat-evolution/hyperneat`**: Implements the HyperNEAT algorithm, which
-  uses CPPNs to evolve the connectivity patterns of a larger, fixed-topology
-  neural network called a "substrate."
-- **`@neat-evolution/es-hyperneat`**: Implements ES-HyperNEAT (Evolving
-  Substrates HyperNEAT), an advanced variant of HyperNEAT that dynamically
-  generates the substrate's connections through a divide-and-conquer search
-  mechanism.
-- **`@neat-evolution/des-hyperneat`**: Implements DES-HyperNEAT (Dynamic
-  Evolving Substrates HyperNEAT), a highly specialized variant that allows for
-  the evolution of both the CPPN and the substrate's topology and depth,
-  enabling highly flexible network architectures.
+**Time** is processor time compared with NEAT, for 20 generations of 100 networks on XOR. NEAT took
+0.09 seconds and DES-HyperNEAT 22 (median of 9 runs, and of 5 for DES-HyperNEAT). Runs
+of the last two differ a lot. A task that takes longer to score makes the differences smaller.
 
-### Foundational Components
+## Packages
 
-- **`@neat-evolution/core`**: The foundational layer defining essential
-  interfaces and types for genomes, nodes, links, configurations, and core
-  genetic operations. It provides the building blocks for all NEAT-based
-  algorithms.
-- **`@neat-evolution/utils`**: A collection of general-purpose utility
-  functions, including random number generation, array shuffling, and binary
-  search, used across the monorepo.
-- **`@neat-evolution/environment`**: Defines the abstract interface for
-  environments, representing the problem domain in which NEAT algorithms operate
-  and providing context for fitness evaluation.
-- **`@neat-evolution/dataset-environment`**: A concrete implementation of the
-  `Environment` interface, specifically designed for dataset-driven problems. It
-  handles loading, splitting, and evaluating datasets for supervised learning
-  tasks.
-- **`@neat-evolution/evolution`**: Manages the overall evolutionary process,
-  including population management, speciation, fitness adjustment, and
-  reproduction (crossover and mutation) across generations.
+Apps typically install `@neat-evolution/evolution-session`, `@neat-evolution/environment`, and one
+algorithm package from the table above. Optional task helpers:
 
-### Execution and Evaluation
+- [`@neat-evolution/dataset-environment`](packages/dataset-environment/README.md) is for ready-made
+  tasks from a table of examples (Node only).
+- [`@neat-evolution/evaluation-schedule`](packages/evaluation-schedule/README.md) groups networks
+  so that they can play against each other.
 
-- **`@neat-evolution/executor`**: Provides the concrete implementation for
-  executing neural network phenotypes (forward pass) and includes various
-  activation functions. It defines interfaces for both synchronous and
-  asynchronous execution.
-- **`@neat-evolution/evaluator`**: Defines the core interface for evaluators,
-  which are responsible for assessing the fitness of evolved neural networks by
-  running them against a specified environment.
-- **`@neat-evolution/evaluation-runtime`**: Defines the context an
-  environment receives during an evaluation, and the plain step agent for
-  episode-based tasks.
-- **`@neat-evolution/evaluation-schedule`**: Provides pluggable schedules for
-  independent, paged, and semantic-group evaluation without exposing worker
-  transport.
-- **`@neat-evolution/evolution-session`**: Runs an evolution in an app: the
-  population, one pool of workers, progress, stopping, and checkpoints. Start here.
+The [package map](docs/package-map.md) has all packages and what each imports. For
+browser apps to copy from, see [`examples/`](examples/README.md). For repo benchmarks and
+profiling, see [`packages/demo`](packages/demo/README.md). Contributor setup and commands live in
+[development.md](development.md) and [AGENTS.md](AGENTS.md).
 
-### Worker-Based Parallel Processing
+## License
 
-- **`@neat-evolution/worker-runtime`**: Owns the Node/browser worker transport,
-  bounded pool, typed messages, bidirectional RPC, cancellation, and lifecycle
-  management.
-- **`@neat-evolution/worker-evaluator`**: A multi-threaded implementation of the
-  `Evaluator` interface, leveraging worker threads to parallelize genome fitness
-  evaluation for improved performance.
-- **`@neat-evolution/worker-reproducer`**: A multi-threaded implementation of
-  the `Reproducer` interface, utilizing worker threads to parallelize genetic
-  operations (crossover and mutation) for efficient organism reproduction.
-
-For further details on each package, including specific functionalities, API
-references, and usage examples, please consult the documentation provided within
-each package in the repository.
+MIT. See [LICENSE](LICENSE).

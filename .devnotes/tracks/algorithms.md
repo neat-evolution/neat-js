@@ -14,6 +14,8 @@ Not here: running an evolution inside an app. That is [session](session.md).
 
 - **The same seed gives the same run**
   ([0001](../../docs/decisions/0001-seeded-randomness.md)).
+- **Speed comes from doing less work for the same network.** Settings that make smaller networks are a
+  choice for each experiment, and no reason to change a default.
 - **This library evolves networks. It does not train them.** Gradient learning and reinforcement
   learning are not planned. [0006](../../docs/decisions/0006-lifetime-learning.md) says when to look
   again.
@@ -35,9 +37,18 @@ Not here: running an evolution inside an app. That is [session](session.md).
   ([261225-algorithms-iris-data](../tickets/open/261225-algorithms-iris-data.md)).
 - Show what the indirect algorithms are for
   ([261225-algorithms-geometry-task](../tickets/open/261225-algorithms-geometry-task.md)).
-- Find out why DES-HyperNEAT is slow
-  ([261225-algorithms-des-speed](../tickets/open/261225-algorithms-des-speed.md)).
 - Small ones: benchmarks in `core`
   ([261225-algorithms-core-benchmarks](../tickets/open/261225-algorithms-core-benchmarks.md)) and a
   test that does not wait
   ([261225-algorithms-unawaited-mutate](../tickets/open/261225-algorithms-unawaited-mutate.md)).
+- Make the code smaller ([01-package-organization](../projects/01-package-organization/README.md)
+  has the reasons and the order): innovation state
+  ([261225-algorithms-innovation-state](../tickets/open/261225-algorithms-innovation-state.md)),
+  `cppn` without `neat`
+  ([261225-algorithms-cppn-without-neat](../tickets/open/261225-algorithms-cppn-without-neat.md)),
+  one `createPopulation`
+  ([261225-algorithms-one-create-population](../tickets/open/261225-algorithms-one-create-population.md)),
+  settings per node and link
+  ([261225-algorithms-node-link-slots](../tickets/open/261225-algorithms-node-link-slots.md)) and
+  the rest of the profiling scripts
+  ([261225-algorithms-demo-profiling](../tickets/open/261225-algorithms-demo-profiling.md)).

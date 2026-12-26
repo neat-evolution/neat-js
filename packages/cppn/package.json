@@ -1,6 +1,7 @@
 {
   "name": "@neat-evolution/cppn",
   "version": "0.8.0",
+  "description": "Evolves networks where each node chooses its own activation function, for patterns or standalone tasks.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

@@ -1,12 +1,12 @@
 import {
   Activation,
-  Connections,
-  isActionEdge,
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
   resolveOutputActivation,
   resolveOutputActivationGroups,
+  type LinkKey,
+  toLinkKey,
 } from '@neat-evolution/core'
 import type {
   CPPNContext,
@@ -18,6 +18,7 @@ import { createExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point, parseNodes } from '@neat-evolution/hyperneat'
 
 import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
+import { LinkCollector } from './LinkCollector.ts'
 import { exploreSubstrate } from './search/exploreSubstrate.ts'
 
 export const createPhenotype: PhenotypeFactory<
@@ -69,7 +70,7 @@ export const createPhenotype: PhenotypeFactory<
   const [layers, forwardConnections] = exploreSubstrate(
     inputNodes,
     outputNodes,
-    cppn,
+    cppnPhenotype,
     depth,
     false,
     false,
@@ -80,16 +81,13 @@ export const createPhenotype: PhenotypeFactory<
   const [reverseLayers, reverseConnections] = exploreSubstrate(
     outputNodes,
     inputNodes,
-    cppn,
+    cppnPhenotype,
     1,
     true,
     false,
     genome.genomeOptions,
     getOrCreatePointId
   )
-
-  const connections = new Connections<number, number>(forwardConnections)
-  connections.extend(new Connections<number, number>(reverseConnections))
 
   const inputNodeKeys = new Set<number>()
   const nodes = new Set<number>()
@@ -103,13 +101,23 @@ export const createPhenotype: PhenotypeFactory<
     outputNodeKeys.add(getOrCreatePointId(node))
   }
 
-  const pruned = connections.prune(inputNodeKeys, outputNodeKeys, true)
+  const links = new LinkCollector()
+  // An output in the middle of a cell is found from both sides.
+  const linksToOutputs = new Set<LinkKey>()
+  for (const [from, to, weight] of forwardConnections) {
+    links.add(from, to, weight)
+    if (outputNodeKeys.has(to)) linksToOutputs.add(toLinkKey(from, to))
+  }
+  for (const [from, to, weight] of reverseConnections) {
+    if (!linksToOutputs.has(toLinkKey(from, to))) links.add(from, to, weight)
+  }
+  const linkOrder = links.connect(inputNodeKeys, outputNodeKeys)
 
   for (let i = 1; i < layers.length; i++) {
     const layer = layers[i] as Point[]
     for (const node of layer) {
       const nodeKey = getOrCreatePointId(node)
-      if (!pruned.has(nodeKey)) {
+      if (!linkOrder.isRemoved(nodeKey)) {
         nodes.add(nodeKey)
       }
     }
@@ -118,7 +126,7 @@ export const createPhenotype: PhenotypeFactory<
   for (const layer of reverseLayers) {
     for (const node of layer) {
       const nodeKey = getOrCreatePointId(node)
-      if (!pruned.has(nodeKey)) {
+      if (!linkOrder.isRemoved(nodeKey)) {
         nodes.add(nodeKey)
       }
     }
@@ -148,17 +156,13 @@ export const createPhenotype: PhenotypeFactory<
 
   const actions: PhenotypeAction[] = []
 
-  for (const action of connections.sortTopologically()) {
-    if (isActionEdge(action)) {
-      const fromIndex = nodeMapping.get(action[0]) as number
-      const toIndex = nodeMapping.get(action[1]) as number
-      actions.push([PhenotypeActionType.Link, fromIndex, toIndex, action[2]])
-    } else {
-      const nodeIndex = nodeMapping.get(action[0]) as number
-      const point = pointById.get(action[0]) as Point
+  linkOrder.forEachStep(
+    (node) => {
+      const nodeIndex = nodeMapping.get(node) as number
+      const point = pointById.get(node) as Point
       const normalizedX = point[0] / POINT_SCALE
       const normalizedY = point[1] / POINT_SCALE
-      const isInput = inputNodeKeys.has(action[0])
+      const isInput = inputNodeKeys.has(node)
       const bias = isInput
         ? 0
         : (cppn.forward([0.0, 0.0, normalizedX, normalizedY])[1] as number)
@@ -177,8 +181,16 @@ export const createPhenotype: PhenotypeFactory<
         bias,
         activation,
       ])
+    },
+    (from, to, weight) => {
+      actions.push([
+        PhenotypeActionType.Link,
+        nodeMapping.get(from) as number,
+        nodeMapping.get(to) as number,
+        weight,
+      ])
     }
-  }
+  )
 
   return {
     length: nodes.size,

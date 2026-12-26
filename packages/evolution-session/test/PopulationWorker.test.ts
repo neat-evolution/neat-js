@@ -62,12 +62,15 @@ describe('PopulationWorker', () => {
 
   test('stops one session while another runs, and goes on', async () => {
     const seen: number[] = []
+    const third = Promise.withResolvers<void>()
     const page = start((name, { number }) => {
-      if (name === 'neat') seen.push(number)
+      if (name !== 'neat') return
+      seen.push(number)
+      if (seen.length === 3) third.resolve()
     })
     const neat = page.evolve('neat')
     const cppn = page.evolve('cppn')
-    await expect.poll(() => seen.length).toBeGreaterThan(2)
+    await third.promise
     await page.stop('neat')
     await expect(neat).resolves.toBe('stopped')
 

@@ -1,22 +1,25 @@
 # @neat-evolution/telemetry
 
-Typed metric-sink and record-transport boundaries used by evolution,
-evaluation, and workers. This package transports values; it does not compute
-metrics or descriptive statistics.
+Delivers typed, named metrics from an evaluation or evolution run to the application.
 
-## Metric sinks
+Install it when you want numbers out of your task while it runs (for example, with
+`createMemoryMetricSink`, or by implementing `MetricSink` yourself). This package only transports
+values; it computes no statistics. It has no dependencies and works in Node and browsers.
 
-`MetricSink<TMetrics>` exposes three operations:
+## Install
 
-- `wants(name)` lets producers skip unrequested work;
-- `record(name, value)` preserves the value type associated with that name;
-- optional `flush()` completes buffered delivery at a lifecycle boundary.
+Configure GitHub Packages first (see [Install](../../README.md#install)), then install the packages
+used in the example:
 
-`toJSON()` returns the structured-cloneable subscription and buffer
-configuration used to hydrate worker-side sinks.
+```sh
+npm install @neat-evolution/environment @neat-evolution/evolution-session @neat-evolution/neat @neat-evolution/telemetry
+```
 
-An environment records metrics with `context.telemetry`, also in a worker. A session passes its sink
-on, and only the metrics that the sink wants cross to the main thread:
+## Example
+
+Record a metric with `context.telemetry` inside your environment, then pass a sink to
+[`EvolutionSession`](../evolution-session/README.md). The sink names the metrics it wants, and only
+those are sent from the workers:
 
 ```ts
 // main.ts
@@ -42,19 +45,39 @@ const session = new EvolutionSession({
   environment,
   telemetry,
 })
+
 await session.evolve({ generations: 2 })
-console.log(telemetry.get('output').length) // 200, one for each genome of two generations
+console.log(telemetry.get('output').length) // 200, one per genome across two generations
 ```
 
-The loop `evolve()` of `@neat-evolution/evolution` records `generation` and `run-summary` itself. A
-session has `onGeneration` for that.
+## Metric sinks
 
-Available sinks:
+`MetricSink<TMetrics>` has four members (three required):
 
-- `createMemoryMetricSink(subscriptions)` stores wanted values in memory;
-- `createCallbackMetricSink(handlers)` dispatches wanted values to callbacks;
-- `createFanoutMetricSink(children)` sends each value to every interested sink;
-- `createWorkerMetricSink(config, send)` buffers records up to a bounded
-  capacity and sends one structured-cloneable batch.
+- `wants(name)`: lets producers skip building values that nobody asked for.
+- `record(name, value)`: sends a typed value for that metric name.
+- `toJSON()`: returns subscription config so worker-side sinks mirror your main-thread sink.
+- `flush?()`: optional; flushes buffered delivery at a lifecycle boundary.
 
-Worker metric buffers are also flushed at the end of each evaluation.
+Built-in sinks:
+
+| Factory | What it does |
+| --- | --- |
+| `createMemoryMetricSink(subscriptions)` | Stores wanted values in memory (`get(name)`, `clear()`). Grows until you call `clear()`. |
+| `createCallbackMetricSink(handlers)` | Calls a `(name, value)` handler for each wanted metric. |
+| `createFanoutMetricSink(children)` | Forwards each value to every child sink that wants it. |
+| `createWorkerMetricSink(config, send)` | Batches records before sending them across a worker boundary. |
+
+## Where metrics arrive
+
+- `context.telemetry.record(name, value)` is for watching a run. A session sends these values in
+  batches while it scores, and at the latest when an evaluation ends. Values from a generation that
+  fails may arrive or be lost.
+- `context.recordTelemetry(executor, name, value)` is for values that belong to a score. They stay
+  with the network, and are kept only when the whole generation completes.
+- The `evolve()` loop in `@neat-evolution/evolution` also records `'generation'` and
+  `'run-summary'`. In a session, use `onGeneration` for per-generation progress.
+
+## License
+
+MIT. See [LICENSE](../../LICENSE).

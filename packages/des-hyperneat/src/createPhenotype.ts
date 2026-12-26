@@ -1,7 +1,6 @@
 import {
   Activation,
   type Connection,
-  Connections,
   isActionEdge,
   type NodeKey,
   NodeType,
@@ -13,6 +12,7 @@ import {
   type PhenotypeFactory,
   resolveOutputActivation,
   resolveOutputActivationGroups,
+  type LinkKey,
   toLinkKey,
   toNodeKey,
 } from '@neat-evolution/core'
@@ -21,7 +21,7 @@ import {
   type CPPNGenomeOptions,
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
-import { exploreSubstrate } from '@neat-evolution/es-hyperneat'
+import { exploreSubstrate, LinkCollector } from '@neat-evolution/es-hyperneat'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
@@ -35,6 +35,8 @@ interface SubstratePointBucket {
   pointById: Map<number, Point>
   points: Point[]
 }
+
+type Exploration = [Point[][], Array<Connection<number, number>>]
 
 export const createPhenotype: PhenotypeFactory<
   DESHyperNEATGenome,
@@ -136,7 +138,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // Init assembled network
-  const assembledConnections = new Connections<NodePointId, number>()
+  const links = new LinkCollector()
 
   const nodeCPPNByNodeKey = new Map<NodeKey, StaticExecutor>()
   const getOrCreateNodeCPPN = (nodeKey: NodeKey): StaticExecutor => {
@@ -151,6 +153,14 @@ export const createPhenotype: PhenotypeFactory<
     }
     return cppn
   }
+
+  const createLinkCPPNPhenotype = (
+    sourceKey: NodeKey,
+    targetKey: NodeKey
+  ): Phenotype =>
+    createCPPNPhenotype(
+      genome.getLinkCPPN(sourceKey, targetKey) as CPPNGenome<CPPNGenomeOptions>
+    )
 
   const createSubstratePointBucket = (): SubstratePointBucket => ({
     pointById: new Map<number, Point>(),
@@ -189,21 +199,46 @@ export const createPhenotype: PhenotypeFactory<
     substrateNodes.set(nodeKey, createSubstratePointBucket())
   }
 
-  // Iterative network completion in topologically sorted order
   const order = genome.connections.sortTopologically()
+
+  // The searches back from the outputs do not depend on the others, so they come first. They show
+  // which layers can lead to an output. What the others find would only be removed again.
+  const searchesFromOutputs = new Map<LinkKey, Exploration>()
+  const usefulLayers = new Set<NodeKey>()
+  for (const action of order.toReversed()) {
+    if (!isActionEdge(action)) continue
+    const [sourceKey, targetKey] = action
+    if (nodeKeyToType(targetKey) === NodeType.Output) {
+      const exploration = exploreSubstrate(
+        outputNodes[nodeKeyToId(targetKey)] as Point[],
+        [],
+        createLinkCPPNPhenotype(sourceKey, targetKey),
+        1,
+        true,
+        true,
+        genome.genomeOptions,
+        getOrCreatePointIdFromPoint
+      )
+      searchesFromOutputs.set(toLinkKey(sourceKey, targetKey), exploration)
+      // An output with inner layers is also searched for from the other side.
+      const [, connections] = exploration
+      if (connections.length > 0 || (genome.getDepth(targetKey) ?? 0) > 0) {
+        usefulLayers.add(sourceKey)
+      }
+    } else if (usefulLayers.has(targetKey)) {
+      usefulLayers.add(sourceKey)
+    }
+  }
+
+  // Iterative network completion in topologically sorted order
   for (const action of order) {
     if (isActionEdge(action)) {
       const [sourceKey, targetKey] = action
       const targetType = nodeKeyToType(targetKey)
       const targetId = nodeKeyToId(targetKey)
 
-      const linkCPPNPhenotype = createCPPNPhenotype(
-        genome.getLinkCPPN(
-          sourceKey,
-          targetKey
-        ) as CPPNGenome<CPPNGenomeOptions>
-      )
-      const cppn = createExecutor(linkCPPNPhenotype)
+      if (targetType === NodeType.Hidden && !usefulLayers.has(targetKey))
+        continue
 
       let layers: Point[][]
       let connections: Array<Connection<number, number>>
@@ -212,7 +247,7 @@ export const createPhenotype: PhenotypeFactory<
         ;[layers, connections] = exploreSubstrate(
           points.points,
           [],
-          cppn,
+          createLinkCPPNPhenotype(sourceKey, targetKey),
           1,
           false,
           true,
@@ -220,22 +255,15 @@ export const createPhenotype: PhenotypeFactory<
           getOrCreatePointIdFromPoint
         )
       } else if (targetType === NodeType.Output) {
-        const [layersReverse, connectionsReverse] = exploreSubstrate(
-          outputNodes[targetId] as Point[],
-          [],
-          cppn,
-          1,
-          true,
-          true,
-          genome.genomeOptions,
-          getOrCreatePointIdFromPoint
-        )
+        const [layersReverse, connectionsReverse] = searchesFromOutputs.get(
+          toLinkKey(sourceKey, targetKey)
+        ) as Exploration
         if ((genome.getDepth(targetKey) as number) > 0) {
           const points = substrateNodes.get(sourceKey) as SubstratePointBucket
           const [layersForward, connectionsForward] = exploreSubstrate(
             points.points,
             [],
-            cppn,
+            createLinkCPPNPhenotype(sourceKey, targetKey),
             1,
             false,
             true,
@@ -288,7 +316,7 @@ export const createPhenotype: PhenotypeFactory<
       for (const [fromPointId, toPointId, edge] of connections) {
         const fromId = getOrCreateNodePointId(sourceKey, fromPointId)
         const toId = getOrCreateNodePointId(targetKey, toPointId)
-        assembledConnections.add(fromId, toId, edge * weight, true)
+        links.add(fromId, toId, edge * weight)
       }
     } else {
       const [nodeKey] = action
@@ -296,13 +324,15 @@ export const createPhenotype: PhenotypeFactory<
       const nodeId = nodeKeyToId(nodeKey)
 
       const depth = genome.getDepth(nodeKey) as number
-      const developsStructure = depth > 0
+      const developsStructure =
+        depth > 0 && (nodeType === NodeType.Output || usefulLayers.has(nodeKey))
       const ownsDevelopedBias =
         useBias && (nodeType !== NodeType.Input || developsStructure)
       if (developsStructure || ownsDevelopedBias) {
-        const cppn = getOrCreateNodeCPPN(nodeKey)
-
         if (developsStructure) {
+          const cppn = createCPPNPhenotype(
+            genome.getNodeCPPN(nodeKey) as CPPNGenome<CPPNGenomeOptions>
+          )
           let layers: Point[][]
           let connections: Array<Connection<number, number>>
           if (nodeType === NodeType.Input || nodeType === NodeType.Hidden) {
@@ -342,7 +372,7 @@ export const createPhenotype: PhenotypeFactory<
           for (const [fromPointId, toPointId, edge] of connections) {
             const fromId = getOrCreateNodePointId(nodeKey, fromPointId)
             const toId = getOrCreateNodePointId(nodeKey, toPointId)
-            assembledConnections.add(fromId, toId, edge, true)
+            links.add(fromId, toId, edge)
           }
         }
       }
@@ -359,11 +389,7 @@ export const createPhenotype: PhenotypeFactory<
   }
 
   // Remove any node not on a path between input and output nodes
-  const pruned = assembledConnections.prune(
-    flattenedInputs,
-    flattenedOutputs,
-    true
-  )
+  const linkOrder = links.connect(flattenedInputs, flattenedOutputs)
 
   // Collect all hidden nodes, in all hidden substrates and I/O substrates
   const hiddenNodeIds: number[] = []
@@ -402,7 +428,7 @@ export const createPhenotype: PhenotypeFactory<
 
   const flattenedHiddenNodes: NodePointId[] = []
   for (const nodeId of hiddenNodeIds) {
-    if (!pruned.has(nodeId)) {
+    if (!linkOrder.isRemoved(nodeId)) {
       flattenedHiddenNodes.push(nodeId)
     }
   }
@@ -420,30 +446,18 @@ export const createPhenotype: PhenotypeFactory<
     (_, i) => i + firstOutputId
   )
 
-  const nodeMapping = new Map<NodePointId, number>()
-  for (let i = 0; i < nodes.length; i++) {
-    nodeMapping.set(nodes[i] as NodePointId, i)
-  }
+  const nodeMapping = new Int32Array(nextNodePointId)
+  for (const [i, node] of nodes.entries()) nodeMapping[node] = i
 
   // Map topologically sorted order to neural network actions.
   const actions: PhenotypeAction[] = []
   const inverseR = useBias ? 1 / r : 0
   const outputActivation = genome.genomeOptions.outputActivation
   const groupedOutputActivation = typeof outputActivation !== 'string'
-  const sortedActions = assembledConnections.sortTopologically()
 
-  for (const action of sortedActions) {
-    if (isActionEdge(action)) {
-      const [from, to, weight] = action
-      actions.push([
-        PhenotypeActionType.Link,
-        nodeMapping.get(from) as number,
-        nodeMapping.get(to) as number,
-        weight,
-      ])
-    } else {
-      const [nodePointId] = action
-      const index = nodeMapping.get(nodePointId) as number
+  linkOrder.forEachStep(
+    (nodePointId) => {
+      const index = nodeMapping[nodePointId] as number
       const isInput = flattenedInputIds.has(nodePointId)
       let bias = 0
       if (useBias && !isInput) {
@@ -474,11 +488,19 @@ export const createPhenotype: PhenotypeFactory<
         )
       }
       actions.push([PhenotypeActionType.Activation, index, bias, activation])
+    },
+    (from, to, weight) => {
+      actions.push([
+        PhenotypeActionType.Link,
+        nodeMapping[from] as number,
+        nodeMapping[to] as number,
+        weight,
+      ])
     }
-  }
+  )
 
   return {
-    length: nodeMapping.size,
+    length: nodes.length,
     inputs,
     outputs,
     actions,
