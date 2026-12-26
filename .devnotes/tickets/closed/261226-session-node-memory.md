@@ -23,6 +23,10 @@ process at a time on a busy machine. Peak memory of the process, and the instruc
 last bit. The other limits of a worker do not change: it may still use 4 GB in all. Time was not
 compared, because other programs were busy.
 
+DES-HyperNEAT costs more. On a quick task in one thread (48 inputs, population 60, 120 generations) it
+had 16% more instructions and used 249 MB instead of 332 MB. With `--max-semi-space-size=16` it was 4%
+more and 283 MB.
+
 ## What changed
 
 - The Node examples, the workers of the demo and the README of `evolution-session` have the option. The
@@ -30,6 +34,20 @@ compared, because other programs were busy.
 - The library does not set it. The app writes `new Worker(…)`, because bundlers look for that line
   ([0008](../../../docs/decisions/0008-sessions-take-objects.md)), and only that line takes the limits.
   Changing V8 for the whole process from a package would also override limits that an app has set.
+
+## What else was looked at
+
+The same game and the same three trainings. None of it is worth new code in this library.
+
+- **A page has no such option.** In Chromium 161 it took 700 to 900 MB with six workers and about
+  500 MB with three. 20 seconds after the training stops it is down to 110 MB.
+- **Less garbage does not keep a page small.** Only 20 to 50 KB survive a cleanup, and the space still
+  grows, because V8 adds up what survived. Less garbage only makes it grow later.
+- **The main thread** has 1% of the work: 21 of 2048 ms for each generation. Of that, sending
+  the genomes takes 3 ms, the data of the checkpoint 0.5 ms, and its checksum 4 ms when an app reads it.
+  After a cleanup the thread holds 9 MB.
+- **Three processes with one thread each** took 412 MB together, and one process with three shared
+  workers 342 MB, both with `NODE_OPTIONS`.
 
 ## Done when
 
@@ -39,3 +57,4 @@ compared, because other programs were busy.
 ## Log
 
 - 2026-12-26: filed and measured. Completed.
+- 2026-12-26: looked for other waste, and measured DES-HyperNEAT.

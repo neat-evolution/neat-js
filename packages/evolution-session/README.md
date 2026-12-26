@@ -171,7 +171,8 @@ share the workers:
 | 6       | 1387 MB | 720 MB           | 463 MB         |
 
 The networks were the same to the last bit, and the processor had 3 to 5% more instructions to run.
-Browsers have no such option.
+DES-HyperNEAT on a quick task had 16% more, for three quarters of the memory, so leave the option out
+there when only time counts. Browsers have no such option.
 
 ## In a browser
 
