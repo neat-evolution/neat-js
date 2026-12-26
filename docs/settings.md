@@ -20,7 +20,7 @@ const session = new EvolutionSession({
 ## Before the settings
 
 - **The score matters more than any setting.** A better network has to get a better score, also when
-  both are still bad. When luck plays a part, let each network play more games.
+  both are still bad. When luck plays a part, set `population.heroes` to 10 (see below).
 - **Only the order of the scores counts,** not their size. A score may be negative or start at 1500. With
   several species the size plays a part too, but in our runs it made no clear difference.
 - **Give inputs from -1 to 1, or from 0 to 1.** Networks read them as they are. When an input can become
@@ -46,6 +46,10 @@ const session = new EvolutionSession({
    worse with 48 inputs.
 5. **`population.speciesTarget`**: with `3`, networks of different kinds live side by side. That is the
    other thing to try on a puzzle. With 42 and 48 inputs it was worse than `1` in every comparison.
+6. **`population.heroes`**: try `10` when luck plays a part in the score, as in most games. Good networks then
+   stay for many generations instead of one. In a test task they were 9 to 35% better after 750 generations,
+   without extra games. In a longer game with 90 inputs they were steadier, but not clearly better within 300
+   generations. When a network always gets the same score, the option changes nothing.
 
 No defaults are the best for every task. These did well on all six of our tasks, and on a puzzle with 6
 inputs other settings did better.
@@ -103,6 +107,7 @@ probability goes from 0 (never) to 1 (always).
 | `tournamentSize` | `2` | a parent is the best of this many random survivors, so higher is stricter | 1 to 5 | 1 and 4 make no clear difference |
 | `asexualReproductionProbability` | `0.25` | the chance that a child has one parent instead of two | 0 to 0.5 | 0 is the same, 0.75 is worse with 42 and 48 inputs |
 | `elites` | `1` | how many of its best networks each species copies unchanged. The best network of all always stays, unless this is 0 | 0 to 5 | 0, 3 and 5 are the same |
+| `heroes` | `0` | how many networks the population copies unchanged because of all the scores that they ever got, instead of `elites`. For tasks with luck in the score ([decision 0014](decisions/0014-heroes.md)) | 5 to 20 | with luck, 5, 10 and 20 are about the same |
 | `interspeciesReproductionProbability` | `0.001` | with several species, the chance that one of the parents comes from any of them | 0 to 0.1 | 0.05 is better with 42 and 48 inputs when there are three or eight species |
 | `dropoffAge` | `20` | with several species, one that did not improve for this many generations gets a fifth of its children | 10 to 50 | 10 and never are the same |
 

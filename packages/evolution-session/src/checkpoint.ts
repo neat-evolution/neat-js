@@ -2,7 +2,7 @@ import type { InitConfig } from '@neat-evolution/core'
 import type { Population } from '@neat-evolution/evolution'
 import { hashString } from '@neat-evolution/utils'
 
-import { type Champion, explainGenomeVersion } from './champion.ts'
+import { type Champion, explainGenomeVersion, type Hero } from './champion.ts'
 
 /**
  * Raise this when a checkpoint of the last release can no longer be continued. Old checkpoints are
@@ -23,6 +23,8 @@ export interface EvolutionCheckpoint {
   champion: Champion
   /** The best network of the whole run. */
   best: Champion
+  /** Networks that proved themselves, the best one first. Only with `population.heroes`. */
+  heroes?: Hero[]
   population: ReturnType<Population['toJSON']>
   /** What the schedule wants to keep. */
   schedule?: unknown
@@ -107,11 +109,12 @@ function isIntact(checkpoint: EvolutionCheckpoint): boolean {
 
 function checksumOf(content: Omit<EvolutionCheckpoint, 'checksum'>): string {
   const { algorithm, environment, seed, generation } = content
-  const { champion, best, population, schedule } = content
+  const { champion, best, population, schedule, heroes } = content
   return hashString(
     JSON.stringify([
       [algorithm, environment, seed, generation],
       [champion, best, population, schedule],
+      ...(heroes != null ? [heroes] : []),
     ])
   ).toString(36)
 }

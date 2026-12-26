@@ -26,6 +26,7 @@ import {
 
 import {
   type Champion,
+  type Hero,
   loadGenome,
   type SavedGenome,
   saveGenome,
@@ -54,6 +55,11 @@ export interface Generation {
   champion: Champion
   /** The best network of the whole run. */
   best: Champion
+  /**
+   * Networks that proved themselves in several generations, the best one first. Empty without the
+   * option `population.heroes`, and in the first generation.
+   */
+  heroes: readonly Hero[]
   /** How many species are alive. */
   species: number
   /** Time since `evolve()` was called. */
@@ -221,12 +227,16 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         const number = (this.last?.generation ?? 0) + 1
         await this.runGeneration(population, number)
         if (this.stopping) return 'stopped'
-        const { champion, best } = this.finishGeneration(population, number)
+        const { champion, best, heroes } = this.finishGeneration(
+          population,
+          number
+        )
         this.reporting = true
         await this.onGeneration?.({
           number,
           champion,
           best,
+          heroes: heroes ?? [],
           species: population.species.size,
           elapsedMs: elapsedMs(),
         })
@@ -287,9 +297,11 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       }),
       (saved?.config as ConfigFactoryOptionsOf<Ctx> | undefined) ??
         this.options.config,
-      saved?.populationOptions ?? {
+      {
         ...defaultPopulationOptions,
         ...this.options.population,
+        // An older release did not save every setting of this one.
+        ...saved?.populationOptions,
       },
       (saved?.genomeOptions as GenomeOptionsOf<Ctx> | undefined) ??
         structuredClone({
@@ -347,6 +359,15 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       genome: saveGenome(organism.genome),
     }
     const previous = this.last?.best
+    const heroes = population
+      .heroes()
+      .map(({ organism: { genome }, record, skill }): Hero => ({
+        algorithm: algorithm.id,
+        generation: number - record.count + 1,
+        fitness: skill,
+        scores: record.count,
+        genome: saveGenome(genome),
+      }))
     const scheduleState = this.saveSchedule(schedule)
     // The genomes are new data already. Copying them again took longer than the crossover.
     const { factoryOptions, ...settings } = population.toJSON()
@@ -361,6 +382,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         previous != null && previous.fitness >= champion.fitness
           ? previous
           : champion,
+      ...(population.populationOptions.heroes > 0 ? { heroes } : {}),
       population: {
         ...structuredClone(settings),
         factoryOptions,

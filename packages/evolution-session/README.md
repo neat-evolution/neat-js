@@ -82,8 +82,8 @@ Name only what you change in `config`, `genomeOptions` and `population`: the res
 [Settings](../../docs/settings.md) says which few to try first, and lists all of them.
 
 `onGeneration` receives the generation's `number` (the first population is 1), its `champion`, the
-`best` network of the whole run, the number of `species` and `elapsedMs`. The next generation waits
-for it, so it may save something first.
+`best` network of the whole run, the [`heroes`](#when-luck-plays-a-part), the number of `species` and
+`elapsedMs`. The next generation waits for it, so it may save something first.
 
 ## Stop and go on
 
@@ -134,7 +134,8 @@ console.log(session.checkpoint?.generation)
 ```
 
 A run that was saved and continued gives the same networks as one that never stopped. The checkpoint
-brings its own seed, population settings and genome settings. Those options are then not used.
+brings its own seed, population settings and genome settings. Those options are then not used, except
+for a setting that the older release did not have yet.
 
 A checkpoint that cannot be continued never throws. The session starts fresh, and
 `session.ignoredCheckpoint` says why in `reason`, with a sentence for a log in `message`:
@@ -216,8 +217,8 @@ await populations.stop('miner') // the hunters go on, and get its share of the w
 await populations.close() // ends everything
 ```
 
-Take `champion`, the best network of the newest generation, when the score is partly luck, as in most
-games, and `best`, the best of the whole run, when the same network always gets the same score.
+Take the [`heroes`](#when-luck-plays-a-part) when the score is partly luck, as in most games, and
+`best`, the best of the whole run, when the same network always gets the same score.
 
 The sessions get about the same share of the workers' time, so a slow algorithm hardly holds up a quick
 one. A page that is busy gets only the newest generation. To go on after a reload, save
@@ -236,6 +237,51 @@ which kind of genome it is, so keep that field when you check or copy a champion
 when a release would turn an older genome into another network. `championExecutor` then throws, and the
 way on is to evolve a new champion. There is no conversion
 ([decision 0012](../../docs/decisions/0012-versions-of-saved-genomes.md)).
+
+## When luck plays a part
+
+In most games the score of a network is partly luck. Then the champion of a generation is mostly a lucky
+network, and a good one is lost after its first bad score. Give good networks a safe place:
+
+```ts
+// luck.ts
+import { type Champion, EvolutionSession } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+
+import { environment } from './game.ts'
+
+let pilots: readonly Champion[] = []
+
+const session = new EvolutionSession({
+  algorithm: NEATAlgorithm,
+  environment,
+  population: { heroes: 10 },
+  onGeneration: ({ champion, heroes }) => {
+    // The first generation has no heroes yet.
+    pilots = heroes.length > 0 ? heroes.slice(0, 3) : [champion]
+  },
+})
+await session.evolve({ generations: 50 })
+console.log(pilots.map(({ fitness }) => fitness))
+```
+
+Ten places of each generation then go to the networks with the best scores in all the generations that they
+lived, and not to the winner of the last one. They are scored again with all the others, so this needs no
+extra games. The best ones no longer get lost, so they also stay good in a long run.
+
+- **A hero is a champion that also has `scores`,** the number of scores that it got. The best hero comes
+  first. `championExecutor` takes it like any champion.
+- **Its `fitness` is an honest number.** It is the average of its scores, pulled towards the usual score of new
+  networks while there are few of them. In a game with much luck it was at most 11% off, and the `fitness` of a
+  champion was twice as high as it should be.
+- **They are in the checkpoint,** as `checkpoint.heroes`. A population that an older release saved goes on,
+  and gets heroes from then on.
+- **Without luck the option changes nothing.** When a network gets the same score again, the run is the same
+  as without it.
+- **Scores of different generations have to mean the same.** Leave it off when they do not, for example when
+  networks play against each other and the opponents get better.
+
+[Decision 0014](../../docs/decisions/0014-heroes.md) has the measurements.
 
 ## Tournaments
 

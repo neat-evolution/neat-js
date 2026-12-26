@@ -33,6 +33,19 @@ export interface Champion {
   genome: SavedGenome
 }
 
+/** A network that proved itself in several generations. The option `population.heroes` keeps them. */
+export interface Hero extends Champion {
+  /** The generation in which it was new. */
+  generation: number
+  /**
+   * How good it is likely to be: the average of its scores, pulled towards the usual score of new
+   * networks while there are few of them. So it is not too high because of luck.
+   */
+  fitness: number
+  /** How many scores that is made of. It gets one more in each generation. */
+  scores: number
+}
+
 export function saveGenome(genome: AnyErasedGenome): SavedGenome {
   return structuredClone({
     version: GENOME_VERSION,

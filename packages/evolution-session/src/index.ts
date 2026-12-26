@@ -1,6 +1,7 @@
 export {
   type Champion,
   championExecutor,
+  type Hero,
   type SavedGenome,
 } from './champion.ts'
 export type { EvolutionCheckpoint, IgnoredCheckpoint } from './checkpoint.ts'

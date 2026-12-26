@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add the option `population.heroes`: networks that proved themselves stay in the population. `onGeneration` and the checkpoint have them, with a score without luck.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

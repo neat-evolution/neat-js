@@ -72,6 +72,29 @@ describe('a stored checkpoint', () => {
     await expectFreshRun(session as never)
   })
 
+  test('of a release without heroes goes on, and gets heroes', async () => {
+    const old: unknown = JSON.parse(
+      readFileSync(
+        new URL('./fixtures/checkpoint-before-heroes.json', import.meta.url),
+        'utf8'
+      )
+    )
+    const session = new EvolutionSession({
+      algorithm: NEATAlgorithm,
+      environment: createEnvironment(),
+      population: { populationSize: 10, heroes: 2 },
+      checkpoint: old,
+    })
+    expect(session.ignoredCheckpoint).toBeUndefined()
+
+    await session.evolve({ generations: 2 })
+    expect(session.checkpoint?.generation).toBe(4)
+    // XOR has no luck, so only the best network is copied.
+    expect(session.checkpoint?.heroes).toHaveLength(1)
+    const { populationOptions } = session.checkpoint?.population ?? {}
+    expect(populationOptions).toMatchObject({ populationSize: 6, heroes: 2 })
+  })
+
   test('with genomes of another version is ignored', async () => {
     const old = await createCheckpoint()
     old.champion.genome.version = 0

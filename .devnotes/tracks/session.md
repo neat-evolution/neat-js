@@ -18,7 +18,9 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 ## Now
 
-- Nothing in progress. A session is the one way to run an evolution since 2026-12-25
+- Nothing in progress. Since 2026-12-26 a population can keep good networks when the score is partly luck
+  ([261226-session-heroes](../tickets/closed/261226-session-heroes.md)).
+- A session is the one way to run an evolution since 2026-12-25
   ([261225-session-one-way-to-run](../tickets/closed/261225-session-one-way-to-run.md)).
 - Several sessions can share workers since 2026-12-25
   ([261225-session-shared-workers](../tickets/closed/261225-session-shared-workers.md)).
