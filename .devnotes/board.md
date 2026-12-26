@@ -19,7 +19,6 @@ merge so that the code is easier to work with. Its page has the order of the tic
 | --- | --- |
 | [261225-session-schedule-page-size](tickets/open/261225-session-schedule-page-size.md) | Free `evaluation-schedule` from `worker-runtime` |
 | [261225-session-task-interface](tickets/open/261225-session-task-interface.md) | One set of `Environment` methods, which may be async |
-| [261225-session-one-way-to-run](tickets/open/261225-session-one-way-to-run.md) | Remove the plain loop, so that there is one way to run an evolution |
 | [261225-session-workers-inside](tickets/open/261225-session-workers-inside.md) | Move `worker-evaluator` and `worker-reproducer` inside `evolution-session` |
 
 ## [algorithms](tracks/algorithms.md)
@@ -27,8 +26,6 @@ merge so that the code is easier to work with. Its page has the order of the tic
 | Ticket | What |
 | --- | --- |
 | [261225-algorithms-own-defaults](tickets/open/261225-algorithms-own-defaults.md) | Find the best defaults for each algorithm |
-| [261225-algorithms-full-run-test](tickets/open/261225-algorithms-full-run-test.md) | Add a full-run regression test |
-| [261225-algorithms-genome-version](tickets/open/261225-algorithms-genome-version.md) | Mark the version of saved genomes |
 | [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |
 | [261225-algorithms-geometry-task](tickets/open/261225-algorithms-geometry-task.md) | Show what the indirect algorithms are for |

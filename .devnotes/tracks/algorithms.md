@@ -25,13 +25,13 @@ Not here: running an evolution inside an app. That is [session](session.md).
 - Find the best defaults for each algorithm by itself
   ([261225-algorithms-own-defaults](../tickets/open/261225-algorithms-own-defaults.md)). So far all five
   use what was tuned on NEAT.
+- Behaviour is protected: saved genomes have a version
+  ([261225-algorithms-genome-version](../tickets/closed/261225-algorithms-genome-version.md)), and whole
+  runs are compared with stored ones
+  ([261225-algorithms-full-run-test](../tickets/closed/261225-algorithms-full-run-test.md)).
 
 ## Backlog
 
-- Protect behaviour first: a full-run test
-  ([261225-algorithms-full-run-test](../tickets/open/261225-algorithms-full-run-test.md)) and a
-  version in saved genomes
-  ([261225-algorithms-genome-version](../tickets/open/261225-algorithms-genome-version.md)).
 - Decide on a range for the weights that a CPPN writes
   ([261225-algorithms-huge-weights](../tickets/open/261225-algorithms-huge-weights.md)).
 - Make the demos run on a fresh clone

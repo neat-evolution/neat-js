@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "The README says that no other package uses it any more.",
+  "packageName": "@neat-evolution/logger",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

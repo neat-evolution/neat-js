@@ -141,7 +141,7 @@ A checkpoint that cannot be continued never throws. The session starts fresh, an
 
 | `reason`      | The stored value                                                                    |
 | ------------- | ----------------------------------------------------------------------------------- |
-| `version`     | was made by another version of this library. There is no conversion.                 |
+| `version`     | has another version than this release reads, or its genomes do. No conversion.      |
 | `damaged`     | is not a checkpoint, or a part is missing or changed. A string was never parsed.    |
 | `algorithm`   | was made by another algorithm. This is most likely a mistake, so it is also logged. |
 | `environment` | was made for another number of inputs or outputs.                                   |
@@ -230,6 +230,12 @@ sessions end with its error. [examples/game](../../examples/game/) is a whole ap
 A champion is one network as plain data: its algorithm, generation, fitness and genome. Store it,
 send it, and turn it into a network with `championExecutor(algorithm, champion)`. Both `champion`
 and `best` are in each checkpoint.
+
+A stored champion plays the same with every release that can read it. `champion.genome.version` says
+which kind of genome it is, so keep that field when you check or copy a champion. The version goes up
+when a release would turn an older genome into another network. `championExecutor` then throws, and the
+way on is to evolve a new champion. There is no conversion
+([decision 0012](../../docs/decisions/0012-versions-of-saved-genomes.md)).
 
 ## Tournaments
 

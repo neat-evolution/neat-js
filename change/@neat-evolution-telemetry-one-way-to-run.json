@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "The README no longer mentions the metrics of `evolve()`, which is gone.",
+  "packageName": "@neat-evolution/telemetry",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

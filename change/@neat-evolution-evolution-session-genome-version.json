@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: a saved genome has a `version`. `championExecutor` throws for a champion of another version or without one, and a session ignores a checkpoint with such genomes. Before, a champion of 0.2.0 loaded and played differently.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

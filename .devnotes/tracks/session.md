@@ -18,7 +18,9 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 ## Now
 
-- Nothing in progress. Several sessions can share workers since 2026-12-25
+- Nothing in progress. A session is the one way to run an evolution since 2026-12-25
+  ([261225-session-one-way-to-run](../tickets/closed/261225-session-one-way-to-run.md)).
+- Several sessions can share workers since 2026-12-25
   ([261225-session-shared-workers](../tickets/closed/261225-session-shared-workers.md)).
 - `evolution-session` was rebuilt on 2026-12-25
   ([261225-session-simple-session](../tickets/closed/261225-session-simple-session.md)), and goes out
@@ -30,9 +32,8 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
   ([261225-session-schedule-page-size](../tickets/open/261225-session-schedule-page-size.md)).
 - Make the code smaller ([01-package-organization](../projects/01-package-organization/README.md) has
   the reasons and the order): one set of task methods
-  ([261225-session-task-interface](../tickets/open/261225-session-task-interface.md)), one way to run
-  ([261225-session-one-way-to-run](../tickets/open/261225-session-one-way-to-run.md)), and the two
-  worker packages as parts of the session
+  ([261225-session-task-interface](../tickets/open/261225-session-task-interface.md)), and the two worker
+  packages as parts of the session
   ([261225-session-workers-inside](../tickets/open/261225-session-workers-inside.md)).
 - Parked: send each network of a tournament to a worker only once
   ([261225-session-send-networks-once](../tickets/parked/261225-session-send-networks-once.md)).

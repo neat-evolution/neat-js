@@ -3,7 +3,6 @@ import { Worker } from 'node:worker_threads'
 import type { AnyErasedAlgorithm } from '@neat-evolution/core'
 import type { Evaluator } from '@neat-evolution/evaluator'
 import {
-  createReproducer,
   defaultPopulationOptions,
   type Population,
   type PopulationOptions,
@@ -23,6 +22,7 @@ import { WorkerReproducer } from '../src/index.ts'
 import {
   algorithms,
   crash,
+  createLocalReproducer,
   registerTestReproducer,
   start,
 } from './fixtures/parts.ts'
@@ -122,7 +122,7 @@ async function createParents(
 ) {
   const parents = createPopulation(
     algorithm,
-    createReproducer,
+    createLocalReproducer,
     undefined,
     options
   )
@@ -151,7 +151,7 @@ describe('WorkerReproducer', () => {
     async (id) => {
       const algorithm = algorithmNamed(id)
       const parents = await createParents(algorithm)
-      const local = createPopulation(algorithm, createReproducer, parents)
+      const local = createPopulation(algorithm, createLocalReproducer, parents)
       const others = await Promise.all(
         [startInline(), startThreads(1), startThreads(3)].map((dispatcher) =>
           createWorkerPopulation(algorithm, dispatcher, parents)

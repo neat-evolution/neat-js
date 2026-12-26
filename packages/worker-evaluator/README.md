@@ -14,12 +14,10 @@ for the real wiring.
   (`requestEvaluateIndependentBatch`), and a group (`requestEvaluateGroup`).
 - **Serialization.** Genomes cross the worker boundary as `toFactoryOptions()` data. Each worker
   rebuilds the genome, its phenotype (the runnable network), and its executor.
-- **Transactions and drift.** `WorkerEvaluator` uses the same transaction and accumulator classes
-  as [`LocalEvaluator`](../evaluator/README.md), and workers reuse `scoreIndependentBatch` and
-  `scoreGroup` so local and worker scoring cannot drift.
-- **Parallelism.** With the default schedule, results match `LocalEvaluator`. A custom schedule
-  that reads `context.parallelism` sees `1` in `LocalEvaluator` and the dispatcher's `threadCount`
-  here.
+- **Transactions.** Scores count only when a whole generation has them. The rules are in
+  [`evaluator`](../evaluator/README.md).
+- **Parallelism.** The number of workers does not change a score. A custom schedule can read it as
+  `context.parallelism`, which is `1` when everything runs in the calling thread.
 - **Metrics and performance.** Worker metrics are batched and sent without waiting
   (`recordMetrics`). Pass `telemetry` to `WorkerEvaluator` and `telemetry.toJSON()` as `metrics`
   to `registerEvaluator`. `getLastPerformanceSummary()` reports timing and memory for independent

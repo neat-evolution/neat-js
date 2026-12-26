@@ -75,8 +75,8 @@ Built-in sinks:
   fails may arrive or be lost.
 - `context.recordTelemetry(executor, name, value)` is for values that belong to a score. They stay
   with the network, and are kept only when the whole generation completes.
-- The `evolve()` loop in `@neat-evolution/evolution` also records `'generation'` and
-  `'run-summary'`. In a session, use `onGeneration` for per-generation progress.
+- The progress of a run is not a metric. `onGeneration` receives each generation, and
+  `session.evolve()` returns why it ended.
 
 ## License
 

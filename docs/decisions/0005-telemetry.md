@@ -1,6 +1,6 @@
 # 0005: Telemetry
 
-- Status: decided
+- Status: decided. [0013](0013-one-way-to-run.md) removed the two metrics of `evolve()`, and the text output
 - Date: 2026-07-19
 
 **Decision:** `@neat-evolution/telemetry` carries metrics from the library to the application. It

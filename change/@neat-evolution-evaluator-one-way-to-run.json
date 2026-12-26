@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: remove `LocalEvaluator` and `LocalEvaluatorOptions`. `WorkerEvaluator` also runs in the calling thread, with an inline worker. The types `AnyAlgorithm`, `AnyErasedAlgorithm`, `AnyErasedGenome` and `AnyGenome` come from `@neat-evolution/core`.",
+  "packageName": "@neat-evolution/evaluator",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

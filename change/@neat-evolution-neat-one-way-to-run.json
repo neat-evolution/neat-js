@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: remove `neat()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution.",
+  "packageName": "@neat-evolution/neat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

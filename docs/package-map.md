@@ -32,8 +32,8 @@ This describes what is there. The rules for what a package may import are in
 | Package | What it does | Imports |
 | --- | --- | --- |
 | `evaluation-schedule` | who is evaluated together | `core`, `telemetry`, `utils`, `worker-runtime` |
-| `evaluator` | the evaluator contract and `LocalEvaluator` | `core`, `environment`, `evaluation-runtime`, `evaluation-schedule`, `executor`, `telemetry`, `utils` |
-| `evolution` | population, species, reproduction and the `evolve()` loop | `core`, `evaluator`, `logger`, `telemetry`, `utils` |
+| `evaluator` | how a population gets its scores: all of them, or none | `core`, `environment`, `evaluation-runtime`, `evaluation-schedule`, `executor`, `telemetry`, `utils` |
+| `evolution` | population, species and reproduction | `core`, `evaluator`, `utils` |
 
 ## Algorithms
 
@@ -58,10 +58,10 @@ All five import `core`, `evaluator` and `evolution`. The last column lists the r
 
 ## One generation
 
-1. `evolution` picks parents and creates the next population. Mutation runs locally or through
-   `worker-reproducer`.
+1. `evolution` picks parents and creates the next population. `worker-reproducer`
+   mutates them.
 2. A schedule from `evaluation-schedule` groups the genomes.
-3. The evaluator, local or worker, asks the algorithm for a phenotype and `executor` makes it
+3. The evaluator asks the algorithm for a phenotype and `executor` makes it
    runnable.
 4. The task runs the network and returns a fitness.
 5. `evolution` checks that every organism has a score, then assigns them all.
@@ -70,6 +70,4 @@ All five import `core`, `evaluator` and `evolution`. The last column lists the r
 
 - **Whole run, in Node or a browser, with or without workers:** `evolution-session`. The main entry
   imports no algorithm. The entry `evolution-session/algorithms` imports all five.
-- **The plain loop:** an algorithm package, `LocalEvaluator` from `evaluator`, and `createReproducer`
-  from `evolution`.
 - **Using a finished network:** the algorithm package's `createPhenotype` and `executor`.

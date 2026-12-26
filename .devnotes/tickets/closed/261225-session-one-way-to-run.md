@@ -1,6 +1,6 @@
 ---
 title: Remove the plain loop, so that there is one way to run an evolution
-status: open
+status: closed
 track: session
 created: 2026-12-25
 updated: 2026-12-25
@@ -45,14 +45,18 @@ so the session has to start sending them, or a decision record says why not.
 
 ## Done when
 
-- [ ] `evolve()`, `createReproducer`, `LocalEvaluator` and the five run helpers are deleted. Tests
+- [x] `evolve()`, `createReproducer`, `LocalEvaluator` and the five run helpers are deleted. Tests
       use `evolution-session` or a helper of their own.
-- [ ] A session sends `generation` and `run-summary` metrics, or a decision record says why not.
-- [ ] A decision record says why there is one way to run.
-- [ ] `docs/package-map.md`, `AGENTS.md` and the READMEs of `evolution` and `evaluator` match.
-- [ ] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
+- [x] A session sends `generation` and `run-summary` metrics, or a decision record says why not.
+- [x] A decision record says why there is one way to run.
+- [x] `docs/package-map.md`, `AGENTS.md` and the READMEs of `evolution` and `evaluator` match.
+- [x] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
 
 ## Log
 
 - 2026-12-25: filed from the package review.
 - 2026-12-25: the owner decided for one way to run.
+- 2026-12-25: done. The tests of `LocalEvaluator` now run against `WorkerEvaluator`, which had none of
+  its own. Sessions do not send the two metrics, and
+  [0013](../../../docs/decisions/0013-one-way-to-run.md) says why. `logger` has no user left; whether it
+  goes is part of [261225-repo-fold-packages](../open/261225-repo-fold-packages.md). Completed.

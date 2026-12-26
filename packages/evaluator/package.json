@@ -1,7 +1,7 @@
 {
   "name": "@neat-evolution/evaluator",
   "version": "0.6.3",
-  "description": "Defines the evaluation transaction contract and provides LocalEvaluator for in-thread scoring.",
+  "description": "Defines how a population gets its scores: all of them, or none.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

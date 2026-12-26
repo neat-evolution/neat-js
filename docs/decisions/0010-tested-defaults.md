@@ -55,8 +55,9 @@ the new defaults did better. Two Iris runs ended at 0.36 and 0.37, below every r
 They had 0.81 after 4,000 networks, and then learned the 90 examples by heart: their score on those went
 to 1.00.
 
-All numbers here and in the settings page come from one plain loop. A session names its random streams
-differently, so the same seed gives other networks there.
+All numbers here and in the settings page come from a plain loop that is gone since
+[0013](0013-one-way-to-run.md). A session names its random streams differently, so the same seed gives
+other networks there.
 
 ## What we learned about the rest
 

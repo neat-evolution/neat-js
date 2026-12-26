@@ -4,10 +4,7 @@ import { defaultNEATConfigOptions } from '@neat-evolution/core'
 import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
 import { defaultDESHyperNEATGenomeOptions } from '@neat-evolution/des-hyperneat'
 import { defaultESHyperNEATGenomeOptions } from '@neat-evolution/es-hyperneat'
-import {
-  defaultEvolutionOptions,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
+import { defaultPopulationOptions } from '@neat-evolution/evolution'
 import { defaultHyperNEATGenomeOptions } from '@neat-evolution/hyperneat'
 import { defaultNEATGenomeOptions } from '@neat-evolution/neat'
 import { describe, expect, test } from 'vite-plus/test'
@@ -56,7 +53,6 @@ describe('docs/settings.md has every setting with its default', () => {
       defaultDESHyperNEATGenomeOptions,
       defaultESHyperNEATGenomeOptions,
     ],
-    ['The plain loop: `evolve()`', defaultEvolutionOptions, {}],
   ])('%s', (heading, own, shared) => {
     expect(readTable(heading)).toMatchObject(printDefaults(own, shared))
   })
@@ -69,7 +65,6 @@ describe('docs/settings.md has every setting with its default', () => {
       defaultHyperNEATGenomeOptions,
       defaultESHyperNEATGenomeOptions,
       defaultDESHyperNEATGenomeOptions,
-      defaultEvolutionOptions,
     ].flatMap(Object.keys)
     const [, all = ''] = page.split('\n## All settings\n')
     const [tables = ''] = all.split('\n## ')

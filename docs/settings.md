@@ -174,19 +174,6 @@ A coarser grid (3 and 4) was the same here too, and most runs were shorter.
 | `enableIdentityMapping` | `true` | a link that is added later starts by copying its input to the same place | not tested |
 | `useBias` | `false` | give the nodes a bias of their own, next to what their CPPN paints. `config.neat` sets how it changes | not tested |
 
-### The plain loop: `evolve()`
-
-A session has its own options for this, in
-[its README](../packages/evolution-session/README.md#a-run). The same seed gives different networks in
-`evolve()` and in a session, so compare settings within one of them.
-
-| Setting | Default | What it does |
-| --- | --- | --- |
-| `generations` | `100` | stop after this many generations; 0 is no limit |
-| `secondsLimit` | `0` | start no new generation after this many seconds; 0 is no limit |
-| `patience` | `0` | stop when the best network is this many generations old; 0 is no limit |
-| `logInterval` | `10` | print progress every this many generations; 0 prints nothing |
-
 ## Compared with other libraries
 
 | | Here | Before | [Paper of 2002](https://nn.cs.utexas.edu/downloads/papers/stanley.ec02.pdf) | neat-python, XOR example | SharpNEAT |

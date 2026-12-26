@@ -414,7 +414,6 @@ __metadata:
     "@neat-evolution/es-hyperneat": "workspace:^"
     "@neat-evolution/evaluation-runtime": "workspace:^"
     "@neat-evolution/evaluation-schedule": "workspace:^"
-    "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/evolution-session": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
@@ -540,8 +539,6 @@ __metadata:
   dependencies:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
-    "@neat-evolution/logger": "workspace:^"
-    "@neat-evolution/telemetry": "workspace:^"
     "@neat-evolution/utils": "workspace:^"
     quick-lru: "npm:^8.0.0"
     vite-plus: "catalog:"
@@ -573,7 +570,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/logger@workspace:^, @neat-evolution/logger@workspace:packages/logger":
+"@neat-evolution/logger@workspace:packages/logger":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/logger@workspace:packages/logger"
   dependencies:
@@ -605,6 +602,7 @@ __metadata:
   dependencies:
     "@neat-evolution/core": "workspace:^"
     "@neat-evolution/dataset-environment": "workspace:^"
+    "@neat-evolution/environment": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
     "@neat-evolution/executor": "workspace:^"

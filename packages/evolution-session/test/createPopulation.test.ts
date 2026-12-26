@@ -1,12 +1,9 @@
-import { Activation, type AnyErasedAlgorithm } from '@neat-evolution/core'
+import { Activation } from '@neat-evolution/core'
 import * as cppn from '@neat-evolution/cppn'
 import * as desHyperNEAT from '@neat-evolution/des-hyperneat'
 import * as esHyperNEAT from '@neat-evolution/es-hyperneat'
-import { LocalEvaluator } from '@neat-evolution/evaluator'
-import {
-  createReproducer,
-  defaultPopulationOptions,
-} from '@neat-evolution/evolution'
+import type { Evaluator } from '@neat-evolution/evaluator'
+import { defaultPopulationOptions } from '@neat-evolution/evolution'
 import * as hyperNEAT from '@neat-evolution/hyperneat'
 import * as neat from '@neat-evolution/neat'
 import { describe, expect, test } from 'vite-plus/test'
@@ -14,17 +11,19 @@ import { describe, expect, test } from 'vite-plus/test'
 import { type AlgorithmName, algorithms } from '../src/algorithms.ts'
 
 const population = { ...defaultPopulationOptions, populationSize: 2 }
-const createEvaluator = (
-  algorithm: AnyErasedAlgorithm,
-  inputs: number,
-  outputs = 2
-) =>
-  new LocalEvaluator(algorithm, {
+const notNeeded = () => {
+  throw new Error('These tests only make populations')
+}
+const createReproducer = () => ({ copyElites: notNeeded, reproduce: notNeeded })
+const createEvaluator = (inputs: number, outputs = 2): Evaluator => ({
+  environment: {
     description: { inputs, outputs },
     isAsync: false,
     toFactoryOptions: () => null,
-    evaluate: () => 0,
-  })
+    evaluate: notNeeded,
+  },
+  evaluate: notNeeded,
+})
 
 /** The two ways to make a population, both with the exported defaults themselves. */
 const create = {
@@ -69,17 +68,17 @@ const create = {
       population,
       desHyperNEAT.defaultDESHyperNEATGenomeOptions
     ),
-} satisfies Record<AlgorithmName, (evaluator: LocalEvaluator<null>) => unknown>
+} satisfies Record<AlgorithmName, (evaluator: Evaluator) => unknown>
 
 describe('a population leaves the default options alone', () => {
   test.each(Object.keys(algorithms) as AlgorithmName[])('%s', async (name) => {
     const algorithm: (typeof algorithms)[AlgorithmName] = algorithms[name]
     const before = structuredClone(algorithm.defaultOptions)
 
-    create[name](createEvaluator(algorithm, 3))
+    create[name](createEvaluator(3))
     algorithm.createPopulation(
       createReproducer,
-      createEvaluator(algorithm, 2),
+      createEvaluator(2),
       undefined,
       population,
       algorithm.defaultOptions as never
@@ -102,7 +101,7 @@ describe('one output with a softmax of its own, which is always 1', () => {
       const createWith = (outputActivation: object, outputs: number) =>
         algorithm.createPopulation(
           createReproducer,
-          createEvaluator(algorithm, 2, outputs),
+          createEvaluator(2, outputs),
           undefined,
           population,
           { ...algorithm.defaultOptions, ...outputActivation } as never
@@ -123,9 +122,9 @@ describe('one output with a softmax of its own, which is always 1', () => {
   test.each(['HyperNEAT', 'ES-HyperNEAT', 'DES-HyperNEAT'] as const)(
     '%s has it by default, also in its own function',
     (name) => {
-      expect(() =>
-        create[name](createEvaluator(algorithms[name], 2, 1))
-      ).toThrow('Output 0 would always be 1')
+      expect(() => create[name](createEvaluator(2, 1))).toThrow(
+        'Output 0 would always be 1'
+      )
     }
   )
 })
