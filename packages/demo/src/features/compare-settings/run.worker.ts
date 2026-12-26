@@ -11,7 +11,7 @@ import {
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
 
-import { type TaskName, tasks } from './tasks.ts'
+import { type Task, type TaskName, tasks } from './tasks.ts'
 
 /** What to change: the settings of a session, and the algorithm by its name. */
 export interface Settings extends Pick<
@@ -35,9 +35,14 @@ export interface JobResult {
 }
 
 const { task, seed, settings, evaluations } = workerData as Job
-const { environment, outputActivation, test } = await tasks[task](seed)
+const { environment, outputActivation, places, test } = await tasks[task](seed)
 const { algorithm: name = 'NEAT', genomeOptions, ...rest } = settings
 const algorithm = algorithms[name]
+/** The nodes of DES-HyperNEAT each have points of their own. Here one node has them all. */
+const createPlaces = ({ inputs, outputs }: NonNullable<Task['places']>) =>
+  name === 'DES-HyperNEAT'
+    ? { inputConfig: [inputs], outputConfig: [outputs] }
+    : { inputConfig: inputs, outputConfig: outputs }
 const session = new EvolutionSession({
   algorithm,
   environment,
@@ -47,6 +52,9 @@ const session = new EvolutionSession({
     ...(name === 'CPPN'
       ? { standaloneOutputActivation: outputActivation }
       : { outputActivation }),
+    ...(name.endsWith('HyperNEAT') && places != null
+      ? createPlaces(places)
+      : {}),
     ...genomeOptions,
   },
   seed,

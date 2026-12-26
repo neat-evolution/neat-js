@@ -3,7 +3,7 @@
  * same number of evaluations, and scores the champions on examples that they did not learn from.
  *
  * Usage:
- *   yarn workspace @neat-evolution/demo compare-settings [xor|iris|sectors|dodge] \
+ *   yarn workspace @neat-evolution/demo compare-settings [xor|iris|sectors|sectors192|dodge] \
  *     '{"config":{"neat":{"addNodeProbability":0.2}}}' '{"population":{"populationSize":400}}' \
  *     [--seeds 12] [--evaluations 10000] [--threads 4]
  */
