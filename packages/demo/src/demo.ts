@@ -1,5 +1,4 @@
 import { Activation, type GenomeOptions } from '@neat-evolution/core'
-import { defaultCPPNNodeOptions } from '@neat-evolution/cppn'
 import {
   DatasetEnvironment,
   type DatasetOptions,
@@ -26,8 +25,6 @@ export function createDemoGenomeOptions(
 ): GenomeOptions {
   if (method !== 'CPPN') return {}
   return {
-    hiddenActivations: [...defaultCPPNNodeOptions.hiddenActivations],
-    outputActivations: [Activation.Linear],
     standaloneOutputActivation: [[outputCount, Activation.Softmax]],
   }
 }

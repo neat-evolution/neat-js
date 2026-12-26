@@ -64,6 +64,38 @@ function createXor(): Task {
   }
 }
 
+/** Dark and light stripes in the shape of a V, so the picture is mirrored and repeats. */
+const isDark = (x: number, y: number): boolean =>
+  Math.cos(9 * Math.abs(x) + 4 * y) > 0
+
+/** The middles of `side` by `side` fields on the square from -1 to 1. */
+const createGrid = (side: number): Point[] =>
+  Array.from({ length: side ** 2 }, (_, i) => [
+    ((i % side) + 0.5) * (2 / side) - 1,
+    (Math.floor(i / side) + 0.5) * (2 / side) - 1,
+  ])
+
+/** A picture to learn from 256 points. The test asks for other points. Chance is 0.5. */
+function createStripes(): Task {
+  const training = createGrid(16)
+  const tests = createGrid(37)
+  return {
+    outputActivation: Activation.Sigmoid,
+    environment: createTaskEnvironment(2, 1, (executor) => {
+      let error = 0
+      for (const [x, y] of training) {
+        const expected = isDark(x, y) ? 1 : 0
+        error += ((executor.forward([x, y])[0] ?? 0) - expected) ** 2
+      }
+      return 1 - error / training.length
+    }),
+    test: (executor) =>
+      tests.filter(
+        ([x, y]) => (executor.forward([x, y])[0] ?? 0) > 0.5 === isDark(x, y)
+      ).length / tests.length,
+  }
+}
+
 /** Four inputs, three classes, and 90 flowers to learn from. The other 60 are the test. */
 async function createIris(seed: string): Promise<Task> {
   const dataset = await loadDataset({
@@ -197,6 +229,7 @@ function createDodge(): Task {
 
 export const tasks = {
   xor: createXor,
+  stripes: createStripes,
   iris: createIris,
   sectors: (seed) => createSectors(seed, 48),
   sectors192: (seed) => createSectors(seed, 192),

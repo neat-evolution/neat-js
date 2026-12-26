@@ -27,7 +27,7 @@ cost. Add a small task with real geometry and compare against NEAT at equal comp
 - 2026-12-25: `compare-settings` in `demo` tells the three HyperNEATs the places of the ring and of the
   falling rocks, and has a ring with 192 sensors. HyperNEAT was compared with NEAT there, at equal computing
   time. ES-HyperNEAT and DES-HyperNEAT follow in
-  [261225-algorithms-own-defaults](261225-algorithms-own-defaults.md).
+  [261225-algorithms-own-defaults](../closed/261225-algorithms-own-defaults.md).
 - 2026-12-25: all three HyperNEATs were compared with NEAT on both rings and the rocks, over 24 seeds
   ([0010](../../../docs/decisions/0010-tested-defaults.md#es-hyperneat-and-des-hyperneat)). The demo README has
   the command. DES-HyperNEAT shows the method best: it is ahead of NEAT on both rings.

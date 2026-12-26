@@ -248,6 +248,70 @@ On the ring, most of it is painting and searching: breeding, building and runnin
 and 0.8 seconds in a whole run. A task that plays many matches with each network should keep the built
 network, or it pays for the building each time.
 
+## CPPN
+
+A CPPN is NEAT with one thing more: each hidden node has an activation function of its own, picked at random.
+Its shape needed no change. But with the settings of NEAT it hardly ever used that one thing. After 50
+generations its best networks had 0 to 2 hidden nodes, so they were plain NEAT. Two settings are its own now:
+
+- **Eight functions instead of 21:** tanh, sigmoid, ReLU, Gaussian, sine, cosine, absolute value and square. Most
+  of the 21 were steps and bends that are much alike, so a new node rarely got a wave or a hill.
+- **It adds hidden nodes three times as often as NEAT,** in 10% of the mutations.
+
+Median score of 24 runs with the same number of scored networks, with the lowest and highest run behind it. A
+picture is learned from 256 points and scored on other points, where a guess gets 0.5. The pictures had 30,000
+networks in each run and the other tasks 5,000. No earlier comparison had used the seeds of the pictures. The other
+tasks had chosen nothing.
+
+| Task | CPPN before | CPPN now | NEAT |
+| --- | --- | --- | --- |
+| Picture: stripes in the shape of a V | 0.58 (0.56 to 0.92) | **0.88** (0.57 to 0.98) | 0.57 (0.57 to 0.65) |
+| Picture: rings | 0.73 (0.57 to 0.95) | **0.88** (0.67 to 0.93) | 0.60 (0.51 to 0.68) |
+| Picture: a board of dark and light fields | 0.61 (0.51 to 0.83) | **0.77** (0.55 to 0.87) | 0.56 (0.53 to 0.66) |
+| Picture: a spiral | 0.68 (0.60 to 0.77) | **0.76** (0.60 to 0.85) | 0.65 (0.56 to 0.83) |
+| Picture: a house, with nothing that repeats | 0.93 (0.90 to 0.94) | 0.92 (0.89 to 0.94) | 0.92 (0.91 to 0.93) |
+| Puzzle with 6 inputs | 0.84 (0.81 to 0.89) | **0.87** (0.84 to 0.92) | 0.86 (0.81 to 0.89) |
+| Tic-tac-toe | 0.98 (0.85 to 1.00) | 0.99 (0.84 to 1.00) | 0.98 (0.84 to 1.00) |
+| Falling rocks | 0.79 (0.72 to 0.87) | 0.79 (0.56 to 0.90) | 0.82 (0.73 to 0.87) |
+| Ring, 48 sensors | 0.41 (0.34 to 0.44) | 0.40 (0.33 to 0.44) | 0.41 (0.35 to 0.44) |
+| XOR | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | 0.99 (0.75 to 1.00) |
+
+A run on a picture takes about 2 seconds of processor time, no more than NEAT. In tic-tac-toe it takes 3.5
+seconds instead of 2.4, and with the rocks 2.2 instead of 1.8.
+
+We also tried it as the pilot in a real game with 30 inputs and 4 buttons, where a button is pressed while its
+output is above 0.5. There is no reason to take CPPN for that:
+
+- **With sigmoid outputs it was as good as NEAT, not better.** That held for pilots that collect rocks, hunt ships
+  or do both, in 16 pairs of runs each with one minute of processor time.
+- **With free outputs it was worse at hunting ships,** 285 against 502 for NEAT. For the other two goals there was
+  no clear difference. But 15 of the 16 pilots for rocks turned to one side most of the time, against 6 of NEAT.
+- **A higher score can come from a trick.** In an earlier version of the game, pilots shot faster and aimed badly.
+  There, pilots with free outputs collected far more points from rocks than NEAT (9,414 against 6,392, 24 runs), by
+  turning all the time and shooting around them. A cosine is 1 at 0, so it presses a button by itself. Without the
+  functions that do this they got 3,804.
+
+What else we learned:
+
+- **NEAT does not get there with more hidden nodes.** With 10% new nodes it took twice as long on the pictures,
+  and scored the same as before. So it is the functions that help.
+- **Both settings are needed.** On the pictures, the eight functions alone gave 0.02 (±0.02) and both together
+  0.08 (±0.02). The 21 functions with as many new nodes, and with biases and functions that change faster, gained
+  0.03 (±0.02).
+- **It does not learn how a pattern goes on.** Outside the square that it saw, every network guesses.
+- **A new node often does harm.** It made a good CPPN worse in 54% of the cases on XOR, 48% with the rocks and 24%
+  on the stripes. For NEAT that was 13% at most. A function such as cosine is not 0 at 0, so it adds a constant.
+  Putting the new node next to the link, or taking that constant out again, looked better at first and was the
+  same on new seeds.
+- **Square in the list does no harm.** Of 226,000 networks, fewer than 1 in 2,000 reached a number too large to
+  hold. On a picture 0.3% reached a number above a million, and in the two games hardly any did.
+- **These changed nothing for sure:** a function that changes in 3% or 30% of the mutations instead of 10%, five
+  functions, larger steps, and first networks with hidden nodes. Three or eight species were worse with the rocks.
+- **The three HyperNEATs keep the 21 functions.** On the ring and the rocks, with 24 runs each, the eight made
+  DES-HyperNEAT fall from 0.45 to 0.32 with the rocks. HyperNEAT was behind in 34 of 48 pairs of runs, and
+  ES-HyperNEAT scored about the same. All three took 5 to 36% longer.
+- **Species do not look at the functions.** With one species that plays no part.
+
 ## What it costs
 
 - A network that was saved before this change gives other answers now, because its inputs are no longer
@@ -264,6 +328,6 @@ network, or it pays for the building each time.
 
 - The runs were short. A setting that made no difference may still make one after millions of networks.
 - Most settings were tried one at a time, so pairs that only work together were missed.
-- The three HyperNEATs were tested on tasks where the inputs have a place. CPPN was not studied by itself yet.
+- The three HyperNEATs were tested on tasks where the inputs have a place.
 - The tasks here are not the tasks of an app. `compare-settings` in the
-  [demo package](../../packages/demo/README.md#does-a-setting-help) repeats the comparison on five of them.
+  [demo package](../../packages/demo/README.md#does-a-setting-help) repeats the comparison on six of them.

@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Keeps the 21 functions of its CPPNs, now that a plain CPPN has 8. Its runs are the same as before.",
+  "packageName": "@neat-evolution/des-hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

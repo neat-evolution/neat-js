@@ -61,7 +61,7 @@ describe('CPPN genome lifecycle', () => {
       Array.from(genome.outputs.values(), ({ activation }) => activation)
     )
     expect(genome.links.size).toBe(60)
-    if (fixed == null) expect(used.size).toBeGreaterThan(10)
+    if (fixed == null) expect(used.size).toBeGreaterThan(5)
     else expect(used).toEqual(new Set([fixed]))
   })
 

@@ -6,8 +6,10 @@ import {
   type OutputActivationSpec,
 } from '@neat-evolution/core'
 import type { CPPNGenomeOptions } from '@neat-evolution/cppn'
-import { defaultCPPNGenomeOptions } from '@neat-evolution/cppn'
-import type { IOConfig } from '@neat-evolution/hyperneat'
+import {
+  defaultPaintingCPPNOptions,
+  type IOConfig,
+} from '@neat-evolution/hyperneat'
 
 import {
   defaultSearchOptions,
@@ -29,7 +31,7 @@ export interface ESHyperNEATGenomeOptions
 
 export const defaultESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
-  ...defaultCPPNGenomeOptions,
+  ...defaultPaintingCPPNOptions,
   ...defaultSearchOptions,
   inputConfig: 'line',
   outputConfig: 'line',

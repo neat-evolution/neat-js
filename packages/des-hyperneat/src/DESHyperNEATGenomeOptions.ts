@@ -5,15 +5,15 @@ import {
   type InitConfig,
   type OutputActivationSpec,
 } from '@neat-evolution/core'
-import {
-  type CPPNGenomeOptions,
-  defaultCPPNGenomeOptions,
-} from '@neat-evolution/cppn'
+import type { CPPNGenomeOptions } from '@neat-evolution/cppn'
 import {
   defaultSearchOptions,
   type SearchOptions,
 } from '@neat-evolution/es-hyperneat'
-import type { Point } from '@neat-evolution/hyperneat'
+import {
+  defaultPaintingCPPNOptions,
+  type Point,
+} from '@neat-evolution/hyperneat'
 
 export type IOConfig = 'line' | 'separate' | Point[][]
 
@@ -44,7 +44,7 @@ export interface DESHyperNEATGenomeOptions
 
 export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
   ...defaultGenomeOptions,
-  ...defaultCPPNGenomeOptions,
+  ...defaultPaintingCPPNOptions,
   ...defaultSearchOptions,
   hiddenActivation: Activation.Tanh,
   outputActivation: Activation.Softmax,

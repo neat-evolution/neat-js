@@ -1,5 +1,4 @@
 import { Activation, type GenomeOptions } from '@neat-evolution/core'
-import { defaultCPPNNodeOptions } from '@neat-evolution/cppn'
 import type { AlgorithmName } from '@neat-evolution/evolution-session/algorithms'
 import { CART_POLE_ACTION_COUNT } from './CartPole.ts'
 
@@ -12,11 +11,7 @@ export function createCartPoleGenomeOptions(
   ] as const
 
   if (algorithm === 'CPPN') {
-    return {
-      hiddenActivations: [...defaultCPPNNodeOptions.hiddenActivations],
-      outputActivations: [Activation.Linear],
-      standaloneOutputActivation: outputActivation,
-    }
+    return { standaloneOutputActivation: outputActivation }
   }
   return {
     hiddenActivation: Activation.Tanh,

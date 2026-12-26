@@ -40,7 +40,8 @@ const session = new EvolutionSession({
    generations can do harm: test the network on examples that it never saw, and stop when that gets worse.
 3. **`config.neat.addNodeProbability`**: try `0.1` when a task needs hidden nodes and the score stays
    where it is. On a puzzle with 6 inputs that raised the score from 0.82 to 0.88. With few examples to
-   learn from it can do harm, because the networks learn them by heart: Iris fell from 0.86 to 0.81.
+   learn from it can do harm, because the networks learn them by heart: Iris fell from 0.86 to 0.81. A CPPN
+   has `0.1` already.
 4. **`population.populationSize`**: a larger population needs more time for each generation. Try 200 when
    runs with different seeds end very differently. With half the generations it was better on Iris and
    worse with 48 inputs.
@@ -60,7 +61,10 @@ picture or a ring of sensors, and what matters is the same everywhere. **Always 
 192 inputs. Without them it was not better than NEAT on any of the three that we tried. Where a few inputs
 decide everything, NEAT stays ahead. DES-HyperNEAT was as good as HyperNEAT or better on all our tasks, in
 about the same time. ES-HyperNEAT was better in a small game with falling rocks, and worse in the picture.
-CPPN did as well as NEAT on XOR and Iris.
+Try CPPN for patterns: on pictures that mirror or repeat it beat NEAT clearly, 0.88 against 0.57 with stripes in
+the shape of a V. On our other tasks it did about as well as NEAT. When its outputs are
+buttons, fix them with `standaloneOutputActivation`, such as `Sigmoid`. With free outputs, the pilots of one game
+held a button most of the time and were no better than NEAT.
 
 **The first setting to try with HyperNEAT is `hiddenLayerSizes: []`.** Without a hidden layer it was as good
 or better on four of our six tasks, and on three of them in less than half the time. It then cannot learn
@@ -90,7 +94,7 @@ probability goes from 0 (never) to 1 (always).
 | `mutateBiasSize` | `0.5` | a bias moves by a random step, at most this big | 0.1 to 1 | 0.1 is the same |
 | `addLinkProbability` | `0.2` | the chance that a mutation adds a link | 0.1 to 0.5 | 0.05 is slower on XOR and the puzzle with 6 inputs, 0.5 makes no clear difference |
 | `removeLinkProbability` | `0` | the chance that a mutation removes a link. Use it to keep networks small | 0 to 0.05 | with 0.08, the default before, 24 of 100 XOR runs got stuck; with 0, none |
-| `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link | 0.03 to 0.3 | 0.1 is better on the puzzle with 6 inputs, worse on Iris, and the same with 42 and 48 inputs |
+| `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link. It is `0.1` for CPPN | 0.03 to 0.3 | 0.1 is better on the puzzle with 6 inputs, worse on Iris, and the same with 42 and 48 inputs |
 | `removeNodeProbability` | `0` | the chance that a mutation removes a hidden node with its links | 0 to 0.05 | 0.006, the default before, is the same |
 
 ### Population: `population`
@@ -120,14 +124,16 @@ These and the following ones are `genomeOptions`.
 
 ### CPPN
 
-HyperNEAT, ES-HyperNEAT and DES-HyperNEAT have them too, because what they evolve is a CPPN.
+HyperNEAT, ES-HyperNEAT and DES-HyperNEAT have them too, because what they evolve is a CPPN. The 8 functions
+are tanh, sigmoid, ReLU, Gaussian, sine, cosine, absolute value and square. The three HyperNEATs start with a
+longer list of 21, because the short one was slower there and worse in one game.
 
 | Setting | Default | What it does | What our runs showed |
 | --- | --- | --- | --- |
-| `mutateHiddenActivationProbability` | `0.1` | the chance that a mutation gives one hidden node another function | 0.03 and 0.3 are the same for HyperNEAT |
+| `mutateHiddenActivationProbability` | `0.1` | the chance that a mutation gives one hidden node another function | 0.03 and 0.3 are the same for HyperNEAT. For CPPN 0.3 makes no clear difference, and 0.03 is worse on one picture |
 | `mutateOutputActivationProbability` | `0.1` | the same for one output | tested together with the one above |
-| `hiddenActivations` | 21 functions | what a hidden node may use | five functions (linear, tanh, Gaussian, sine, absolute value) are the same for HyperNEAT |
-| `outputActivations` | 21 functions | what an output may use | three (linear, tanh, Gaussian) are the same for HyperNEAT, only linear is worse |
+| `hiddenActivations` | 8 functions | what a hidden node may use | with 10% new nodes much better on pictures than 21 functions, the default before |
+| `outputActivations` | 8 functions | what an output may use | three (linear, tanh, Gaussian) are the same for HyperNEAT, only linear is worse |
 | `standaloneOutputActivation` | none | fixed functions for the outputs, for a CPPN that solves a task itself | has to fit the task, see above |
 
 ### HyperNEAT

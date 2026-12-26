@@ -3,9 +3,6 @@
 Open work, one row per ticket, in rough order within each track. Finished work leaves this page.
 [README.md](README.md) says how tickets and tracks work.
 
-**Now:** [261225-algorithms-own-defaults](tickets/open/261225-algorithms-own-defaults.md), the best
-defaults for each algorithm by itself.
-
 **Waiting on the owner:** [261225-repo-leftover-settings](tickets/open/261225-repo-leftover-settings.md),
 one command, and whether to fold five small packages
 ([01-package-organization](projects/01-package-organization/README.md#open-fold-the-five-thin-packages)).
@@ -26,7 +23,6 @@ merge so that the code is easier to work with. Its page has the order of the tic
 
 | Ticket | What |
 | --- | --- |
-| [261225-algorithms-own-defaults](tickets/open/261225-algorithms-own-defaults.md) | Find the best defaults for each algorithm |
 | [261225-algorithms-des-settings](tickets/open/261225-algorithms-des-settings.md) | Remove settings of DES-HyperNEAT that make no difference |
 | [261225-algorithms-huge-weights](tickets/open/261225-algorithms-huge-weights.md) | Substrate weights can grow without a limit |
 | [261225-algorithms-iris-data](tickets/open/261225-algorithms-iris-data.md) | The Iris demos fail on a fresh clone |

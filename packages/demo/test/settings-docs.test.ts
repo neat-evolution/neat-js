@@ -27,7 +27,7 @@ function readTable(heading: string): Record<string, string> {
 const print = (value: unknown): string =>
   typeof value === 'string'
     ? value
-    : Array.isArray(value) && value.length > 8
+    : Array.isArray(value) && value.length > 7
       ? `${value.length} functions`
       : JSON.stringify(value)
 

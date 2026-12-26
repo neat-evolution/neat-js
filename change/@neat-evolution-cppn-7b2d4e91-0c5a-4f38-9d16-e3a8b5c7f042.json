@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: CPPN has defaults of its own. A node chooses from 8 functions instead of 21, and `addNodeProbability` is 0.1 instead of 0.03. It learns pictures that mirror or repeat much better, and other tasks as well as before. The same seed gives another run than before. For the old behavior, set `hiddenActivations`, `outputActivations` and `config.neat.addNodeProbability` yourself.",
+  "packageName": "@neat-evolution/cppn",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}
