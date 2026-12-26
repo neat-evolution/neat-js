@@ -2,6 +2,83 @@
   "name": "@neat-evolution/es-hyperneat",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 00:09:06 GMT",
+      "version": "0.9.0",
+      "tag": "@neat-evolution/es-hyperneat_v0.9.0",
+      "comments": {
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "68457c4548bce78ff2b4070674c5ab3d3c59d696",
+            "comment": "Rewrite the README and describe the package in package.json."
+          }
+        ],
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "68457c4548bce78ff2b4070674c5ab3d3c59d696",
+            "comment": "BREAKING: the class `ConnectionSearch` replaces `findConnectionsPoints`, and `exploreSubstrate` takes the phenotype of the CPPN instead of an executor. `QuadPoint`, `WeightFn` and `reportCacheStats` are gone. Building a network takes about a third of the time, with the same result."
+          },
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "68457c4548bce78ff2b4070674c5ab3d3c59d696",
+            "comment": "An output in the middle of a cell of the search grid no longer ends a run with \"cannot add existing connection\". Building a network is faster, with the same result. Add `LinkCollector`."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.7.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.8.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.9.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.4.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/hyperneat to v0.8.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.8.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/utils to v0.7.1",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 22:29:18 GMT",
       "version": "0.8.0",
       "tag": "@neat-evolution/es-hyperneat_v0.8.0",

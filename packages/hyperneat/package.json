@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/hyperneat",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Evolves a CPPN that assigns link weights and biases across a fixed spatial layout of nodes.",
   "type": "module",
   "sideEffects": false,

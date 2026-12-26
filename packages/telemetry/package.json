@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/telemetry",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Delivers typed, named metrics from an evaluation or evolution run to the application.",
   "type": "module",
   "sideEffects": false,

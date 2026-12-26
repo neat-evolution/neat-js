@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/evaluator",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Defines the evaluation transaction contract and provides LocalEvaluator for in-thread scoring.",
   "type": "module",
   "sideEffects": false,

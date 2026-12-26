@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/evolution-session",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Runs an evolution from its first population to a champion, in workers, in Node and in browsers.",
   "type": "module",
   "sideEffects": false,

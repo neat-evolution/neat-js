@@ -2,6 +2,51 @@
   "name": "@neat-evolution/evolution",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 00:09:06 GMT",
+      "version": "0.9.1",
+      "tag": "@neat-evolution/evolution_v0.9.1",
+      "comments": {
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/evolution",
+            "commit": "68457c4548bce78ff2b4070674c5ab3d3c59d696",
+            "comment": "Rewrite the README and describe the package in package.json."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution",
+            "comment": "Bump @neat-evolution/core to v0.7.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution",
+            "comment": "Bump @neat-evolution/evaluator to v0.6.2",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution",
+            "comment": "Bump @neat-evolution/logger to v0.2.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution",
+            "comment": "Bump @neat-evolution/telemetry to v0.2.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution",
+            "comment": "Bump @neat-evolution/utils to v0.7.1",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 22:29:18 GMT",
       "version": "0.9.0",
       "tag": "@neat-evolution/evolution_v0.9.0",

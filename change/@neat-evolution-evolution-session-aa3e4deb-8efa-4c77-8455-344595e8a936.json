@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Several sessions can share one set of workers with `SharedWorkers`, each with its own algorithm and task. `servePopulations` and `PopulationWorker` run the sessions in a worker of their own, so the page only draws",
-  "packageName": "@neat-evolution/evolution-session",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

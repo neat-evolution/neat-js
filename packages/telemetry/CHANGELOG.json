@@ -2,6 +2,21 @@
   "name": "@neat-evolution/telemetry",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 00:09:06 GMT",
+      "version": "0.2.1",
+      "tag": "@neat-evolution/telemetry_v0.2.1",
+      "comments": {
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/telemetry",
+            "commit": "68457c4548bce78ff2b4070674c5ab3d3c59d696",
+            "comment": "Rewrite the README and describe the package in package.json."
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:36 GMT",
       "version": "0.2.0",
       "tag": "@neat-evolution/telemetry_v0.2.0",
