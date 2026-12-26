@@ -1,6 +1,7 @@
 export * from './createExecutor.ts'
 export * from './Executor.ts'
 export * from './ExecutorFactory.ts'
+export * from './groupLinks.ts'
 export * from './softmax.ts'
 export * from './softmaxGroups.ts'
 export * from './toActivationFunction.ts'
