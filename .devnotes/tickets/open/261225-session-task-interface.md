@@ -40,7 +40,7 @@ Coordinate with [261225-repo-fold-packages](261225-repo-fold-packages.md) if shi
 - `packages/environment/src/Environment.ts:13-39`
 - `packages/evaluator/src/scoreExecutors.ts:36-63,70-130`
 - `packages/evaluator/src/LocalEvaluator.ts:82-91` (unless removed by
-  [261225-session-one-way-to-run](261225-session-one-way-to-run.md))
+  [261225-session-one-way-to-run](../closed/261225-session-one-way-to-run.md))
 - `packages/worker-evaluator/src/WorkerEvaluator.ts:116-126`, `actions.ts:8-16,53-56`,
   `registerEvaluator.ts:73-80`
 - Tests in `evaluator`, `worker-evaluator`, and `dataset-environment`

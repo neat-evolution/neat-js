@@ -13,7 +13,7 @@ The main app imports neither package. Keeping them separate adds two manifests, 
 READMEs, and public message protocols to maintain.
 
 Part of [01-package-organization](../../projects/01-package-organization/README.md) (step 5). Starts
-after [261225-session-one-way-to-run](261225-session-one-way-to-run.md) and the owner's word on
+after [261225-session-one-way-to-run](../closed/261225-session-one-way-to-run.md) and the owner's word on
 folding these packages, which is still open. Both packages are already published and will stay in
 the registry at their last version, like `worker-threads`, `worker-pool`, `worker-actions`, and
 `evaluation-strategy`.

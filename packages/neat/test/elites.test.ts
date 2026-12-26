@@ -1,6 +1,4 @@
-import { LocalEvaluator } from '@neat-evolution/evaluator'
 import {
-  createReproducer,
   defaultPopulationOptions,
   type PopulationOptions,
 } from '@neat-evolution/evolution'
@@ -10,12 +8,12 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   createPopulation,
   defaultNEATGenomeOptions,
-  NEATAlgorithm,
   type NEATPopulation,
 } from '../src/index.ts'
+import { createEvaluator, createReproducer } from './fixtures/localParts.ts'
 
 /** A score between 0 and 1 that is the same each time. */
-const evaluator = new LocalEvaluator(NEATAlgorithm, {
+const evaluator = createEvaluator({
   description: { inputs: 2, outputs: 1 },
   isAsync: false,
   toFactoryOptions: () => null,

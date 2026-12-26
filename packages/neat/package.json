@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@neat-evolution/dataset-environment": "workspace:^",
+    "@neat-evolution/environment": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/utils": "workspace:^",
     "vite-plus": "catalog:"

@@ -1,6 +1,6 @@
 ---
 title: Remove the plain loop, so that there is one way to run an evolution
-status: open
+status: closed
 track: session
 created: 2026-12-25
 updated: 2026-12-25
@@ -25,7 +25,7 @@ Three disagreements were found during the review:
    (`packages/evolution/src/evolve.ts:97-130`); the session's sink receives neither.
 
 Part of [01-package-organization](../../projects/01-package-organization/README.md) (step 5). Starts
-after [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md).
+after [261225-algorithms-full-run-test](../open/261225-algorithms-full-run-test.md).
 
 **What it costs:** a session without `createWorker` is the local run, and it is slower on trivial
 tasks. 60 generations of 150 networks on XOR take 348 ms (median of 6) against 120 ms, about 4 ms
@@ -45,14 +45,18 @@ so the session has to start sending them, or a decision record says why not.
 
 ## Done when
 
-- [ ] `evolve()`, `createReproducer`, `LocalEvaluator` and the five run helpers are deleted. Tests
+- [x] `evolve()`, `createReproducer`, `LocalEvaluator` and the five run helpers are deleted. Tests
       use `evolution-session` or a helper of their own.
-- [ ] A session sends `generation` and `run-summary` metrics, or a decision record says why not.
-- [ ] A decision record says why there is one way to run.
-- [ ] `docs/package-map.md`, `AGENTS.md` and the READMEs of `evolution` and `evaluator` match.
-- [ ] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) passes.
+- [x] A session sends `generation` and `run-summary` metrics, or a decision record says why not.
+- [x] A decision record says why there is one way to run.
+- [x] `docs/package-map.md`, `AGENTS.md` and the READMEs of `evolution` and `evaluator` match.
+- [x] [261225-algorithms-full-run-test](../open/261225-algorithms-full-run-test.md) passes.
 
 ## Log
 
 - 2026-12-25: filed from the package review.
 - 2026-12-25: the owner decided for one way to run.
+- 2026-12-25: done. The tests of `LocalEvaluator` now run against `WorkerEvaluator`, which had none of
+  its own. Sessions do not send the two metrics, and
+  [0013](../../../docs/decisions/0013-one-way-to-run.md) says why. `logger` has no user left; whether it
+  goes is part of [261225-repo-fold-packages](../open/261225-repo-fold-packages.md). Completed.

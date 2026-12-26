@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "BREAKING: remove `deshyperneat()`. `EvolutionSession` of `@neat-evolution/evolution-session` runs every evolution.",
+  "packageName": "@neat-evolution/des-hyperneat",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

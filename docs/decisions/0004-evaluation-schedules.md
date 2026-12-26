@@ -1,6 +1,6 @@
 # 0004: Evaluation schedules
 
-- Status: decided
+- Status: decided. [0013](0013-one-way-to-run.md) removed `LocalEvaluator`
 - Date: 2026-07-17
 
 **Decision:** an `EvaluationSchedule` decides which genomes are evaluated together and in what

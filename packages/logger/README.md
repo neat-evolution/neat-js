@@ -2,10 +2,9 @@
 
 Provides named console log channels that can be muted or redirected per channel.
 
-Only `@neat-evolution/evolution` imports this package. It writes stop messages to `neat:evolution`
-(regardless of `logInterval`) and progress output to `neat:evolution:tui` when `logInterval > 0`.
-`evolution-session` does not use it. Install this package only if you need to mute or redirect
-`evolve()` output.
+Nothing in this library uses it any more: `evolution-session` prints nothing, and hands each generation
+to `onGeneration` instead. The package may go away
+([the open decision](../../.devnotes/projects/01-package-organization/README.md#open-fold-the-five-thin-packages)).
 
 ## Install
 

@@ -17,7 +17,7 @@ options type name.
 
 Part of [01-package-organization](../../projects/01-package-organization/README.md) (step 4).
 Depends on [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md). Coordinate with
-[261225-session-one-way-to-run](261225-session-one-way-to-run.md) if deleting the run helpers in
+[261225-session-one-way-to-run](../closed/261225-session-one-way-to-run.md) if deleting the run helpers in
 the same pass.
 
 **Target shape:**
