@@ -20,16 +20,16 @@ export interface WorkerSettings {
   metrics?: MetricSinkConfig
 }
 
-/** The first message that a session sends to each worker. */
+/** The first message that a session sends to a worker. */
 export const startWorker = createMessage<WorkerSettings, null>('START_WORKER')
 
-/** Answers `startWorker`, and from then on scores and breeds. */
+/** Answers `startWorker`, and from then on scores and breeds for that session. */
 export function registerWorker(
   handler: HandlerBase,
   algorithms: ReadonlyArray<EvaluatorParts['algorithm']>,
   createEnvironment: (options: unknown) => Environment
 ): void {
-  handler.register(startWorker, (settings) => {
+  handler.register(startWorker, (settings, { message }) => {
     const { algorithm: id, config, genomeOptions, initConfig } = settings
     const algorithm = algorithms.find((candidate) => candidate.id === id)
     if (algorithm == null) {
@@ -39,10 +39,12 @@ export function registerWorker(
       )
     }
     const parts = { algorithm, config, genomeOptions, initConfig }
-    registerReproducer(handler, parts)
-    registerEvaluator(handler, {
+    const environment = createEnvironment(settings.environment)
+    const session = handler.channel(message.meta?.channel ?? '')
+    registerReproducer(session, parts)
+    registerEvaluator(session, {
       ...parts,
-      environment: createEnvironment(settings.environment),
+      environment,
       ...(settings.metrics != null ? { metrics: settings.metrics } : {}),
     })
     return null

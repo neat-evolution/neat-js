@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/executor",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Runs a compiled neural network phenotype synchronously: inputs in, outputs out.",
   "type": "module",
   "sideEffects": false,

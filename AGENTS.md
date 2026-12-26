@@ -89,7 +89,7 @@ what each one imports today, and the path of one generation through them.
 | `hyperneat`           | The HyperNEAT algorithm                                         | cppn, executor, and what those use                                 |
 | `es-hyperneat`        | The ES-HyperNEAT algorithm                                      | hyperneat, and what it uses                                        |
 | `des-hyperneat`       | The DES-HyperNEAT algorithm                                     | es-hyperneat, and what it uses                                     |
-| `evolution-session`   | One configured run: population, workers, seed, saving, shutdown | the algorithms, worker packages, and what those use                |
+| `evolution-session`   | Configured runs: population, workers, seed, saving, shutdown    | the algorithms, worker packages, and what those use                |
 | `demo` (private)      | Iris and CartPole runners, profiling                            | any package                                                        |
 
 ## Rules
@@ -113,7 +113,7 @@ what each one imports today, and the path of one generation through them.
 
 ```text
 packages/      the library, one folder per package, and the private demo
-examples/      two browser apps and the test that runs them in Chromium; not workspaces
+examples/      three browser apps and the test that runs them in Chromium; not workspaces
 scripts/       checks that `yarn check` and `yarn check:repo` run
 change/        change files that wait for the next release
 docs/          decisions, settings and the package map; a guide to one package is in that package

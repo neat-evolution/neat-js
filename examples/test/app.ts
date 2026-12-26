@@ -16,11 +16,15 @@ import { stripVTControlCharacters } from 'node:util'
 const repo = resolve(import.meta.dirname, '../..')
 const examples = join(repo, 'examples')
 
-export type Example = 'astro' | 'vite'
+export type Example = 'astro' | 'game' | 'vite'
 export type Mode = 'dev' | 'build'
 
 /** The files that start each tool. Without a shell in between, a server can be stopped. */
-const tools = { astro: 'astro/bin/astro.mjs', vite: 'vite/bin/vite.js' }
+const tools = {
+  astro: 'astro/bin/astro.mjs',
+  game: 'vite/bin/vite.js',
+  vite: 'vite/bin/vite.js',
+}
 
 /**
  * Installs the examples as an app would: from packed packages, not from links to the workspaces,
@@ -28,7 +32,7 @@ const tools = { astro: 'astro/bin/astro.mjs', vite: 'vite/bin/vite.js' }
  * package that forgot a dependency would still find it there.
  */
 export function installExamples(folder: string): void {
-  for (const name of ['astro', 'vite', 'package.json', 'yarn.lock']) {
+  for (const name of ['astro', 'game', 'vite', 'package.json', 'yarn.lock']) {
     cpSync(join(examples, name), join(folder, name), { recursive: true })
   }
   // It has the minimum age of a new dependency.

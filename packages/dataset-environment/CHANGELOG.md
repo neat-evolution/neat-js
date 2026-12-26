@@ -1,8 +1,22 @@
 # Change Log - @neat-evolution/dataset-environment
 
-<!-- This log was last generated on Fri, 25 Dec 2026 22:29:18 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.6.2
+
+Sat, 26 Dec 2026 00:09:06 GMT
+
+### Patches
+
+- Rewrite the README and describe the package in package.json. (not-known)
+- Bump @neat-evolution/core to v0.7.1
+- Bump @neat-evolution/environment to v0.6.2
+- Bump @neat-evolution/evaluation-runtime to v0.2.2
+- Bump @neat-evolution/executor to v0.4.2
+- Bump @neat-evolution/ml-core to v0.2.1
+- Bump @neat-evolution/utils to v0.7.1
 
 ## 0.6.1
 

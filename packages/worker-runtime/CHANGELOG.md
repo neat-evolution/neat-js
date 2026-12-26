@@ -1,8 +1,20 @@
 # Change Log - @neat-evolution/worker-runtime
 
-<!-- This log was last generated on Fri, 25 Dec 2026 17:14:37 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.3.0
+
+Sat, 26 Dec 2026 00:09:06 GMT
+
+### Minor changes
+
+- Several dispatchers can use one pool at the same time. A free worker goes to the dispatcher that has the fewest workers. `dispatcher.startWith` sets the first message for each worker, `dispatcher.leave` gives the workers back, and `handler.channel` holds what a worker registers for one dispatcher (not-known)
+
+### Patches
+
+- Rewrite the README and describe the package in package.json. (not-known)
 
 ## 0.2.0
 

@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/utils",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Provides a seeded random number generator, in-place shuffle, and 32-bit string hash.",
   "type": "module",
   "sideEffects": false,

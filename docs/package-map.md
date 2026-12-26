@@ -53,7 +53,7 @@ All five import `core`, `evaluator` and `evolution`. The last column lists the r
 | --- | --- | --- |
 | `worker-evaluator` | evaluates genomes in workers | `core`, `environment`, `evaluation-schedule`, `evaluator`, `executor`, `telemetry`, `utils`, `worker-runtime` |
 | `worker-reproducer` | mutates offspring in workers | `core`, `evolution`, `utils`, `worker-runtime` |
-| `evolution-session` | runs an evolution: population, one pool of workers, checkpoints, shutdown | the algorithms, `core`, `environment`, `evaluation-schedule`, `evolution`, `executor`, `telemetry`, `utils`, `worker-evaluator`, `worker-reproducer`, `worker-runtime` |
+| `evolution-session` | runs one or more evolutions: populations, one pool of workers, checkpoints, shutdown | the algorithms, `core`, `environment`, `evaluation-schedule`, `evolution`, `executor`, `telemetry`, `utils`, `worker-evaluator`, `worker-reproducer`, `worker-runtime` |
 | `demo` | private examples, acceptance checks and profiling | most of the above |
 
 ## One generation

@@ -1,8 +1,36 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Fri, 25 Dec 2026 22:29:18 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.4.0
+
+Sat, 26 Dec 2026 00:09:06 GMT
+
+### Minor changes
+
+- Several sessions can share one set of workers with `SharedWorkers`, each with its own algorithm and task. `servePopulations` and `PopulationWorker` run the sessions in a worker of their own, so the page only draws (not-known)
+- Bump @neat-evolution/core to v0.7.1
+- Bump @neat-evolution/cppn to v0.8.1
+- Bump @neat-evolution/des-hyperneat to v0.8.1
+- Bump @neat-evolution/environment to v0.6.2
+- Bump @neat-evolution/es-hyperneat to v0.9.0
+- Bump @neat-evolution/evaluation-schedule to v0.2.2
+- Bump @neat-evolution/evolution to v0.9.1
+- Bump @neat-evolution/executor to v0.4.2
+- Bump @neat-evolution/hyperneat to v0.8.1
+- Bump @neat-evolution/neat to v0.8.1
+- Bump @neat-evolution/telemetry to v0.2.1
+- Bump @neat-evolution/utils to v0.7.1
+- Bump @neat-evolution/worker-evaluator to v0.10.2
+- Bump @neat-evolution/worker-reproducer to v0.10.2
+- Bump @neat-evolution/worker-runtime to v0.3.0
+- Bump @neat-evolution/evaluator to v0.6.2
+
+### Patches
+
+- Rewrite the README and describe the package in package.json. (not-known)
 
 ## 0.3.0
 

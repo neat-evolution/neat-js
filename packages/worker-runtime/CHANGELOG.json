@@ -2,6 +2,29 @@
   "name": "@neat-evolution/worker-runtime",
   "entries": [
     {
+      "date": "Sat, 26 Dec 2026 00:09:06 GMT",
+      "version": "0.3.0",
+      "tag": "@neat-evolution/worker-runtime_v0.3.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/worker-runtime",
+            "commit": "68457c4548bce78ff2b4070674c5ab3d3c59d696",
+            "comment": "Several dispatchers can use one pool at the same time. A free worker goes to the dispatcher that has the fewest workers. `dispatcher.startWith` sets the first message for each worker, `dispatcher.leave` gives the workers back, and `handler.channel` holds what a worker registers for one dispatcher"
+          }
+        ],
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/worker-runtime",
+            "commit": "68457c4548bce78ff2b4070674c5ab3d3c59d696",
+            "comment": "Rewrite the README and describe the package in package.json."
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 25 Dec 2026 17:14:37 GMT",
       "version": "0.2.0",
       "tag": "@neat-evolution/worker-runtime_v0.2.0",

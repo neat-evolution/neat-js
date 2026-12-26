@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Collecting the links of a network takes much less time, with the same result.",
-  "packageName": "@neat-evolution/des-hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

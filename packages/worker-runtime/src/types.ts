@@ -25,6 +25,8 @@ export interface WorkerMessage<P = unknown, R = unknown> {
   meta?: {
     callId?: string
     isResponse?: boolean
+    /** Which dispatcher this belongs to. Several can use the same workers. */
+    channel?: string
     [key: string]: unknown
   }
 }

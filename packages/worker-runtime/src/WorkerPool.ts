@@ -7,7 +7,7 @@ import {
 } from './errors.ts'
 import { listenToWorker } from './listenToWorker.ts'
 import { isWorkerMessage } from './messages.ts'
-import type { AppWorker } from './types.ts'
+import type { AppWorker, WorkerMessage } from './types.ts'
 
 export const WORKER_READY = '__WORKER_READY__'
 export const WORKER_ERROR = 'WORKER_ERROR'
@@ -33,6 +33,8 @@ export interface WorkerPoolOptions {
 
 export interface AcquireOptions {
   signal?: AbortSignal
+  /** Who asks. While others wait, whoever has the fewest workers gets the next free one. */
+  owner?: object
 }
 
 export interface TerminateOptions {
@@ -48,14 +50,22 @@ interface WorkerRecord {
   resolveReady: () => void
   rejectReady: (error: unknown) => void
   stopListening: Array<() => void>
+  /** Who has it while it is busy. */
+  owner: object | undefined
 }
 
 interface Waiter {
+  owner: object | undefined
   resolve: (worker: AppWorker) => void
   reject: (error: unknown) => void
   signal: AbortSignal | undefined
   abortHandler: (() => void) | undefined
 }
+
+export type WorkerMessageListener = (
+  message: WorkerMessage,
+  worker: AppWorker
+) => void
 
 export type WorkerFailureListener = (
   worker: AppWorker | undefined,
@@ -95,6 +105,7 @@ export class WorkerPool {
   private readonly idleWorkers: AppWorker[] = []
   private readonly waiters: Waiter[] = []
   private readonly failureListeners = new Set<WorkerFailureListener>()
+  private readonly messageListeners = new Set<WorkerMessageListener>()
   private readonly readyPromise: Promise<void>
 
   private runtimeState:
@@ -136,6 +147,7 @@ export class WorkerPool {
     if (worker != null) {
       const record = this.getRecord(worker)
       record.state = 'busy'
+      record.owner = options?.owner
       return worker
     }
 
@@ -146,6 +158,7 @@ export class WorkerPool {
 
     return await new Promise<AppWorker>((resolve, reject) => {
       const waiter: Waiter = {
+        owner: options?.owner,
         resolve,
         reject,
         signal,
@@ -179,21 +192,40 @@ export class WorkerPool {
       return
     }
 
-    const waiter = this.waiters.shift()
+    record.state = 'idle'
+    const waiter = this.takeWaiter()
     if (waiter != null) {
       this.cleanupWaiter(waiter)
       record.state = 'busy'
+      record.owner = waiter.owner
       waiter.resolve(worker)
     } else if (
       this.runtimeState === 'running' ||
       this.runtimeState === 'draining'
     ) {
-      record.state = 'idle'
       this.idleWorkers.push(worker)
     } else {
       record.state = 'closing'
     }
     this.checkDrained()
+  }
+
+  /**
+   * The first waiter of the owner that has the fewest workers. First come, first served would let the
+   * owner with the slowest work set the pace for all of them.
+   */
+  private takeWaiter(): Waiter | undefined {
+    const held = new Map<object | undefined, number>()
+    for (const { state, owner } of this.records) {
+      if (state === 'busy') held.set(owner, (held.get(owner) ?? 0) + 1)
+    }
+    let next: Waiter | undefined
+    for (const waiter of this.waiters) {
+      const fewest = next == null ? Infinity : (held.get(next.owner) ?? 0)
+      if ((held.get(waiter.owner) ?? 0) < fewest) next = waiter
+    }
+    if (next != null) this.waiters.splice(this.waiters.indexOf(next), 1)
+    return next
   }
 
   /** Reserve one known idle worker for a targeted call. */
@@ -207,6 +239,7 @@ export class WorkerPool {
     }
     this.removeIdle(worker)
     record.state = 'busy'
+    record.owner = undefined
   }
 
   public async run<T>(
@@ -239,6 +272,12 @@ export class WorkerPool {
   public addFailureListener(listener: WorkerFailureListener): () => void {
     this.failureListeners.add(listener)
     return () => this.failureListeners.delete(listener)
+  }
+
+  /** Called with what any worker sends. Call the returned function to stop. */
+  public addMessageListener(listener: WorkerMessageListener): () => void {
+    this.messageListeners.add(listener)
+    return () => this.messageListeners.delete(listener)
   }
 
   public getWorkers(): AppWorker[] {
@@ -306,6 +345,7 @@ export class WorkerPool {
       resolveReady,
       rejectReady,
       stopListening: [],
+      owner: undefined,
     }
     this.records.push(record)
     this.recordByWorker.set(worker, record)
@@ -326,6 +366,10 @@ export class WorkerPool {
           record.resolveReady()
         } else if (message.type === WORKER_ERROR) {
           fail(deserializeError(message.payload))
+        } else {
+          for (const listener of this.messageListeners) {
+            listener(message, worker)
+          }
         }
       }),
       listenToWorker(worker, 'error', (event) => fail(errorFromEvent(event))),

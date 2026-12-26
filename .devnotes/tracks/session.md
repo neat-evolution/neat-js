@@ -18,12 +18,16 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 ## Now
 
-- Nothing in progress. `evolution-session` was rebuilt on 2026-12-25
+- Nothing in progress. Several sessions can share workers since 2026-12-25
+  ([261225-session-shared-workers](../tickets/closed/261225-session-shared-workers.md)).
+- `evolution-session` was rebuilt on 2026-12-25
   ([261225-session-simple-session](../tickets/closed/261225-session-simple-session.md)), and goes out
   with the next release.
 
 ## Backlog
 
+- A checkpoint without a copy of the whole population
+  ([261225-session-checkpoint-copy](../tickets/open/261225-session-checkpoint-copy.md)).
 - `evaluation-schedule` without `worker-runtime`
   ([261225-session-schedule-page-size](../tickets/open/261225-session-schedule-page-size.md)).
 - Make the code smaller ([01-package-organization](../projects/01-package-organization/README.md) has
