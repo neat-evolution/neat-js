@@ -2,11 +2,11 @@ import type { InitConfig } from '@neat-evolution/core'
 import type { Population } from '@neat-evolution/evolution'
 import { hashString } from '@neat-evolution/utils'
 
-import type { Champion } from './champion.ts'
+import { type Champion, explainGenomeVersion } from './champion.ts'
 
 /**
- * Raise this when a checkpoint of the last release can no longer be continued, for example because
- * an algorithm changed how it saves its genomes. Old checkpoints are then ignored, not converted.
+ * Raise this when a checkpoint of the last release can no longer be continued. Old checkpoints are
+ * then ignored, not converted. When only the genomes changed, raise `GENOME_VERSION` instead.
  */
 export const CHECKPOINT_VERSION = 3
 
@@ -85,6 +85,8 @@ export function readCheckpoint(
       message: `The checkpoint was made by ${checkpoint.algorithm}, but this session uses ${algorithm}. Store the checkpoints of each algorithm under their own key.`,
     }
   }
+  const problem = explainGenomeVersion(checkpoint.champion.genome)
+  if (problem != null) return { reason: 'version', message: problem }
   const { inputs, outputs } = checkpoint.environment
   if (inputs !== environment.inputs || outputs !== environment.outputs) {
     return {

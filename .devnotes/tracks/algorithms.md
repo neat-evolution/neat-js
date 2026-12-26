@@ -28,9 +28,7 @@ Not here: running an evolution inside an app. That is [session](session.md).
 ## Backlog
 
 - Protect behaviour first: a full-run test
-  ([261225-algorithms-full-run-test](../tickets/open/261225-algorithms-full-run-test.md)) and a
-  version in saved genomes
-  ([261225-algorithms-genome-version](../tickets/open/261225-algorithms-genome-version.md)).
+  ([261225-algorithms-full-run-test](../tickets/open/261225-algorithms-full-run-test.md)).
 - Decide on a range for the weights that a CPPN writes
   ([261225-algorithms-huge-weights](../tickets/open/261225-algorithms-huge-weights.md)).
 - Make the demos run on a fresh clone

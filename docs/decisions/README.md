@@ -16,6 +16,7 @@ change landed in the code.
 | [0009: ES modules, Node 24](0009-es-modules-node-24.md) | No CommonJS build and no support for an older Node. |
 | [0010: Tested defaults](0010-tested-defaults.md) | A default setting is one that did well in our own runs. |
 | [0011: Shared workers](0011-shared-workers.md) | Several populations use one set of workers, and live in a worker themselves. |
+| [0012: Versions of saved genomes](0012-versions-of-saved-genomes.md) | A release refuses a saved genome that it would play differently. |
 
 ## Adding one
 

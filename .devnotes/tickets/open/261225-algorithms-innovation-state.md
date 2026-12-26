@@ -22,7 +22,7 @@ half of the machinery targeted by
 
 Part of [01-package-organization](../../projects/01-package-organization/README.md) (step 3).
 Start after [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md). Related:
-[261225-algorithms-genome-version](261225-algorithms-genome-version.md) (saved genomes change shape
+[261225-algorithms-genome-version](../closed/261225-algorithms-genome-version.md) (saved genomes change shape
 here, so coordinate the checkpoint version bump;
 [0008](../../../docs/decisions/0008-sessions-take-objects.md) allows it).
 
@@ -48,7 +48,8 @@ Promise<NodeKey>` is gone; check that after deleting the state protocol.
 - [ ] Empty state classes, factories, context slots, `enableCustomState`, `GenomeData.state`, and
       the worker-to-main redirect message are deleted.
 - [ ] Whether `mutate` can become synchronous is checked and recorded in the log.
-- [ ] Checkpoint version is bumped because saved genomes change shape.
+- [ ] `GENOME_VERSION` is raised if saved genomes change shape
+      ([0012](../../../docs/decisions/0012-versions-of-saved-genomes.md)). Checkpoints follow it.
 - [ ] [261225-algorithms-full-run-test](261225-algorithms-full-run-test.md) produces the same
       seeded results (random draws are unaffected).
 
