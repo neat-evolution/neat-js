@@ -3,6 +3,7 @@ import {
   defaultNEATConfigOptions,
   isPhenotypeActivationAction,
   isPhenotypeLinkAction,
+  type NodeKey,
   NodeType,
   toLinkKey,
   toNodeKey,
@@ -18,22 +19,39 @@ import {
   defaultHyperNEATGenomeOptions,
 } from '../src/index.ts'
 
-const weightOutput = toNodeKey(NodeType.Output, 0)
-const biasOutput = toNodeKey(NodeType.Output, 1)
-
+/**
+ * The CPPN of the Rust version has one weight output for all layers, no direct links from the inputs to
+ * the outputs, and does not read the length of a link. This one says the same: each step between two
+ * layers has the same weights, the direct links get 0, and nothing leads from the length.
+ */
 const createReferenceGenome = (
   inputs: number,
   outputs: number,
   hiddenLayerSizes: number[]
 ) => {
-  const links = [
-    [toNodeKey(NodeType.Input, 0), weightOutput, 0.4],
-    [toNodeKey(NodeType.Input, 1), weightOutput, -0.3],
-    [toNodeKey(NodeType.Input, 2), weightOutput, 0.2],
-    [toNodeKey(NodeType.Input, 3), weightOutput, 0.5],
-    [toNodeKey(NodeType.Input, 2), biasOutput, 0.1],
-    [toNodeKey(NodeType.Input, 3), biasOutput, -0.25],
-  ] as const
+  const steps = hiddenLayerSizes.length + 1
+  const biasOutput = steps === 1 ? 1 : steps + 1
+  const inputWeights = [0.4, -0.3, 0.2, 0.5]
+  const links: Array<[from: NodeKey, to: NodeKey, weight: number]> = []
+  for (let step = 0; step < steps; step++) {
+    for (const [i, weight] of inputWeights.entries()) {
+      links.push([
+        toNodeKey(NodeType.Input, i),
+        toNodeKey(NodeType.Output, step),
+        weight,
+      ])
+    }
+  }
+  for (const [i, weight] of [
+    [2, 0.1],
+    [3, -0.25],
+  ] as const) {
+    links.push([
+      toNodeKey(NodeType.Input, i),
+      toNodeKey(NodeType.Output, biasOutput),
+      weight,
+    ])
+  }
 
   return createGenome(
     createConfig({ neat: defaultNEATConfigOptions }),
@@ -45,15 +63,15 @@ const createReferenceGenome = (
       hiddenLayers: null,
       hiddenActivation: Activation.None,
       outputActivation: Activation.None,
-      weightThreshold: 0.1,
     },
-    { inputs: 4, outputs: 2 },
+    { inputs, outputs },
     {
       hiddenNodes: [],
-      outputs: [
-        [0, 0.15, Activation.None],
-        [1, -0.2, Activation.None],
-      ],
+      outputs: Array.from({ length: biasOutput + 1 }, (_, i) => [
+        i,
+        i < steps ? 0.15 : i === biasOutput ? -0.2 : 0,
+        Activation.None,
+      ]),
       links: links.map(([from, to, weight]) => [
         from,
         to,
