@@ -1,9 +1,8 @@
 import {
-  Activation,
+  type Activation,
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
-  resolveOutputActivation,
   resolveOutputActivationGroups,
 } from '@neat-evolution/core'
 import {
@@ -12,11 +11,10 @@ import {
   type CPPNGenomeOptions,
   createPhenotype as createCPPNPhenotype,
 } from '@neat-evolution/cppn'
-import { createExecutor } from '@neat-evolution/executor'
 
+import { createPainter } from './createPainter.ts'
 import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.ts'
-import { load } from './substrate/load.ts'
-import { isSubstrateLinkAction } from './SubstrateAction.ts'
+import { getPaintingPlan, type LinkBatch } from './planPainting.ts'
 
 /** A painted weight that is not above this makes no link. */
 const SMALLEST_WEIGHT = 0.1
@@ -25,66 +23,72 @@ export const createPhenotype: PhenotypeFactory<
   CPPNGenome<HyperNEATGenomeOptions>,
   CPPNContext<HyperNEATGenomeOptions>
 > = (genome) => {
-  const cppnPhenotype = createCPPNPhenotype(
-    genome as unknown as CPPNGenome<CPPNGenomeOptions>
+  const { outputActivation } = genome.genomeOptions
+  const paint = createPainter(
+    createCPPNPhenotype(genome as unknown as CPPNGenome<CPPNGenomeOptions>)
   )
-  const cppn = createExecutor(cppnPhenotype)
-  const initConfig = genome.genomeOptions.initConfig
-  if (initConfig == null) {
-    throw new Error('initConfig is required')
-  }
-  const substrate = load(
-    initConfig.inputs,
-    initConfig.outputs,
+  const { substrate, activations, biases, links } = getPaintingPlan(
     genome.genomeOptions
   )
-  const paint = (x0: number, y0: number, x1: number, y1: number) =>
-    cppn.forward([x0, y0, x1, y1, Math.hypot(x1 - x0, y1 - y0)])
-  // The weights of the layers come first.
-  const biasOutput = cppnPhenotype.outputs.length - 1
-  const actions: PhenotypeAction[] = []
 
-  for (const action of substrate.actions) {
-    if (isSubstrateLinkAction(action)) {
-      const { from, to, pair, x0, y0, x1, y1 } = action
-      const weight = paint(x0, y0, x1, y1)[pair] as number
-      if (Math.abs(weight) > SMALLEST_WEIGHT) {
-        actions.push([PhenotypeActionType.Link, from, to, weight])
-      }
-    } else {
-      const { node, x, y } = action
-      const isInput = substrate.inputs.includes(node)
-      const bias = isInput ? 0 : (paint(0, 0, x, y)[biasOutput] as number)
-      let activation: Activation
-      if (isInput) {
-        activation = Activation.None
-      } else {
-        const outputIndex = substrate.outputs.indexOf(node)
-        if (outputIndex >= 0) {
-          activation = resolveOutputActivation(
-            genome.genomeOptions.outputActivation,
-            outputIndex
-          )
-        } else {
-          activation = genome.genomeOptions.hiddenActivation
-        }
-      }
-      actions.push([PhenotypeActionType.Activation, node, bias, activation])
+  // The inputs keep 0.
+  const nodeBiases = new Float64Array(substrate.length)
+  for (const batch of biases) {
+    const painted = paint(batch)
+    for (let i = 0; i < batch.size; i++) {
+      const bias = painted[i] as number
+      if (Number.isFinite(bias)) nodeBiases[batch.to[i] as number] = bias
     }
   }
+
+  const actions: PhenotypeAction[] = []
+  let node = 0
+  const activateNodes = (end: number) => {
+    for (; node < end; node++) {
+      actions.push([
+        PhenotypeActionType.Activation,
+        node,
+        nodeBiases[node] as number,
+        activations[node] as Activation,
+      ])
+    }
+  }
+  for (const batch of links) {
+    activateNodes(batch.nodesBefore)
+    addLinks(actions, batch, paint(batch))
+  }
+  activateNodes(substrate.length)
 
   return {
     length: substrate.length,
     inputs: [...substrate.inputs],
     outputs: [...substrate.outputs],
     actions,
-    ...(typeof genome.genomeOptions.outputActivation === 'string'
+    ...(typeof outputActivation === 'string'
       ? {}
       : {
           outputActivationGroups: resolveOutputActivationGroups(
-            genome.genomeOptions.outputActivation,
+            outputActivation,
             substrate.outputs.length
           ),
         }),
+  }
+}
+
+const addLinks = (
+  actions: PhenotypeAction[],
+  { from, to, size }: LinkBatch,
+  weights: Float64Array
+): void => {
+  for (let i = 0; i < size; i++) {
+    const weight = weights[i] as number
+    if (Math.abs(weight) > SMALLEST_WEIGHT && Number.isFinite(weight)) {
+      actions.push([
+        PhenotypeActionType.Link,
+        from[i] as number,
+        to[i] as number,
+        weight,
+      ])
+    }
   }
 }

@@ -77,6 +77,7 @@ softmax: [ 0.7310585786300049, 0.2689414213699951 ]
 | --- | --- |
 | `createExecutor(phenotype)` | Compiles a `Phenotype` into a `StaticExecutor`. |
 | `StaticExecutor` | `forward(input)`, optional `forwardInto?(input, output)`, and `forwardBatch(batch)`. |
+| `groupLinks(phenotype)` | The first half of `createExecutor()`: one step for each node, with the links into it side by side. HyperNEAT uses it to run a CPPN for many links at once. |
 | `toActivationFunction(activation)` | Maps an `Activation` value to its scalar function. |
 | `softmax(values, isAlreadyExponentiated?)` | Converts logits (or pre-exponentiated values) to probabilities (`number[]`). |
 

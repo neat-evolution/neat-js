@@ -77,8 +77,9 @@ You supply or accept the node layout (the substrate) through `genomeOptions`:
   **Give the real places of your inputs and outputs.** On a line, HyperNEAT was no better than NEAT on any
   of our tasks.
 - `hiddenLayerSizes`: number of nodes per hidden layer, or `hiddenLayers` for explicit `Point[][]`
-  coordinates. Try `[]` early: without a hidden layer a run takes about half the time, and it was as good
-  or better on every task with a shape. It cannot learn anything that needs hidden nodes, such as XOR.
+  coordinates. Try `[]` early: without a hidden layer a run takes little more than half the time, and it
+  was as good or better on every task with a shape. It cannot learn anything that needs hidden nodes,
+  such as XOR.
 - `hiddenActivation` and `outputActivation`: activation functions for the substrate's hidden and
   output nodes.
 
