@@ -12,7 +12,7 @@ cost. Add a small task with real geometry and compare against NEAT at equal comp
 
 ## Done when
 
-- [ ] A demo has a task where the positions of the inputs matter.
+- [x] A demo has a task where the positions of the inputs matter.
 - [ ] It compares NEAT with HyperNEAT, ES-HyperNEAT and DES-HyperNEAT at equal computing time, over
       enough seeds to tell a real difference from luck.
 - [ ] The demo README says what was found, with the number of runs.
@@ -24,3 +24,7 @@ cost. Add a small task with real geometry and compare against NEAT at equal comp
   on XOR and Iris, and HyperNEAT learned nothing in a small game with 42 inputs whose places it was not
   told. The options that steer the search of ES-HyperNEAT and DES-HyperNEAT were not tested at all, so
   test them on this task.
+- 2026-12-25: `compare-settings` in `demo` tells the three HyperNEATs the places of the ring and of the
+  falling rocks, and has a ring with 192 sensors. HyperNEAT was compared with NEAT there, at equal computing
+  time. ES-HyperNEAT and DES-HyperNEAT follow in
+  [261225-algorithms-own-defaults](261225-algorithms-own-defaults.md).

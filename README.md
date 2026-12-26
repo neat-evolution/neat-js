@@ -152,16 +152,19 @@ full reference.
 ## Which algorithm to pick
 
 **Start with NEAT.** Its runs take the least time, together with CPPN's. In this repository's own
-runs of 10,000 scored networks, it did better than HyperNEAT and ES-HyperNEAT on XOR and on the Iris
-flowers ([decision 0010](docs/decisions/0010-tested-defaults.md)). The three HyperNEATs are made for
-inputs that have a place, such as the squares of a board. That has not been tested here yet, so
-start with NEAT there too. Switching is one line, because a session takes any of the five.
+runs of 10,000 scored networks, it learned a small game with 42 inputs and a puzzle better than
+HyperNEAT.
+
+**Try HyperNEAT when your inputs have a place** and the same rule holds everywhere, as in a picture or a
+ring of sensors. It needs to know the places. With 192 sensors it then got 73% right and NEAT 21%
+([decision 0010](docs/decisions/0010-tested-defaults.md#hyperneat)). Switching is one line, because a
+session takes any of the five.
 
 | Algorithm | What it evolves | Pick it when | Time |
 | --- | --- | --- | --- |
 | [NEAT](packages/neat/README.md) | The network itself | You are starting, or want a network that is small enough to read | 1 |
 | [CPPN](packages/cppn/README.md) | A network whose nodes also choose their activation function, which is good at drawing patterns | You want patterns that repeat or mirror | 1 |
-| [HyperNEAT](packages/hyperneat/README.md) | A CPPN that draws the weights of a larger network, whose layout you choose | Inputs and outputs have a place, and you know the hidden layers you want | 3 |
+| [HyperNEAT](packages/hyperneat/README.md) | A CPPN that draws the weights of a larger network, whose layout you choose | Inputs and outputs have a place, and you know the hidden layers you want | 5 |
 | [ES-HyperNEAT](packages/es-hyperneat/README.md) | The same, and a search decides where hidden nodes go | Inputs and outputs have a place, and the hidden layers should be found | 15 |
 | [DES-HyperNEAT](packages/des-hyperneat/README.md) | The graph of layers too, with a CPPN for each layer and link | The number of layers and how they connect should evolve | 250 |
 

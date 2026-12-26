@@ -13,8 +13,8 @@ describe('Iris demo', { concurrent: false }, () => {
       hiddenCount: 4,
       outputCount: 3,
       nodeQueryCount: 7,
-      linkQueryCount: 28,
-      hash: '03280be4',
+      linkQueryCount: 40,
+      hash: 'ce08811e',
     })
   })
 

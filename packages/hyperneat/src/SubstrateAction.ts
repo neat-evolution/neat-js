@@ -17,6 +17,8 @@ export interface SubstrateLinkAction {
   type: typeof SubstrateActionType.Link
   from: number
   to: number
+  /** Which weight output of the CPPN paints it, see `getLayerPairs`. */
+  pair: number
   x0: number
   y0: number
   x1: number

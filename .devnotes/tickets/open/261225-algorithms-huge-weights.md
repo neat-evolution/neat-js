@@ -30,3 +30,7 @@ Any limit changes the results of seeded runs, so decide it on purpose.
 ## Log
 
 - 2026-12-25: filed after finding the cause of the failed DES-HyperNEAT runs.
+- 2026-12-25: no range for HyperNEAT. Three kinds of limits were never better
+  ([0010](../../../docs/decisions/0010-tested-defaults.md#hyperneat)). For ES-HyperNEAT and DES-HyperNEAT it is
+  open: their search compares weights with fixed thresholds, so large weights also make it find more points.
+  [261225-algorithms-own-defaults](261225-algorithms-own-defaults.md) tests that.
