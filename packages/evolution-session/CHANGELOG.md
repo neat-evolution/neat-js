@@ -1,8 +1,31 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.4.1
+
+Sat, 26 Dec 2026 06:21:31 GMT
+
+### Patches
+
+- A session no longer copies every genome a second time for the checkpoint. A NEAT run in one thread with 48 inputs takes 10 to 21% less time. (not-known)
+- The README says when to use the champion of the newest generation and when the best network of the run. (not-known)
+- Bump @neat-evolution/core to v0.7.2
+- Bump @neat-evolution/cppn to v0.8.2
+- Bump @neat-evolution/des-hyperneat to v0.8.2
+- Bump @neat-evolution/environment to v0.6.3
+- Bump @neat-evolution/es-hyperneat to v0.9.1
+- Bump @neat-evolution/evaluation-schedule to v0.2.3
+- Bump @neat-evolution/evolution to v0.9.2
+- Bump @neat-evolution/executor to v0.5.0
+- Bump @neat-evolution/hyperneat to v0.9.0
+- Bump @neat-evolution/neat to v0.8.2
+- Bump @neat-evolution/utils to v0.7.2
+- Bump @neat-evolution/worker-evaluator to v0.10.3
+- Bump @neat-evolution/worker-reproducer to v0.10.3
+- Bump @neat-evolution/evaluator to v0.6.3
 
 ## 0.4.0
 

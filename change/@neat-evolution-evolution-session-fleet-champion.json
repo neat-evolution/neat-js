@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "The README says when to use the champion of the newest generation and when the best network of the run.",
-  "packageName": "@neat-evolution/evolution-session",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

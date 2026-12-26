@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/core",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Defines the genome, node, link, phenotype, and algorithm model shared by all neat-js algorithms.",
   "type": "module",
   "sideEffects": false,

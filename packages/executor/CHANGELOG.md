@@ -1,8 +1,21 @@
 # Change Log - @neat-evolution/executor
 
-<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.5.0
+
+Sat, 26 Dec 2026 06:21:31 GMT
+
+### Minor changes
+
+- Export `groupLinks`, which puts the links into each node of a phenotype side by side. (not-known)
+- Bump @neat-evolution/core to v0.7.2
+
+### Patches
+
+- Running a network is 1.3 to 5 times as fast, and at least twice as fast for the evolved networks with more than 50 links that we measured. The outputs are the same to the last bit. (not-known)
 
 ## 0.4.2
 

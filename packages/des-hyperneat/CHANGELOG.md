@@ -1,8 +1,24 @@
 # Change Log - @neat-evolution/des-hyperneat
 
-<!-- This log was last generated on Sat, 26 Dec 2026 00:09:06 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sat, 26 Dec 2026 06:21:31 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.8.2
+
+Sat, 26 Dec 2026 06:21:31 GMT
+
+### Patches
+
+- Bump @neat-evolution/core to v0.7.2
+- Bump @neat-evolution/cppn to v0.8.2
+- Bump @neat-evolution/es-hyperneat to v0.9.1
+- Bump @neat-evolution/evaluator to v0.6.3
+- Bump @neat-evolution/evolution to v0.9.2
+- Bump @neat-evolution/executor to v0.5.0
+- Bump @neat-evolution/hyperneat to v0.9.0
+- Bump @neat-evolution/neat to v0.8.2
+- Bump @neat-evolution/utils to v0.7.2
 
 ## 0.8.1
 
