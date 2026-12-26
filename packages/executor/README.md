@@ -86,6 +86,9 @@ to reuse your buffer; `forwardBatch(batch)` is a plain loop over `forward()`.
 ## Execution behavior
 
 - **Stateless and deterministic:** node values are cleared before every forward pass.
+- **Order:** the actions of a phenotype may come in any order, and the result is that of running them one
+  by one. It is fastest when each node is activated after all links into it, as in the networks of
+  `createPhenotype()`.
 - **Grouped softmax:** when `phenotype.outputActivationGroups` is set, counts must cover every
   output; otherwise contiguous `Activation.Softmax` outputs are grouped together.
 - **Softmax overflow and `NaN`:** if a softmax output turns `NaN` from huge weights, the executor
