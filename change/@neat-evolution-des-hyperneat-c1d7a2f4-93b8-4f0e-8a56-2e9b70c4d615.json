@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "BREAKING: DES-HyperNEAT learns much better, and a generation takes a small part of the time. The small CPPNs also read the length of a link, painted weights are limited, and inputs have links straight to the outputs. A new network starts with one hidden node next to those links, and with 10 mutations instead of 100. Every node has a bias, so the option useBias is gone: remove it from your settings. The search has the new defaults of ES-HyperNEAT. A genome saved by an earlier version does not fit: train it again.",
+  "comment": "BREAKING: DES-HyperNEAT learns much better, and a generation takes a small part of the time. The small CPPNs also read the length of a link, painted weights are limited, and inputs have links straight to the outputs. A new network starts with one hidden node next to those links, and with 10 mutations instead of 100. Every node has a bias, so the option useBias is gone: remove it from your settings. The search has the new defaults of ES-HyperNEAT. A genome saved by an earlier version does not fit: train it again. The same seed gives another run than before.",
   "packageName": "@neat-evolution/des-hyperneat",
   "email": "not-known",
   "dependentChangeType": "patch"
