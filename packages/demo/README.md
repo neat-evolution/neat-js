@@ -99,7 +99,8 @@ yarn workspace @neat-evolution/demo compare-hyperneat --iterations 100
 ## Workers and profiling
 
 `src/dataset.worker.ts` and `src/cartpole.worker.ts` are the worker files of the two environments.
-`src/workers.ts` starts them. See the
+`src/workers.ts` starts them, with a limit that
+[saves memory](../evolution-session/README.md#less-memory-in-node). See the
 [evolution-session README](../evolution-session/README.md) for the worker pattern.
 
 For profiling scripts, see [docs/profiling.md](./docs/profiling.md).

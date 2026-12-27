@@ -122,7 +122,10 @@ import { createEnvironment } from './environment.ts'
 const session = new EvolutionSession({
   algorithm: NEATAlgorithm,
   environment: createEnvironment(),
-  createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
+  createWorker: () =>
+    new Worker(new URL('./train.worker.ts', import.meta.url), {
+      resourceLimits: { maxYoungGenerationSizeMb: 12 }, // keeps a worker small
+    }),
   seed: 'xor', // the same seed gives the same networks
 })
 await session.evolve({ generations: 100 })

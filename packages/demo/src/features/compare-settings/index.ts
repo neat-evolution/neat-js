@@ -13,6 +13,7 @@ import { Worker } from 'node:worker_threads'
 
 import { createRNG } from '@neat-evolution/utils'
 
+import { resourceLimits } from '../../workers.ts'
 import type { Job, JobResult, Settings } from './run.worker.ts'
 import { type TaskName, tasks } from './tasks.ts'
 
@@ -35,7 +36,7 @@ const settings = [
 const runJob = (job: Job): Promise<JobResult> =>
   new Promise((resolve, reject) => {
     const file = new URL('./run.worker.ts', import.meta.url)
-    const worker = new Worker(file, { workerData: job })
+    const worker = new Worker(file, { workerData: job, resourceLimits })
     worker.once('message', resolve)
     worker.once('error', reject)
   })

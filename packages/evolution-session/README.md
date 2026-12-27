@@ -46,7 +46,10 @@ import { createEnvironment } from './environment.ts'
 const session = new EvolutionSession({
   algorithm: NEATAlgorithm,
   environment: createEnvironment(),
-  createWorker: () => new Worker(new URL('./train.worker.ts', import.meta.url)),
+  createWorker: () =>
+    new Worker(new URL('./train.worker.ts', import.meta.url), {
+      resourceLimits: { maxYoungGenerationSizeMb: 12 }, // see "Less memory in Node"
+    }),
   onGeneration: ({ number, best }) => console.log(number, best.fitness),
 })
 
@@ -148,6 +151,28 @@ A checkpoint that cannot be continued never throws. The session starts fresh, an
 
 `undefined` and `null` mean that nothing was stored, and give no reason. Until the first generation
 is done, `session.checkpoint` is `undefined`, so do not write that over a save you want to keep.
+
+## Less memory in Node
+
+Each thread of Node 24 may fill up to 128 MB with new objects before it cleans up. A training makes many
+objects that live for a moment, so its threads soon take that much, although a few MB are enough.
+There are two ways to keep this space at 8 MB:
+
+- **`resourceLimits: { maxYoungGenerationSizeMb: 12 }`** for each worker, as in the example above.
+- **`NODE_OPTIONS=--max-semi-space-size=4 node main.ts`** for all threads of a process. This saves more,
+  because the main thread has such a space too. The workers then need no limit of their own.
+
+Peak memory of the whole process on Node 24.11.1. Three trainings with NEAT, of a game with 30 inputs,
+share the workers:
+
+| Workers | Neither | `resourceLimits` | `NODE_OPTIONS` |
+| ------- | ------- | ---------------- | -------------- |
+| 3       | 868 MB  | 461 MB           | 356 MB         |
+| 6       | 1387 MB | 720 MB           | 463 MB         |
+
+The networks were the same to the last bit, and the processor had 3 to 5% more instructions to run.
+DES-HyperNEAT on a quick task had 16% more, for three quarters of the memory, so leave the option out
+there when only time counts. Browsers have no such option.
 
 ## In a browser
 

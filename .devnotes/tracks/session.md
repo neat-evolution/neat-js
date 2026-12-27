@@ -20,6 +20,8 @@ Read first: [the package map](../../docs/package-map.md), and the decisions on
 
 - Nothing in progress. A session is the one way to run an evolution since 2026-12-25
   ([261225-session-one-way-to-run](../tickets/closed/261225-session-one-way-to-run.md)).
+- Trainings in Node need about half the memory since 2026-12-26, with one option for each worker
+  ([261226-session-node-memory](../tickets/closed/261226-session-node-memory.md)).
 - Several sessions can share workers since 2026-12-25
   ([261225-session-shared-workers](../tickets/closed/261225-session-shared-workers.md)).
 - `evolution-session` was rebuilt on 2026-12-25
