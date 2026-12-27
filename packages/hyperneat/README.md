@@ -74,8 +74,7 @@ To inspect node counts, query counts, and a layout hash before running, call
 You supply or accept the node layout (the substrate) through `genomeOptions`:
 
 - `inputConfig` and `outputConfig`: explicit `Point[]` coordinates in `-1..1`, or `'line'` (default).
-  **Give the real places of your inputs and outputs.** On a line, HyperNEAT was no better than NEAT on any
-  of our tasks.
+  **Give the real places of your inputs and outputs.**
 - `hiddenLayerSizes`: number of nodes per hidden layer, or `hiddenLayers` for explicit `Point[][]`
   coordinates. Try `[]` early: without a hidden layer a run takes little more than half the time, and it
   was as good or better on every task with a shape. It cannot learn anything that needs hidden nodes,
@@ -85,6 +84,39 @@ You supply or accept the node layout (the substrate) through `genomeOptions`:
 
 All [CPPN genome options](../cppn/README.md#options) also apply because the evolved genome is a
 CPPN. See [Settings](../../docs/settings.md) for all defaults, ranges, and what to tune first.
+
+## Why spatial substrates matter
+
+HyperNEAT's advantage comes from the **geometry** of its inputs and outputs. The CPPN is a function of
+link endpoints `(x1, y1, x2, y2)` and link length: it naturally discovers regular, symmetric, and
+local weight patterns across space.
+
+- **Default `'line'` destroys 2D and radial symmetry.** Placing a grid of pixels or a ring of sensors
+  on a single horizontal line forces the CPPN to re-learn which nodes are actually neighbors. On a
+  line, HyperNEAT is typically no better than plain NEAT.
+- **Structured 2D or multi-plane substrates unlock locality.** Matching the layout to the task (a 2D
+  grid for vision/boards, a ring for radial sensors) lets the CPPN share connectivity motifs and can
+  cut error rates dramatically.
+- **Plain `NEAT` and standalone `CPPN` ignore coordinates.** Only `HyperNEAT`, `ES-HyperNEAT`, and
+  `DES-HyperNEAT` read `inputConfig`/`outputConfig`.
+
+Use the built-in helpers to build normalized `[-1, 1]` coordinates snapped to `POINT_SCALE`:
+
+```ts
+import { grid, point, ring } from '@neat-evolution/hyperneat'
+
+const genomeOptions = {
+  inputConfig: grid(3, 3), // 9-cell 2D board as Point[]
+  outputConfig: ring(4, 0.5), // 4 directional outputs centered at y = 0.5
+  hiddenLayers: [
+    [point(-0.5, 0), point(0, 0), point(0.5, 0)],
+  ],
+}
+```
+
+If an environment describes `environment.description.substrate` (`{ inputs?, outputs? }`),
+`EvolutionSession` automatically forwards it into `inputConfig` and `outputConfig` whenever you do
+not explicitly override them.
 
 ## How this version differs
 

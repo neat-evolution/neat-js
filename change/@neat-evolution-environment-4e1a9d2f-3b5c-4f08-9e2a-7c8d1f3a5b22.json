@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add optional substrate geometry metadata to EnvironmentDescription.",
+  "packageName": "@neat-evolution/environment",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

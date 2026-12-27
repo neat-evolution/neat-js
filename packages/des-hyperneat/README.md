@@ -76,6 +76,36 @@ In `genomeOptions`, it adds:
 apply, except `iterationLevel`. See [Settings](../../docs/settings.md) for all defaults, ranges, and
 what to tune first.
 
+## Why spatial substrates matter
+
+DES-HyperNEAT evolves a graph of substrate **planes**, where each plane is a 2D `Point[]` sheet:
+
+- **Default `'line'` destroys 2D and radial symmetry.** Putting spatially structured inputs (a game
+  board, image patch, or radial sensor ring) on a single 1D line forces every CPPN to learn arbitrary
+  index permutations instead of smooth geometric rules, dramatically hurting generalization and error
+  rate.
+- **Use `Point[][]` planes for `inputConfig`/`outputConfig`** (unlike HyperNEAT and ES-HyperNEAT,
+  which take a flat `Point[]`), using **normalized floats in `[-1, 1]`** (not pre-scaled by
+  `POINT_SCALE`). Each inner `Point[]` is a separate input or output substrate node in the evolved
+  topology graph. For example, on Tic-Tac-Toe passing `[grid(3, 3), grid(3, 3)]` inputs and
+  `[grid(3, 3)]` outputs cut loss vs a perfect player by 10× (`90.9% → 9.0%`) and loss vs random
+  from `32.77% → 7.47%` compared to `'line'`.
+- **`'separate'`** puts each scalar input or output in its own 1-node substrate plane at `(0, 0)`,
+  which is helpful for unrelated scalar features without shared geometry.
+- **Plain `NEAT` and standalone `CPPN` ignore coordinates.** If an environment sets
+  `environment.description.substrate`, `EvolutionSession` automatically forwards it into
+  `inputConfig`/`outputConfig` (wrapping a flat `Point[]` into a single `[points]` plane when needed)
+  whenever you do not explicitly override them.
+
+```ts
+import { grid, ring } from '@neat-evolution/hyperneat'
+
+const genomeOptions = {
+  inputConfig: [grid(3, 3), ring(8, 0)], // two input planes: 3x3 board + 8 radial sensors
+  outputConfig: [ring(4, 0)], // one output plane with 4 directional actions
+}
+```
+
 ## How this version differs
 
 - **It starts with one hidden node,** next to the links straight from the inputs to the outputs. A hidden
