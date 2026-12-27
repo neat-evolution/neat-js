@@ -509,7 +509,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@neat-evolution/evolution-optimizer@workspace:packages/evolution-optimizer":
+"@neat-evolution/evolution-optimizer@workspace:^, @neat-evolution/evolution-optimizer@workspace:packages/evolution-optimizer":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evolution-optimizer@workspace:packages/evolution-optimizer"
   dependencies:
@@ -529,6 +529,7 @@ __metadata:
     "@neat-evolution/evaluation-schedule": "workspace:^"
     "@neat-evolution/evaluator": "workspace:^"
     "@neat-evolution/evolution": "workspace:^"
+    "@neat-evolution/evolution-optimizer": "workspace:^"
     "@neat-evolution/executor": "workspace:^"
     "@neat-evolution/hyperneat": "workspace:^"
     "@neat-evolution/neat": "workspace:^"
