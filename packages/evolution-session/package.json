@@ -47,6 +47,7 @@
     "@neat-evolution/es-hyperneat": "workspace:^",
     "@neat-evolution/evaluation-schedule": "workspace:^",
     "@neat-evolution/evolution": "workspace:^",
+    "@neat-evolution/evolution-optimizer": "workspace:^",
     "@neat-evolution/executor": "workspace:^",
     "@neat-evolution/hyperneat": "workspace:^",
     "@neat-evolution/neat": "workspace:^",

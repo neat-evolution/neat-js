@@ -74,6 +74,16 @@ const large = new CMAES({ dim: 300 }) // large.mode === 'separable'
 const forced = new CMAES({ dim: 32, separable: true }) // forced.mode === 'separable'
 ```
 
+## Pairing with dead-link pruning and worker sessions
+
+This package stays zero-dependency. To run any optimizer across a worker pool over a champion
+genome (keeping mirror pairs `(2i, 2i+1)` together for Common Random Numbers and persisting
+`toState()` across lessons), use `OptimizerSession` or `evaluateOptimizerStep` from
+`@neat-evolution/evolution-session`.
+
+To trim weak weights and orphaned hidden nodes before or after polishing, use `pruneLinkWeights`
+or `pruneGenome` from `@neat-evolution/core`.
+
 ## License
 
 MIT. See [LICENSE](../../LICENSE).
