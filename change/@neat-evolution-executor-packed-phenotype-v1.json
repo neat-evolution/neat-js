@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add PackedPhenotype v1 binary contract, frozen ActivationId (0..23), forwardBatchFlat, and getPackedPhenotypeTransferables.",
+  "packageName": "@neat-evolution/executor",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}
