@@ -16,10 +16,15 @@
     "exports": {
       ".": {
         "types": "./dist/node.d.ts",
+        "deno": "./dist/browser.js",
         "browser": "./dist/browser.js",
         "default": "./dist/node.js"
       },
       "./browser": {
+        "types": "./dist/browser.d.ts",
+        "default": "./dist/browser.js"
+      },
+      "./deno": {
         "types": "./dist/browser.d.ts",
         "default": "./dist/browser.js"
       },
@@ -31,10 +36,12 @@
   },
   "exports": {
     ".": {
+      "deno": "./src/browser.ts",
       "browser": "./src/browser.ts",
       "default": "./src/node.ts"
     },
     "./browser": "./src/browser.ts",
+    "./deno": "./src/browser.ts",
     "./node": "./src/node.ts"
   },
   "files": [

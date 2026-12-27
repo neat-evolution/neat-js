@@ -13,6 +13,7 @@ import type {
 } from './Executor.ts'
 import type { ExecutorFactory } from './ExecutorFactory.ts'
 import { groupLinks, type Step } from './groupLinks.ts'
+import { packPhenotype } from './PackedPhenotype.ts'
 import { createSoftmaxGroups, normalizeSoftmaxGroups } from './softmaxGroups.ts'
 import { toActivationFunction } from './toActivationFunction.ts'
 
@@ -130,9 +131,29 @@ export const createExecutor: ExecutorFactory = (
     return outputs
   }
 
+  const forwardBatchFlat = (
+    inputsFlat: Float64Array,
+    count: number,
+    outputsFlat?: Float64Array
+  ): Float64Array => {
+    const out = outputsFlat ?? new Float64Array(count * outputsCount)
+    const sampleOut = new Float64Array(outputsCount)
+    for (let sample = 0; sample < count; sample++) {
+      const inBase = sample * inputsCount
+      const sampleIn = inputsFlat.subarray(inBase, inBase + inputsCount)
+      forwardInto(sampleIn, sampleOut)
+      out.set(sampleOut, sample * outputsCount)
+    }
+    return out
+  }
+
+  const packedPhenotype = packPhenotype(phenotype)
+
   return {
+    packedPhenotype,
     forward,
     forwardInto,
     forwardBatch,
+    forwardBatchFlat,
   }
 }
