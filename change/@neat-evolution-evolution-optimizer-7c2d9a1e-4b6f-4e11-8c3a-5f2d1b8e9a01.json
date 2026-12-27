@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "docs: document pruneGenome and OptimizerSession usage with evolution-optimizer",
+  "packageName": "@neat-evolution/evolution-optimizer",
+  "email": "heygrady@gmail.com",
+  "dependentChangeType": "patch"
+}
