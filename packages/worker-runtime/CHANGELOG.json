@@ -2,6 +2,21 @@
   "name": "@neat-evolution/worker-runtime",
   "entries": [
     {
+      "date": "Sun, 27 Dec 2026 05:17:56 GMT",
+      "version": "0.4.0",
+      "tag": "@neat-evolution/worker-runtime_v0.4.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/worker-runtime",
+            "commit": "dfdfdf7ebf574fe07a0dd7f051043e1cc8226fa7",
+            "comment": "Add Deno export condition for Web Worker parity."
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 00:09:06 GMT",
       "version": "0.3.0",
       "tag": "@neat-evolution/worker-runtime_v0.3.0",

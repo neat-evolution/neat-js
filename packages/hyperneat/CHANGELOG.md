@@ -1,8 +1,21 @@
 # Change Log - @neat-evolution/hyperneat
 
-<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.11.0
+
+Sun, 27 Dec 2026 05:17:56 GMT
+
+### Minor changes
+
+- `defaultPaintingCPPNOptions` is new: the options of a CPPN that paints weights. HyperNEAT keeps its 21 functions, now that a plain CPPN has 8. Its runs are the same as before. (not-known)
+- Bump @neat-evolution/cppn to v0.10.0
+- Bump @neat-evolution/evaluator to v0.7.1
+- Bump @neat-evolution/evolution to v0.10.1
+- Bump @neat-evolution/executor to v0.6.0
+- Bump @neat-evolution/neat to v0.9.1
 
 ## 0.10.0
 

@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/executor
 
-<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.6.0
+
+Sun, 27 Dec 2026 05:17:56 GMT
+
+### Minor changes
+
+- Add PackedPhenotype v1 binary contract, frozen ActivationId (0..23), forwardBatchFlat, and getPackedPhenotypeTransferables. (github@heygrady.net)
 
 ## 0.5.1
 

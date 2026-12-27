@@ -2,6 +2,57 @@
   "name": "@neat-evolution/es-hyperneat",
   "entries": [
     {
+      "date": "Sun, 27 Dec 2026 05:17:56 GMT",
+      "version": "0.10.1",
+      "tag": "@neat-evolution/es-hyperneat_v0.10.1",
+      "comments": {
+        "patch": [
+          {
+            "author": "not-known",
+            "package": "@neat-evolution/es-hyperneat",
+            "commit": "dfdfdf7ebf574fe07a0dd7f051043e1cc8226fa7",
+            "comment": "Keeps the 21 functions of its CPPN, now that a plain CPPN has 8. Its runs are the same as before."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.10.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.6.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/hyperneat to v0.11.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/es-hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.9.1",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sat, 26 Dec 2026 07:10:26 GMT",
       "version": "0.10.0",
       "tag": "@neat-evolution/es-hyperneat_v0.10.0",

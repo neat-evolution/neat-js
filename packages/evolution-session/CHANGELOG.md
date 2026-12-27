@@ -1,8 +1,28 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.5.1
+
+Sun, 27 Dec 2026 05:17:56 GMT
+
+### Patches
+
+- Bump @neat-evolution/cppn to v0.10.0
+- Bump @neat-evolution/des-hyperneat to v0.9.1
+- Bump @neat-evolution/environment to v0.6.5
+- Bump @neat-evolution/es-hyperneat to v0.10.1
+- Bump @neat-evolution/evaluation-schedule to v0.2.5
+- Bump @neat-evolution/evolution to v0.10.1
+- Bump @neat-evolution/executor to v0.6.0
+- Bump @neat-evolution/hyperneat to v0.11.0
+- Bump @neat-evolution/neat to v0.9.1
+- Bump @neat-evolution/worker-evaluator to v0.10.5
+- Bump @neat-evolution/worker-reproducer to v0.10.5
+- Bump @neat-evolution/worker-runtime to v0.4.0
+- Bump @neat-evolution/evaluator to v0.7.1
 
 ## 0.5.0
 

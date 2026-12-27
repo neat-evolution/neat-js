@@ -1,8 +1,20 @@
 # Change Log - @neat-evolution/cppn
 
-<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.0
+
+Sun, 27 Dec 2026 05:17:56 GMT
+
+### Minor changes
+
+- BREAKING: CPPN has defaults of its own. A node chooses from 8 functions instead of 21, and `addNodeProbability` is 0.1 instead of 0.03. It learns pictures that mirror or repeat much better, and other tasks as well as before. The same seed gives another run than before. For the old behavior, set `hiddenActivations`, `outputActivations` and `config.neat.addNodeProbability` yourself. (not-known)
+- Bump @neat-evolution/evaluator to v0.7.1
+- Bump @neat-evolution/evolution to v0.10.1
+- Bump @neat-evolution/neat to v0.9.1
+- Bump @neat-evolution/executor to v0.6.0
 
 ## 0.9.0
 

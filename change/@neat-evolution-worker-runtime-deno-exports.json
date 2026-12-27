@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add Deno export condition for Web Worker parity.",
-  "packageName": "@neat-evolution/worker-runtime",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

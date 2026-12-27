@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/evolution
 
-<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.1
+
+Sun, 27 Dec 2026 05:17:56 GMT
+
+### Patches
+
+- Bump @neat-evolution/evaluator to v0.7.1
 
 ## 0.10.0
 
