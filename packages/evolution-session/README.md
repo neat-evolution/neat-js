@@ -268,6 +268,43 @@ Pass a [schedule](../evaluation-schedule/README.md) that scores groups of genome
 state between generations, such as ratings, give it `save()` and `restore()`. Its state is then part
 of the checkpoint, and a dropped generation leaves no trace in it.
 
+## Polishing a champion with continuous optimizers
+
+`OptimizerSession` and `evaluateOptimizerStep` fan candidate genomes from any
+[`@neat-evolution/evolution-optimizer`](../evolution-optimizer/README.md) optimizer (`SNES`,
+`AntitheticES`, `PGPE`, `CMAES`) across the same `serveWorker` worker files as `EvolutionSession`.
+
+By default, mirror pairs `(2i, 2i+1)` are grouped together with `createMirrorPairSchedule()` so
+both candidates share the same seed (Common Random Numbers) while pairs run concurrently across
+workers. Pass `mirrorMode: 'group'` to evaluate each pair in one `evaluateGroup` call, or pass a
+custom `schedule`.
+
+```ts
+import { fromState, SNES } from '@neat-evolution/evolution-optimizer'
+import {
+  extractChampionWeights,
+  OptimizerSession,
+} from '@neat-evolution/evolution-session'
+
+const { weights } = extractChampionWeights(NEATAlgorithm, champion)
+const optimizer = new SNES({ dim: weights.length, initialMean: weights })
+
+const session = new OptimizerSession({
+  algorithm: NEATAlgorithm,
+  environment,
+  champion,
+  optimizer,
+  workers,
+  seed: 'polish-1',
+})
+
+const result = await session.run({ steps: 10, batchSize: 16 })
+await session.close()
+
+// Persist result.champion and result.optimizerState (preserves SNES per-weight sigma).
+const resumed = fromState(JSON.parse(JSON.stringify(result.optimizerState)))
+```
+
 ## Let a person choose the algorithm
 
 ```ts

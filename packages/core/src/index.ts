@@ -20,6 +20,7 @@ export * from './genome/GenomeFactory.ts'
 export * from './genome/GenomeFactoryOptions.ts'
 export * from './genome/GenomeOptions.ts'
 export * from './genome/InitConfig.ts'
+export * from './genome/prune.ts'
 // src/link/
 export * from './link/CoreLink.ts'
 export * from './link/Link.ts'
