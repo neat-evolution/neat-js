@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Auto-forward environment.description.substrate into inputConfig/outputConfig for HyperNEAT, ES-HyperNEAT, and DES-HyperNEAT when not explicitly overridden.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}

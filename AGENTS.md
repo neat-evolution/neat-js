@@ -84,6 +84,7 @@ what each one imports today, and the path of one generation through them.
 | `evaluator`           | Evaluates a population in this thread, as one transaction       | environment, evaluation-schedule, and what those use               |
 | `worker-evaluator`    | The same, in workers                                            | evaluator, worker-runtime, and what those use                      |
 | `evolution`           | Population, species, reproduction and the evolution loop        | core, evaluator, logger, telemetry, utils                          |
+| `evolution-optimizer` | Zero-dependency continuous optimizers (SNES, ES, PGPE, CMA-ES)  | —                                                                  |
 | `worker-reproducer`   | Reproduction in workers                                         | core, evolution, utils, worker-runtime                             |
 | `neat`                | The NEAT algorithm                                              | core, evaluator, evolution                                         |
 | `cppn`                | The CPPN algorithm                                              | neat, and what it uses                                             |

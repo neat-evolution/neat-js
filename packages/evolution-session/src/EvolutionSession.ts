@@ -5,7 +5,11 @@ import type {
   ConfigFactoryOptionsOf,
   GenomeOptionsOf,
 } from '@neat-evolution/core'
-import type { Environment } from '@neat-evolution/environment'
+import type {
+  Environment,
+  EnvironmentSubstrate,
+  SubstratePoint,
+} from '@neat-evolution/environment'
 import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import {
   defaultPopulationOptions,
@@ -279,6 +283,16 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   private createPopulation(dispatcher: Dispatcher): Population<Ctx> {
     const { algorithm, environment, schedule, telemetry } = this.options
     const saved = structuredClone(this.last?.population)
+    const genomeOptions =
+      (saved?.genomeOptions as GenomeOptionsOf<Ctx> | undefined) ??
+      structuredClone({
+        ...algorithm.defaultOptions,
+        ...resolveSubstrateGenomeOptions(
+          algorithm.id,
+          environment.description.substrate,
+          this.options.genomeOptions
+        ),
+      })
     const population = algorithm.createPopulation(
       (created) => new WorkerReproducer(created, { dispatcher }),
       new WorkerEvaluator(environment, {
@@ -292,11 +306,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         ...defaultPopulationOptions,
         ...this.options.population,
       },
-      (saved?.genomeOptions as GenomeOptionsOf<Ctx> | undefined) ??
-        structuredClone({
-          ...algorithm.defaultOptions,
-          ...this.options.genomeOptions,
-        }),
+      genomeOptions,
       saved?.factoryOptions as Parameters<typeof algorithm.createPopulation>[5]
     )
     this.restoreSchedule(schedule)
@@ -389,4 +399,48 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         ) as unknown as AnyGenome
     )
   }
+}
+
+function isSubstratePlanes(
+  value: SubstratePoint[] | SubstratePoint[][]
+): value is SubstratePoint[][] {
+  const first = value[0]
+  return first !== undefined && Array.isArray(first[0])
+}
+
+/**
+ * Forwards `environment.description.substrate` into `inputConfig`/`outputConfig` for
+ * `hyperneat`, `es-hyperneat`, and `des-hyperneat` when not explicitly overridden.
+ * Plain `neat` and `cppn` ignore coordinates.
+ */
+function resolveSubstrateGenomeOptions<T extends Record<string, unknown>>(
+  algorithmId: string,
+  substrate: EnvironmentSubstrate | undefined,
+  genomeOptions: T | undefined
+): T | undefined {
+  if (substrate == null) return genomeOptions
+  const isFlat = algorithmId === 'hyperneat' || algorithmId === 'es-hyperneat'
+  const isLayered = algorithmId === 'des-hyperneat'
+  if (!isFlat && !isLayered) return genomeOptions
+
+  const next: Record<string, unknown> = { ...genomeOptions }
+  if (next.inputConfig === undefined && substrate.inputs !== undefined) {
+    next.inputConfig = isLayered
+      ? isSubstratePlanes(substrate.inputs)
+        ? substrate.inputs
+        : [substrate.inputs]
+      : isSubstratePlanes(substrate.inputs)
+        ? substrate.inputs.flat()
+        : substrate.inputs
+  }
+  if (next.outputConfig === undefined && substrate.outputs !== undefined) {
+    next.outputConfig = isLayered
+      ? isSubstratePlanes(substrate.outputs)
+        ? substrate.outputs
+        : [substrate.outputs]
+      : isSubstratePlanes(substrate.outputs)
+        ? substrate.outputs.flat()
+        : substrate.outputs
+  }
+  return next as T
 }

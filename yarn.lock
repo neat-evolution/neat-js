@@ -509,6 +509,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@neat-evolution/evolution-optimizer@workspace:packages/evolution-optimizer":
+  version: 0.0.0-use.local
+  resolution: "@neat-evolution/evolution-optimizer@workspace:packages/evolution-optimizer"
+  dependencies:
+    vite-plus: "catalog:"
+  languageName: unknown
+  linkType: soft
+
 "@neat-evolution/evolution-session@workspace:^, @neat-evolution/evolution-session@workspace:packages/evolution-session":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/evolution-session@workspace:packages/evolution-session"

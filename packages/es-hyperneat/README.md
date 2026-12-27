@@ -79,6 +79,21 @@ as in a picture that is read and marked, put the output just next to the input, 
 outputs to another part of the plane: the CPPN reads how long a link is, and that then says nothing about
 what belongs together.
 
+## Why spatial substrates matter
+
+ES-HyperNEAT uses a quadtree search to discover hidden nodes where painted weights vary. Because
+that search runs directly in 2D `[-1, 1]` space:
+
+- **Default `'line'` destroys 2D and radial symmetry.** Flattening a grid or ring of sensors onto a
+  line removes true neighborhood relationships, forcing the search to place hidden nodes along a 1D
+  strip and eliminating HyperNEAT's geometric bias.
+- **`inputConfig`/`outputConfig` take flat `Point[]` arrays** (or `'line'`). Use `point(x, y)`,
+  `grid(cols, rows)`, and `ring(count, y)` from `@neat-evolution/hyperneat` to match your task's
+  geometry. (In contrast, DES-HyperNEAT takes `Point[][]` planes.)
+- **Plain `NEAT` and standalone `CPPN` ignore coordinates.** If your environment defines
+  `environment.description.substrate`, `EvolutionSession` automatically forwards it into
+  `inputConfig`/`outputConfig` when not explicitly overridden.
+
 `inputConfig` and `outputConfig` come from [HyperNEAT](../hyperneat/README.md#options), and
 [CPPN genome options](../cppn/README.md#options) also apply. See
 [Settings](../../docs/settings.md) for all defaults, ranges, and what to tune first.

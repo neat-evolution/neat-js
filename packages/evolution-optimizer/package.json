@@ -1,0 +1,42 @@
+{
+  "name": "@neat-evolution/evolution-optimizer",
+  "version": "0.1.0",
+  "description": "Zero-dependency, deterministic continuous black-box optimizers: SNES, AntitheticES+Adam, PGPE+ClipUp, and CMA-ES.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/neat-evolution/neat-js.git",
+    "directory": "packages/evolution-optimizer"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://npm.pkg.github.com",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "format": "vp check --fix",
+    "lint": "vp lint",
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

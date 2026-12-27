@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add zero-dependency deterministic continuous optimizers: SNES, AntitheticES+Adam, PGPE+ClipUp, and CMA-ES.",
+  "packageName": "@neat-evolution/evolution-optimizer",
+  "email": "not-known",
+  "dependentChangeType": "patch"
+}
