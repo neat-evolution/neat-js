@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Document why spatial substrates matter and how to use Point[][] planes.",
-  "packageName": "@neat-evolution/des-hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

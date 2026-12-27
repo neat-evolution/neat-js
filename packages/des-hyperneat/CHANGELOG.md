@@ -1,8 +1,22 @@
 # Change Log - @neat-evolution/des-hyperneat
 
-<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 10:28:28 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.9.2
+
+Sun, 27 Dec 2026 10:28:28 GMT
+
+### Patches
+
+- Document why spatial substrates matter and how to use Point[][] planes. (not-known)
+- Bump @neat-evolution/cppn to v0.10.1
+- Bump @neat-evolution/es-hyperneat to v0.10.2
+- Bump @neat-evolution/evaluator to v0.7.2
+- Bump @neat-evolution/evolution to v0.10.2
+- Bump @neat-evolution/hyperneat to v0.12.0
+- Bump @neat-evolution/neat to v0.9.2
 
 ## 0.9.1
 

@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "The Node example keeps each worker small, and the README says how much memory that saves.",
-  "packageName": "@neat-evolution/evolution-session",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

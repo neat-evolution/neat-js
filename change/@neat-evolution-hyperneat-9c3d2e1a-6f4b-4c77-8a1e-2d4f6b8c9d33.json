@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add point, grid, and ring substrate helpers and document why spatial substrates matter.",
-  "packageName": "@neat-evolution/hyperneat",
-  "email": "not-known",
-  "dependentChangeType": "patch"
-}

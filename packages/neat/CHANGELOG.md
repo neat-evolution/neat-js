@@ -1,8 +1,19 @@
 # Change Log - @neat-evolution/neat
 
-<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 10:28:28 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.9.2
+
+Sun, 27 Dec 2026 10:28:28 GMT
+
+### Patches
+
+- Bump @neat-evolution/evaluator to v0.7.2
+- Bump @neat-evolution/evolution to v0.10.2
+- Bump @neat-evolution/dataset-environment to v0.6.6
+- Bump @neat-evolution/environment to v0.7.0
 
 ## 0.9.1
 

@@ -1,8 +1,30 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 10:28:28 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.6.0
+
+Sun, 27 Dec 2026 10:28:28 GMT
+
+### Minor changes
+
+- Auto-forward environment.description.substrate into inputConfig/outputConfig for HyperNEAT, ES-HyperNEAT, and DES-HyperNEAT when not explicitly overridden. (not-known)
+- Bump @neat-evolution/cppn to v0.10.1
+- Bump @neat-evolution/des-hyperneat to v0.9.2
+- Bump @neat-evolution/environment to v0.7.0
+- Bump @neat-evolution/es-hyperneat to v0.10.2
+- Bump @neat-evolution/evolution to v0.10.2
+- Bump @neat-evolution/hyperneat to v0.12.0
+- Bump @neat-evolution/neat to v0.9.2
+- Bump @neat-evolution/worker-evaluator to v0.10.6
+- Bump @neat-evolution/worker-reproducer to v0.10.6
+- Bump @neat-evolution/evaluator to v0.7.2
+
+### Patches
+
+- The Node example keeps each worker small, and the README says how much memory that saves. (not-known)
 
 ## 0.5.1
 

@@ -1,8 +1,18 @@
 # Change Log - @neat-evolution/cppn
 
-<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 10:28:28 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.1
+
+Sun, 27 Dec 2026 10:28:28 GMT
+
+### Patches
+
+- Bump @neat-evolution/evaluator to v0.7.2
+- Bump @neat-evolution/evolution to v0.10.2
+- Bump @neat-evolution/neat to v0.9.2
 
 ## 0.10.0
 
