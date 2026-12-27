@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/core
 
-<!-- This log was last generated on Sat, 26 Dec 2026 07:10:26 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.8.0
+
+Sun, 27 Dec 2026 17:54:52 GMT
+
+### Minor changes
+
+- Add deterministic pruneLinkWeights and pruneGenome utilities to drop weak links while preserving outputs, enforcing minLinks, and cleaning up orphaned hidden nodes. (not-known)
 
 ## 0.7.3
 

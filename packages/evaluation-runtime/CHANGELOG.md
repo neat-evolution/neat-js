@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/evaluation-runtime
 
-<!-- This log was last generated on Sun, 27 Dec 2026 05:17:56 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.2.6
+
+Sun, 27 Dec 2026 17:54:52 GMT
+
+### Patches
+
+- Bump @neat-evolution/executor to v0.6.1
 
 ## 0.2.5
 

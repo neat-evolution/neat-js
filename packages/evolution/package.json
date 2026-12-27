@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/evolution",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "description": "Manages populations, species, and reproduction.",
   "type": "module",
   "sideEffects": false,

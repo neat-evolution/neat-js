@@ -2,6 +2,21 @@
   "name": "@neat-evolution/evolution-optimizer",
   "entries": [
     {
+      "date": "Sun, 27 Dec 2026 17:54:52 GMT",
+      "version": "0.2.1",
+      "tag": "@neat-evolution/evolution-optimizer_v0.2.1",
+      "comments": {
+        "patch": [
+          {
+            "author": "heygrady@gmail.com",
+            "package": "@neat-evolution/evolution-optimizer",
+            "commit": "05dd834fd1d56d88067c636b628411887cc7f81d",
+            "comment": "docs: document pruneGenome and OptimizerSession usage with evolution-optimizer"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sun, 27 Dec 2026 10:28:28 GMT",
       "version": "0.2.0",
       "tag": "@neat-evolution/evolution-optimizer_v0.2.0",

@@ -1,8 +1,30 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Sun, 27 Dec 2026 10:28:28 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.0
+
+Sun, 27 Dec 2026 17:54:52 GMT
+
+### Minor changes
+
+- Add OptimizerSession, evaluateOptimizerStep, extractChampionWeights, and createMirrorPairSchedule to fan continuous optimizer candidates across workers with mirror-pair CRN support and serializable OptimizerState. (not-known)
+- Bump @neat-evolution/core to v0.8.0
+- Bump @neat-evolution/cppn to v0.10.2
+- Bump @neat-evolution/des-hyperneat to v0.9.3
+- Bump @neat-evolution/environment to v0.7.1
+- Bump @neat-evolution/es-hyperneat to v0.10.3
+- Bump @neat-evolution/evaluation-schedule to v0.2.6
+- Bump @neat-evolution/evolution to v0.10.3
+- Bump @neat-evolution/evolution-optimizer to v0.2.1
+- Bump @neat-evolution/executor to v0.6.1
+- Bump @neat-evolution/hyperneat to v0.12.1
+- Bump @neat-evolution/neat to v0.9.3
+- Bump @neat-evolution/worker-evaluator to v0.10.7
+- Bump @neat-evolution/worker-reproducer to v0.10.7
+- Bump @neat-evolution/evaluator to v0.7.3
 
 ## 0.6.0
 

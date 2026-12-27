@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/evolution-optimizer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Zero-dependency, deterministic continuous black-box optimizers: SNES, AntitheticES+Adam, PGPE+ClipUp, and CMA-ES.",
   "type": "module",
   "sideEffects": false,

@@ -1,8 +1,20 @@
 # Change Log - @neat-evolution/evaluator
 
-<!-- This log was last generated on Sun, 27 Dec 2026 10:28:28 GMT and should not be manually modified. -->
+<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.7.3
+
+Sun, 27 Dec 2026 17:54:52 GMT
+
+### Patches
+
+- Bump @neat-evolution/core to v0.8.0
+- Bump @neat-evolution/environment to v0.7.1
+- Bump @neat-evolution/evaluation-runtime to v0.2.6
+- Bump @neat-evolution/evaluation-schedule to v0.2.6
+- Bump @neat-evolution/executor to v0.6.1
 
 ## 0.7.2
 

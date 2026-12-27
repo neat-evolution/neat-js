@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/neat",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "Evolves neural network topology, link weights, and node biases directly using NEAT.",
   "type": "module",
   "sideEffects": false,
