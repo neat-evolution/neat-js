@@ -19,7 +19,10 @@ export const parseNodes = (
       for (const points of conf) {
         const mappedPoints: Point[] = []
         for (const point of points) {
-          mappedPoints.push([point[0] * r, point[1] * r])
+          mappedPoints.push([
+            Math.floor(point[0] * r),
+            Math.floor(point[1] * r),
+          ])
         }
         result.push(mappedPoints)
       }

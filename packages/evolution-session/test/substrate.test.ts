@@ -77,6 +77,28 @@ describe('EvolutionSession substrate forwarding', () => {
     expect(saved?.outputConfig).toEqual(outputs)
   })
 
+  it('prefers inputGroups/outputGroups for DES-HyperNEAT when present', async () => {
+    const flatInputs = grid(2, 2)
+    const inputGroups = [grid(2, 1), grid(2, 1)]
+    const outputGroups = [ring(2, 0.5)]
+    const session = new EvolutionSession({
+      algorithm: DESHyperNEATAlgorithm,
+      environment: createSpatialEnv({
+        inputs: flatInputs,
+        inputGroups,
+        outputGroups,
+      }),
+      population: { populationSize: 4 },
+      seed: 'sub-des-groups',
+    })
+    await session.evolve({ generations: 1 })
+    const saved = session.checkpoint?.population.genomeOptions as
+      | { inputConfig?: unknown; outputConfig?: unknown }
+      | undefined
+    expect(saved?.inputConfig).toEqual(inputGroups)
+    expect(saved?.outputConfig).toEqual(outputGroups)
+  })
+
   it('respects explicit inputConfig/outputConfig overrides', async () => {
     const env = createSpatialEnv({
       inputs: grid(2, 2),

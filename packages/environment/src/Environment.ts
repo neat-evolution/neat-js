@@ -15,6 +15,10 @@ export interface EnvironmentSubstrate {
   inputs?: SubstratePoint[] | SubstratePoint[][]
   /** Output node coordinates (`Point[]`) or planes of coordinates (`Point[][]` for DES-HyperNEAT). */
   outputs?: SubstratePoint[] | SubstratePoint[][]
+  /** Optional grouped input planes for `DES-HyperNEAT` (e.g. `[ownGrid3x3, oppGrid3x3]`). */
+  inputGroups?: SubstratePoint[][]
+  /** Optional grouped output planes for `DES-HyperNEAT` (e.g. `[outGrid3x3]`). */
+  outputGroups?: SubstratePoint[][]
 }
 
 export interface EnvironmentDescription extends InitConfig {

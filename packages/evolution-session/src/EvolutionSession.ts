@@ -424,23 +424,35 @@ function resolveSubstrateGenomeOptions<T extends Record<string, unknown>>(
   if (!isFlat && !isLayered) return genomeOptions
 
   const next: Record<string, unknown> = { ...genomeOptions }
-  if (next.inputConfig === undefined && substrate.inputs !== undefined) {
-    next.inputConfig = isLayered
-      ? isSubstratePlanes(substrate.inputs)
-        ? substrate.inputs
-        : [substrate.inputs]
-      : isSubstratePlanes(substrate.inputs)
-        ? substrate.inputs.flat()
-        : substrate.inputs
+  if (next.inputConfig === undefined) {
+    if (isLayered && substrate.inputGroups !== undefined) {
+      next.inputConfig = substrate.inputGroups
+    } else if (substrate.inputs !== undefined) {
+      next.inputConfig = isLayered
+        ? isSubstratePlanes(substrate.inputs)
+          ? substrate.inputs
+          : [substrate.inputs]
+        : isSubstratePlanes(substrate.inputs)
+          ? substrate.inputs.flat()
+          : substrate.inputs
+    } else if (isFlat && substrate.inputGroups !== undefined) {
+      next.inputConfig = substrate.inputGroups.flat()
+    }
   }
-  if (next.outputConfig === undefined && substrate.outputs !== undefined) {
-    next.outputConfig = isLayered
-      ? isSubstratePlanes(substrate.outputs)
-        ? substrate.outputs
-        : [substrate.outputs]
-      : isSubstratePlanes(substrate.outputs)
-        ? substrate.outputs.flat()
-        : substrate.outputs
+  if (next.outputConfig === undefined) {
+    if (isLayered && substrate.outputGroups !== undefined) {
+      next.outputConfig = substrate.outputGroups
+    } else if (substrate.outputs !== undefined) {
+      next.outputConfig = isLayered
+        ? isSubstratePlanes(substrate.outputs)
+          ? substrate.outputs
+          : [substrate.outputs]
+        : isSubstratePlanes(substrate.outputs)
+          ? substrate.outputs.flat()
+          : substrate.outputs
+    } else if (isFlat && substrate.outputGroups !== undefined) {
+      next.outputConfig = substrate.outputGroups.flat()
+    }
   }
   return next as T
 }

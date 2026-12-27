@@ -85,9 +85,11 @@ DES-HyperNEAT evolves a graph of substrate **planes**, where each plane is a 2D 
   index permutations instead of smooth geometric rules, dramatically hurting generalization and error
   rate.
 - **Use `Point[][]` planes for `inputConfig`/`outputConfig`** (unlike HyperNEAT and ES-HyperNEAT,
-  which take a flat `Point[]`). Each inner `Point[]` is a separate input or output substrate node in
-  the evolved topology graph. For example, a two-channel vision task passes `[channelA, channelB]`,
-  and a single spatial grid passes `[grid(cols, rows)]`.
+  which take a flat `Point[]`), using **normalized floats in `[-1, 1]`** (not pre-scaled by
+  `POINT_SCALE`). Each inner `Point[]` is a separate input or output substrate node in the evolved
+  topology graph. For example, on Tic-Tac-Toe passing `[grid(3, 3), grid(3, 3)]` inputs and
+  `[grid(3, 3)]` outputs cut loss vs a perfect player by 10× (`90.9% → 9.0%`) and loss vs random
+  from `32.77% → 7.47%` compared to `'line'`.
 - **`'separate'`** puts each scalar input or output in its own 1-node substrate plane at `(0, 0)`,
   which is helpful for unrelated scalar features without shared geometry.
 - **Plain `NEAT` and standalone `CPPN` ignore coordinates.** If an environment sets
