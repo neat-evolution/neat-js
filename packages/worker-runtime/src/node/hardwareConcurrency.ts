@@ -1,3 +1,1 @@
-import os from 'node:os'
-
-export const hardwareConcurrency = Math.max(1, os.availableParallelism())
+export { hardwareConcurrency } from '@heygrady/worker-shim/node'

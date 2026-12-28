@@ -290,6 +290,32 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@heygrady/worker-pool@npm:^0.1.1":
+  version: 0.1.1
+  resolution: "@heygrady/worker-pool@npm:0.1.1::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40heygrady%2Fworker-pool%2F0.1.1%2F19962b7ca2513a6798eb8a4e5f8ef38d1998b1df"
+  dependencies:
+    "@heygrady/worker-shim": "npm:^0.1.0"
+  checksum: 10/1a2ad2ddc758c10f5261a9dcb1dd144d67265b1f7391dcc020e61215a52e558580d930917ff319734a6c00da7667de642f3ca739d161b42e7923f68dc2c04ca1
+  languageName: node
+  linkType: hard
+
+"@heygrady/worker-rpc@npm:^0.1.1":
+  version: 0.1.1
+  resolution: "@heygrady/worker-rpc@npm:0.1.1::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40heygrady%2Fworker-rpc%2F0.1.1%2F7b8efc7f7d120510b17604ab7497256b75b770b7"
+  dependencies:
+    "@heygrady/worker-pool": "npm:^0.1.1"
+    "@heygrady/worker-shim": "npm:^0.1.0"
+  checksum: 10/c9abbbde61352dbe971b3be16634c8a8e912fb5b3e15e1aa88bd559eb45ba05fb90c81b8aec5e0be62f0d67be7c583e7d7291149a6fe90c57370cb4ce3250cb9
+  languageName: node
+  linkType: hard
+
+"@heygrady/worker-shim@npm:^0.1.0":
+  version: 0.1.0
+  resolution: "@heygrady/worker-shim@npm:0.1.0::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40heygrady%2Fworker-shim%2F0.1.0%2Fa5b81bcbe5a417a1b1c47c85358c4c3ffc50e7fa"
+  checksum: 10/4c050ea99757c8e7a6457b7ee2323784b36782f45bbf748351382868bbcf7f8f68f9c4f4814df43a0241872e7d358ab408b5e35976c10d106d5d4e6a8afa73d3
+  languageName: node
+  linkType: hard
+
 "@jridgewell/resolve-uri@npm:^3.1.0":
   version: 3.1.3
   resolution: "@jridgewell/resolve-uri@npm:3.1.3"
@@ -675,6 +701,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@neat-evolution/worker-runtime@workspace:packages/worker-runtime"
   dependencies:
+    "@heygrady/worker-pool": "npm:^0.1.1"
+    "@heygrady/worker-rpc": "npm:^0.1.1"
+    "@heygrady/worker-shim": "npm:^0.1.0"
     vite-plus: "catalog:"
   languageName: unknown
   linkType: soft

@@ -54,6 +54,11 @@
     "lint": "vp lint",
     "test": "vp test"
   },
+  "dependencies": {
+    "@heygrady/worker-pool": "^0.1.1",
+    "@heygrady/worker-rpc": "^0.1.1",
+    "@heygrady/worker-shim": "^0.1.0"
+  },
   "devDependencies": {
     "vite-plus": "catalog:"
   },
