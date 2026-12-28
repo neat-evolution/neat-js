@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/core
 
-<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
+<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.9.0
+
+Mon, 28 Dec 2026 01:25:01 GMT
+
+### Minor changes
+
+- Rebalance default NEAT structural mutation rates (addLinkProbability 0.1, removeLinkProbability 0.03, removeNodeProbability 0.01) to prevent unbounded link bloat while preserving topology growth. (github@heygrady.net)
 
 ## 0.8.0
 

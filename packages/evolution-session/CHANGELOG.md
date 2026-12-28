@@ -1,8 +1,29 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
+<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.8.0
+
+Mon, 28 Dec 2026 01:25:01 GMT
+
+### Minor changes
+
+- Add named workload presets (TABULAR_PRESET, CONTROL_PRESET, LONG_HORIZON_PRESET, FAST_CONVERGENCE_PRESET, PRESETS) for common NEAT training workloads. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.9.0
+- Bump @neat-evolution/cppn to v0.10.3
+- Bump @neat-evolution/des-hyperneat to v0.9.4
+- Bump @neat-evolution/environment to v0.7.2
+- Bump @neat-evolution/es-hyperneat to v0.10.4
+- Bump @neat-evolution/evaluation-schedule to v0.2.7
+- Bump @neat-evolution/evolution to v0.11.0
+- Bump @neat-evolution/executor to v0.6.2
+- Bump @neat-evolution/hyperneat to v0.12.2
+- Bump @neat-evolution/neat to v0.9.4
+- Bump @neat-evolution/worker-evaluator to v0.10.8
+- Bump @neat-evolution/worker-reproducer to v0.10.8
+- Bump @neat-evolution/evaluator to v0.7.4
 
 ## 0.7.0
 

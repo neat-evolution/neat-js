@@ -2,6 +2,21 @@
   "name": "@neat-evolution/evaluation-schedule",
   "entries": [
     {
+      "date": "Mon, 28 Dec 2026 01:25:01 GMT",
+      "version": "0.2.7",
+      "tag": "@neat-evolution/evaluation-schedule_v0.2.7",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evaluation-schedule",
+            "comment": "Bump @neat-evolution/core to v0.9.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sun, 27 Dec 2026 17:54:52 GMT",
       "version": "0.2.6",
       "tag": "@neat-evolution/evaluation-schedule_v0.2.6",

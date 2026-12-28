@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Use explicit growth-only mutation config in unguided paper-reference phenotype tests.",
-  "packageName": "@neat-evolution/es-hyperneat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "none"
-}

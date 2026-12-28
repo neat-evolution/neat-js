@@ -1,8 +1,16 @@
 # Change Log - @neat-evolution/evaluation-schedule
 
-<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
+<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.2.7
+
+Mon, 28 Dec 2026 01:25:01 GMT
+
+### Patches
+
+- Bump @neat-evolution/core to v0.9.0
 
 ## 0.2.6
 

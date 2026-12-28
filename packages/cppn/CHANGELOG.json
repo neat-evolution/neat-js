@@ -2,6 +2,45 @@
   "name": "@neat-evolution/cppn",
   "entries": [
     {
+      "date": "Mon, 28 Dec 2026 01:25:01 GMT",
+      "version": "0.10.3",
+      "tag": "@neat-evolution/cppn_v0.10.3",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/core to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.4",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evolution to v0.11.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/neat to v0.9.4",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/executor to v0.6.2",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sun, 27 Dec 2026 17:54:52 GMT",
       "version": "0.10.2",
       "tag": "@neat-evolution/cppn_v0.10.2",

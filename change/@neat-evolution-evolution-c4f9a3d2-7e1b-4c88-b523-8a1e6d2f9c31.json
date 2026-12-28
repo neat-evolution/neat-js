@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Restore balanced multi-species defaults (populationSize 120, speciesTarget 6, dropoffAge 30, interspeciesReproductionProbability 0.05) validated across short and long horizons.",
-  "packageName": "@neat-evolution/evolution",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

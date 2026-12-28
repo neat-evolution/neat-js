@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Update test assertions for rebalanced default population size and structural mutation rates.",
-  "packageName": "@neat-evolution/neat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "none"
-}

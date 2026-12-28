@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Make unguided mutation reference tests resilient to default link deletion.",
-  "packageName": "@neat-evolution/des-hyperneat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "none"
-}

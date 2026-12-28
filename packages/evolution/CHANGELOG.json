@@ -2,6 +2,33 @@
   "name": "@neat-evolution/evolution",
   "entries": [
     {
+      "date": "Mon, 28 Dec 2026 01:25:01 GMT",
+      "version": "0.11.0",
+      "tag": "@neat-evolution/evolution_v0.11.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evolution",
+            "commit": "4b5a111421f49ce3a1bd3896808c0b07fbab7eaf",
+            "comment": "Restore balanced multi-species defaults (populationSize 120, speciesTarget 6, dropoffAge 30, interspeciesReproductionProbability 0.05) validated across short and long horizons."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution",
+            "comment": "Bump @neat-evolution/core to v0.9.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.4",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Sun, 27 Dec 2026 17:54:52 GMT",
       "version": "0.10.3",
       "tag": "@neat-evolution/evolution_v0.10.3",

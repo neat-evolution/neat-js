@@ -1,8 +1,18 @@
 # Change Log - @neat-evolution/evolution
 
-<!-- This log was last generated on Sun, 27 Dec 2026 17:54:52 GMT and should not be manually modified. -->
+<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.11.0
+
+Mon, 28 Dec 2026 01:25:01 GMT
+
+### Minor changes
+
+- Restore balanced multi-species defaults (populationSize 120, speciesTarget 6, dropoffAge 30, interspeciesReproductionProbability 0.05) validated across short and long horizons. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.9.0
+- Bump @neat-evolution/evaluator to v0.7.4
 
 ## 0.10.3
 
