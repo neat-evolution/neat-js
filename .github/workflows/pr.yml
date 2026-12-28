@@ -67,3 +67,5 @@ jobs:
 
       - name: Run the examples in Chromium
         run: yarn test:browser
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
