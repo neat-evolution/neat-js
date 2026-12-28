@@ -26,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable --refresh-lockfile
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check formatting
         run: yarn fmt:check
@@ -60,7 +60,7 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable --refresh-lockfile
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Chromium
         run: yarn playwright-core install --with-deps --only-shell chromium
