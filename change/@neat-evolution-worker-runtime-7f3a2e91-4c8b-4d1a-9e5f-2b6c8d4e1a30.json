@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Adopt @heygrady/worker-shim, @heygrady/worker-pool, and @heygrady/worker-rpc while keeping the public API and behavior backwards-compatible.",
+  "packageName": "@neat-evolution/worker-runtime",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

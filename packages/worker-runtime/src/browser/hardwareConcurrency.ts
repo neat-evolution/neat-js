@@ -1,4 +1,1 @@
-export const hardwareConcurrency = Math.max(
-  1,
-  globalThis.navigator?.hardwareConcurrency ?? 1
-)
+export { hardwareConcurrency } from '@heygrady/worker-shim/browser'

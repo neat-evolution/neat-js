@@ -8,7 +8,7 @@ import {
   WorkerProtocolError,
 } from './errors.ts'
 import { CLOSE_CHANNEL } from './Handler.ts'
-import { toChannel } from './messages.ts'
+import { toChannel, withoutChannel } from './messages.ts'
 import { postErrorReply } from './postErrorReply.ts'
 import type {
   AppWorker,
@@ -281,7 +281,7 @@ export class Dispatcher {
   ): Promise<void> {
     const channel = incoming.meta?.channel
     if (channel != null && channel !== this.channel) return
-    if (this.callManager.handleResponse(incoming)) return
+    if (this.callManager.handleResponse(withoutChannel(incoming))) return
 
     const listeners = this.eventListeners.get(incoming.type)
     const callId = incoming.meta?.callId
