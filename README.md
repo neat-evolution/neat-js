@@ -149,8 +149,10 @@ the [evolution-session README](packages/evolution-session/README.md) for browser
 callbacks, stopping, and checkpoints, or copy from [examples/vite](examples/vite/) and
 [examples/astro](examples/astro/).
 
-Every setting has a default. See [Settings](docs/settings.md) for which few to tune first and the
-full reference.
+Every setting has a balanced multi-species default. See [Settings](docs/settings.md) for the full
+reference and [Recipes](docs/recipes.md) for workload presets (`PRESETS.tabular`, `PRESETS.control`,
+`PRESETS.longHorizon`, `PRESETS.fastConvergence`), spatial substrates, and pairing continuous
+optimizers (`SNES`, `AntitheticES`, `PGPE`, `CMAES`) with NEAT.
 
 ## Which algorithm to pick
 
@@ -184,6 +186,8 @@ algorithm package from the table above. Optional task helpers:
   tasks from a table of examples (Node only).
 - [`@neat-evolution/evaluation-schedule`](packages/evaluation-schedule/README.md) groups networks
   so that they can play against each other.
+- [`@neat-evolution/evolution-optimizer`](packages/evolution-optimizer/README.md) adds zero-dependency
+  continuous optimizers (`SNES`, `AntitheticES`, `PGPE`, `CMAES`) for weight polishing via `OptimizerSession`.
 
 The [package map](docs/package-map.md) has all packages and what each imports. For
 browser apps to copy from, see [`examples/`](examples/README.md). For repo benchmarks and

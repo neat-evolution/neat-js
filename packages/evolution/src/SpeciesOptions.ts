@@ -8,5 +8,5 @@ export interface SpeciesOptions {
 
 export const defaultSpeciesOptions: SpeciesOptions = {
   survivalRatio: 0.2,
-  dropoffAge: 20,
+  dropoffAge: 30,
 }

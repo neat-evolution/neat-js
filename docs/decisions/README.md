@@ -18,6 +18,7 @@ change landed in the code.
 | [0011: Shared workers](0011-shared-workers.md) | Several populations use one set of workers, and live in a worker themselves. |
 | [0012: Versions of saved genomes](0012-versions-of-saved-genomes.md) | A release refuses a saved genome that it would play differently. |
 | [0013: One way to run](0013-one-way-to-run.md) | `EvolutionSession` runs every evolution. The plain loop is gone. |
+| [0014: Balanced multi-species defaults](0014-balanced-multi-species-defaults.md) | Restores multi-species speciation and light structural pruning as defaults, plus named workload presets. |
 
 ## Adding one
 

@@ -37,7 +37,13 @@ const places: { inputConfig: Point[]; outputConfig: Point[] } = {
 
 const createTestGenome = (options: Partial<ESHyperNEATGenomeOptions> = {}) =>
   createGenome(
-    createConfig(),
+    createConfig({
+      neat: {
+        addLinkProbability: 0.2,
+        removeLinkProbability: 0,
+        removeNodeProbability: 0,
+      },
+    }),
     createState(),
     {
       ...defaultESHyperNEATGenomeOptions,
@@ -121,9 +127,9 @@ describe('createPhenotype', () => {
   ])('builds the network of the paper with %s', async (_, options) => {
     const rng = createRNG('reference')
     let hidden = 0
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 35; i++) {
       const genome = createTestGenome(options)
-      for (let round = 0; round < 40; round++) await genome.mutate(rng)
+      for (let round = 0; round < 60; round++) await genome.mutate(rng)
       const phenotype = createPhenotype(genome)
       const network = createExecutor(phenotype)
       const reference = createReference(genome)
