@@ -116,7 +116,7 @@ describe('Population class', () => {
     })
 
     test('should return the correct size', () => {
-      expect(population.size).toBe(100)
+      expect(population.size).toBe(120)
     })
   })
 
@@ -191,7 +191,7 @@ describe('Population class', () => {
         Array.from(genome.links.values(), ({ weight }) => weight)
       )
       expect(genomes.every(({ links }) => links.size === 12)).toBe(true)
-      expect(new Set(weights).size).toBe(1200)
+      expect(new Set(weights).size).toBe(1440)
       expect(Math.max(...weights.map(Math.abs))).toBeLessThanOrEqual(0.5)
       expect(rounds).toBe(0)
     })

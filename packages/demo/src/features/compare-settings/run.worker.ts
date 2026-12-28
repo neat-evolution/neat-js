@@ -1,6 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
 
 import { IndependentEvaluationSchedule } from '@neat-evolution/evaluation-schedule'
+import { defaultPopulationOptions } from '@neat-evolution/evolution'
 import {
   championExecutor,
   EvolutionSession,
@@ -11,7 +12,7 @@ import {
   algorithms,
 } from '@neat-evolution/evolution-session/algorithms'
 
-import { type Task, type TaskName, tasks } from './tasks.ts'
+import { type TaskName, tasks } from './tasks.ts'
 
 /** What to change: the settings of a session, and the algorithm by its name. */
 export interface Settings extends Pick<
@@ -35,14 +36,9 @@ export interface JobResult {
 }
 
 const { task, seed, settings, evaluations } = workerData as Job
-const { environment, outputActivation, places, test } = await tasks[task](seed)
+const { environment, outputActivation, test } = await tasks[task](seed)
 const { algorithm: name = 'NEAT', genomeOptions, ...rest } = settings
 const algorithm = algorithms[name]
-/** The nodes of DES-HyperNEAT each have points of their own. Here one node has them all. */
-const createPlaces = ({ inputs, outputs }: NonNullable<Task['places']>) =>
-  name === 'DES-HyperNEAT'
-    ? { inputConfig: [inputs], outputConfig: [outputs] }
-    : { inputConfig: inputs, outputConfig: outputs }
 const session = new EvolutionSession({
   algorithm,
   environment,
@@ -52,15 +48,13 @@ const session = new EvolutionSession({
     ...(name === 'CPPN'
       ? { standaloneOutputActivation: outputActivation }
       : { outputActivation }),
-    ...(name.endsWith('HyperNEAT') && places != null
-      ? createPlaces(places)
-      : {}),
     ...genomeOptions,
   },
   seed,
   ...rest,
 })
-const { populationSize = 100 } = settings.population ?? {}
+const { populationSize = defaultPopulationOptions.populationSize } =
+  settings.population ?? {}
 await session.evolve({ generations: Math.round(evaluations / populationSize) })
 // The best network of the last generation. `best` could be one that had easy games.
 const champion = session.checkpoint?.champion

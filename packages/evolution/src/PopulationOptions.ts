@@ -18,10 +18,10 @@ export interface PopulationOptions extends SpeciesOptions {
 
 export const defaultPopulationOptions: PopulationOptions = {
   ...defaultSpeciesOptions,
-  populationSize: 100,
-  speciesTarget: 1,
+  populationSize: 120,
+  speciesTarget: 6,
   asexualReproductionProbability: 0.25,
-  interspeciesReproductionProbability: 0.001,
+  interspeciesReproductionProbability: 0.05,
   tournamentSize: 2,
   elites: 1,
 }

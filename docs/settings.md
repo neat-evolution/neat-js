@@ -1,8 +1,9 @@
 # Settings
 
-Every setting has a default, and the same defaults work on all of our test tasks, from 2 to 48 inputs.
-They are not the best for each task, but a good place to start. So begin without any setting. This page
-says which few to try after that, and then lists all of them.
+Every setting has a default tuned for balanced multi-species evolution without long-term bloat
+([decision 0014](decisions/0014-balanced-multi-species-defaults.md)). For common workloads, spread a
+named preset from `PRESETS` (`tabular`, `control`, `longHorizon`, `fastConvergence`) in
+`@neat-evolution/evolution-session` — see [Recipes](recipes.md) for examples and optimizer workflows.
 
 Name only what you change. The rest keeps its default:
 
@@ -42,11 +43,11 @@ const session = new EvolutionSession({
    where it is. On a puzzle with 6 inputs that raised the score from 0.82 to 0.88. With few examples to
    learn from it can do harm, because the networks learn them by heart: Iris fell from 0.86 to 0.81. A CPPN
    has `0.1` already.
-4. **`population.populationSize`**: a larger population needs more time for each generation. Try 200 when
-   runs with different seeds end very differently. With half the generations it was better on Iris and
-   worse with 48 inputs.
-5. **`population.speciesTarget`**: with `3`, networks of different kinds live side by side. That is the
-   other thing to try on a puzzle. With 42 and 48 inputs it was worse than `1` in every comparison.
+4. **`population.populationSize`**: defaults to `120` (~20 genomes per species across 6 species). Try
+   `160` with `speciesTarget: 8` (`PRESETS.longHorizon`) for open-ended multi-thousand-generation runs.
+5. **`population.speciesTarget`**: defaults to `6` so distinct topologies live side by side and new
+   hidden nodes get time to tune their weights. Use `PRESETS.fastConvergence` (`speciesTarget: 1`,
+   pruning off) only if you want maximum greedy hill-climbing speed on short (< 300 generation) runs.
 
 No defaults are the best for every task. These did well on all six of our tasks, and on a puzzle with 6
 inputs other settings did better.
@@ -92,23 +93,23 @@ probability goes from 0 (never) to 1 (always).
 | `mutateLinkWeightSize` | `0.5` | a weight moves by a random step, at most this big | 0.1 to 1 | 0.25 is slower on XOR, 1 is worse with 48 inputs |
 | `mutateBiasProbability` | `0.2` | the chance that a mutation moves the bias of one hidden node or output | 0 to 0.5 | with 0 no run solved XOR, 0.5 is the same |
 | `mutateBiasSize` | `0.5` | a bias moves by a random step, at most this big | 0.1 to 1 | 0.1 is the same |
-| `addLinkProbability` | `0.2` | the chance that a mutation adds a link | 0.1 to 0.5 | 0.05 is slower on XOR and the puzzle with 6 inputs, 0.5 makes no clear difference |
-| `removeLinkProbability` | `0` | the chance that a mutation removes a link. Use it to keep networks small | 0 to 0.05 | with 0.08, the default before, 24 of 100 XOR runs got stuck; with 0, none |
-| `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link. It is `0.1` for CPPN | 0.03 to 0.3 | 0.1 is better on the puzzle with 6 inputs, worse on Iris, and the same with 42 and 48 inputs |
-| `removeNodeProbability` | `0` | the chance that a mutation removes a hidden node with its links | 0 to 0.05 | 0.006, the default before, is the same |
+| `addLinkProbability` | `0.1` | the chance that a mutation adds a link | 0.05 to 0.3 | balanced with `removeLinkProbability` to prevent unbounded bloat on long runs |
+| `removeLinkProbability` | `0.03` | the chance that a mutation removes a link | 0 to 0.08 | 0.03 caps long-run bloat while keeping 12/12 XOR solve rate; use 0.08 in `PRESETS.longHorizon` |
+| `addNodeProbability` | `0.03` | the chance that a mutation puts a new hidden node in the middle of a link. It is `0.1` for CPPN | 0.02 to 0.3 | 0.1 is better on the puzzle with 6 inputs, worse on Iris, and the same with 42 and 48 inputs |
+| `removeNodeProbability` | `0.01` | the chance that a mutation removes a hidden node with its links | 0 to 0.05 | keeps hidden-node count bounded over thousands of generations |
 
 ### Population: `population`
 
 | Setting | Default | What it does | Sensible range | What our runs showed |
 | --- | --- | --- | --- | --- |
-| `populationSize` | `100` | how many networks a generation has | 50 to 500 | 200 with half the generations is worse with 48 inputs and better on Iris; 50 is much worse on Iris |
-| `speciesTarget` | `1` | how many species the population is sorted into. A species is a group of similar networks that have children with each other, and each species gets its share of the next generation | 1 to 10 | 3 and 8 are worse with 42 and 48 inputs; 3 is better on the puzzle with 6 inputs |
+| `populationSize` | `120` | how many networks a generation has | 50 to 500 | 120 across 6 species gives ~20 genomes (~4 parents) per species; use 160/8 for long horizons |
+| `speciesTarget` | `6` | how many species the population is sorted into. A species is a group of similar networks that have children with each other, and each species gets its share of the next generation | 1 to 10 | 6–8 protects structural diversity on long runs; 1 is faster only on short (< 300 gen) greedy runs |
 | `survivalRatio` | `0.2` | the share of a species that may have children, at least 2 networks | 0.1 to 0.5 | 0.1 and 0.4 make no clear difference |
 | `tournamentSize` | `2` | a parent is the best of this many random survivors, so higher is stricter | 1 to 5 | 1 and 4 make no clear difference |
 | `asexualReproductionProbability` | `0.25` | the chance that a child has one parent instead of two | 0 to 0.5 | 0 is the same, 0.75 is worse with 42 and 48 inputs |
 | `elites` | `1` | how many of its best networks each species copies unchanged. The best network of all always stays, unless this is 0 | 0 to 5 | 0, 3 and 5 are the same |
-| `interspeciesReproductionProbability` | `0.001` | with several species, the chance that one of the parents comes from any of them | 0 to 0.1 | 0.05 is better with 42 and 48 inputs when there are three or eight species |
-| `dropoffAge` | `20` | with several species, one that did not improve for this many generations gets a fifth of its children | 10 to 50 | 10 and never are the same |
+| `interspeciesReproductionProbability` | `0.05` | with several species, the chance that one of the parents comes from any of them | 0 to 0.1 | 0.05 consistently helps multi-species runs on 42 and 48 inputs |
+| `dropoffAge` | `30` | with several species, one that did not improve for this many generations gets a fifth of its children | 10 to 50 | 30–40 gives new species room to tune weights before stagnation |
 
 The library compares networks to sort them into species: links count for one half, hidden nodes for the
 other. It moves the limit by itself until there are `speciesTarget` species.

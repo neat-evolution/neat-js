@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Rebalance default NEAT structural mutation rates (addLinkProbability 0.1, removeLinkProbability 0.03, removeNodeProbability 0.01) to prevent unbounded link bloat while preserving topology growth.",
+  "packageName": "@neat-evolution/core",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

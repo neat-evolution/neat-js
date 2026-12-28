@@ -1,0 +1,182 @@
+# Recipes
+
+Practical patterns for getting the most out of `neat-js` across tabular datasets, control/RL benchmarks,
+and long-running games. Every recipe builds on `EvolutionSession` and the built-in presets from
+`@neat-evolution/evolution-session`.
+
+## 1. Pick a preset for your workload
+
+The default settings (`populationSize: 120`, `speciesTarget: 6`, `dropoffAge: 30`, `addLink: 0.10`,
+`removeLink: 0.03`, `addNode: 0.03`, `removeNode: 0.01`) are a balanced general-purpose starting point.
+When you know your workload shape, spread a named preset from `PRESETS` directly into `EvolutionSession`:
+
+```ts
+import {
+  EvolutionSession,
+  PRESETS,
+} from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+
+// Tabular / supervised datasets (Iris, XOR, classification, regression)
+const tabular = new EvolutionSession({
+  ...PRESETS.tabular,
+  algorithm: NEATAlgorithm,
+  environment,
+  createWorker,
+})
+
+// Episodic RL / OpenAI Gym-style control (CartPole, LunarLander, continuous control)
+const control = new EvolutionSession({
+  ...PRESETS.control,
+  algorithm: NEATAlgorithm,
+  environment,
+  createWorker,
+})
+
+// Open-ended games & co-evolution (1,000–100,000+ generations)
+const longHorizon = new EvolutionSession({
+  ...PRESETS.longHorizon,
+  algorithm: CPPNAlgorithm,
+  environment,
+  createWorker,
+})
+```
+
+| Preset | Population / Species | Link / Node Add vs Remove | Best for |
+| --- | --- | --- | --- |
+| Default | `120` / `6` (`dropoffAge: 30`) | `0.10 / 0.03`, `0.03 / 0.01` | General-purpose starting point |
+| `PRESETS.tabular` | `100` / `4` (`dropoffAge: 25`) | `0.15 / 0.02`, `0.03 / 0.006` | Small supervised datasets (Iris, XOR, tabular ML) |
+| `PRESETS.control` | `120` / `6` (`dropoffAge: 30`) | `0.15 / 0.02`, `0.03 / 0.005` | Gym/RL control tasks with moderate eval budgets |
+| `PRESETS.longHorizon` | `160` / `8` (`dropoffAge: 40`) | `0.10 / 0.08`, `0.02 / 0.015` | Multi-thousand-gen games, co-evolution, background browser training |
+| `PRESETS.fastConvergence` | `100` / `1` (`dropoffAge: 20`) | `0.20 / 0`, `0.03 / 0` | Short (< 300 gen) greedy hill-climbing; will bloat on long runs |
+
+---
+
+## 2. Choose the right algorithm
+
+- **Start with `NEAT`** when inputs are low-dimensional or unstructured (CartPole, tabular features, simple control).
+- **Use `CPPN`** when the control policy benefits from smooth or periodic nonlinearities (`Sin`, `Gaussian`, `Abs`, `Tanh`)
+  — for example, steering, aiming, or rhythmic motion. Always set `genomeOptions.standaloneOutputActivation`
+  (e.g., `Activation.Sigmoid` for independent buttons or `Activation.Tanh` for continuous steering) so outputs stay bounded.
+- **Use `HyperNEAT`, `ES-HyperNEAT`, or `DES-HyperNEAT`** when inputs and outputs have **spatial geometry**
+  (grids, rings of sensors, boards, image patches) — **and always supply a substrate** (see Recipe 3).
+
+---
+
+## 3. Wire a spatial substrate for HyperNEAT / ES-HyperNEAT / DES-HyperNEAT
+
+Indirect encodings need coordinates to discover symmetry and locality. Without `inputConfig` and `outputConfig`,
+they fall back to a flat 1D line and perform no better than plain NEAT.
+
+Use the layout helpers (`grid`, `ring`, `point`) from `@neat-evolution/environment` or declare `substrate`
+on your `EnvironmentDescription`:
+
+```ts
+import { DESHyperNEATAlgorithm } from '@neat-evolution/des-hyperneat'
+import { grid, ring } from '@neat-evolution/environment'
+import { EvolutionSession, PRESETS } from '@neat-evolution/evolution-session'
+
+// Example A: 2D board game (two 3×3 input planes: own marks + opponent marks → 3×3 move plane)
+const board = grid(3, 3)
+const session = new EvolutionSession({
+  ...PRESETS.control,
+  algorithm: DESHyperNEATAlgorithm,
+  environment,
+  genomeOptions: {
+    inputConfig: [board, board],
+    outputConfig: [board],
+  },
+})
+
+// Example B: Robot / game ship with 8 radial sensors around a ring
+const sensors = ring(8, 0.75)
+```
+
+For `HyperNEAT`, try `genomeOptions: { hiddenLayerSizes: [] }` first on tasks that don't require hidden layers —
+it is often 2× faster and equally accurate.
+
+---
+
+## 4. Pair continuous optimizers (`SNES`, `AntitheticES`, `PGPE`, `CMAES`) with NEAT/CPPN
+
+NEAT/CPPN excels at **discovering topologies**, while natural evolution strategies (`@neat-evolution/evolution-optimizer`)
+excel at **fine-tuning continuous weights** once a good topology exists.
+
+### Choosing an optimizer
+- **`SNES` (Separable Natural Evolution Strategies) — default recommendation:** Adapts a separate step size `σᵢ` per
+  weight in `O(n)` time. Scales cleanly to 100–2,000+ links and consistently outperforms fixed-step ES on game policies.
+- **`AntitheticES`:** Simple mirrored-pair gradient estimator with a single global `σ`. Fast and predictable on small
+  networks (< 100 links) or smooth control tasks.
+- **`PGPE` (Policy Gradients with Parameter-based Exploration):** Symmetric-rank policy gradients with adaptive `σ`;
+  a strong alternative to `SNES` on noisy episodic RL tasks.
+- **`CMAES`:** Full covariance matrix (`O(n²)` memory / `O(n³)` update). Best only for small networks (< 60 weights)
+  where strong cross-weight correlations matter.
+
+### Recipe A: Two-stage polish (`NEAT/CPPN` → `pruneGenome` → `OptimizerSession`)
+
+Best when you have a fixed training budget and want maximum final skill from a single champion:
+
+```ts
+import { pruneGenome } from '@neat-evolution/core'
+import { CPPNAlgorithm } from '@neat-evolution/cppn'
+import {
+  createMirrorPairSchedule,
+  EvolutionSession,
+  OptimizerSession,
+  PRESETS,
+} from '@neat-evolution/evolution-session'
+
+// 1. Discover topology with speciated NEAT/CPPN
+const neat = new EvolutionSession({
+  ...PRESETS.control,
+  algorithm: CPPNAlgorithm,
+  environment,
+  workers,
+})
+await neat.evolve({ generations: 100 })
+
+// 2. Trim dead/near-zero links once so the optimizer doesn't waste budget on noise
+const champion = neat.checkpoint?.champion
+if (champion == null) throw new Error('No champion')
+
+// 3. Polish weights with worker-fanned SNES using Common Random Numbers (mirrored pairs)
+const polisher = new OptimizerSession({
+  algorithm: CPPNAlgorithm,
+  champion,
+  optimizer: 'SNES',
+  populationSize: 20,
+  environment,
+  schedule: createMirrorPairSchedule({ games: 20 }),
+  workers,
+})
+await polisher.optimize({ steps: 200 })
+```
+
+> **Tip:** Always use **Common Random Numbers** (`createMirrorPairSchedule`) so each `μ + σz` and `μ − σz` pair
+> faces the exact same random seeds. This cuts variance dramatically in noisy games and RL environments.
+
+### Recipe B: Long-horizon evolution (1,000–100,000+ generations)
+
+If your app trains continuously (for example, background evolution in a browser game):
+
+- **Do NOT freeze NEAT into fixed-topology SNES permanently** if you want topologies to keep growing over thousands
+  of generations — use `PRESETS.longHorizon` (`populationSize: 160`, `speciesTarget: 8`, `dropoffAge: 40`, balanced
+  `addLink: 0.10 / removeLink: 0.08`, `addNode: 0.02 / removeNode: 0.015`) so speciation and pruning keep NEAT healthy
+  indefinitely.
+- **Do NOT overwrite the top 20% of a live NEAT population with clones of one SNES-polished hero** on short cycles.
+  Cloning a single polished hero collapses species diversity and resets SNES's adapted `σᵢ` before it can converge.
+- If you combine live NEAT with a Hero `SNES` sidecar, keep the Hero **non-destructive** (polish a separate copy and
+  promote a new NEAT topology into the Hero slot only when it beats the incumbent on a large paired exam by ≥ 10–15%).
+
+---
+
+## 5. Prevent forgetting in competitive / co-evolutionary games
+
+In multi-agent self-play, populations can cycle (forgetting how to beat older strategies while chasing current peers):
+
+1. **Snapshot a Hall of Fame:** Keep 1–2 frozen past champions (e.g. from generation 20 and generation 60) as fixed
+   sparring opponents alongside current peers.
+2. **Use `PRESETS.longHorizon`:** 8 species + balanced link/node deletion keeps multiple distinct playstyles alive
+   without bloating network size.
+3. **Ramp evaluation games for mature populations:** Start with fewer games per generation for fast early progress,
+   then double the games once fitness noise becomes the bottleneck.

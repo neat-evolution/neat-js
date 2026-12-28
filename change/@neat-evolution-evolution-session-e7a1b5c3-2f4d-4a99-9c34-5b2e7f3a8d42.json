@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add named workload presets (TABULAR_PRESET, CONTROL_PRESET, LONG_HORIZON_PRESET, FAST_CONVERGENCE_PRESET, PRESETS) for common NEAT training workloads.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

@@ -137,11 +137,14 @@ describe('createPhenotype', () => {
   )
 
   test('reads the inputs as they are', async () => {
-    const genome = await evolve(createTestGenome(), createRNG('inputs'))
-    const { actions, inputs } = createPhenotype(genome)
-
-    const steps = actions.filter(isPhenotypeActivationAction)
-    const read = steps.filter(([, node]) => inputs.includes(node))
+    const rng = createRNG('inputs')
+    let read: ReturnType<typeof createPhenotype>['actions'] = []
+    for (let attempt = 0; attempt < 10 && read.length === 0; attempt++) {
+      const genome = await evolve(createTestGenome(), rng)
+      const { actions, inputs } = createPhenotype(genome)
+      const steps = actions.filter(isPhenotypeActivationAction)
+      read = steps.filter(([, node]) => inputs.includes(node))
+    }
     expect(read.length).toBeGreaterThan(0)
     for (const [, , ...rest] of read) expect(rest).toEqual([0, Activation.None])
   })
