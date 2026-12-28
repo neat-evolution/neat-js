@@ -5,7 +5,10 @@ import {
   loadDataset,
   oneHotAccuracy,
 } from '@neat-evolution/dataset-environment'
-import type { Environment } from '@neat-evolution/environment'
+import type {
+  Environment,
+  EnvironmentSubstrate,
+} from '@neat-evolution/environment'
 import type { StaticExecutor } from '@neat-evolution/executor'
 import type { Point } from '@neat-evolution/hyperneat'
 import { createRNG, type RNG } from '@neat-evolution/utils'
@@ -16,16 +19,19 @@ export interface Task {
   environment: Environment
   /** Score a champion on examples that it did not learn from, from 0 to 1. */
   test: (executor: StaticExecutor) => number
-  /** Where the inputs and outputs are, for the three HyperNEATs. Without it they are on lines. */
-  places?: { inputs: Point[]; outputs: Point[] }
 }
 
 const createTaskEnvironment = (
   inputs: number,
   outputs: number,
-  evaluate: (executor: StaticExecutor, rng: RNG) => number
+  evaluate: (executor: StaticExecutor, rng: RNG) => number,
+  substrate?: EnvironmentSubstrate
 ): Environment<null> => ({
-  description: { inputs, outputs },
+  description: {
+    inputs,
+    outputs,
+    ...(substrate != null ? { substrate } : {}),
+  },
   isAsync: false,
   toFactoryOptions: () => null,
   evaluate: (executor, context) => {
@@ -148,15 +154,19 @@ function createSectors(seed: string, sensors: number): Task {
   const tests = createExamples('sectors:test', 800)
   return {
     outputActivation: [[8, Activation.Softmax]],
-    places: { inputs: circle(sensors), outputs: circle(8) },
-    environment: createTaskEnvironment(sensors, 8, (executor) => {
-      let logLikelihood = 0
-      for (const { input, expected } of training) {
-        const chance = executor.forward(input)[expected] ?? 0
-        logLikelihood += Math.log(Math.max(1e-9, chance))
-      }
-      return Math.exp(logLikelihood / training.length)
-    }),
+    environment: createTaskEnvironment(
+      sensors,
+      8,
+      (executor) => {
+        let logLikelihood = 0
+        for (const { input, expected } of training) {
+          const chance = executor.forward(input)[expected] ?? 0
+          logLikelihood += Math.log(Math.max(1e-9, chance))
+        }
+        return Math.exp(logLikelihood / training.length)
+      },
+      { inputs: circle(sensors), outputs: circle(8) }
+    ),
     test: (executor) =>
       tests.filter(
         ({ input, expected }) =>
@@ -214,14 +224,14 @@ function createDodge(): Task {
   }
   return {
     outputActivation: [[3, Activation.Softmax]],
-    places: {
-      inputs,
-      outputs: [-1, 0, 1].map((dx): Point => [dx / VIEW, -0.98]),
-    },
     environment: createTaskEnvironment(
       (2 * VIEW + 1) * ROWS,
       3,
-      (executor, rng) => play(executor, rng, 12)
+      (executor, rng) => play(executor, rng, 12),
+      {
+        inputs,
+        outputs: [-1, 0, 1].map((dx): Point => [dx / VIEW, -0.98]),
+      }
     ),
     test: (executor) => play(executor, createRNG('dodge:test'), 300),
   }
