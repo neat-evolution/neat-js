@@ -260,4 +260,44 @@ describe('pruneGenome', () => {
     expect(genome.connections.hasConnection(i0, o0)).toBe(true)
     expect(genome.connections.hasConnection(i1, o1)).toBe(true)
   })
+
+  test('prunes weak recurrent links without throwing on connections.delete', () => {
+    const i0 = inputKey(0)
+    const o0 = outputKey(0)
+    const o1 = outputKey(1)
+
+    const genome = createMockGenome(
+      [i0],
+      [],
+      [o0, o1],
+      [
+        { from: i0, to: o0, weight: 0.8 },
+        { from: i0, to: o1, weight: 0.9 },
+      ]
+    )
+
+    // Add weak and strong recurrent links directly to genome.links (not connections).
+    const weakRecKey = toLinkKey(o0, o0)
+    const strongRecKey = toLinkKey(o1, o0)
+    genome.links.set(weakRecKey, {
+      from: o0,
+      to: o0,
+      weight: 0.01,
+      recurrent: true,
+    } as typeof genome.links extends Map<number, infer L> ? L : never)
+    genome.links.set(strongRecKey, {
+      from: o1,
+      to: o0,
+      weight: 0.6,
+      recurrent: true,
+    } as typeof genome.links extends Map<number, infer L> ? L : never)
+
+    const result = pruneGenome(genome, { minWeight: 0.05, minLinks: 0 })
+    expect(result.removedLinks).toBe(1)
+    expect(result.remainingLinks).toBe(3)
+    expect(genome.links.has(weakRecKey)).toBe(false)
+    expect(genome.links.has(strongRecKey)).toBe(true)
+    expect(genome.connections.hasConnection(i0, o0)).toBe(true)
+    expect(genome.connections.hasConnection(i0, o1)).toBe(true)
+  })
 })

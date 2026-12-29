@@ -153,4 +153,31 @@ describe('PackedPhenotype v1', () => {
     expect(transferables.length).toBe(6)
     expect(transferables.every((buf) => buf instanceof ArrayBuffer)).toBe(true)
   })
+
+  test('packs recurrentLinks and includes their buffers in transferables', () => {
+    const phenotype: Phenotype = {
+      length: 3,
+      inputs: [0],
+      outputs: [2],
+      actions: [
+        [PhenotypeActionType.Link, 0, 1, 1.0],
+        [PhenotypeActionType.Activation, 1, 0, Activation.Tanh],
+        [PhenotypeActionType.Link, 1, 2, 1.0],
+        [PhenotypeActionType.Activation, 2, 0, Activation.Linear],
+      ],
+      recurrentLinks: [
+        [1, 1, 0.5],
+        [2, 1, -0.25],
+      ],
+    }
+
+    const packed = packPhenotype(phenotype)
+    expect(Array.from(packed.recurrentFrom ?? [])).toEqual([1, 2])
+    expect(Array.from(packed.recurrentTo ?? [])).toEqual([1, 1])
+    expect(Array.from(packed.recurrentWeights ?? [])).toEqual([0.5, -0.25])
+
+    const transferables = getPackedPhenotypeTransferables(packed)
+    expect(transferables.length).toBe(9)
+    expect(transferables.every((buf) => buf instanceof ArrayBuffer)).toBe(true)
+  })
 })
