@@ -16,18 +16,22 @@ import { createPainter } from './createPainter.ts'
 import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.ts'
 import { getPaintingPlan, type LinkBatch } from './planPainting.ts'
 
-/** A painted weight that is not above this makes no link. */
-const SMALLEST_WEIGHT = 0.1
+/** Default minimum absolute painted weight required to express a substrate link. */
+const DEFAULT_WEIGHT_THRESHOLD = 0.1
 
 export const createPhenotype: PhenotypeFactory<
   CPPNGenome<HyperNEATGenomeOptions>,
   CPPNContext<HyperNEATGenomeOptions>
 > = (genome) => {
   const { outputActivation } = genome.genomeOptions
+  const weightThreshold =
+    genome.genomeOptions.weightThreshold ?? DEFAULT_WEIGHT_THRESHOLD
+  const useLeo = genome.genomeOptions.useLeo === true
+  const leoThreshold = genome.genomeOptions.leoThreshold ?? 0
   const paint = createPainter(
     createCPPNPhenotype(genome as unknown as CPPNGenome<CPPNGenomeOptions>)
   )
-  const { substrate, activations, biases, links } = getPaintingPlan(
+  const { substrate, activations, biases, links, leoOutput } = getPaintingPlan(
     genome.genomeOptions
   )
 
@@ -55,7 +59,20 @@ export const createPhenotype: PhenotypeFactory<
   }
   for (const batch of links) {
     activateNodes(batch.nodesBefore)
-    addLinks(actions, batch, paint(batch))
+    if (useLeo && leoOutput !== undefined) {
+      const weights = paint(batch).slice(0, batch.size)
+      const leoValues = paint({ ...batch, output: leoOutput })
+      addLinksWithLeo(
+        actions,
+        batch,
+        weights,
+        weightThreshold,
+        leoValues,
+        leoThreshold
+      )
+    } else {
+      addLinks(actions, batch, paint(batch), weightThreshold)
+    }
   }
   activateNodes(substrate.length)
 
@@ -78,11 +95,35 @@ export const createPhenotype: PhenotypeFactory<
 const addLinks = (
   actions: PhenotypeAction[],
   { from, to, size }: LinkBatch,
-  weights: Float64Array
+  weights: Float64Array,
+  weightThreshold: number
 ): void => {
   for (let i = 0; i < size; i++) {
     const weight = weights[i] as number
-    if (Math.abs(weight) > SMALLEST_WEIGHT && Number.isFinite(weight)) {
+    if (Math.abs(weight) > weightThreshold && Number.isFinite(weight)) {
+      actions.push([
+        PhenotypeActionType.Link,
+        from[i] as number,
+        to[i] as number,
+        weight,
+      ])
+    }
+  }
+}
+
+const addLinksWithLeo = (
+  actions: PhenotypeAction[],
+  { from, to, size }: LinkBatch,
+  weights: Float64Array,
+  weightThreshold: number,
+  leoValues: Float64Array,
+  leoThreshold: number
+): void => {
+  for (let i = 0; i < size; i++) {
+    const leo = leoValues[i] as number
+    if (!Number.isFinite(leo) || leo <= leoThreshold) continue
+    const weight = weights[i] as number
+    if (Math.abs(weight) > weightThreshold && Number.isFinite(weight)) {
       actions.push([
         PhenotypeActionType.Link,
         from[i] as number,

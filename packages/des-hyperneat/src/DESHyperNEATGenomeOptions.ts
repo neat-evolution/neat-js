@@ -40,6 +40,14 @@ export interface DESHyperNEATGenomeOptions
   enableIdentityMapping: boolean
   /** Give every hidden node this many inner layers. -1 lets the number evolve. */
   staticSubstrateDepth: number
+  /**
+   * Enable Link Expression Output (Verbancsics & Stanley, GECCO 2011).
+   * When `true`, adds a `Leo` output (`2`) to each node and link CPPN seeded with a geometric
+   * locality bias and gates substrate link expression on `leo > leoThreshold`. Default `false`.
+   */
+  useLeo?: boolean
+  /** Expression threshold for the `Leo` CPPN output when `useLeo` is `true`. Default `0`. */
+  leoThreshold?: number
 }
 
 export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
@@ -57,4 +65,6 @@ export const defaultDESHyperNEATGenomeOptions: DESHyperNEATGenomeOptions = {
   maxHiddenSubstrateDepth: 5,
   enableIdentityMapping: true,
   staticSubstrateDepth: -1,
+  useLeo: false,
+  leoThreshold: 0,
 }

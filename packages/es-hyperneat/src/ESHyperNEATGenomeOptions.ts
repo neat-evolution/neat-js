@@ -27,6 +27,14 @@ export interface ESHyperNEATGenomeOptions
   iterationLevel: number
   hiddenActivation: Activation
   outputActivation: OutputActivationSpec
+  /**
+   * Enable Link Expression Output (Verbancsics & Stanley, GECCO 2011).
+   * When `true`, adds a `Leo` output (`4`) to the CPPN seeded with a geometric locality bias and
+   * gates candidate link expression on `leo > leoThreshold`. Default `false`.
+   */
+  useLeo?: boolean
+  /** Expression threshold for the `Leo` CPPN output when `useLeo` is `true`. Default `0`. */
+  leoThreshold?: number
 }
 
 export const defaultESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions = {
@@ -38,4 +46,6 @@ export const defaultESHyperNEATGenomeOptions: ESHyperNEATGenomeOptions = {
   iterationLevel: 1,
   hiddenActivation: Activation.Tanh,
   outputActivation: Activation.Softmax,
+  useLeo: false,
+  leoThreshold: 0,
 }

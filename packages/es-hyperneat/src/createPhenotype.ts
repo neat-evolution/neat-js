@@ -15,7 +15,7 @@ import { createPhenotype as createCPPNPhenotype } from '@neat-evolution/cppn'
 import { createExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point, parseNodes } from '@neat-evolution/hyperneat'
 
-import { CPPNOutput, MAX_WEIGHT } from './cppn.ts'
+import { CPPN_LEO_OUTPUT, CPPNOutput, MAX_WEIGHT } from './cppn.ts'
 import type { ESHyperNEATGenomeOptions } from './ESHyperNEATGenomeOptions.ts'
 import { LinkCollector } from './LinkCollector.ts'
 import { exploreSubstrate } from './search/exploreSubstrate.ts'
@@ -119,12 +119,37 @@ export const createPhenotype: PhenotypeFactory<
     CPPNOutput.Direct,
     getOrCreatePointId
   )
+  const useLeo = genome.genomeOptions.useLeo === true
+  const leoThreshold = genome.genomeOptions.leoThreshold ?? 0
   for (const connections of [
     forwardConnections,
     reverseConnections,
     directConnections,
   ]) {
     for (const [from, to, weight] of connections) {
+      if (useLeo) {
+        const fromPoint = pointById.get(from)
+        const toPoint = pointById.get(to)
+        if (fromPoint === undefined || toPoint === undefined) continue
+        const x0 = fromPoint[0] / POINT_SCALE
+        const y0 = fromPoint[1] / POINT_SCALE
+        const x1 = toPoint[0] / POINT_SCALE
+        const y1 = toPoint[1] / POINT_SCALE
+        const leoVal = cppn.forward([
+          x0,
+          y0,
+          x1,
+          y1,
+          Math.hypot(x1 - x0, y1 - y0),
+        ])[CPPN_LEO_OUTPUT]
+        if (
+          leoVal === undefined ||
+          !Number.isFinite(leoVal) ||
+          leoVal <= leoThreshold
+        ) {
+          continue
+        }
+      }
       links.add(from, to, weight * MAX_WEIGHT)
     }
   }

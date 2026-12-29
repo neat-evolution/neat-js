@@ -12,11 +12,22 @@ export const CPPNOutput = {
   Bias: 3,
 } as const
 
+/** Output index for the optional Link Expression Output (`Leo`) when `useLeo` is `true`. */
+export const CPPN_LEO_OUTPUT = 4
+
 /** The CPPN reads where a link starts, where it ends and how long it is. */
 export const cppnInitConfig: InitConfig = {
   inputs: 5,
   outputs: Object.keys(CPPNOutput).length,
 }
+
+/** Returns the CPPN init config, adding the `Leo` output when `useLeo` is `true`. */
+export const createCPPNInitConfig = (options?: {
+  useLeo?: boolean
+}): InitConfig => ({
+  inputs: 5,
+  outputs: options?.useLeo ? CPPN_LEO_OUTPUT + 1 : cppnInitConfig.outputs,
+})
 
 /** The CPPN paints weights from -1 to 1. The weights of the network are this much larger. */
 export const MAX_WEIGHT = 3
