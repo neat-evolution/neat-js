@@ -174,8 +174,37 @@ If your app trains continuously (for example, background evolution in a browser 
 
 In multi-agent self-play, populations can cycle (forgetting how to beat older strategies while chasing current peers):
 
-1. **Snapshot a Hall of Fame:** Keep 1–2 frozen past champions (e.g. from generation 20 and generation 60) as fixed
-   sparring opponents alongside current peers.
+1. **Use `ReplayTournament` from `@neat-evolution/tournament-schedule`:** It combines a Hall of Fame
+   archive (with MaxSolve-style coverage-utility eviction), `shareCredit` (preserving rare wins),
+   `pickReplays` (replaying matches the top quartile lost), and `getChampion()` (nominating the
+   `pickChampion` all-rounder as `checkpoint.champion` instead of a brittle 1-match specialist):
+
+```ts
+import { EvolutionSession } from '@neat-evolution/evolution-session'
+import { NEATAlgorithm } from '@neat-evolution/neat'
+import {
+  rankPlayers,
+  ReplayTournament,
+} from '@neat-evolution/tournament-schedule'
+
+const session = new EvolutionSession({
+  algorithm: NEATAlgorithm,
+  environment,
+  schedule: new ReplayTournament({
+    seats: 2,
+    matches: 400,
+    maxChampions: 100,
+    replayShare: 0.5,
+    play: (players, matches) =>
+      matches.map((match) => players.map((player) => playMatch(player, match))),
+  }),
+})
+await session.evolve({ generations: 100 })
+
+// Compare champions across generations or populations on a shared Elo scale:
+const ratings = rankPlayers(crossGenResults)
+```
+
 2. **Use `PRESETS.longHorizon`:** 8 species + balanced link/node deletion keeps multiple distinct playstyles alive
    without bloating network size.
 3. **Ramp evaluation games for mature populations:** Start with fewer games per generation for fast early progress,

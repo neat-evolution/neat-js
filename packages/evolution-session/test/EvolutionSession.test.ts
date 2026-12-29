@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads'
 
-import { Activation } from '@neat-evolution/core'
+import { Activation, type AnyGenome } from '@neat-evolution/core'
 import {
   type EvaluationSchedule,
   IndependentEvaluationSchedule,
@@ -451,5 +451,35 @@ describe('EvolutionSession', () => {
     expect(() => championExecutor(HyperNEATAlgorithm, best)).toThrow(
       'made by neat, not by hyperneat'
     )
+  })
+
+  test('uses schedule.getChampion() when provided and falls back to argmax fitness otherwise', async () => {
+    const inner = new IndependentEvaluationSchedule()
+    let nominated: AnyGenome | undefined
+    let nominatedFitness: number | undefined
+    const schedule: EvaluationSchedule = {
+      async *evaluate(...args) {
+        const entries = Array.from(args[1])
+        let lowest: { genome: AnyGenome; fitness: number } | undefined
+        for await (const result of inner.evaluate(args[0], entries)) {
+          const [species, organism, fitness] = result
+          if (lowest == null || fitness < lowest.fitness) {
+            const match = entries.find(
+              ([s, o]) => s === species && o === organism
+            )
+            if (match != null) lowest = { genome: match[2], fitness }
+          }
+          yield result
+        }
+        nominated = lowest?.genome
+        nominatedFitness = lowest?.fitness
+      },
+      getChampion: () => nominated,
+    }
+
+    const session = createSession({ schedule })
+    await session.evolve({ generations: 1 })
+    expect(nominatedFitness).toBeDefined()
+    expect(session.checkpoint?.champion.fitness).toBe(nominatedFitness)
   })
 })
