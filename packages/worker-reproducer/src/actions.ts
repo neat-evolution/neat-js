@@ -7,8 +7,16 @@ export interface OrganismPayload {
   organismState: OrganismFactoryOptions
 }
 
+export interface MutationRatesPayload {
+  addLinkProbability: number
+  addNodeProbability: number
+  removeLinkProbability: number
+  removeNodeProbability: number
+}
+
 export interface OffspringPayload extends OrganismPayload {
   mutationSeed: string
+  mutationRates?: MutationRatesPayload
 }
 
 export interface CPPNStateRedirectPayload {

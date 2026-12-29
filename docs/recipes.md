@@ -258,7 +258,15 @@ const phased = createPhasedSearchPolicy({
   complexityThreshold: 10,
   plateauGenerations: 10,
 })
-phased.onGeneration({ generation, meanLinks, mutationRates })
+
+// Pass policies directly to EvolutionSession (zero overhead when omitted or empty):
+const session = new EvolutionSession({
+  ...PRESETS.longHorizon,
+  algorithm: NEATAlgorithm,
+  environment,
+  policies: [phased],
+})
+await session.evolve({ generations: 100 })
 
 // 2. Novelty Search (Lehman & Stanley 2008 / 2011) — reward diverse behavior descriptors
 const novelty = createNoveltyPolicy({

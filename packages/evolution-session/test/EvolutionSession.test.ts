@@ -5,6 +5,13 @@ import {
   type EvaluationSchedule,
   IndependentEvaluationSchedule,
 } from '@neat-evolution/evaluation-schedule'
+import {
+  createHallOfFamePolicy,
+  createNoveltyPolicy,
+  createPhasedSearchPolicy,
+  type EvolutionPolicy,
+  type PolicyGenerationContext,
+} from '@neat-evolution/evolution'
 import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
 import { NEATAlgorithm } from '@neat-evolution/neat'
 import { createMemoryMetricSink } from '@neat-evolution/telemetry'
@@ -481,5 +488,139 @@ describe('EvolutionSession', () => {
     await session.evolve({ generations: 1 })
     expect(nominatedFitness).toBeDefined()
     expect(session.checkpoint?.champion.fitness).toBe(nominatedFitness)
+  })
+
+  test('produces identical checkpoints when policies is omitted or empty', async () => {
+    const without = createSession()
+    const empty = createSession({ policies: [] })
+    await without.evolve({ generations: 3 })
+    await empty.evolve({ generations: 3 })
+
+    expect(empty.checkpoint).toEqual(without.checkpoint)
+  })
+
+  test('runs createPhasedSearchPolicy across generations, flipping between complexify and simplify and syncing mutation rates to workers', async () => {
+    const phases: Array<{
+      number: number
+      phase: string
+      addLink: number
+      removeLink: number
+    }> = []
+    const phased = createPhasedSearchPolicy({
+      initialBaseline: 0,
+      complexityThreshold: 0,
+      plateauGenerations: 1,
+      simplifyPruningRates: {
+        removeLinkProbability: 1,
+        removeNodeProbability: 0.5,
+      },
+    })
+
+    const session = createSession({
+      createWorker,
+      threads: 2,
+      config: {
+        neat: {
+          initialLinkProbability: 1,
+          addLinkProbability: 0.5,
+          addNodeProbability: 0.1,
+          removeLinkProbability: 0.01,
+          removeNodeProbability: 0.01,
+        },
+      },
+      policies: [phased],
+      onGeneration: ({ number }) => {
+        const neat = session.checkpoint?.population.config?.neat as
+          | { addLinkProbability: number; removeLinkProbability: number }
+          | undefined
+        if (neat == null) throw new Error('Missing neat config in checkpoint')
+        phases.push({
+          number,
+          phase: phased.getPhase(),
+          addLink: neat.addLinkProbability,
+          removeLink: neat.removeLinkProbability,
+        })
+      },
+    })
+
+    await session.evolve({ generations: 10 })
+
+    // Generation 1 starts with meanLinks > 0 (> initialBaseline + 0), flipping to 'simplify'
+    expect(phases[0]?.phase).toBe('simplify')
+    expect(phases[0]?.addLink).toBe(0)
+    expect(phases[0]?.removeLink).toBe(1)
+
+    // After links are pruned and plateau for 1 generation, policy flips back to 'complexify'
+    // and restores the original mutation rates.
+    const complexifyAfterSimplify = phases
+      .slice(1)
+      .find((entry) => entry.phase === 'complexify')
+    expect(complexifyAfterSimplify).toBeDefined()
+    expect(complexifyAfterSimplify?.addLink).toBe(0.5)
+    expect(complexifyAfterSimplify?.removeLink).toBe(0.01)
+  })
+
+  test('integrates createHallOfFamePolicy and createNoveltyPolicy cleanly via session policies', async () => {
+    const hof = createHallOfFamePolicy({ snapshotEvery: 2, maxSize: 5 })
+    const novelty = createNoveltyPolicy({
+      k: 3,
+      archiveThreshold: 0.5,
+      noveltyWeight: 0.5,
+    })
+
+    const session = createSession({
+      policies: [hof, novelty],
+      onGeneration: ({ number, champion }) => {
+        hof.snapshot({
+          generation: number,
+          fitness: champion.fitness,
+          item: champion.genome,
+        })
+      },
+    })
+
+    await expect(session.evolve({ generations: 4 })).resolves.toBe('finished')
+    expect(session.checkpoint?.generation).toBe(4)
+    expect(hof.getSize()).toBe(2)
+    expect(hof.getEntries().map((e) => e.generation)).toEqual([2, 4])
+  })
+
+  test('invokes custom onGeneration and adjustFitness policy hooks once per generation', async () => {
+    const contexts: PolicyGenerationContext[] = []
+    let adjustCalls = 0
+    const rawBaseline = createSession()
+    await rawBaseline.evolve({ generations: 2 })
+
+    const bonusPolicy: EvolutionPolicy = {
+      name: 'bonus',
+      onGeneration(context) {
+        contexts.push({ ...context })
+      },
+      adjustFitness({ fitness }) {
+        adjustCalls++
+        return fitness === null ? null : fitness + 10
+      },
+    }
+
+    const session = createSession({ policies: [bonusPolicy] })
+    await session.evolve({ generations: 2 })
+
+    expect(contexts.map((c) => c.generation)).toEqual([1, 2])
+    for (const ctx of contexts) {
+      expect(ctx.meanLinks).toBeGreaterThanOrEqual(0)
+      expect(ctx.meanNodes).toBeGreaterThanOrEqual(0)
+      expect(ctx.meanFitness).toBeDefined()
+      expect(ctx.bestFitness).toBeDefined()
+      expect(ctx.mutationRates).toBeDefined()
+    }
+    expect(adjustCalls).toBe(40)
+    // Raw bestFitness across the run + 10 equals adjusted best fitness
+    const maxRawBest = Math.max(
+      ...contexts.map((c) => c.bestFitness ?? -Infinity)
+    )
+    expect(maxRawBest).toBeCloseTo(
+      (session.checkpoint?.best.fitness ?? 0) - 10,
+      6
+    )
   })
 })
