@@ -1,0 +1,47 @@
+{
+  "name": "@neat-evolution/tournament-schedule",
+  "version": "0.1.0",
+  "description": "Scores a population by matches with Hall of Fame opponents, shared credit, replay selection, and Bradley-Terry ranking.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/neat-evolution/neat-js.git",
+    "directory": "packages/tournament-schedule"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://npm.pkg.github.com",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "format": "vp check --fix",
+    "lint": "vp lint",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@neat-evolution/core": "workspace:^",
+    "@neat-evolution/evaluation-schedule": "workspace:^",
+    "@neat-evolution/utils": "workspace:^"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

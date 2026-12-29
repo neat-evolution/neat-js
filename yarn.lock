@@ -654,6 +654,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@neat-evolution/tournament-schedule@workspace:packages/tournament-schedule":
+  version: 0.0.0-use.local
+  resolution: "@neat-evolution/tournament-schedule@workspace:packages/tournament-schedule"
+  dependencies:
+    "@neat-evolution/core": "workspace:^"
+    "@neat-evolution/evaluation-schedule": "workspace:^"
+    "@neat-evolution/utils": "workspace:^"
+    vite-plus: "catalog:"
+  languageName: unknown
+  linkType: soft
+
 "@neat-evolution/utils@workspace:^, @neat-evolution/utils@workspace:packages/utils":
   version: 0.0.0-use.local
   resolution: "@neat-evolution/utils@workspace:packages/utils"

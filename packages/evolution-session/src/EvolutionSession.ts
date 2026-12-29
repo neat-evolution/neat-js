@@ -347,7 +347,11 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     number: number
   ): FinishedGeneration {
     const { algorithm, environment, schedule } = this.options
-    const organism = population.best()
+    const nominated = schedule?.getChampion?.()
+    const organism =
+      (nominated != null
+        ? findOrganismByGenome(population, nominated)
+        : null) ?? population.best()
     if (organism?.fitness == null) {
       throw new Error(`Generation ${number} has no scored network`)
     }
@@ -399,6 +403,20 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         ) as unknown as AnyGenome
     )
   }
+}
+
+function findOrganismByGenome<Ctx extends AlgorithmContext>(
+  population: Population<Ctx>,
+  genome: AnyGenome
+): ReturnType<Population<Ctx>['best']> {
+  for (const species of population.species.values()) {
+    for (const organism of species.organisms) {
+      if (organism.genome === genome && organism.fitness != null) {
+        return organism
+      }
+    }
+  }
+  return null
 }
 
 function isSubstratePlanes(

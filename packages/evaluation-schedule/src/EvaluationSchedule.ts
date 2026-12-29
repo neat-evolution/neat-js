@@ -25,6 +25,14 @@ export interface EvaluationSchedule<G extends AnyGenome = AnyGenome> {
   ) => AsyncIterable<FitnessData>
 
   /**
+   * Optionally nominates the genome to record as the generation's champion
+   * (for example, an all-rounder selected from match outcomes rather than
+   * raw shared-credit fitness). When omitted or returning `undefined`,
+   * callers fall back to selecting the highest-fitness organism.
+   */
+  getChampion?: () => G | undefined
+
+  /**
    * State that has to outlive a stopped run, such as ratings. A session keeps it in the checkpoint,
    * so it must be plain data. Use `saveGenome` for genomes.
    */
