@@ -30,6 +30,35 @@ export const createExecutor: ExecutorFactory = (
     groupLinks(phenotype)
   const softmaxGroups = createSoftmaxGroups(phenotype, outputActivations)
   const values = new Float64Array(phenotype.length)
+  const recurrentLinks = phenotype.recurrentLinks
+  const hasRecurrent = recurrentLinks !== undefined && recurrentLinks.length > 0
+  const prevValues = hasRecurrent
+    ? new Float64Array(phenotype.length)
+    : undefined
+  const recurrentFrom = hasRecurrent
+    ? new Int32Array(recurrentLinks.length)
+    : undefined
+  const recurrentTo = hasRecurrent
+    ? new Int32Array(recurrentLinks.length)
+    : undefined
+  const recurrentWeights = hasRecurrent
+    ? new Float64Array(recurrentLinks.length)
+    : undefined
+  if (
+    hasRecurrent &&
+    recurrentFrom !== undefined &&
+    recurrentTo !== undefined &&
+    recurrentWeights !== undefined
+  ) {
+    for (let i = 0; i < recurrentLinks.length; i++) {
+      const link = recurrentLinks[i]
+      if (link !== undefined) {
+        recurrentFrom[i] = link[0]
+        recurrentTo[i] = link[1]
+        recurrentWeights[i] = link[2]
+      }
+    }
+  }
   const { inputs: inputOrder, outputs: outputNodes } = phenotype
   const inputsCount = inputOrder.length
   const outputsCount = outputNodes.length
@@ -42,6 +71,21 @@ export const createExecutor: ExecutorFactory = (
         (inputs[inputOrder[i] as number] ?? 0) + (inputBias[i] as number)
     }
 
+    if (
+      prevValues !== undefined &&
+      recurrentFrom !== undefined &&
+      recurrentTo !== undefined &&
+      recurrentWeights !== undefined
+    ) {
+      for (let i = 0; i < recurrentFrom.length; i++) {
+        const to = recurrentTo[i] as number
+        values[to] =
+          (values[to] as number) +
+          (prevValues[recurrentFrom[i] as number] as number) *
+            (recurrentWeights[i] as number)
+      }
+    }
+
     // The typed arrays hold numbers, and the phenotype builder ensures that all indices exist.
     for (let i = 0; i < steps.length; i++) {
       const { node, start, end, bias, activate } = steps[i] as Step
@@ -51,6 +95,10 @@ export const createExecutor: ExecutorFactory = (
           (values[from[link] as number] as number) * (weights[link] as number)
       }
       values[node] = activate(sum + bias)
+    }
+
+    if (prevValues !== undefined) {
+      prevValues.set(values)
     }
   }
 
@@ -64,6 +112,21 @@ export const createExecutor: ExecutorFactory = (
     values.fill(0)
     for (let i = 0; i < inputsCount; i++) {
       values[i] = inputs[inputOrder[i] as number] ?? 0
+    }
+    if (
+      prevValues !== undefined &&
+      recurrentFrom !== undefined &&
+      recurrentTo !== undefined &&
+      recurrentWeights !== undefined
+    ) {
+      for (let i = 0; i < recurrentFrom.length; i++) {
+        const to = recurrentTo[i] as number
+        const signal = limitSignal(
+          prevValues[recurrentFrom[i] as number] as number
+        )
+        const weight = limitSignal(recurrentWeights[i] as number)
+        values[to] = (values[to] as number) + limitSignal(signal * weight)
+      }
     }
     for (const action of phenotype.actions) {
       const node = action[1]
@@ -147,6 +210,12 @@ export const createExecutor: ExecutorFactory = (
     return out
   }
 
+  const reset = (): void => {
+    if (prevValues !== undefined) {
+      prevValues.fill(0)
+    }
+  }
+
   const packedPhenotype = packPhenotype(phenotype)
 
   return {
@@ -155,5 +224,6 @@ export const createExecutor: ExecutorFactory = (
     forwardInto,
     forwardBatch,
     forwardBatchFlat,
+    reset,
   }
 }

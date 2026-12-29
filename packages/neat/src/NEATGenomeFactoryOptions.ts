@@ -9,12 +9,15 @@ export type NEATHiddenNodeData = NodeId | [id: NodeId, bias: number]
 
 export type NEATOutputNodeData = [id: NodeId, bias: number]
 
-export type NEATLinkData = [
-  from: NodeKey,
-  to: NodeKey,
-  weight: number,
-  innovation: InnovationKey,
-]
+export type NEATLinkData =
+  | [from: NodeKey, to: NodeKey, weight: number, innovation: InnovationKey]
+  | [
+      from: NodeKey,
+      to: NodeKey,
+      weight: number,
+      innovation: InnovationKey,
+      recurrent: true,
+    ]
 
 export interface NEATGenomeFactoryOptions extends GenomeFactoryOptions<
   NEATHiddenNodeData,

@@ -6,4 +6,6 @@ export interface LinkFactoryOptions {
   to: NodeKey
   weight: number
   innovation: InnovationKey
+  /** When `true`, this link reads the source node's value from tick `t - 1`. */
+  recurrent?: boolean
 }

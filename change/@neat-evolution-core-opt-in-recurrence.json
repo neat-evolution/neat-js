@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add opt-in 1-tick recurrence support via allowRecurrentLinks on GenomeOptions, optional recurrent flag on Link/LinkFactoryOptions, and optional recurrentLinks on Phenotype.",
+  "packageName": "@neat-evolution/core",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

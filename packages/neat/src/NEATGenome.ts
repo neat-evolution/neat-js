@@ -72,13 +72,11 @@ export class NEATGenome extends CoreGenome<NEATContext> {
       if (linkData == null) {
         continue
       }
-      const [fromKey, toKey, weight, innovation] = linkData
-      const linkFactoryOptions: LinkFactoryOptions = {
-        from: fromKey,
-        to: toKey,
-        weight,
-        innovation,
-      }
+      const [fromKey, toKey, weight, innovation, recurrent] = linkData
+      const linkFactoryOptions: LinkFactoryOptions =
+        recurrent === true
+          ? { from: fromKey, to: toKey, weight, innovation, recurrent: true }
+          : { from: fromKey, to: toKey, weight, innovation }
       const link = this.createLink(
         linkFactoryOptions,
         this.config.link(),
@@ -117,7 +115,10 @@ export class NEATGenome extends CoreGenome<NEATContext> {
 
     i = 0
     for (const link of this.links.values()) {
-      links[i++] = [link.from, link.to, link.weight, link.innovation]
+      links[i++] =
+        link.recurrent === true
+          ? [link.from, link.to, link.weight, link.innovation, true]
+          : [link.from, link.to, link.weight, link.innovation]
     }
 
     const result: NEATGenomeFactoryOptions = {
