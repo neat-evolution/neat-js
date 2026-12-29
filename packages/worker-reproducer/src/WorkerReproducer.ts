@@ -14,6 +14,7 @@ import {
 } from '@neat-evolution/worker-runtime'
 
 import {
+  type MutationRatesPayload,
   type OffspringPayload,
   requestMutate,
   requestSetCPPNStateRedirect,
@@ -37,6 +38,7 @@ export class WorkerReproducer<
   private readonly population: Population<Ctx>
   private readonly dispatcher: Dispatcher
   private readonly mutationPageSize: number | undefined
+  private mutationRates: MutationRatesPayload | undefined
 
   constructor(
     population: Population<Ctx>,
@@ -58,6 +60,10 @@ export class WorkerReproducer<
     })
   }
 
+  public setMutationRates(rates: MutationRatesPayload | undefined): void {
+    this.mutationRates = rates
+  }
+
   public async copyElites(speciesIds: number[]): Promise<Organism[]> {
     return copyElites(this.population, speciesIds) as unknown as Organism[]
   }
@@ -65,11 +71,13 @@ export class WorkerReproducer<
   public async reproduce(speciesIds: number[], rng: RNG): Promise<Organism[]> {
     const { algorithm, configProvider, stateProvider, genomeOptions } =
       this.population
+    const mutationRates = this.mutationRates
     const offspring = breed(this.population, speciesIds, rng).map(
       ({ organism, mutationRNG }): OffspringPayload => ({
         genome: organism.genome.toFactoryOptions(),
         organismState: organism.toFactoryOptions(),
         mutationSeed: mutationRNG.toSeed(),
+        ...(mutationRates !== undefined ? { mutationRates } : {}),
       })
     )
     const pageSize =

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Expose optional policies hook on EvolutionSessionOptions and invoke policy onGeneration/adjustFitness hooks with zero overhead when unused.",
+  "packageName": "@neat-evolution/evolution-session",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

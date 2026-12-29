@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Support optional mutationRates override sync on WorkerReproducer so in-place policy updates apply to worker mutations.",
+  "packageName": "@neat-evolution/worker-reproducer",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

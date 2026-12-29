@@ -4,6 +4,7 @@ import type {
   AnyGenome,
   ConfigFactoryOptionsOf,
   GenomeOptionsOf,
+  GenomeTypeOf,
 } from '@neat-evolution/core'
 import type {
   Environment,
@@ -13,6 +14,8 @@ import type {
 import type { EvaluationSchedule } from '@neat-evolution/evaluation-schedule'
 import {
   defaultPopulationOptions,
+  type EvolutionPolicy,
+  type PolicyGenerationContext,
   type Population,
   type PopulationCreator,
   type PopulationOptions,
@@ -93,6 +96,8 @@ export interface EvolutionSessionOptions<
   seed?: string
   /** Receives the metrics that the environment and the schedule record. */
   telemetry?: MetricSink
+  /** Optional composable evolution policies invoked once per generation. */
+  policies?: readonly EvolutionPolicy<GenomeTypeOf<Ctx>>[]
   /**
    * What `session.checkpoint` returned earlier, or anything else that was in storage. Its settings
    * and seed replace the ones given here. When it cannot be used, the run starts fresh and
@@ -131,6 +136,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
   private last: FinishedGeneration | undefined
   private sealed: EvolutionCheckpoint | undefined
   private live: Population<Ctx> | undefined
+  private reproducer: WorkerReproducer<Ctx> | undefined
   private running: Promise<StopReason> | undefined
   private stopping = false
   /** `onGeneration` is running. */
@@ -226,6 +232,9 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
         const number = (this.last?.generation ?? 0) + 1
         await this.runGeneration(population, number)
         if (this.stopping) return 'stopped'
+        if (this.options.policies != null && this.options.policies.length > 0) {
+          this.applyPolicies(population, number)
+        }
         const { champion, best } = this.finishGeneration(population, number)
         this.reporting = true
         await this.onGeneration?.({
@@ -250,6 +259,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
     } finally {
       this.reporting = false
       this.live = undefined
+      this.reproducer = undefined
       this.endWorkers = undefined
       await endWorkers()
     }
@@ -293,8 +303,12 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
           this.options.genomeOptions
         ),
       })
+    let reproducer: WorkerReproducer<Ctx> | undefined
     const population = algorithm.createPopulation(
-      (created) => new WorkerReproducer(created, { dispatcher }),
+      (created) => {
+        reproducer = new WorkerReproducer(created, { dispatcher })
+        return reproducer
+      },
       new WorkerEvaluator(environment, {
         dispatcher,
         ...(schedule != null ? { schedule } : {}),
@@ -309,6 +323,7 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       genomeOptions,
       saved?.factoryOptions as Parameters<typeof algorithm.createPopulation>[5]
     )
+    this.reproducer = reproducer
     this.restoreSchedule(schedule)
     dispatcher.startWith(
       startWorker({
@@ -340,6 +355,88 @@ export class EvolutionSession<Ctx extends AlgorithmContext = AlgorithmContext> {
       if (this.stopping) throw new Error('Stopped')
     })
     await population.evaluate(rng.derive('initial-evaluation'))
+  }
+
+  private applyPolicies(population: Population<Ctx>, number: number): void {
+    const policies = this.options.policies
+    if (policies == null || policies.length === 0) return
+
+    let hasOnGeneration = false
+    let hasAdjustFitness = false
+    for (const policy of policies) {
+      if (policy.onGeneration !== undefined) hasOnGeneration = true
+      if (policy.adjustFitness !== undefined) hasAdjustFitness = true
+    }
+
+    if (hasOnGeneration) {
+      let count = 0
+      let sumLinks = 0
+      let sumNodes = 0
+      let sumFitness = 0
+      let fitnessCount = 0
+      let bestFitness = -Infinity
+      for (const organism of population.organismValues()) {
+        count++
+        sumLinks += organism.genome.links.size
+        sumNodes += organism.genome.hiddenNodes.size
+        if (organism.fitness != null) {
+          sumFitness += organism.fitness
+          fitnessCount++
+          if (organism.fitness > bestFitness) bestFitness = organism.fitness
+        }
+      }
+
+      const mutationRates = population.configProvider.neat()
+      const prevAddLink = mutationRates.addLinkProbability
+      const prevAddNode = mutationRates.addNodeProbability
+      const prevRemoveLink = mutationRates.removeLinkProbability
+      const prevRemoveNode = mutationRates.removeNodeProbability
+
+      const context: PolicyGenerationContext = {
+        generation: number,
+        meanLinks: count > 0 ? sumLinks / count : 0,
+        meanNodes: count > 0 ? sumNodes / count : 0,
+        ...(fitnessCount > 0
+          ? { meanFitness: sumFitness / fitnessCount, bestFitness }
+          : {}),
+        mutationRates,
+      }
+
+      for (const policy of policies) {
+        policy.onGeneration?.(context)
+      }
+
+      if (
+        mutationRates.addLinkProbability !== prevAddLink ||
+        mutationRates.addNodeProbability !== prevAddNode ||
+        mutationRates.removeLinkProbability !== prevRemoveLink ||
+        mutationRates.removeNodeProbability !== prevRemoveNode
+      ) {
+        this.reproducer?.setMutationRates({
+          addLinkProbability: mutationRates.addLinkProbability,
+          addNodeProbability: mutationRates.addNodeProbability,
+          removeLinkProbability: mutationRates.removeLinkProbability,
+          removeNodeProbability: mutationRates.removeNodeProbability,
+        })
+      }
+    }
+
+    if (hasAdjustFitness) {
+      for (const organism of population.organismValues()) {
+        let fitness: number | null = organism.fitness
+        for (const policy of policies) {
+          if (policy.adjustFitness === undefined) continue
+          const adjusted = policy.adjustFitness({
+            fitness,
+            genome: organism.genome,
+          })
+          if (adjusted !== null) {
+            fitness = adjusted
+          }
+        }
+        organism.fitness = fitness
+      }
+    }
   }
 
   private finishGeneration(

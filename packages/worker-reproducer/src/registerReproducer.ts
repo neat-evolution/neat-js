@@ -38,6 +38,10 @@ export function registerReproducer(
     : new WorkerState()
 
   handler.register(requestMutate, async (offspring) => {
+    const batchRates = offspring[0]?.mutationRates
+    if (batchRates !== undefined) {
+      Object.assign(configProvider.neat(), batchRates)
+    }
     const mutated: OrganismPayload[] = []
     for (const { genome, organismState, mutationSeed } of offspring) {
       const organism = new Organism(
