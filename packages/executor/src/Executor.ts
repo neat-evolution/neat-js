@@ -19,6 +19,8 @@ export interface StaticExecutor {
     count: number,
     outputsFlat?: Float64Array
   ): Float64Array
+  /** Reset recurrent state to zero. No-op for feedforward-only executors. */
+  reset?(): void
 }
 
 export type Executor = StaticExecutor

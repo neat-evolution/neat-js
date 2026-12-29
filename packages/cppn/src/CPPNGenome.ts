@@ -117,23 +117,40 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
     const linksData = factoryOptions.links
     const linkConfig = this.config.link()
     const linkState = this.state.link()
+    let hasRecurrent = false
     for (let i = 0; i < linksData.length; i++) {
       const linkData = linksData[i]
       if (linkData == null) {
         continue
       }
-      const [fromKey, toKey, weight, innovation] = linkData
+      const [fromKey, toKey, weight, innovation, recurrent] = linkData
       const link = this.createLink(
-        { from: fromKey, to: toKey, weight, innovation },
+        recurrent === true
+          ? { from: fromKey, to: toKey, weight, innovation, recurrent: true }
+          : { from: fromKey, to: toKey, weight, innovation },
         linkConfig,
         linkState
       )
+      if (recurrent === true) {
+        hasRecurrent = true
+      }
       this.links.set(toLinkKey(fromKey, toKey), link)
     }
-    // Build Connections graph from the raw tuples — one pass, no per-link overhead
-    this.connections.bulkAdd(
-      linksData as unknown as Array<[number, number, number]>
-    )
+    // Build Connections graph from feedforward links only — one pass, no per-link overhead
+    if (hasRecurrent) {
+      const feedforwardLinks: Array<[number, number, number]> = []
+      for (let i = 0; i < linksData.length; i++) {
+        const linkData = linksData[i]
+        if (linkData != null && linkData[4] !== true) {
+          feedforwardLinks.push([linkData[0], linkData[1], linkData[2]])
+        }
+      }
+      this.connections.bulkAdd(feedforwardLinks)
+    } else {
+      this.connections.bulkAdd(
+        linksData as unknown as Array<[number, number, number]>
+      )
+    }
   }
 
   protected override init(factoryOptions?: CPPNGenomeFactoryOptions): void {
@@ -253,7 +270,10 @@ export class CPPNGenome<GO extends CPPNGenomeOptions> extends CoreGenome<
     }
     i = 0
     for (const link of this.links.values()) {
-      links[i++] = [link.from, link.to, link.weight, link.innovation]
+      links[i++] =
+        link.recurrent === true
+          ? [link.from, link.to, link.weight, link.innovation, true]
+          : [link.from, link.to, link.weight, link.innovation]
     }
 
     const result: CPPNGenomeFactoryOptions = {

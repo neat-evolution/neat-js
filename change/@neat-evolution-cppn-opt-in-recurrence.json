@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Serialize and hydrate recurrent links as 5-tuples, exclude recurrent links from the feedforward DAG during bulkAdd, and emit recurrentLinks in createPhenotype.",
+  "packageName": "@neat-evolution/cppn",
+  "email": "github@heygrady.net",
+  "dependentChangeType": "patch"
+}

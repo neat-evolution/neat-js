@@ -316,7 +316,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     }
 
     this.links.delete(linkKey)
-    this.connections.deleteWithKey(from, to, linkKey)
+    if (link.recurrent !== true) {
+      this.connections.deleteWithKey(from, to, linkKey)
+    }
 
     const shouldReuseExistingNode = !this.hiddenNodes.has(newNodeKey)
     const newNode =
@@ -341,7 +343,18 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     let link1Details: LinkDetails
     let link2Details: LinkDetails
 
-    if (nodeKeyToType(from) === NodeType.Input) {
+    if (link.recurrent === true) {
+      link1Details = [
+        from,
+        newNodeKey,
+        await this.state.getConnectInnovation(from, newNodeKey),
+      ]
+      link2Details = [
+        newNodeKey,
+        to,
+        await this.state.getConnectInnovation(newNodeKey, to),
+      ]
+    } else if (nodeKeyToType(from) === NodeType.Input) {
       link1Details = [
         newNodeKey,
         to,
@@ -373,18 +386,31 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       },
       rng
     )
-    const link2 = link.cloneWith({
+    const link2Options: LinkFactoryOptions = {
       from: link2Details[0],
       to: link2Details[1],
       weight: link.weight,
       innovation: link2Details[2],
-    })
-    this.insertLink(link1, isSafe ?? shouldReuseExistingNode)
-    this.insertLink(link2, isSafe ?? shouldReuseExistingNode)
+    }
+    if (link.recurrent === true) {
+      link2Options.recurrent = true
+    }
+    const link2 = link.cloneWith(link2Options)
+    if (link.recurrent === true) {
+      this.insertLink(link1, false)
+      this.insertLink(link2, true)
+    } else {
+      this.insertLink(link1, isSafe ?? shouldReuseExistingNode)
+      this.insertLink(link2, isSafe ?? shouldReuseExistingNode)
+    }
   }
 
   insertLink(link: LinkTypeOf<Ctx>, isSafe?: boolean): void {
     const linkKey = toLinkKey(link.from, link.to)
+    if (link.recurrent === true) {
+      this.links.set(linkKey, link)
+      return
+    }
     const knownNotToCreateCycle =
       isSafe === true || !this.connections.createsCycle(link.from, link.to)
 
@@ -397,6 +423,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
         linkKey,
         true
       )
+    } else if (this.genomeOptions.allowRecurrentLinks === true) {
+      link.recurrent = true
+      this.links.set(linkKey, link)
     }
   }
 
@@ -411,7 +440,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     for (const link of this.links.values()) {
       if (i++ === always || rng.gen() < mutateLinkWeightShare) {
         link.weight += (rng.gen() - 0.5) * 2 * mutateLinkWeightSize
-        this.connections.setEdge(link.from, link.to, link.weight)
+        if (link.recurrent !== true) {
+          this.connections.setEdge(link.from, link.to, link.weight)
+        }
       }
     }
   }
@@ -445,21 +476,40 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
   }
 
   async mutationAddLink(rng: RNG): Promise<void> {
+    const allowRecurrent = this.genomeOptions.allowRecurrentLinks === true
     const numTargets = this.hiddenNodes.size + this.outputs.size
 
     if (
-      (this.inputs.size === 0 && this.hiddenNodes.size === 0) ||
+      (!allowRecurrent &&
+        this.inputs.size === 0 &&
+        this.hiddenNodes.size === 0) ||
       numTargets === 0
     ) {
       return
     }
 
+    const sourcePools = allowRecurrent
+      ? [this.inputs, this.hiddenNodes, this.outputs]
+      : [this.inputs, this.hiddenNodes]
+
+    // When recurrent links are allowed, count all outgoing links (feedforward + recurrent)
+    let outgoingCounts: Map<NodeKey, number> | undefined
+    if (allowRecurrent) {
+      outgoingCounts = new Map<NodeKey, number>()
+      for (const link of this.links.values()) {
+        outgoingCounts.set(link.from, (outgoingCounts.get(link.from) ?? 0) + 1)
+      }
+    }
+
     // --- Source selection: two-pass weighted random, zero allocation ---
     // Pass 1: compute total weight
     let totalWeight = 0
-    for (const nodes of [this.inputs, this.hiddenNodes]) {
+    for (const nodes of sourcePools) {
       for (const [nodeKey] of nodes) {
-        const edgeCount = this.connections.getTargetsLength(nodeKey)
+        const edgeCount =
+          outgoingCounts !== undefined
+            ? (outgoingCounts.get(nodeKey) ?? 0)
+            : this.connections.getTargetsLength(nodeKey)
         const weight = numTargets - edgeCount
         if (weight > 0) {
           totalWeight += weight
@@ -474,9 +524,12 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     // Pass 2: walk with random threshold to find source
     let threshold = rng.genIntRange(1, totalWeight + 1)
     let source: NodeTypeOf<Ctx> | undefined
-    for (const nodes of [this.inputs, this.hiddenNodes]) {
+    for (const nodes of sourcePools) {
       for (const [nodeKey, node] of nodes) {
-        const edgeCount = this.connections.getTargetsLength(nodeKey)
+        const edgeCount =
+          outgoingCounts !== undefined
+            ? (outgoingCounts.get(nodeKey) ?? 0)
+            : this.connections.getTargetsLength(nodeKey)
         const weight = numTargets - edgeCount
         if (weight > 0) {
           threshold -= weight
@@ -519,8 +572,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
         continue
       }
       const targetKey = nodeRefToKey(target)
-      if (!this.connections.createsCycle(sourceKey, targetKey)) {
-        await this.addRandomLink(sourceKey, targetKey, rng)
+      const isRecurrent = this.connections.createsCycle(sourceKey, targetKey)
+      if (!isRecurrent || allowRecurrent) {
+        await this.addRandomLink(sourceKey, targetKey, rng, isRecurrent)
         break
       }
     }
@@ -544,7 +598,8 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
   protected async addRandomLink(
     from: NodeKey,
     to: NodeKey,
-    rng: RNG
+    rng: RNG,
+    recurrent?: boolean
   ): Promise<void> {
     const innovation = await this.state.neat().getConnectInnovation(from, to)
     const weight =
@@ -554,6 +609,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       to,
       weight,
       innovation,
+    }
+    if (recurrent === true) {
+      linkFactoryOptions.recurrent = true
     }
     const link = this.createLink(
       linkFactoryOptions,
@@ -575,7 +633,9 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
     for (const [linkKey, link] of this.links) {
       if (currentIndex === randomIndex) {
         this.links.delete(linkKey)
-        this.connections.delete(link.from, link.to)
+        if (link.recurrent !== true) {
+          this.connections.delete(link.from, link.to)
+        }
         break
       }
       currentIndex++
@@ -597,6 +657,11 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
 
         for (const connection of this.connections.deleteNode(nodeKey)) {
           this.links.delete(toLinkKey(connection[0], connection[1]))
+        }
+        for (const [linkKey, link] of this.links) {
+          if (link.from === nodeKey || link.to === nodeKey) {
+            this.links.delete(linkKey)
+          }
         }
         break
       }

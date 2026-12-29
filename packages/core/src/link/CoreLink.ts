@@ -23,6 +23,7 @@ export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
   // Link
   public weight: number
   public innovation: InnovationKey
+  public recurrent?: boolean
 
   // LinkExtension
   public readonly config: ConfigLinkOptionsOf<Ctx>
@@ -41,6 +42,9 @@ export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
     this.to = factoryOptions.to
     this.weight = factoryOptions.weight
     this.innovation = factoryOptions.innovation
+    if (factoryOptions.recurrent === true) {
+      this.recurrent = true
+    }
 
     this.config = config
     this.state = state
@@ -108,11 +112,15 @@ export class CoreLink<Ctx extends AlgorithmContext> implements Link<Ctx> {
   }
 
   toFactoryOptions(): LinkFactoryOptionsOf<Ctx> {
-    return {
+    const options: LinkFactoryOptions = {
       from: this.from,
       to: this.to,
       weight: this.weight,
       innovation: this.innovation,
-    } as LinkFactoryOptionsOf<Ctx>
+    }
+    if (this.recurrent === true) {
+      options.recurrent = true
+    }
+    return options as LinkFactoryOptionsOf<Ctx>
   }
 }

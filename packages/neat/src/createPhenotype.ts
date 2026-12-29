@@ -9,6 +9,7 @@ import {
   type PhenotypeAction,
   PhenotypeActionType,
   type PhenotypeFactory,
+  type PhenotypeRecurrentLink,
   resolveOutputActivation,
   resolveOutputActivationGroups,
   toNodeKey,
@@ -21,6 +22,17 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
 ): Phenotype => {
   const order = genome.connections.sortTopologically()
 
+  const recurrentSourceLinks: Array<{
+    from: NodeKey
+    to: NodeKey
+    weight: number
+  }> = []
+  for (const link of genome.links.values()) {
+    if (link.recurrent === true) {
+      recurrentSourceLinks.push(link)
+    }
+  }
+
   const inputLength = genome.inputs.size
   const inputs: number[] = new Array(inputLength)
   const nodeMapping = new Map<NodeKey, number>()
@@ -30,11 +42,27 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
   }
 
   let hiddenCount = 0
+  const activatedNodes = new Set<NodeKey>()
   for (const action of order) {
     const node = action[0]
-    if (isActionNode(action) && nodeKeyToType(node) === NodeType.Hidden) {
-      nodeMapping.set(node, inputLength + hiddenCount)
-      hiddenCount++
+    if (isActionNode(action)) {
+      activatedNodes.add(node)
+      if (nodeKeyToType(node) === NodeType.Hidden) {
+        nodeMapping.set(node, inputLength + hiddenCount)
+        hiddenCount++
+      }
+    }
+  }
+
+  for (const link of recurrentSourceLinks) {
+    for (const nodeKey of [link.from, link.to]) {
+      if (
+        nodeKeyToType(nodeKey) === NodeType.Hidden &&
+        !nodeMapping.has(nodeKey)
+      ) {
+        nodeMapping.set(nodeKey, inputLength + hiddenCount)
+        hiddenCount++
+      }
     }
   }
 
@@ -84,11 +112,52 @@ export const createPhenotype: PhenotypeFactory<NEATGenome, NEATContext> = (
     }
   }
 
+  let recurrentLinks: PhenotypeRecurrentLink[] | undefined
+  if (recurrentSourceLinks.length > 0) {
+    for (const link of recurrentSourceLinks) {
+      for (const nodeKey of [link.from, link.to]) {
+        if (activatedNodes.has(nodeKey)) continue
+        activatedNodes.add(nodeKey)
+        const mapped = nodeMapping.get(nodeKey)
+        if (mapped === undefined) continue
+        const nodeBias = genome.getNodeByKey(nodeKey)?.bias ?? 0
+        const outputIndex = outputIndexByNode.get(nodeKey)
+        let activation = hiddenActivation
+        if (nodeKeyToType(nodeKey) === NodeType.Input) {
+          activation = Activation.None
+        } else if (outputIndex !== undefined) {
+          activation = resolveOutputActivation(
+            outputActivationSpec,
+            outputIndex
+          )
+        }
+        actions.push([
+          PhenotypeActionType.Activation,
+          mapped,
+          nodeBias,
+          activation,
+        ])
+      }
+    }
+
+    recurrentLinks = []
+    for (const link of recurrentSourceLinks) {
+      const fromIdx = nodeMapping.get(link.from)
+      const toIdx = nodeMapping.get(link.to)
+      if (fromIdx !== undefined && toIdx !== undefined) {
+        recurrentLinks.push([fromIdx, toIdx, link.weight])
+      }
+    }
+  }
+
   return {
     length: offset + outputLength,
     inputs,
     outputs,
     actions,
+    ...(recurrentLinks !== undefined && recurrentLinks.length > 0
+      ? { recurrentLinks }
+      : {}),
     ...(typeof outputActivationSpec === 'string'
       ? {}
       : {
