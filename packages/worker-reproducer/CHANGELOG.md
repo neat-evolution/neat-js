@@ -1,8 +1,24 @@
 # Change Log - @neat-evolution/worker-reproducer
 
-<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 29 Dec 2026 08:43:49 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.9
+
+Tue, 29 Dec 2026 08:43:49 GMT
+
+### Patches
+
+- Bump @neat-evolution/core to v0.10.0
+- Bump @neat-evolution/evolution to v0.12.0
+- Bump @neat-evolution/worker-runtime to v0.4.1
+- Bump @neat-evolution/cppn to v0.11.0
+- Bump @neat-evolution/des-hyperneat to v0.10.0
+- Bump @neat-evolution/es-hyperneat to v0.11.0
+- Bump @neat-evolution/evaluator to v0.7.5
+- Bump @neat-evolution/hyperneat to v0.13.0
+- Bump @neat-evolution/neat to v0.10.0
 
 ## 0.10.8
 

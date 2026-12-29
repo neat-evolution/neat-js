@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Support 1-tick recurrentLinks in createExecutor with zero overhead for feedforward networks, and add reset() to clear recurrent state.",
-  "packageName": "@neat-evolution/executor",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

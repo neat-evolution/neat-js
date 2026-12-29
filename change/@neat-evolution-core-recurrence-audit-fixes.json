@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Skip connections.delete for recurrent links in pruneGenome, and avoid bypassing cycle checks when mutationAddNode reuses an existing hidden node.",
-  "packageName": "@neat-evolution/core",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

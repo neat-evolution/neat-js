@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/tournament-schedule",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Scores a population by matches with Hall of Fame opponents, shared credit, replay selection, and Bradley-Terry ranking.",
   "type": "module",
   "sideEffects": false,

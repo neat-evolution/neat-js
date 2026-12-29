@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Add dense 34->4 CPPN 1-tick recurrence evolution and round-trip tests.",
-  "packageName": "@neat-evolution/cppn",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "none"
-}

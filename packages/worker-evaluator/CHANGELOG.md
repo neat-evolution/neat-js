@@ -1,8 +1,21 @@
 # Change Log - @neat-evolution/worker-evaluator
 
-<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 29 Dec 2026 08:43:49 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.9
+
+Tue, 29 Dec 2026 08:43:49 GMT
+
+### Patches
+
+- Bump @neat-evolution/core to v0.10.0
+- Bump @neat-evolution/environment to v0.7.3
+- Bump @neat-evolution/evaluation-schedule to v0.3.0
+- Bump @neat-evolution/evaluator to v0.7.5
+- Bump @neat-evolution/executor to v0.7.0
+- Bump @neat-evolution/worker-runtime to v0.4.1
 
 ## 0.10.8
 

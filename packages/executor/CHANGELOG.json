@@ -2,6 +2,35 @@
   "name": "@neat-evolution/executor",
   "entries": [
     {
+      "date": "Tue, 29 Dec 2026 08:43:49 GMT",
+      "version": "0.7.0",
+      "tag": "@neat-evolution/executor_v0.7.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/executor",
+            "commit": "b5f646f128d80cf0335ad1809997f4fb1b000a8e",
+            "comment": "Support 1-tick recurrentLinks in createExecutor with zero overhead for feedforward networks, and add reset() to clear recurrent state."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/executor",
+            "comment": "Bump @neat-evolution/core to v0.10.0",
+            "commit": "not available"
+          }
+        ],
+        "patch": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/executor",
+            "commit": "b5f646f128d80cf0335ad1809997f4fb1b000a8e",
+            "comment": "Include optional recurrentFrom, recurrentTo, and recurrentWeights typed arrays on PackedPhenotype and include their buffers in getPackedPhenotypeTransferables."
+          }
+        ]
+      }
+    },
+    {
       "date": "Mon, 28 Dec 2026 01:25:01 GMT",
       "version": "0.6.2",
       "tag": "@neat-evolution/executor_v0.6.2",

@@ -1,8 +1,18 @@
 # Change Log - @neat-evolution/evolution
 
-<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 29 Dec 2026 08:43:49 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.12.0
+
+Tue, 29 Dec 2026 08:43:49 GMT
+
+### Minor changes
+
+- Add composable Phased Search, Novelty Search, and Hall of Fame evolution policies. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.10.0
+- Bump @neat-evolution/evaluator to v0.7.5
 
 ## 0.11.0
 

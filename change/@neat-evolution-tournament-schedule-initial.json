@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add @neat-evolution/tournament-schedule with ReplayTournament (HoF coverage-utility eviction, shareCredit, pickReplays, getChampion nomination) and Bradley-Terry rankPlayers.",
-  "packageName": "@neat-evolution/tournament-schedule",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

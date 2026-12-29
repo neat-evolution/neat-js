@@ -2,6 +2,57 @@
   "name": "@neat-evolution/hyperneat",
   "entries": [
     {
+      "date": "Tue, 29 Dec 2026 08:43:49 GMT",
+      "version": "0.13.0",
+      "tag": "@neat-evolution/hyperneat_v0.13.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/hyperneat",
+            "commit": "b5f646f128d80cf0335ad1809997f4fb1b000a8e",
+            "comment": "Add configurable weightThreshold and opt-in Link Expression Output (LEO) with geometric locality bias."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/core to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/cppn to v0.11.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.5",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/evolution to v0.12.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/executor to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/hyperneat",
+            "comment": "Bump @neat-evolution/neat to v0.10.0",
+            "commit": "not available"
+          }
+        ]
+      }
+    },
+    {
       "date": "Mon, 28 Dec 2026 01:25:01 GMT",
       "version": "0.12.2",
       "tag": "@neat-evolution/hyperneat_v0.12.2",

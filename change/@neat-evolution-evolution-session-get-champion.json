@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Use schedule.getChampion() when recording checkpoint.champion, falling back to argmax fitness.",
-  "packageName": "@neat-evolution/evolution-session",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

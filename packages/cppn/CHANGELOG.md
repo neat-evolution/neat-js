@@ -1,8 +1,21 @@
 # Change Log - @neat-evolution/cppn
 
-<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 29 Dec 2026 08:43:49 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.11.0
+
+Tue, 29 Dec 2026 08:43:49 GMT
+
+### Minor changes
+
+- Serialize and hydrate recurrent links as 5-tuples, exclude recurrent links from the feedforward DAG during bulkAdd, and emit recurrentLinks in createPhenotype. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.10.0
+- Bump @neat-evolution/evaluator to v0.7.5
+- Bump @neat-evolution/evolution to v0.12.0
+- Bump @neat-evolution/neat to v0.10.0
+- Bump @neat-evolution/executor to v0.7.0
 
 ## 0.10.3
 

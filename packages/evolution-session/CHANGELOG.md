@@ -1,8 +1,34 @@
 # Change Log - @neat-evolution/evolution-session
 
-<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 29 Dec 2026 08:43:49 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.9.0
+
+Tue, 29 Dec 2026 08:43:49 GMT
+
+### Minor changes
+
+- Use schedule.getChampion() when recording checkpoint.champion, falling back to argmax fitness. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.10.0
+- Bump @neat-evolution/cppn to v0.11.0
+- Bump @neat-evolution/des-hyperneat to v0.10.0
+- Bump @neat-evolution/environment to v0.7.3
+- Bump @neat-evolution/es-hyperneat to v0.11.0
+- Bump @neat-evolution/evaluation-schedule to v0.3.0
+- Bump @neat-evolution/evolution to v0.12.0
+- Bump @neat-evolution/executor to v0.7.0
+- Bump @neat-evolution/hyperneat to v0.13.0
+- Bump @neat-evolution/neat to v0.10.0
+- Bump @neat-evolution/worker-evaluator to v0.10.9
+- Bump @neat-evolution/worker-reproducer to v0.10.9
+- Bump @neat-evolution/worker-runtime to v0.4.1
+- Bump @neat-evolution/evaluator to v0.7.5
+
+### Patches
+
+- Keep feedforward connections graph weights in sync in OptimizerSession applyWeightsToGenome while skipping recurrent links. (github@heygrady.net)
 
 ## 0.8.0
 

@@ -1,6 +1,6 @@
 {
   "name": "@neat-evolution/worker-reproducer",
-  "version": "0.10.8",
+  "version": "0.10.9",
   "description": "Breeds the next generation with mutation running in workers.",
   "type": "module",
   "sideEffects": false,

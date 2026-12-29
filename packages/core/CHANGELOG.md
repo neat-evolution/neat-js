@@ -1,8 +1,20 @@
 # Change Log - @neat-evolution/core
 
-<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 29 Dec 2026 08:43:49 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.10.0
+
+Tue, 29 Dec 2026 08:43:49 GMT
+
+### Minor changes
+
+- Add opt-in 1-tick recurrence support via allowRecurrentLinks on GenomeOptions, optional recurrent flag on Link/LinkFactoryOptions, and optional recurrentLinks on Phenotype. (github@heygrady.net)
+
+### Patches
+
+- Skip connections.delete for recurrent links in pruneGenome, and avoid bypassing cycle checks when mutationAddNode reuses an existing hidden node. (github@heygrady.net)
 
 ## 0.9.0
 

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add composable Phased Search, Novelty Search, and Hall of Fame evolution policies.",
-  "packageName": "@neat-evolution/evolution",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Include optional recurrentFrom, recurrentTo, and recurrentWeights typed arrays on PackedPhenotype and include their buffers in getPackedPhenotypeTransferables.",
-  "packageName": "@neat-evolution/executor",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

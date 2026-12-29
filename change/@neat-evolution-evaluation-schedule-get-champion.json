@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add optional getChampion() nomination hook to EvaluationSchedule.",
-  "packageName": "@neat-evolution/evaluation-schedule",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

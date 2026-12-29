@@ -2,6 +2,113 @@
   "name": "@neat-evolution/evolution-session",
   "entries": [
     {
+      "date": "Tue, 29 Dec 2026 08:43:49 GMT",
+      "version": "0.9.0",
+      "tag": "@neat-evolution/evolution-session_v0.9.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "b5f646f128d80cf0335ad1809997f4fb1b000a8e",
+            "comment": "Use schedule.getChampion() when recording checkpoint.champion, falling back to argmax fitness."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/core to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/cppn to v0.11.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/des-hyperneat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/environment to v0.7.3",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/es-hyperneat to v0.11.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evaluation-schedule to v0.3.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evolution to v0.12.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/executor to v0.7.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/hyperneat to v0.13.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/neat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-evaluator to v0.10.9",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-reproducer to v0.10.9",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/worker-runtime to v0.4.1",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/evolution-session",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.5",
+            "commit": "not available"
+          }
+        ],
+        "patch": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/evolution-session",
+            "commit": "b5f646f128d80cf0335ad1809997f4fb1b000a8e",
+            "comment": "Keep feedforward connections graph weights in sync in OptimizerSession applyWeightsToGenome while skipping recurrent links."
+          }
+        ]
+      }
+    },
+    {
       "date": "Mon, 28 Dec 2026 01:25:01 GMT",
       "version": "0.8.0",
       "tag": "@neat-evolution/evolution-session_v0.8.0",

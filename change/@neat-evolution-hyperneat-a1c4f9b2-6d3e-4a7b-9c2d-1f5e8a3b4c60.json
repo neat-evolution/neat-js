@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add configurable weightThreshold and opt-in Link Expression Output (LEO) with geometric locality bias.",
-  "packageName": "@neat-evolution/hyperneat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

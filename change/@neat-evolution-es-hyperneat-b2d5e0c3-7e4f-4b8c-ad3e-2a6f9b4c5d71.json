@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add opt-in Link Expression Output (LEO) gating candidate substrate links via CPPN output 4.",
-  "packageName": "@neat-evolution/es-hyperneat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Serialize and hydrate recurrent links as 5-tuples (keeping feedforward links as 4-tuples) and emit recurrentLinks in createPhenotype.",
-  "packageName": "@neat-evolution/neat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

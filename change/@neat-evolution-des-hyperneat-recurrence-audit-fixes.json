@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Skip connections.setEdge for recurrent links in DES-HyperNEAT splitLink.",
-  "packageName": "@neat-evolution/des-hyperneat",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

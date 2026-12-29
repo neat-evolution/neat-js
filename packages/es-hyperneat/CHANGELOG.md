@@ -1,8 +1,23 @@
 # Change Log - @neat-evolution/es-hyperneat
 
-<!-- This log was last generated on Mon, 28 Dec 2026 01:25:01 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 29 Dec 2026 08:43:49 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 0.11.0
+
+Tue, 29 Dec 2026 08:43:49 GMT
+
+### Minor changes
+
+- Add opt-in Link Expression Output (LEO) gating candidate substrate links via CPPN output 4. (github@heygrady.net)
+- Bump @neat-evolution/core to v0.10.0
+- Bump @neat-evolution/cppn to v0.11.0
+- Bump @neat-evolution/evaluator to v0.7.5
+- Bump @neat-evolution/evolution to v0.12.0
+- Bump @neat-evolution/executor to v0.7.0
+- Bump @neat-evolution/hyperneat to v0.13.0
+- Bump @neat-evolution/neat to v0.10.0
 
 ## 0.10.4
 

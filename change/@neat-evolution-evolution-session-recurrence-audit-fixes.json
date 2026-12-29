@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Keep feedforward connections graph weights in sync in OptimizerSession applyWeightsToGenome while skipping recurrent links.",
-  "packageName": "@neat-evolution/evolution-session",
-  "email": "github@heygrady.net",
-  "dependentChangeType": "patch"
-}

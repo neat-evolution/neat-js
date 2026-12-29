@@ -2,6 +2,59 @@
   "name": "@neat-evolution/cppn",
   "entries": [
     {
+      "date": "Tue, 29 Dec 2026 08:43:49 GMT",
+      "version": "0.11.0",
+      "tag": "@neat-evolution/cppn_v0.11.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/cppn",
+            "commit": "b5f646f128d80cf0335ad1809997f4fb1b000a8e",
+            "comment": "Serialize and hydrate recurrent links as 5-tuples, exclude recurrent links from the feedforward DAG during bulkAdd, and emit recurrentLinks in createPhenotype."
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/core to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evaluator to v0.7.5",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/evolution to v0.12.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/neat to v0.10.0",
+            "commit": "not available"
+          },
+          {
+            "author": "beachball",
+            "package": "@neat-evolution/cppn",
+            "comment": "Bump @neat-evolution/executor to v0.7.0",
+            "commit": "not available"
+          }
+        ],
+        "none": [
+          {
+            "author": "github@heygrady.net",
+            "package": "@neat-evolution/cppn",
+            "commit": "b5f646f128d80cf0335ad1809997f4fb1b000a8e",
+            "comment": "Add dense 34->4 CPPN 1-tick recurrence evolution and round-trip tests."
+          }
+        ]
+      }
+    },
+    {
       "date": "Mon, 28 Dec 2026 01:25:01 GMT",
       "version": "0.10.3",
       "tag": "@neat-evolution/cppn_v0.10.3",
