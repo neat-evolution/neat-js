@@ -1,8 +1,8 @@
 import { Activation, resolveOutputActivation } from '@neat-evolution/core'
 
-import { createCPPNInitConfig } from './createCPPNInitConfig.ts'
 import type { HyperNEATGenomeOptions } from './HyperNEATGenomeOptions.ts'
 import type { Substrate } from './Substrate.ts'
+import { getLayerPairs } from './substrate/createSubstrate.ts'
 import { load } from './substrate/load.ts'
 import {
   isSubstrateLinkAction,
@@ -38,6 +38,8 @@ export interface PaintingPlan {
   activations: Activation[]
   biases: Batch[]
   links: LinkBatch[]
+  /** Output index of the LEO node when `useLeo` is `true`, otherwise `undefined`. */
+  leoOutput: number | undefined
 }
 
 const plans = new WeakMap<HyperNEATGenomeOptions, PaintingPlan>()
@@ -95,13 +97,17 @@ const planPainting = (options: HyperNEATGenomeOptions): PaintingPlan => {
   }
   endBatch()
 
-  // The weights of the layers come first.
-  const biasOutput = createCPPNInitConfig(options).outputs - 1
+  // The weights of the layers come first, then bias, and optionally LEO.
+  const layerPairCount = getLayerPairs(
+    (options.hiddenLayers ?? options.hiddenLayerSizes).length + 2
+  ).length
+  const biasOutput = layerPairCount
+  const leoOutput = options.useLeo ? layerPairCount + 1 : undefined
   const biases: Batch[] = []
   for (let i = 0; i < biasLinks.length; i += BATCH_SIZE) {
     biases.push(createBatch(biasOutput, biasLinks.slice(i, i + BATCH_SIZE)))
   }
-  return { substrate, activations, biases, links }
+  return { substrate, activations, biases, links, leoOutput }
 }
 
 type Ends = Pick<SubstrateLinkAction, 'from' | 'to' | 'x0' | 'y0' | 'x1' | 'y1'>

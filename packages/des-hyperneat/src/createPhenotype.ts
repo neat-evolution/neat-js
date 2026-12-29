@@ -30,7 +30,7 @@ import {
 } from '@neat-evolution/es-hyperneat'
 import { createExecutor, type StaticExecutor } from '@neat-evolution/executor'
 import { POINT_SCALE, type Point } from '@neat-evolution/hyperneat'
-import { CPPNOutput } from './cppn.ts'
+import { CPPN_LEO_OUTPUT, CPPNOutput } from './cppn.ts'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
 import type { DESHyperNEATGenome } from './DESHyperNEATGenome.ts'
 import type { DESHyperNEATLink } from './DESHyperNEATLink.ts'
@@ -208,6 +208,42 @@ export const createPhenotype: PhenotypeFactory<
     substrateNodes.set(nodeKey, createSubstratePointBucket())
   }
 
+  const useLeo = genome.genomeOptions.useLeo === true
+  const leoThreshold = genome.genomeOptions.leoThreshold ?? 0
+  const linkCPPNByKey = new Map<LinkKey, StaticExecutor>()
+  const getOrCreateLinkCPPNExecutor = (
+    sourceKey: NodeKey,
+    targetKey: NodeKey,
+    phenotype: Phenotype
+  ): StaticExecutor => {
+    const key = toLinkKey(sourceKey, targetKey)
+    let exec = linkCPPNByKey.get(key)
+    if (exec === undefined) {
+      exec = createExecutor(phenotype)
+      linkCPPNByKey.set(key, exec)
+    }
+    return exec
+  }
+  const shouldExpressLink = (
+    exec: StaticExecutor,
+    fromPointId: number,
+    toPointId: number
+  ): boolean => {
+    const p0 = pointById.get(fromPointId)
+    const p1 = pointById.get(toPointId)
+    if (p0 === undefined || p1 === undefined) return false
+    const x0 = p0[0] / r
+    const y0 = p0[1] / r
+    const x1 = p1[0] / r
+    const y1 = p1[1] / r
+    const leoVal = exec.forward([x0, y0, x1, y1, Math.hypot(x1 - x0, y1 - y0)])[
+      CPPN_LEO_OUTPUT
+    ]
+    return (
+      leoVal !== undefined && Number.isFinite(leoVal) && leoVal > leoThreshold
+    )
+  }
+
   const order = genome.connections.sortTopologically()
 
   // The searches back from the outputs do not depend on the others, so they come first. They show
@@ -336,7 +372,20 @@ export const createPhenotype: PhenotypeFactory<
           addPointToBucket(nodes, node)
         }
       }
+      const linkLeoExec = useLeo
+        ? getOrCreateLinkCPPNExecutor(
+            sourceKey,
+            targetKey,
+            createLinkCPPNPhenotype(sourceKey, targetKey)
+          )
+        : undefined
       for (const [fromPointId, toPointId, edge] of connections) {
+        if (
+          linkLeoExec !== undefined &&
+          !shouldExpressLink(linkLeoExec, fromPointId, toPointId)
+        ) {
+          continue
+        }
         const fromId = getOrCreateNodePointId(sourceKey, fromPointId)
         const toId = getOrCreateNodePointId(targetKey, toPointId)
         links.add(fromId, toId, edge * MAX_WEIGHT * weight)
@@ -389,7 +438,14 @@ export const createPhenotype: PhenotypeFactory<
             addPointToBucket(nodes, node)
           }
         }
+        const nodeLeoExec = useLeo ? getOrCreateNodeCPPN(nodeKey) : undefined
         for (const [fromPointId, toPointId, edge] of connections) {
+          if (
+            nodeLeoExec !== undefined &&
+            !shouldExpressLink(nodeLeoExec, fromPointId, toPointId)
+          ) {
+            continue
+          }
           const fromId = getOrCreateNodePointId(nodeKey, fromPointId)
           const toId = getOrCreateNodePointId(nodeKey, toPointId)
           links.add(fromId, toId, edge * MAX_WEIGHT)

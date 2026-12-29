@@ -1,6 +1,7 @@
 export * from './Organism.ts'
 export * from './OrganismData.ts'
 export * from './OrganismFactoryOptions.ts'
+export * from './policies/index.ts'
 export * from './Population.ts'
 export * from './PopulationCreator.ts'
 export * from './PopulationData.ts'

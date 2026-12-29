@@ -180,3 +180,75 @@ In multi-agent self-play, populations can cycle (forgetting how to beat older st
    without bloating network size.
 3. **Ramp evaluation games for mature populations:** Start with fewer games per generation for fast early progress,
    then double the games once fitness noise becomes the bottleneck.
+
+---
+
+## 6. Modularity with HyperNEAT `weightThreshold` and opt-in LEO
+
+To encourage sparse, modular substrates (Verbancsics & Stanley, GECCO 2011), configure `weightThreshold`
+(in `HyperNEAT`) or opt into `useLeo: true` (in `HyperNEAT`, `ES-HyperNEAT`, or `DES-HyperNEAT`):
+
+```ts
+import { HyperNEATAlgorithm } from '@neat-evolution/hyperneat'
+
+const session = new EvolutionSession({
+  ...PRESETS.control,
+  algorithm: HyperNEATAlgorithm,
+  environment,
+  genomeOptions: {
+    inputConfig: 'line',
+    outputConfig: 'line',
+    hiddenLayerSizes: [8],
+    weightThreshold: 0.15,
+    useLeo: true,
+    leoThreshold: 0,
+  },
+})
+```
+
+When `useLeo: false` (the default), the CPPN init config and phenotype evaluation are completely unchanged.
+When `useLeo: true`, a `Leo` output seeded with a geometric locality bias (`OffsetGaussian` on link length)
+gates link expression so local modules form first while long-range connections evolve as needed.
+
+---
+
+## 7. Evolution policies (`PhasedSearch`, `Novelty`, `HallOfFame`)
+
+`@neat-evolution/evolution` exports three lightweight, composable policies with zero overhead when unused:
+
+```ts
+import {
+  createHallOfFamePolicy,
+  createNoveltyPolicy,
+  createPhasedSearchPolicy,
+} from '@neat-evolution/evolution'
+import { createRNG } from '@neat-evolution/utils'
+
+// 1. Phased Search (Colin Green 2004 / SharpNEAT) — alternate complexify and simplify to fight bloat
+const phased = createPhasedSearchPolicy({
+  complexityThreshold: 10,
+  plateauGenerations: 10,
+})
+phased.onGeneration({ generation, meanLinks, mutationRates })
+
+// 2. Novelty Search (Lehman & Stanley 2008 / 2011) — reward diverse behavior descriptors
+const novelty = createNoveltyPolicy({
+  k: 15,
+  archiveThreshold: 0.5,
+  maxArchiveSize: 500,
+  noveltyWeight: 0.5,
+})
+const scores = novelty.evaluateGeneration(
+  population.map((org) => ({ fitness: org.fitness, behavior: org.behavior }))
+)
+
+// 3. Hall of Fame (Rosin & Belew 1997 / Stanley & Miikkulainen 2004) — rolling champion archive
+const hof = createHallOfFamePolicy({
+  snapshotEvery: 10,
+  maxSize: 20,
+  minDistance: 0.5,
+})
+hof.snapshot({ generation, fitness: championFitness, item: championJSON, behavior })
+const opponents = hof.sample(2, createRNG(seed))
+const checkpoint = hof.toJSON()
+```

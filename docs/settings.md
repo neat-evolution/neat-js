@@ -147,6 +147,9 @@ longer list of 21, because the short one was slower there and worse in one game.
 | `outputActivation` | `Softmax` | the function of the outputs | has to fit the task, see above |
 | `inputConfig` | `'line'` | where the inputs are: on a line, or a list of points from -1 to 1 | always give the real places: on a line, the ring with 48 inputs fell from 0.77 to 0.26 |
 | `outputConfig` | `'line'` | the same for the outputs | as for the inputs: an output should be near the inputs that matter to it |
+| `weightThreshold` | `0.1` | minimum absolute painted weight required to express a substrate link | not tested |
+| `useLeo` | `false` | add a locality-seeded Link Expression Output (`Leo`) to the CPPN to gate link expression | not tested |
+| `leoThreshold` | `0` | expression threshold for the `Leo` CPPN output when `useLeo` is `true` | not tested |
 
 ### ES-HyperNEAT
 
@@ -167,6 +170,8 @@ times the painted weight.
 | `outputActivation` | `Softmax` | the function of the outputs | has to fit the task, see above |
 | `inputConfig` | `'line'` | where the inputs are, as in HyperNEAT | give the real places, as with HyperNEAT |
 | `outputConfig` | `'line'` | where the outputs are. All points share one plane, so an output cannot be where an input is | put it just next to that input, 0.02 away: 0.70 in the game with the rocks, and 0.23 with all outputs in a half of their own |
+| `useLeo` | `false` | add a locality-seeded Link Expression Output (`Leo`, output `4`) to the CPPN to gate candidate links | not tested |
+| `leoThreshold` | `0` | expression threshold for the `Leo` CPPN output when `useLeo` is `true` | not tested |
 
 ### DES-HyperNEAT
 
@@ -182,6 +187,8 @@ It also has the settings of ES-HyperNEAT, except `iterationLevel`. Its nodes hav
 | `staticSubstrateDepth` | `-1` | this many inner layers for all hidden nodes; -1 lets the number evolve | not tested |
 | `mutateAllComponents` | `true` | a mutation changes the CPPNs of all nodes and links; `false` picks about three of each | the same |
 | `enableIdentityMapping` | `true` | a link that is added later starts by copying its input to the same place | no clear difference without it |
+| `useLeo` | `false` | add a locality-seeded Link Expression Output (`Leo`, output `2`) to node/link CPPNs to gate substrate links | not tested |
+| `leoThreshold` | `0` | expression threshold for the `Leo` CPPN output when `useLeo` is `true` | not tested |
 
 ## Compared with other libraries
 

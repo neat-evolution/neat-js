@@ -13,7 +13,9 @@ import type {
   CPPNGenomeOptions,
   CPPNNode,
 } from '@neat-evolution/cppn'
+import { seedLeoLocalityBias } from '@neat-evolution/hyperneat'
 import type { RNG } from '@neat-evolution/utils'
+import { CPPN_LEO_OUTPUT } from './cppn.ts'
 import type { DESHyperNEATGenomeFactory } from './createGenome.ts'
 import { createLinkFactory } from './createLink.ts'
 import { createNodeFactory } from './createNode.ts'
@@ -164,6 +166,9 @@ export class DESHyperNEATGenome extends CoreGenome<DESHyperNEATContext> {
       ...this.links.values(),
     ]) {
       await part.cppn.connect(rng)
+      if (this.genomeOptions.useLeo) {
+        await seedLeoLocalityBias(part.cppn, CPPN_LEO_OUTPUT)
+      }
     }
   }
 

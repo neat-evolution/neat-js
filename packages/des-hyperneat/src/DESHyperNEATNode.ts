@@ -13,7 +13,7 @@ import {
 } from '@neat-evolution/cppn'
 import type { RNG } from '@neat-evolution/utils'
 
-import { cppnInitConfig } from './cppn.ts'
+import { createCPPNInitConfig } from './cppn.ts'
 import type { DESHyperNEATContext } from './DESHyperNEATContext.ts'
 import type { DESHyperNEATGenomeOptions } from './DESHyperNEATGenomeOptions.ts'
 import {
@@ -48,7 +48,7 @@ export class DESHyperNEATNode extends CoreNode<DESHyperNEATContext> {
         CPPNAlgorithm.createConfig({ neat: config }),
         state.getOrCreateState(linkKey),
         this.options,
-        cppnInitConfig,
+        createCPPNInitConfig(this.options),
         factoryOptions.cppn
       )
     }
