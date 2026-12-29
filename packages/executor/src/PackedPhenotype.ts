@@ -132,6 +132,12 @@ export interface PackedPhenotype {
   readonly actionValue: Float64Array
   /** `-1` if none; otherwise frozen `ActivationId` of the first output node. */
   readonly outputActivation: number
+  /** Optional 1-tick recurrent link source node indices. */
+  readonly recurrentFrom?: Int32Array
+  /** Optional 1-tick recurrent link target node indices. */
+  readonly recurrentTo?: Int32Array
+  /** Optional 1-tick recurrent link weights. */
+  readonly recurrentWeights?: Float64Array
 }
 
 export function packPhenotype(phenotype: Phenotype): PackedPhenotype {
@@ -185,6 +191,24 @@ export function packPhenotype(phenotype: Phenotype): PackedPhenotype {
     }
   }
 
+  const recurrentLinks = phenotype.recurrentLinks
+  let recurrentFrom: Int32Array | undefined
+  let recurrentTo: Int32Array | undefined
+  let recurrentWeights: Float64Array | undefined
+  if (recurrentLinks !== undefined && recurrentLinks.length > 0) {
+    recurrentFrom = new Int32Array(recurrentLinks.length)
+    recurrentTo = new Int32Array(recurrentLinks.length)
+    recurrentWeights = new Float64Array(recurrentLinks.length)
+    for (let i = 0; i < recurrentLinks.length; i++) {
+      const link = recurrentLinks[i]
+      if (link !== undefined) {
+        recurrentFrom[i] = link[0]
+        recurrentTo[i] = link[1]
+        recurrentWeights[i] = link[2]
+      }
+    }
+  }
+
   return {
     version: PACKED_PHENOTYPE_VERSION,
     nodeCount,
@@ -195,6 +219,11 @@ export function packPhenotype(phenotype: Phenotype): PackedPhenotype {
     actionToOrActivation,
     actionValue,
     outputActivation,
+    ...(recurrentFrom !== undefined &&
+    recurrentTo !== undefined &&
+    recurrentWeights !== undefined
+      ? { recurrentFrom, recurrentTo, recurrentWeights }
+      : {}),
   }
 }
 
@@ -206,7 +235,7 @@ export function getPackedPhenotypeTransferables(
   packed: PackedPhenotype
 ): ArrayBuffer[] {
   const buffers = new Set<ArrayBuffer>()
-  const views = [
+  const views: Array<ArrayBufferView> = [
     packed.inputs,
     packed.outputs,
     packed.actionTypes,
@@ -214,6 +243,9 @@ export function getPackedPhenotypeTransferables(
     packed.actionToOrActivation,
     packed.actionValue,
   ]
+  if (packed.recurrentFrom !== undefined) views.push(packed.recurrentFrom)
+  if (packed.recurrentTo !== undefined) views.push(packed.recurrentTo)
+  if (packed.recurrentWeights !== undefined) views.push(packed.recurrentWeights)
   for (const view of views) {
     if (view.buffer instanceof ArrayBuffer) {
       buffers.add(view.buffer)

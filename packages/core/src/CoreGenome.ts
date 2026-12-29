@@ -469,7 +469,7 @@ export class CoreGenome<Ctx extends AlgorithmContext> implements Genome<Ctx> {
       const linkToKey = toLinkKey(newNodeKey, link.to)
 
       if (!this.links.has(linkFromKey) && !this.links.has(linkToKey)) {
-        await this.splitLink(link.from, link.to, newNodeKey, true, rng)
+        await this.splitLink(link.from, link.to, newNodeKey, undefined, rng)
         break
       }
     }

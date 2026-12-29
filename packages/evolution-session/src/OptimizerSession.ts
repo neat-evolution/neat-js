@@ -79,6 +79,19 @@ function applyWeightsToGenome<Ctx extends AlgorithmContext>(
       throw new Error(`Missing link or weight at index ${i}`)
     }
     link.weight = weight
+    if (link.recurrent !== true && 'connections' in cloned) {
+      const connections = (
+        cloned as {
+          connections?: {
+            hasConnection?: (from: number, to: number) => boolean
+            setEdge?: (from: number, to: number, edge: number) => void
+          }
+        }
+      ).connections
+      if (connections?.hasConnection?.(link.from, link.to) === true) {
+        connections.setEdge?.(link.from, link.to, weight)
+      }
+    }
   }
   return cloned
 }

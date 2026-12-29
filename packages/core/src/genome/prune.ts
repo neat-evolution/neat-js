@@ -13,6 +13,7 @@ export interface PrunableLink {
   from: NodeKey
   to: NodeKey
   weight: number
+  recurrent?: boolean
 }
 
 /** Options controlling weak-link pruning. */
@@ -190,7 +191,9 @@ export function pruneGenome(
     if (entry === undefined) continue
     const [linkKey, link] = entry
     genome.links.delete(linkKey)
-    genome.connections.delete(link.from, link.to)
+    if (link.recurrent !== true) {
+      genome.connections.delete(link.from, link.to)
+    }
   }
 
   // Fixed-point cleanup of hidden nodes missing either incoming or outgoing links.
