@@ -15,12 +15,15 @@ Use this guide to set up a clone of neat-js, make a change, open a pull request,
 
    Install global tools with `vp install -g <pkg>`.
 
-2. **Install dependencies.** Everything comes from npmjs.com, so no token is needed. The install
-   also sets up the Git hooks:
+2. **Install dependencies.** `@heygrady/publish` and `@heygrady/vibes-config` are public packages
+   on GitHub Packages (`https://npm.pkg.github.com`), which still requires a GitHub token with
+   `read:packages` to download. Pass `GITHUB_PACKAGES_TOKEN` (or configure `~/.yarnrc.yml`):
 
    ```bash
-   yarn install
+   GITHUB_PACKAGES_TOKEN="$(gh auth token)" yarn install
    ```
+
+   The install also sets up the Git hooks.
 
 3. **Older clones only:** a clone that used Husky still points Git at the old hooks, which are gone.
    Run this once. The setting is shared by all worktrees of the clone, and `yarn install` adds the
@@ -56,7 +59,7 @@ Use this guide to set up a clone of neat-js, make a change, open a pull request,
    | `vp hooks`          | Git hooks                                       | `.vite-hooks/`                                |
 
 3. **Commit with conventional commits.** Hooks block commits to `main`, format and lint staged
-   files, type-check the repo, and validate the message with `commitlint`:
+   files, type-check the repo, and validate the message with `vibes-publish check-commit`:
 
    ```bash
    git commit -m "feat(core): add new feature"
@@ -67,15 +70,10 @@ Use this guide to set up a clone of neat-js, make a change, open a pull request,
    `refactor`, `docs`, `test` or `chore`. The scope is the name of the changed package, for example
    `core`.
 
-4. **Add change files.** Versioning uses `beachball`. Commit your code first, then generate a
-   change file for every changed package that is published:
-
-   ```bash
-   yarn change
-   ```
-
-   Select the changed packages and describe the change. `yarn change` writes files under `change/`
-   and commits them as `chore: add change files`.
+4. **Preview pending versions (optional).** Versioning is computed automatically from conventional
+   commits on merge to `main` via `@heygrady/publish` (`vibes.json` `publish.ciMode: "auto"`). Run
+   `yarn publish:status` to see what the next merge will bump. Hand-written `.changeset/*.md` files
+   are optional overrides for `1.0.0` promotions or custom release notes.
 
 ## Pull request
 
@@ -96,30 +94,15 @@ GitHub Actions runs them again, together with the CartPole acceptance test
 
 ## Release
 
-Merging to `main` does not publish anything
-([decision 0007](docs/decisions/0007-manual-releases.md)). For the scripts an agent runs during
-release, see `.claude/skills/neat-publish/`.
+Merging a pull request to `main` runs `.github/workflows/release.yml` (`yarn vibes-publish ci`,
+`publish.ciMode: "auto"` in `vibes.json`; [decision 0015](docs/decisions/0015-vibes-publish-auto.md)).
+When conventional commits (or optional `.changeset/*.md` overrides) bump any package, CI commits
+the version bumps and `CHANGELOG.md` updates in one `[skip ci]` commit, builds, verifies packed
+artifacts (`vibes-publish verify`), publishes in topological order to `https://npm.pkg.github.com`,
+pushes the commit and `<folder>@<version>` tags, and creates GitHub Releases.
 
-To cut a release by hand, start the `Release` workflow (`release.yml`) from `main` via **Run
-workflow** in GitHub Actions or:
+To rerun publishing by hand (already-published versions are skipped):
 
 ```bash
 gh workflow run release.yml
 ```
-
-The workflow runs `yarn build` and `yarn beachball publish --message "chore: publish [skip ci]"`,
-publishing public packages to `https://npm.pkg.github.com` (`beachball.config.cjs`), dependencies
-first (`demo` is private and skipped), and pushing a tag per package to `main`.
-
-To preview the next versions and changelogs without publishing, run this in a clean checkout (the
-last line restores everything):
-
-```bash
-yarn beachball bump
-git diff packages
-git restore change packages && git clean -f packages
-```
-
-If the workflow stops halfway, some packages are published and `main` does not reflect them. Fix
-the cause, run `yarn beachball sync --token "$(gh auth token)"` on a branch, merge that branch, and
-run `release.yml` again.

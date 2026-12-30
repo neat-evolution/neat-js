@@ -1,9 +1,0 @@
-{
-  "extends": "../../../tsconfig.base.json",
-  "compilerOptions": {
-    "checkJs": true,
-    "exactOptionalPropertyTypes": false,
-    "noUncheckedIndexedAccess": false
-  },
-  "include": ["scripts/**/*.js"]
-}

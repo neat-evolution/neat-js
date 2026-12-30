@@ -9,12 +9,16 @@ skill, `AGENTS.md`, `development.md`, `docs/` and these notes.
 
 ## Policies
 
-- **Merging publishes nothing.** Releases are started by hand
-  ([0007](../../docs/decisions/0007-manual-releases.md)).
+- **Publish on merge to `main`.** Releases run automatically via `@heygrady/publish` (`ciMode: "auto"`,
+  [0015](../../docs/decisions/0015-vibes-publish-auto.md)).
 
 ## Now
 
-- Nothing. The last release was on 2026-12-25
+- Migrated publishing to `@heygrady/publish@0.16.0` (`ciMode: "auto"`) on `feat/adopt-vibes-publish`
+  ([02-publish-alignment](../projects/02-publish-alignment/README.md),
+  [261227-repo-adopt-vibes-publish](../tickets/closed/261227-repo-adopt-vibes-publish.md)); retired
+  `beachball`, `neat-publish`, `@commitlint/*`, ADR 0007, and `261225-repo-breaking-change-type`.
+- The last release was on 2026-12-25
   ([261225-repo-next-release](../tickets/closed/261225-repo-next-release.md)).
 
 ## Backlog

@@ -8,7 +8,9 @@ one command, and whether to fold five small packages
 ([01-package-organization](projects/01-package-organization/README.md#open-fold-the-five-thin-packages)).
 
 **Projects:** [01-package-organization](projects/01-package-organization/README.md), what to remove and
-merge so that the code is easier to work with. Its page has the order of the tickets.
+merge so that the code is easier to work with (its page has the order of the tickets);
+[02-publish-alignment](projects/02-publish-alignment/README.md), migrating publishing to
+`@heygrady/publish` (`ciMode: auto`) once `vibes-repo` project 11 ships.
 
 ## [session](tracks/session.md)
 
@@ -39,7 +41,6 @@ merge so that the code is easier to work with. Its page has the order of the tic
 
 | Ticket | What |
 | --- | --- |
-| [261225-repo-breaking-change-type](tickets/open/261225-repo-breaking-change-type.md) | The change file script marks breaking changes as major |
 | [261225-repo-large-files](tickets/open/261225-repo-large-files.md) | Split the largest source files |
 | [261225-repo-small-cleanups](tickets/open/261225-repo-small-cleanups.md) | Small cleanups from the package review |
 | [261225-repo-fold-packages](tickets/open/261225-repo-fold-packages.md) | Fold `evaluation-runtime`, `logger` and `ml-core` into their neighbours |
