@@ -1,6 +1,6 @@
 # 0007: Manual releases
 
-- Status: decided
+- Status: superseded by [0015](0015-vibes-publish-auto.md)
 - Date: 2026-12-24
 
 **Decision:** packages are published only when someone starts the `Release` workflow by hand, from

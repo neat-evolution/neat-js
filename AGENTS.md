@@ -17,9 +17,10 @@ packages publish to GitHub Packages; [development.md](development.md) has setup 
 - Work on a branch. `main` takes changes only by pull request, and a hook blocks commits to it.
 - Commits are conventional ([development.md](development.md) has the format). The scope is a
   package folder name; leave it out for the repo itself.
-- A changed package needs a change file (`yarn change`). Merging does not publish.
-- **Skill:** `neat-publish` (`.claude/skills/neat-publish/`) covers commits, pull requests, change
-  files and releases.
+- A changed package is versioned and published automatically on merge to `main` from conventional
+  commits via `@heygrady/publish` (`vibes.json` `publish.ciMode: "auto"`,
+  [0015](docs/decisions/0015-vibes-publish-auto.md)). Hand-written `.changeset/*.md` files are
+  optional overrides for `1.0.0` promotions or custom release notes.
 
 ## Toolchain
 
@@ -27,7 +28,8 @@ packages publish to GitHub Packages; [development.md](development.md) has setup 
   `.yarnrc.yml`. New dependency versions wait a week before they install.
 - Vite+ is the one tool: oxfmt, oxlint, TypeScript 7, Vitest, tsdown (`vp pack`), the task runner
   and the Git hooks. [development.md](development.md) says which file sets up each part.
-- Beachball does releases, commitlint checks commit messages and manypkg checks the workspaces.
+- `@heygrady/publish` handles versioning, packed-artifact verification, commit-message linting,
+  and releases; `manypkg` checks the workspaces.
 
 ## Commands
 

@@ -3,10 +3,12 @@ name: Continuous Integration
 on:
   pull_request:
 
-# @heygrady/worker-* installs from GitHub Packages, which requires packages: read + GITHUB_TOKEN.
 permissions:
   contents: read
   packages: read
+
+env:
+  GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   build-test-lint:
@@ -14,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the change file check compares with main
+          fetch-depth: 0
 
       # Yarn comes from .yarn/releases (yarnPath), Vite+ from the lockfile
       - name: Set up Node.js
@@ -24,9 +26,7 @@ jobs:
           cache: yarn
 
       - name: Install dependencies
-        run: yarn install --immutable --refresh-lockfile
-        env:
-          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: yarn install --immutable
 
       - name: Check formatting
         run: yarn fmt:check
@@ -34,7 +34,10 @@ jobs:
       - name: Check lint, types, ML vocabulary and workspaces
         run: yarn check
 
-      - name: Check package exports
+      - name: Verify packed packages
+        run: yarn verify:packages
+
+      - name: Check evolution smoke test
         run: yarn check:package-exports
 
       - name: Test
@@ -43,8 +46,8 @@ jobs:
       - name: Check canonical CartPole acceptance
         run: yarn workspace @neat-evolution/demo cartpole:acceptance
 
-      - name: Check change files (beachball)
-        run: yarn check:beachball
+      - name: Pending versions
+        run: yarn vibes-publish status --markdown >> "$GITHUB_STEP_SUMMARY"
 
   browser:
     runs-on: ubuntu-latest
@@ -58,14 +61,10 @@ jobs:
           cache: yarn
 
       - name: Install dependencies
-        run: yarn install --immutable --refresh-lockfile
-        env:
-          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: yarn install --immutable
 
       - name: Install Chromium
         run: yarn playwright-core install --with-deps --only-shell chromium
 
       - name: Run the examples in Chromium
         run: yarn test:browser
-        env:
-          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -7,20 +7,16 @@
     "url": "https://github.com/neat-evolution/neat-js.git"
   },
   "workspaces": [
-    "packages/*",
-    ".claude/skills/*"
+    "packages/*"
   ],
   "type": "module",
   "scripts": {
     "build": "vp run --filter './packages/*' build",
-    "change": "beachball change --no-commit && git commit -a -m \"chore: add change files\"",
     "check": "vp check && yarn check:ml-vocabulary && yarn check:manypkg",
-    "check:beachball": "beachball check",
-    "check:beachball:local": "beachball check --no-fetch",
     "check:manypkg": "manypkg check",
     "check:ml-vocabulary": "node ./scripts/check-ml-vocabulary.mjs",
     "check:package-exports": "yarn build && node ./scripts/check-package-exports.mjs",
-    "check:repo": "yarn check && yarn check:package-exports && yarn check:beachball:local",
+    "check:repo": "yarn check && yarn verify:packages",
     "clean": "rm -rf coverage packages/*/dist packages/*/coverage",
     "clean:hard": "yarn clean && rm -rf node_modules packages/*/node_modules",
     "coverage": "vp test --coverage",
@@ -31,21 +27,21 @@
     "format": "yarn fmt",
     "lint": "vp lint",
     "postinstall": "vp config --no-agent",
+    "publish:status": "vibes-publish status",
     "test": "vp test",
-    "test:browser": "yarn build && vp test --config examples/test/vite.config.ts"
+    "test:browser": "yarn build && vp test --config examples/test/vite.config.ts",
+    "verify:packages": "yarn build && vibes-publish verify"
   },
   "packageManager": "yarn@4.18.1",
   "engines": {
     "node": ">=24"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.3.0",
-    "@commitlint/config-conventional": "^21.3.0",
-    "@commitlint/config-workspace-scopes": "^21.3.0",
+    "@heygrady/publish": "^0.16.0",
+    "@heygrady/vibes-config": "^0.8.0",
     "@manypkg/cli": "^0.25.1",
     "@types/node": "^24",
     "@vitest/coverage-v8": "5.1.2",
-    "beachball": "^2.66.0",
     "playwright-core": "^1.66.0",
     "typescript": "~7.1.2",
     "vite-plus": "catalog:"
